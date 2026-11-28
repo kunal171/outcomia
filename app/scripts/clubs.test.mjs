@@ -348,3 +348,60 @@ test("listing and request text follow the program limits", () => {
   assert.equal(c.isOpenListing({ visibility: { open: {} } }), true);
   assert.equal(c.listingVerified({ verifiedBy: null }), false);
 });
+
+test("club creator grants bind the creator's grant and follow the program's tracks", async () => {
+  // The track list must match the program enum, in order, so labels decode.
+  const variants = idl.types
+    .find((t) => t.name === "ClubCreatorTrack")
+    .type.variants.map((v) => v.name.replace(/^./, (ch) => ch.toLowerCase()));
+  assert.deepEqual(
+    [...c.CLUB_CREATOR_TRACKS].map(([key]) => key),
+    variants,
+  );
+  assert.equal(c.creatorTrackLabel({ activeMember: {} }), "Active member");
+  assert.equal(c.creatorTrackKey(null), null);
+  assert.equal(c.creatorTrackLabel(undefined), null);
+
+  const grantPda = c.clubCreatorGrantPda(wallet);
+  assert(grantPda.equals(derive("club_creator", wallet.toBuffer())));
+  const { instruction } = await c.createClubInstruction(
+    p,
+    owner,
+    "Chess",
+    "public",
+    id,
+  );
+  assert(
+    account(instruction, "creator_grant").equals(c.clubCreatorGrantPda(owner)),
+  );
+  const take = await c.acceptClubOwnershipInstruction(
+    p,
+    wallet,
+    c.clubPda(id),
+    owner,
+  );
+  assert(account(take, "candidate_grant").equals(grantPda));
+
+  const grant = await c.grantClubCreatorInstruction(
+    p,
+    inviter,
+    wallet,
+    "official",
+  );
+  assert.equal(name(grant), "grantClubCreator");
+  assert.deepEqual(p.coder.instruction.decode(grant.data).data.track, {
+    official: {},
+  });
+  assert(account(grant, "grant").equals(grantPda));
+  assert(
+    account(grant, "admin_record").equals(
+      outcomia.deriveAdminRecordPda(inviter),
+    ),
+  );
+  const revoke = await c.revokeClubCreatorInstruction(p, owner, {
+    wallet,
+    grantedBy: inviter,
+  });
+  assert(account(revoke, "granting_admin").equals(inviter));
+  assert(account(revoke, "grant").equals(grantPda));
+});

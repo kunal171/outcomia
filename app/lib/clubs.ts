@@ -57,6 +57,40 @@ export interface ClubAccount extends ClubDepositAccount {
   kind?: { private?: object; public?: object };
   /** Closed by its owner (milestone 2b); absent before that upgrade. */
   closed?: boolean;
+  /** The track its creator qualified through; null for clubs created before
+   * creator grants, absent before that upgrade. */
+  creatorTrack?: TrackValue | null;
+}
+/** Ways a wallet qualifies to open clubs, in program order (docs/roadmap.md,
+ * club creation tracks). The program records the track; admins check the
+ * rule before granting. */
+export const CLUB_CREATOR_TRACKS = [
+  ["leaderboard", "Leaderboard", "Top 25 in a 30-day season, or top 10 in a category"],
+  ["official", "Official", "A verified business, team, media outlet, DAO or community"],
+  ["activeMember", "Active member", "Active for 30+ days with 40 trades across 15 markets and $500 volume"],
+  ["forecaster", "Forecaster", "A Brier score of 0.20 or lower over 30 resolved markets"],
+  ["graduatedMember", "Graduated member", "A top member of a club, endorsed by its owner"],
+  ["vouched", "Vouched", "Vouched for by 3 qualified owners"],
+  ["creator", "Creator", "A verified creator with 10,000+ followers"],
+  ["stake", "Stake", "$1,000 locked with a 30-day unlock"],
+  ["event", "Event", "A club for one tournament, election or conference"],
+] as const;
+export type ClubCreatorTrack = (typeof CLUB_CREATOR_TRACKS)[number][0];
+type TrackValue = Partial<Record<ClubCreatorTrack, object>>;
+export const creatorTrackKey = (
+  value: TrackValue | null | undefined,
+): ClubCreatorTrack | null =>
+  (value && CLUB_CREATOR_TRACKS.find(([key]) => key in value)?.[0]) || null;
+export const creatorTrackLabel = (value: TrackValue | null | undefined) => {
+  const key = creatorTrackKey(value);
+  return key ? CLUB_CREATOR_TRACKS.find(([k]) => k === key)![1] : null;
+};
+/** Permission to create clubs and accept club ownership. */
+export interface ClubCreatorGrantAccount {
+  wallet: PublicKey;
+  track: TrackValue;
+  grantedBy: PublicKey;
+  grantedAt: BN;
 }
 export type ClubKind = "public" | "private";
 /** A club's type, or null for a club awaiting the one-time upgrade. */
@@ -135,6 +169,7 @@ export function clubAccounts(p: Program) {
     clubJoinRequest: Reader<ClubJoinRequestAccount>;
     clubRulesConfig: Reader<ClubRulesConfigAccount>;
     clubOwnerRecord: Reader<ClubOwnerRecordAccount>;
+    clubCreatorGrant: Reader<ClubCreatorGrantAccount>;
     clubMarketSettlement: Reader<{ clubMarket: PublicKey }>;
     predictionMarket: Reader<PredictionMarketAccount>;
     marketMetadata: Reader<MarketMetadata>;
@@ -150,6 +185,49 @@ export const clubPda = (clubId: Uint8Array) => address("club", clubId);
 export const clubRulesPda = () => address("club_rules_config");
 export const clubOwnerRecordPda = (wallet: PublicKey) =>
   address("club_owner", wallet.toBytes());
+export const clubCreatorGrantPda = (wallet: PublicKey) =>
+  address("club_creator", wallet.toBytes());
+/** `wallet`'s club creator grant, or null when it may not open clubs. */
+export async function readCreatorGrant(p: Program, wallet: PublicKey) {
+  return clubAccounts(p).clubCreatorGrant.fetchNullable(
+    clubCreatorGrantPda(wallet),
+  );
+}
+/** Every current grant, newest first. */
+export async function readCreatorGrants(p: Program) {
+  const rows = await clubAccounts(p).clubCreatorGrant.all();
+  return rows.sort((a, b) => b.account.grantedAt.cmp(a.account.grantedAt));
+}
+export const grantClubCreatorInstruction = (
+  p: Program,
+  admin: PublicKey,
+  wallet: PublicKey,
+  track: ClubCreatorTrack,
+) =>
+  p.methods
+    .grantClubCreator(wallet, { [track]: {} })
+    .accountsPartial({
+      authority: admin,
+      adminRecord: deriveAdminRecordPda(admin),
+      grant: clubCreatorGrantPda(wallet),
+      systemProgram: SystemProgram.programId,
+    })
+    .instruction();
+/** Revokes a grant; its rent goes back to the admin who granted it. */
+export const revokeClubCreatorInstruction = (
+  p: Program,
+  admin: PublicKey,
+  grant: ClubCreatorGrantAccount,
+) =>
+  p.methods
+    .revokeClubCreator()
+    .accountsPartial({
+      authority: admin,
+      adminRecord: deriveAdminRecordPda(admin),
+      grant: clubCreatorGrantPda(grant.wallet),
+      grantingAdmin: grant.grantedBy,
+    })
+    .instruction();
 /** Platform club rules, or null before the super-admin sets them. */
 export async function readClubRules(p: Program) {
   return clubAccounts(p).clubRulesConfig.fetchNullable(clubRulesPda());
@@ -390,6 +468,7 @@ export async function createClubInstruction(
       ownerRecord: clubOwnerRecordPda(owner),
       club,
       ownerMember: memberOf(club, owner),
+      creatorGrant: clubCreatorGrantPda(owner),
       systemProgram: SystemProgram.programId,
     })
     .instruction();
@@ -528,6 +607,7 @@ export const acceptClubOwnershipInstruction = (
       clubRules: clubRulesPda(),
       candidateRecord: clubOwnerRecordPda(candidate),
       previousRecord: clubOwnerRecordPda(currentOwner),
+      candidateGrant: clubCreatorGrantPda(candidate),
       systemProgram: SystemProgram.programId,
     })
     .instruction();
