@@ -3,11 +3,13 @@
 //! The owner nominates a current member, who becomes owner only by accepting.
 //! Nominating the owner itself cancels a pending nomination. The previous owner
 //! stays an admin member and may then leave or be removed by the new owner.
+//! Accepting needs a club creator grant, so a transfer cannot hand a club to a
+//! wallet that could not have created one.
 
 use anchor_lang::prelude::*;
 
 use crate::{
-    constants::{CLUB_MEMBER_SEED, CLUB_OWNER_SEED, CLUB_RULES_CONFIG_SEED},
+    constants::{CLUB_CREATOR_SEED, CLUB_MEMBER_SEED, CLUB_OWNER_SEED, CLUB_RULES_CONFIG_SEED},
     errors::club,
     state::{Club, ClubMember, ClubOwnerRecord, ClubRole, ClubRulesConfig},
 };
@@ -39,6 +41,9 @@ pub struct AcceptClubOwnership<'info> {
     pub candidate_record: Account<'info, ClubOwnerRecord>,
     #[account(mut, seeds = [CLUB_OWNER_SEED, club.owner.as_ref()], bump = previous_record.bump)]
     pub previous_record: Account<'info, ClubOwnerRecord>,
+    /// CHECK: The candidate's creator grant PDA; it must exist (checked in the handler).
+    #[account(seeds = [CLUB_CREATOR_SEED, candidate.key().as_ref()], bump)]
+    pub candidate_grant: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
 }
 
@@ -62,12 +67,13 @@ pub fn handle_nominate_club_owner(ctx: Context<NominateClubOwner>) -> Result<()>
 /// # Inputs
 /// The nominated member and its membership.
 /// # Errors
-/// The signer is not the pending nominee, already owns the maximum number of
+/// The signer is not the pending nominee, has no club creator grant, already owns the maximum number of
 /// clubs, would exceed the admin limit, or counters are inconsistent.
 /// # Returns
 /// `Ok(())` with the candidate as owner and admin; the previous owner remains an admin.
 pub fn handle_accept_club_ownership(ctx: Context<AcceptClubOwnership>) -> Result<()> {
     ctx.accounts.club.require_open()?;
+    crate::instructions::club_creators::creator_track(&ctx.accounts.candidate_grant)?;
     let bump = ctx.bumps.candidate_record;
     let accounts = ctx.accounts;
     let max = accounts.club_rules.max_owned_clubs;

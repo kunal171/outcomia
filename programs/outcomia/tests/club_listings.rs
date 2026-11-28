@@ -14,6 +14,10 @@ use solana_message::{Message, VersionedMessage};
 use solana_signer::Signer;
 use solana_transaction::versioned::VersionedTransaction;
 
+#[path = "support/creator_grant.rs"]
+mod creator_grant;
+use creator_grant::*;
+
 const PROGRAM_BYTES: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../target/deploy/outcomia.so"
@@ -105,6 +109,7 @@ impl Fixture {
         for k in [f.owner.pubkey(), f.protocol_admin.pubkey()] {
             f.svm.airdrop(&k, 10_000_000_000).unwrap();
         }
+        store_creator_grant(&mut f.svm, &f.owner.pubkey());
         f.set_clock(NOW);
         let admin = f.protocol_admin.pubkey();
         f.store_admin(admin, AdminStatus::Active);
@@ -118,6 +123,7 @@ impl Fixture {
                     owner_record: owner_record_pda(&owner.pubkey()),
                     club: f.club,
                     owner_member: member_pda(&f.club, &owner.pubkey()),
+                    creator_grant: creator_grant_pda(&owner.pubkey()),
                     system_program: system_program::ID,
                 },
                 outcomia::instruction::CreateClub {
@@ -154,6 +160,7 @@ impl Fixture {
     fn wallet(&mut self) -> Keypair {
         let k = Keypair::new();
         self.svm.airdrop(&k.pubkey(), 1_000_000_000).unwrap();
+        store_creator_grant(&mut self.svm, &k.pubkey());
         k
     }
     fn set_clock(&mut self, now: i64) {

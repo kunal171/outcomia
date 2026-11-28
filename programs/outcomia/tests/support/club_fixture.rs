@@ -9,6 +9,9 @@ pub use anchor_lang::{
 };
 pub use anchor_spl::token::spl_token::state::{Account as TokenState, AccountState, Mint};
 pub use litesvm::LiteSVM;
+#[path = "creator_grant.rs"]
+mod creator_grant;
+pub use creator_grant::*;
 pub use outcomia::{
     constants::*, instructions::ClubDepositRules, prediction_config::PredictionMarketConfig,
     state::*,
@@ -81,6 +84,7 @@ impl Fixture {
         let owner = Keypair::new();
         svm.airdrop(&super_admin.pubkey(), 10 * SOL).unwrap();
         svm.airdrop(&owner.pubkey(), 20 * SOL).unwrap();
+        store_creator_grant(&mut svm, &owner.pubkey());
         let mint = Pubkey::new_unique();
         let mut f = Fixture {
             svm,
@@ -212,6 +216,7 @@ impl Fixture {
                     owner_record: pda(&[CLUB_OWNER_SEED, owner.pubkey().as_ref()]),
                     club,
                     owner_member: member_pda(&club, &owner.pubkey()),
+                    creator_grant: creator_grant_pda(&owner.pubkey()),
                     system_program: system_program::ID,
                 },
                 outcomia::instruction::CreateClub {

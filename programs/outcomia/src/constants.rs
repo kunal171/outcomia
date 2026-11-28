@@ -145,6 +145,10 @@ pub const CLUB_RULES_CONFIG_SEED: &[u8] = b"club_rules_config";
 #[constant]
 pub const CLUB_OWNER_SEED: &[u8] = b"club_owner";
 
+/// Permission to create clubs: ["club_creator", wallet].
+#[constant]
+pub const CLUB_CREATOR_SEED: &[u8] = b"club_creator";
+
 /// Maximum UTF-8 byte length of a club name.
 pub const CLUB_NAME_MAX_LENGTH: usize = 64;
 
