@@ -1,33 +1,24 @@
 "use client";
-/** Club creation tracks: how a wallet qualifies to open clubs, and the badge a
- * club shows for its creator's track (docs/roadmap.md). The program enforces
- * the grant; these components only explain it. */
+/** The invitation to qualify as a club owner, and the badge a club shows for
+ * its creator's track. The program enforces the grant. */
+import Link from "next/link";
 import { useI18n } from "../preferences-provider";
-import {
-  CLUB_CREATOR_TRACKS,
-  creatorTrackLabel,
-  type ClubAccount,
-} from "../../lib/clubs";
+import { creatorTrackLabel, type ClubAccount } from "../../lib/clubs";
+import { ClubHeroArt } from "./club-track-art";
 
-export function ClubCreatorTracks() {
+export function ClubOwnerInvite() {
   const { t } = useI18n();
   return (
-    <div className="club-tracks">
-      <p className="ui-notice" role="status">
-        {t(
-          "Opening a club needs approval. Qualify through one of these tracks and an Outcomia admin approves your wallet.",
-        )}
+    <div className="ct-invite">
+      <div className="ct-stage">
+        <ClubHeroArt />
+      </div>
+      <p className="club-help">
+        {t("Opening a club needs approval. There are nine ways to qualify.")}
       </p>
-      <ul className="ui-list">
-        {CLUB_CREATOR_TRACKS.map(([key, label, rule]) => (
-          <li className="ui-row" key={key}>
-            <div>
-              <p className="ui-row-title">{t(label)}</p>
-              <p className="ui-row-meta">{t(rule)}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <Link className="ui-btn ui-btn-primary ui-btn-block" href="/clubs/open">
+        {t("See how to qualify")}
+      </Link>
     </div>
   );
 }

@@ -40,7 +40,7 @@ import {
   minimumDepositUsd,
 } from "../../lib/club-deposits";
 import { ClubFeedback, useClubTransaction } from "./club-transaction";
-import { ClubCreatorTracks, ClubTrackBadge } from "./club-creator-tracks";
+import { ClubOwnerInvite, ClubTrackBadge } from "./club-creator-tracks";
 
 type WalletClubs = Awaited<ReturnType<typeof readWalletClubs>>;
 type Listings = Awaited<ReturnType<typeof readClubListings>>;
@@ -63,6 +63,7 @@ export function ClubsHome() {
     ),
     [payWith, setPayWith] = useState<"usdc" | "sol" | "later">("usdc"),
     [owned, setOwned] = useState<number | null>(null),
+    [grantIssue, setGrantIssue] = useState(false),
     [grant, setGrant] = useState<
       Awaited<ReturnType<typeof readCreatorGrant>> | undefined
     >(undefined),
@@ -94,9 +95,10 @@ export function ClubsHome() {
         .then((value) => !dead && setOwned(value))
         .catch(() => !dead && setOwned(null));
       setGrant(undefined);
+      setGrantIssue(false);
       void readCreatorGrant(program, wallet)
         .then((value) => !dead && setGrant(value))
-        .catch(() => !dead && setGrant(null));
+        .catch(() => !dead && setGrantIssue(true));
     }
     return () => {
       dead = true;
@@ -440,7 +442,12 @@ export function ClubsHome() {
             <aside className="club-side">
               <section className="ui-card">
                 <h2 className="ui-h3">{t("Create a club")}</h2>
-                {grant === null && <ClubCreatorTracks />}
+                {grant === null && <ClubOwnerInvite />}
+                {grantIssue && (
+                  <p className="ui-notice" role="alert">
+                    {t("Could not check whether your wallet is approved. Reload to try again.")}
+                  </p>
+                )}
                 {grant && (
                   <p className="club-help">
                     {t("Approved to open clubs: {value0} track.", {
