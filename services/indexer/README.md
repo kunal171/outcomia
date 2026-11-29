@@ -106,6 +106,10 @@ cargo run --manifest-path services/indexer/Cargo.toml
 - **Session:** `GET /auth/me` returns the current user and `POST /auth/logout`
   ends the session.
 - **Expiry:** a session ends after 2 h idle or 24 h in total.
+- **Account limit:** a scan projects at most 100,000 accounts. Past that the
+  largest account types are put on hold until the rest fit. Held types are logged,
+  keep their last rows, and are refused by the account queries (the app reads them
+  over RPC); the hold ends by itself.
 - **API limits:** queries use their own database connections with a 4 s statement
   limit, and aggregates a separate pair. Open requests and streams are capped per
   browser IP when `INDEXER_PROXY_SECRET` is set; other callers share one small
