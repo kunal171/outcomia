@@ -65,10 +65,10 @@ export interface ClubAccount extends ClubDepositAccount {
  * club creation tracks). The program records the track; admins check the
  * rule before granting. */
 export const CLUB_CREATOR_TRACKS = [
-  ["leaderboard", "Leaderboard", "Top 25 in a 30-day season, or top 10 in a category"],
+  ["leaderboard", "Leaderboard", "Top 25 by profit over the last 30 days"],
   ["official", "Official", "A verified business, team, media outlet, DAO or community"],
   ["activeMember", "Active member", "Active for 30+ days with 40 trades across 15 markets and $500 volume"],
-  ["forecaster", "Forecaster", "A Brier score of 0.20 or lower over 30 resolved markets"],
+  ["forecaster", "Forecaster", "Win at least 60% of 30 or more resolved markets"],
   ["graduatedMember", "Graduated member", "A top member of a club, endorsed by its owner"],
   ["vouched", "Vouched", "Vouched for by 3 qualified owners"],
   ["creator", "Creator", "A verified creator with 10,000+ followers"],

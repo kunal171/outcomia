@@ -448,3 +448,59 @@
     transform: none;
   }
 }
+
+/* Progress, application form and admin review. */
+.ct-apply {
+  display: grid;
+  gap: var(--space-4);
+}
+.ct-apply > p {
+  margin: 0;
+}
+.ct-progress {
+  display: grid;
+  margin: 0;
+}
+.ct-progress > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.ct-progress dt {
+  color: var(--muted);
+}
+.ct-progress dd {
+  margin: 0;
+  text-align: right;
+}
+.ct-state {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-micro);
+}
+.ct-progress [data-done="true"] .ct-state {
+  color: var(--yes);
+}
+.ct-application {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+.ct-application h3,
+.ct-application p {
+  margin: 0;
+}
+.ct-application dd,
+.ct-statement {
+  overflow-wrap: anywhere;
+}
+.ct-statement {
+  white-space: pre-wrap;
+}
+.ct-admin {
+  display: grid;
+  gap: var(--space-5);
+}

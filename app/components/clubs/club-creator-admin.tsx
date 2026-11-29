@@ -19,6 +19,7 @@ import {
   revokeClubCreatorInstruction,
   type ClubCreatorTrack,
 } from "../../lib/clubs";
+import { ClubReviewQueue } from "./club-review-queue";
 import { ClubFeedback, shortKey, useClubTransaction } from "./club-transaction";
 
 type Grants = Awaited<ReturnType<typeof readCreatorGrants>>;
@@ -96,7 +97,8 @@ export function ClubCreatorAdmin() {
             {t("An active administrator role is required.")}
           </div>
         ) : (
-          <>
+          <div className="ct-admin">
+            <ClubReviewQueue tx={tx} />
             <section className="ui-card">
               <h2 className="ui-h3">{t("Approve a wallet")}</h2>
               <form className="club-form" onSubmit={(e) => void grant(e)}>
@@ -200,7 +202,7 @@ export function ClubCreatorAdmin() {
                 </ul>
               )}
             </section>
-          </>
+          </div>
         )}
         <ClubFeedback issue={tx.issue} signature={tx.signature} />
       </main>
