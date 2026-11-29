@@ -213,6 +213,20 @@ pub mod outcomia {
         crate::instructions::club_listings::handle_close_club_listing(ctx)
     }
 
+    /// Lets an active protocol admin allow a wallet to create clubs, recording its track.
+    pub fn grant_club_creator(
+        ctx: Context<GrantClubCreator>,
+        wallet: Pubkey,
+        track: ClubCreatorTrack,
+    ) -> Result<()> {
+        crate::instructions::club_creators::handle_grant_club_creator(ctx, wallet, track)
+    }
+
+    /// Lets an active protocol admin revoke a club creator grant; owned clubs keep running.
+    pub fn revoke_club_creator(ctx: Context<RevokeClubCreator>) -> Result<()> {
+        crate::instructions::club_creators::handle_revoke_club_creator(ctx)
+    }
+
     /// Lets an active protocol admin verify or unverify a club listing.
     pub fn verify_club_listing(ctx: Context<VerifyClubListing>, verified: bool) -> Result<()> {
         crate::instructions::club_listings::handle_verify_club_listing(ctx, verified)

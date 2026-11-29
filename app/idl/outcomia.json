@@ -281,6 +281,34 @@
           }
         },
         {
+          "name": "candidate_grant",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "candidate"
+              }
+            ]
+          }
+        },
+        {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
         }
@@ -2354,6 +2382,174 @@
       "args": []
     },
     {
+      "name": "close_club",
+      "docs": [
+        "Lets the club owner close a club with every market settled, refunding the deposit."
+      ],
+      "discriminator": [
+        238,
+        21,
+        72,
+        126,
+        220,
+        240,
+        41,
+        143
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "club"
+          ]
+        },
+        {
+          "name": "club",
+          "writable": true
+        },
+        {
+          "name": "owner_record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  111,
+                  119,
+                  110,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_member",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "club"
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "listing",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  108,
+                  105,
+                  115,
+                  116,
+                  105,
+                  110,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "club"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deposit_vault",
+          "docs": [
+            "USDC refund accounts; required when the deposit is USDC."
+          ],
+          "writable": true,
+          "optional": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  100,
+                  101,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "club"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_token",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "token_program",
+          "optional": true,
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "close_club_invite",
       "docs": [
         "Revokes (club admin), declines (invited wallet) or clears an expired invitation (anyone)."
@@ -3796,6 +3992,34 @@
           }
         },
         {
+          "name": "creator_grant",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
         }
@@ -4412,6 +4636,193 @@
       ]
     },
     {
+      "name": "deposit_club_sol",
+      "docs": [
+        "Lets the club owner pay or top up the club's deposit in SOL."
+      ],
+      "discriminator": [
+        0,
+        30,
+        235,
+        13,
+        156,
+        129,
+        99,
+        82
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "club"
+          ]
+        },
+        {
+          "name": "club",
+          "writable": true
+        },
+        {
+          "name": "club_rules",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  114,
+                  117,
+                  108,
+                  101,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "price_update"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "lamports",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "deposit_club_usdc",
+      "docs": [
+        "Lets the club owner pay or top up the club's deposit in USDC."
+      ],
+      "discriminator": [
+        195,
+        17,
+        185,
+        57,
+        16,
+        134,
+        247,
+        244
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "club"
+          ]
+        },
+        {
+          "name": "club",
+          "writable": true
+        },
+        {
+          "name": "club_rules",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  114,
+                  117,
+                  108,
+                  101,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "deposit_mint"
+        },
+        {
+          "name": "owner_token",
+          "writable": true
+        },
+        {
+          "name": "deposit_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  100,
+                  101,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "club"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "deposit_prediction_collateral",
       "docs": [
         "Deposits collateral and atomically credits the owner's free balance.",
@@ -4782,6 +5193,322 @@
         {
           "name": "target_admin",
           "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "expire_multi_outcome_dispute",
+      "docs": [
+        "Lets anyone make a multi-outcome market invalid when its dispute was not ruled in time."
+      ],
+      "discriminator": [
+        12,
+        228,
+        203,
+        9,
+        68,
+        187,
+        208,
+        168
+      ],
+      "accounts": [
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  117,
+                  108,
+                  116,
+                  105,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "MultiOutcomeMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "recipient",
+          "docs": [
+            "The disputer's token account for the bond mint (checked in the handler)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "disputer",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "expire_prediction_dispute",
+      "docs": [
+        "Lets anyone make a binary market invalid when its dispute was not ruled in time."
+      ],
+      "discriminator": [
+        137,
+        101,
+        178,
+        71,
+        57,
+        83,
+        160,
+        27
+      ],
+      "accounts": [
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "dispute",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "recipient",
+          "docs": [
+            "The disputer's token account for the bond mint (checked in the handler)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "disputer",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "grant_club_creator",
+      "docs": [
+        "Lets an active protocol admin allow a wallet to create clubs, recording its track."
+      ],
+      "discriminator": [
+        103,
+        7,
+        30,
+        195,
+        123,
+        253,
+        83,
+        156
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "admin_record"
+          ]
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
+        },
+        {
+          "name": "grant",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "wallet",
+          "type": "pubkey"
+        },
+        {
+          "name": "track",
+          "type": {
+            "defined": {
+              "name": "ClubCreatorTrack"
+            }
+          }
         }
       ]
     },
@@ -10245,6 +10972,139 @@
       ]
     },
     {
+      "name": "migrate_club",
+      "docs": [
+        "Lets the super-admin upgrade a club created before club types."
+      ],
+      "discriminator": [
+        31,
+        81,
+        150,
+        98,
+        96,
+        252,
+        172,
+        190
+      ],
+      "accounts": [
+        {
+          "name": "super_admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "protocol_config"
+          ]
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "club",
+          "docs": [
+            "its own PDA. Verified in the handler before it is rewritten."
+          ],
+          "writable": true
+        },
+        {
+          "name": "listing",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  108,
+                  105,
+                  115,
+                  116,
+                  105,
+                  110,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "club"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  111,
+                  119,
+                  110,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "kind",
+          "type": {
+            "defined": {
+              "name": "ClubKind"
+            }
+          }
+        },
+        {
+          "name": "owner",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "migrate_prediction_asset",
       "docs": [
         "Migrates legacy prediction free cash. Inputs: owner/position/two vaults, amount. Errors:",
@@ -11244,6 +12104,194 @@
       "args": []
     },
     {
+      "name": "open_multi_outcome_dispute",
+      "docs": [
+        "Lets a holder dispute a multi-outcome market's proposal during its window, with a bond."
+      ],
+      "discriminator": [
+        177,
+        55,
+        50,
+        61,
+        120,
+        136,
+        141,
+        253
+      ],
+      "accounts": [
+        {
+          "name": "disputer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  117,
+                  108,
+                  116,
+                  105,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "MultiOutcomeMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "position",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  117,
+                  108,
+                  116,
+                  105,
+                  95,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "disputer"
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "disputer_token",
+          "writable": true
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "open_multi_outcome_market",
       "docs": [
         "Opens the creator's Draft before cutoff. Inputs: active-admin creator.",
@@ -11318,6 +12366,176 @@
               }
             ]
           }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "open_prediction_dispute",
+      "docs": [
+        "Lets a holder dispute a binary market's proposal during its window, with a bond."
+      ],
+      "discriminator": [
+        10,
+        80,
+        140,
+        204,
+        251,
+        102,
+        243,
+        74
+      ],
+      "accounts": [
+        {
+          "name": "disputer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "market",
+          "docs": [
+            "A public or club binary market; the record and position derive from it."
+          ]
+        },
+        {
+          "name": "dispute",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "position",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  101,
+                  100,
+                  105,
+                  99,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "disputer"
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "disputer_token",
+          "writable": true
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": []
@@ -14086,6 +15304,551 @@
       ]
     },
     {
+      "name": "revoke_club_creator",
+      "docs": [
+        "Lets an active protocol admin revoke a club creator grant; owned clubs keep running."
+      ],
+      "discriminator": [
+        158,
+        77,
+        166,
+        34,
+        138,
+        43,
+        180,
+        112
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "admin_record"
+          ]
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
+        },
+        {
+          "name": "grant",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "grant.wallet",
+                "account": "ClubCreatorGrant"
+              }
+            ]
+          }
+        },
+        {
+          "name": "granting_admin",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "rule_multi_outcome_dispute",
+      "docs": [
+        "Lets an eligible protocol admin rule on a multi-outcome market's dispute; the ruling is final."
+      ],
+      "discriminator": [
+        25,
+        175,
+        208,
+        45,
+        191,
+        60,
+        217,
+        220
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  117,
+                  108,
+                  116,
+                  105,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "MultiOutcomeMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "recipient",
+          "writable": true
+        },
+        {
+          "name": "disputer",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "ruling",
+          "type": {
+            "defined": {
+              "name": "MultiOutcomeRuling"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "rule_prediction_dispute",
+      "docs": [
+        "Lets an eligible protocol admin rule on a binary market's dispute; the ruling is final."
+      ],
+      "discriminator": [
+        92,
+        144,
+        147,
+        228,
+        55,
+        236,
+        58,
+        127
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "dispute",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "club_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin_club_member",
+          "docs": [
+            "handler); empty or a plain member, never a club admin."
+          ]
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "recipient",
+          "writable": true
+        },
+        {
+          "name": "disputer",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "ruling",
+          "type": {
+            "defined": {
+              "name": "PredictionRuling"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "set_club_deposit_rules",
+      "docs": [
+        "Lets the super-admin set the deposit mint, minimums and SOL price limits."
+      ],
+      "discriminator": [
+        120,
+        206,
+        89,
+        236,
+        255,
+        10,
+        29,
+        102
+      ],
+      "accounts": [
+        {
+          "name": "super_admin",
+          "signer": true,
+          "relations": [
+            "protocol_config"
+          ]
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "club_rules",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  114,
+                  117,
+                  108,
+                  101,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "deposit_mint"
+        }
+      ],
+      "args": [
+        {
+          "name": "rules",
+          "type": {
+            "defined": {
+              "name": "ClubDepositRules"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "set_club_fee_share",
       "docs": [
         "Lets the super-admin set the share of club-market taker fees paid to clubs."
@@ -14177,6 +15940,163 @@
       ]
     },
     {
+      "name": "set_club_kind",
+      "docs": [
+        "Lets the club owner switch the club between private and public."
+      ],
+      "discriminator": [
+        59,
+        217,
+        103,
+        84,
+        121,
+        100,
+        105,
+        112
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "club"
+          ]
+        },
+        {
+          "name": "club",
+          "writable": true
+        },
+        {
+          "name": "club_rules",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  114,
+                  117,
+                  108,
+                  101,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "listing",
+          "docs": [
+            "becomes private."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  108,
+                  105,
+                  115,
+                  116,
+                  105,
+                  110,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "club"
+              }
+            ]
+          }
+        },
+        {
+          "name": "price_update",
+          "docs": [
+            "Fresh Pyth SOL/USD price; required for a club whose deposit is SOL."
+          ],
+          "optional": true
+        },
+        {
+          "name": "deposit_vault",
+          "docs": [
+            "USDC refund accounts; required when a USDC club becomes private."
+          ],
+          "writable": true,
+          "optional": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  100,
+                  101,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "club"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_token",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "token_program",
+          "optional": true,
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "kind",
+          "type": {
+            "defined": {
+              "name": "ClubKind"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "set_club_listing",
       "docs": [
         "Lets the club owner list the club as public (request to join) or open",
@@ -14254,6 +16174,68 @@
         {
           "name": "description",
           "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "set_club_live_markets",
+      "docs": [
+        "Lets the super-admin backfill the market count of a club created before it existed."
+      ],
+      "discriminator": [
+        151,
+        166,
+        120,
+        252,
+        81,
+        155,
+        132,
+        194
+      ],
+      "accounts": [
+        {
+          "name": "super_admin",
+          "signer": true,
+          "relations": [
+            "protocol_config"
+          ]
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "club",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "count",
+          "type": "u32"
         }
       ]
     },
@@ -14426,6 +16408,217 @@
       ]
     },
     {
+      "name": "set_club_rules",
+      "docs": [
+        "Lets the super-admin set member caps, owned-club and admin limits."
+      ],
+      "discriminator": [
+        80,
+        73,
+        37,
+        67,
+        245,
+        216,
+        5,
+        47
+      ],
+      "accounts": [
+        {
+          "name": "super_admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "protocol_config"
+          ]
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "club_rules",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  114,
+                  117,
+                  108,
+                  101,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "public_member_cap",
+          "type": "u32"
+        },
+        {
+          "name": "private_member_cap",
+          "type": "u32"
+        },
+        {
+          "name": "max_owned_clubs",
+          "type": "u16"
+        },
+        {
+          "name": "max_club_admins",
+          "type": "u16"
+        }
+      ]
+    },
+    {
+      "name": "set_dispute_config",
+      "docs": [
+        "Lets the super-admin set dispute windows, the bond, the ruling deadline and the treasury."
+      ],
+      "discriminator": [
+        140,
+        9,
+        117,
+        207,
+        15,
+        127,
+        158,
+        49
+      ],
+      "accounts": [
+        {
+          "name": "super_admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "protocol_config"
+          ]
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "club_window_seconds",
+          "type": "u64"
+        },
+        {
+          "name": "regular_window_seconds",
+          "type": "u64"
+        },
+        {
+          "name": "bond_tokens",
+          "type": "u64"
+        },
+        {
+          "name": "ruling_deadline_seconds",
+          "type": "u64"
+        },
+        {
+          "name": "treasury",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "set_taker_fee",
       "docs": [
         "Updates the global quote-denominated taker fee in basis points.",
@@ -14495,6 +16688,146 @@
           "type": "u16"
         }
       ]
+    },
+    {
+      "name": "settle_club_market",
+      "docs": [
+        "Lets anyone settle a finished club market so it no longer blocks closing."
+      ],
+      "discriminator": [
+        68,
+        218,
+        246,
+        122,
+        28,
+        207,
+        184,
+        64
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "club",
+          "writable": true,
+          "relations": [
+            "club_market"
+          ]
+        },
+        {
+          "name": "club_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  112,
+                  114,
+                  101,
+                  100,
+                  105,
+                  99,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "PredictionMarket"
+              }
+            ]
+          },
+          "relations": [
+            "club_market"
+          ]
+        },
+        {
+          "name": "settlement",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  115,
+                  101,
+                  116,
+                  116,
+                  108,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "club_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
     },
     {
       "name": "shared_complete_set",
@@ -16548,2108 +18881,6 @@
           "type": "bytes"
         }
       ]
-    },
-    {
-      "name": "migrate_club",
-      "docs": [
-        "Lets the super-admin upgrade a club created before club types."
-      ],
-      "discriminator": [
-        31,
-        81,
-        150,
-        98,
-        96,
-        252,
-        172,
-        190
-      ],
-      "accounts": [
-        {
-          "name": "super_admin",
-          "writable": true,
-          "signer": true,
-          "relations": [
-            "protocol_config"
-          ]
-        },
-        {
-          "name": "protocol_config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  114,
-                  111,
-                  116,
-                  111,
-                  99,
-                  111,
-                  108,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "club",
-          "docs": [
-            "its own PDA. Verified in the handler before it is rewritten."
-          ],
-          "writable": true
-        },
-        {
-          "name": "listing",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  108,
-                  105,
-                  115,
-                  116,
-                  105,
-                  110,
-                  103
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "club"
-              }
-            ]
-          }
-        },
-        {
-          "name": "owner_record",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  111,
-                  119,
-                  110,
-                  101,
-                  114
-                ]
-              },
-              {
-                "kind": "arg",
-                "path": "owner"
-              }
-            ]
-          }
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "kind",
-          "type": {
-            "defined": {
-              "name": "ClubKind"
-            }
-          }
-        },
-        {
-          "name": "owner",
-          "type": "pubkey"
-        }
-      ]
-    },
-    {
-      "name": "set_club_rules",
-      "docs": [
-        "Lets the super-admin set member caps, owned-club and admin limits."
-      ],
-      "discriminator": [
-        80,
-        73,
-        37,
-        67,
-        245,
-        216,
-        5,
-        47
-      ],
-      "accounts": [
-        {
-          "name": "super_admin",
-          "writable": true,
-          "signer": true,
-          "relations": [
-            "protocol_config"
-          ]
-        },
-        {
-          "name": "protocol_config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  114,
-                  111,
-                  116,
-                  111,
-                  99,
-                  111,
-                  108,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "club_rules",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  114,
-                  117,
-                  108,
-                  101,
-                  115,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "public_member_cap",
-          "type": "u32"
-        },
-        {
-          "name": "private_member_cap",
-          "type": "u32"
-        },
-        {
-          "name": "max_owned_clubs",
-          "type": "u16"
-        },
-        {
-          "name": "max_club_admins",
-          "type": "u16"
-        }
-      ]
-    },
-    {
-      "name": "deposit_club_sol",
-      "docs": [
-        "Lets the club owner pay or top up the club's deposit in SOL."
-      ],
-      "discriminator": [
-        0,
-        30,
-        235,
-        13,
-        156,
-        129,
-        99,
-        82
-      ],
-      "accounts": [
-        {
-          "name": "owner",
-          "writable": true,
-          "signer": true,
-          "relations": [
-            "club"
-          ]
-        },
-        {
-          "name": "club",
-          "writable": true
-        },
-        {
-          "name": "club_rules",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  114,
-                  117,
-                  108,
-                  101,
-                  115,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "price_update"
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "lamports",
-          "type": "u64"
-        }
-      ]
-    },
-    {
-      "name": "deposit_club_usdc",
-      "docs": [
-        "Lets the club owner pay or top up the club's deposit in USDC."
-      ],
-      "discriminator": [
-        195,
-        17,
-        185,
-        57,
-        16,
-        134,
-        247,
-        244
-      ],
-      "accounts": [
-        {
-          "name": "owner",
-          "writable": true,
-          "signer": true,
-          "relations": [
-            "club"
-          ]
-        },
-        {
-          "name": "club",
-          "writable": true
-        },
-        {
-          "name": "club_rules",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  114,
-                  117,
-                  108,
-                  101,
-                  115,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "deposit_mint"
-        },
-        {
-          "name": "owner_token",
-          "writable": true
-        },
-        {
-          "name": "deposit_vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  100,
-                  101,
-                  112,
-                  111,
-                  115,
-                  105,
-                  116,
-                  95,
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "club"
-              }
-            ]
-          }
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "amount",
-          "type": "u64"
-        }
-      ]
-    },
-    {
-      "name": "set_club_deposit_rules",
-      "docs": [
-        "Lets the super-admin set the deposit mint, minimums and SOL price limits."
-      ],
-      "discriminator": [
-        120,
-        206,
-        89,
-        236,
-        255,
-        10,
-        29,
-        102
-      ],
-      "accounts": [
-        {
-          "name": "super_admin",
-          "signer": true,
-          "relations": [
-            "protocol_config"
-          ]
-        },
-        {
-          "name": "protocol_config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  114,
-                  111,
-                  116,
-                  111,
-                  99,
-                  111,
-                  108,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "club_rules",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  114,
-                  117,
-                  108,
-                  101,
-                  115,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "deposit_mint"
-        }
-      ],
-      "args": [
-        {
-          "name": "rules",
-          "type": {
-            "defined": {
-              "name": "ClubDepositRules"
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "set_club_live_markets",
-      "docs": [
-        "Lets the super-admin backfill the market count of a club created before it existed."
-      ],
-      "discriminator": [
-        151,
-        166,
-        120,
-        252,
-        81,
-        155,
-        132,
-        194
-      ],
-      "accounts": [
-        {
-          "name": "super_admin",
-          "signer": true,
-          "relations": [
-            "protocol_config"
-          ]
-        },
-        {
-          "name": "protocol_config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  114,
-                  111,
-                  116,
-                  111,
-                  99,
-                  111,
-                  108,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "club",
-          "writable": true
-        }
-      ],
-      "args": [
-        {
-          "name": "count",
-          "type": "u32"
-        }
-      ]
-    },
-    {
-      "name": "close_club",
-      "docs": [
-        "Lets the club owner close a club with every market settled, refunding the deposit."
-      ],
-      "discriminator": [
-        238,
-        21,
-        72,
-        126,
-        220,
-        240,
-        41,
-        143
-      ],
-      "accounts": [
-        {
-          "name": "owner",
-          "writable": true,
-          "signer": true,
-          "relations": [
-            "club"
-          ]
-        },
-        {
-          "name": "club",
-          "writable": true
-        },
-        {
-          "name": "owner_record",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  111,
-                  119,
-                  110,
-                  101,
-                  114
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "owner"
-              }
-            ]
-          }
-        },
-        {
-          "name": "owner_member",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  109,
-                  101,
-                  109,
-                  98,
-                  101,
-                  114
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "club"
-              },
-              {
-                "kind": "account",
-                "path": "owner"
-              }
-            ]
-          }
-        },
-        {
-          "name": "listing",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  108,
-                  105,
-                  115,
-                  116,
-                  105,
-                  110,
-                  103
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "club"
-              }
-            ]
-          }
-        },
-        {
-          "name": "deposit_vault",
-          "docs": [
-            "USDC refund accounts; required when the deposit is USDC."
-          ],
-          "writable": true,
-          "optional": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  100,
-                  101,
-                  112,
-                  111,
-                  115,
-                  105,
-                  116,
-                  95,
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "club"
-              }
-            ]
-          }
-        },
-        {
-          "name": "owner_token",
-          "writable": true,
-          "optional": true
-        },
-        {
-          "name": "token_program",
-          "optional": true,
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "set_club_kind",
-      "docs": [
-        "Lets the club owner switch the club between private and public."
-      ],
-      "discriminator": [
-        59,
-        217,
-        103,
-        84,
-        121,
-        100,
-        105,
-        112
-      ],
-      "accounts": [
-        {
-          "name": "owner",
-          "writable": true,
-          "signer": true,
-          "relations": [
-            "club"
-          ]
-        },
-        {
-          "name": "club",
-          "writable": true
-        },
-        {
-          "name": "club_rules",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  114,
-                  117,
-                  108,
-                  101,
-                  115,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "listing",
-          "docs": [
-            "becomes private."
-          ],
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  108,
-                  105,
-                  115,
-                  116,
-                  105,
-                  110,
-                  103
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "club"
-              }
-            ]
-          }
-        },
-        {
-          "name": "price_update",
-          "docs": [
-            "Fresh Pyth SOL/USD price; required for a club whose deposit is SOL."
-          ],
-          "optional": true
-        },
-        {
-          "name": "deposit_vault",
-          "docs": [
-            "USDC refund accounts; required when a USDC club becomes private."
-          ],
-          "writable": true,
-          "optional": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  100,
-                  101,
-                  112,
-                  111,
-                  115,
-                  105,
-                  116,
-                  95,
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "club"
-              }
-            ]
-          }
-        },
-        {
-          "name": "owner_token",
-          "writable": true,
-          "optional": true
-        },
-        {
-          "name": "token_program",
-          "optional": true,
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        }
-      ],
-      "args": [
-        {
-          "name": "kind",
-          "type": {
-            "defined": {
-              "name": "ClubKind"
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "settle_club_market",
-      "docs": [
-        "Lets anyone settle a finished club market so it no longer blocks closing."
-      ],
-      "discriminator": [
-        68,
-        218,
-        246,
-        122,
-        28,
-        207,
-        184,
-        64
-      ],
-      "accounts": [
-        {
-          "name": "payer",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "club",
-          "writable": true,
-          "relations": [
-            "club_market"
-          ]
-        },
-        {
-          "name": "club_market",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "market",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  112,
-                  114,
-                  101,
-                  100,
-                  105,
-                  99,
-                  116,
-                  105,
-                  111,
-                  110,
-                  95,
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market.market_id",
-                "account": "PredictionMarket"
-              }
-            ]
-          },
-          "relations": [
-            "club_market"
-          ]
-        },
-        {
-          "name": "settlement",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116,
-                  95,
-                  115,
-                  101,
-                  116,
-                  116,
-                  108,
-                  101,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "club_market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "expire_multi_outcome_dispute",
-      "docs": [
-        "Lets anyone make a multi-outcome market invalid when its dispute was not ruled in time."
-      ],
-      "discriminator": [
-        12,
-        228,
-        203,
-        9,
-        68,
-        187,
-        208,
-        168
-      ],
-      "accounts": [
-        {
-          "name": "market",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  117,
-                  108,
-                  116,
-                  105,
-                  95,
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market.market_id",
-                "account": "MultiOutcomeMarket"
-              }
-            ]
-          }
-        },
-        {
-          "name": "dispute",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116,
-                  95,
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "bond_vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101,
-                  95,
-                  98,
-                  111,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "recipient",
-          "docs": [
-            "The disputer's token account for the bond mint (checked in the handler)."
-          ],
-          "writable": true
-        },
-        {
-          "name": "disputer",
-          "writable": true
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "expire_prediction_dispute",
-      "docs": [
-        "Lets anyone make a binary market invalid when its dispute was not ruled in time."
-      ],
-      "discriminator": [
-        137,
-        101,
-        178,
-        71,
-        57,
-        83,
-        160,
-        27
-      ],
-      "accounts": [
-        {
-          "name": "market",
-          "writable": true
-        },
-        {
-          "name": "dispute",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116,
-                  95,
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "bond_vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101,
-                  95,
-                  98,
-                  111,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "recipient",
-          "docs": [
-            "The disputer's token account for the bond mint (checked in the handler)."
-          ],
-          "writable": true
-        },
-        {
-          "name": "disputer",
-          "writable": true
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "open_multi_outcome_dispute",
-      "docs": [
-        "Lets a holder dispute a multi-outcome market's proposal during its window, with a bond."
-      ],
-      "discriminator": [
-        177,
-        55,
-        50,
-        61,
-        120,
-        136,
-        141,
-        253
-      ],
-      "accounts": [
-        {
-          "name": "disputer",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "market",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  117,
-                  108,
-                  116,
-                  105,
-                  95,
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market.market_id",
-                "account": "MultiOutcomeMarket"
-              }
-            ]
-          }
-        },
-        {
-          "name": "dispute",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116,
-                  95,
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "position",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  117,
-                  108,
-                  116,
-                  105,
-                  95,
-                  112,
-                  111,
-                  115,
-                  105,
-                  116,
-                  105,
-                  111,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              },
-              {
-                "kind": "account",
-                "path": "disputer"
-              }
-            ]
-          }
-        },
-        {
-          "name": "dispute_config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "mint"
-        },
-        {
-          "name": "disputer_token",
-          "writable": true
-        },
-        {
-          "name": "bond_vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101,
-                  95,
-                  98,
-                  111,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "open_prediction_dispute",
-      "docs": [
-        "Lets a holder dispute a binary market's proposal during its window, with a bond."
-      ],
-      "discriminator": [
-        10,
-        80,
-        140,
-        204,
-        251,
-        102,
-        243,
-        74
-      ],
-      "accounts": [
-        {
-          "name": "disputer",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "market",
-          "docs": [
-            "A public or club binary market; the record and position derive from it."
-          ]
-        },
-        {
-          "name": "dispute",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116,
-                  95,
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "position",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  114,
-                  101,
-                  100,
-                  105,
-                  99,
-                  116,
-                  105,
-                  111,
-                  110,
-                  95,
-                  112,
-                  111,
-                  115,
-                  105,
-                  116,
-                  105,
-                  111,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              },
-              {
-                "kind": "account",
-                "path": "disputer"
-              }
-            ]
-          }
-        },
-        {
-          "name": "dispute_config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "mint"
-        },
-        {
-          "name": "disputer_token",
-          "writable": true
-        },
-        {
-          "name": "bond_vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101,
-                  95,
-                  98,
-                  111,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "rule_multi_outcome_dispute",
-      "docs": [
-        "Lets an eligible protocol admin rule on a multi-outcome market's dispute; the ruling is final."
-      ],
-      "discriminator": [
-        25,
-        175,
-        208,
-        45,
-        191,
-        60,
-        217,
-        220
-      ],
-      "accounts": [
-        {
-          "name": "admin",
-          "signer": true
-        },
-        {
-          "name": "admin_record",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  100,
-                  109,
-                  105,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "admin"
-              }
-            ]
-          }
-        },
-        {
-          "name": "market",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  117,
-                  108,
-                  116,
-                  105,
-                  95,
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market.market_id",
-                "account": "MultiOutcomeMarket"
-              }
-            ]
-          }
-        },
-        {
-          "name": "dispute",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116,
-                  95,
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "dispute_config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "bond_vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101,
-                  95,
-                  98,
-                  111,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "recipient",
-          "writable": true
-        },
-        {
-          "name": "disputer",
-          "writable": true
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        }
-      ],
-      "args": [
-        {
-          "name": "ruling",
-          "type": {
-            "defined": {
-              "name": "MultiOutcomeRuling"
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "rule_prediction_dispute",
-      "docs": [
-        "Lets an eligible protocol admin rule on a binary market's dispute; the ruling is final."
-      ],
-      "discriminator": [
-        92,
-        144,
-        147,
-        228,
-        55,
-        236,
-        58,
-        127
-      ],
-      "accounts": [
-        {
-          "name": "admin",
-          "signer": true
-        },
-        {
-          "name": "admin_record",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  100,
-                  109,
-                  105,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "admin"
-              }
-            ]
-          }
-        },
-        {
-          "name": "market",
-          "writable": true
-        },
-        {
-          "name": "dispute",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116,
-                  95,
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "dispute_config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "club_market",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "admin_club_member",
-          "docs": [
-            "handler); empty or a plain member, never a club admin."
-          ]
-        },
-        {
-          "name": "bond_vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101,
-                  95,
-                  98,
-                  111,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "recipient",
-          "writable": true
-        },
-        {
-          "name": "disputer",
-          "writable": true
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        }
-      ],
-      "args": [
-        {
-          "name": "ruling",
-          "type": {
-            "defined": {
-              "name": "PredictionRuling"
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "set_dispute_config",
-      "docs": [
-        "Lets the super-admin set dispute windows, the bond, the ruling deadline and the treasury."
-      ],
-      "discriminator": [
-        140,
-        9,
-        117,
-        207,
-        15,
-        127,
-        158,
-        49
-      ],
-      "accounts": [
-        {
-          "name": "super_admin",
-          "writable": true,
-          "signer": true,
-          "relations": [
-            "protocol_config"
-          ]
-        },
-        {
-          "name": "protocol_config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  114,
-                  111,
-                  116,
-                  111,
-                  99,
-                  111,
-                  108,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "dispute_config",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  105,
-                  115,
-                  112,
-                  117,
-                  116,
-                  101,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "club_window_seconds",
-          "type": "u64"
-        },
-        {
-          "name": "regular_window_seconds",
-          "type": "u64"
-        },
-        {
-          "name": "bond_tokens",
-          "type": "u64"
-        },
-        {
-          "name": "ruling_deadline_seconds",
-          "type": "u64"
-        },
-        {
-          "name": "treasury",
-          "type": "pubkey"
-        }
-      ]
     }
   ],
   "accounts": [
@@ -18690,6 +18921,19 @@
         164,
         94,
         181
+      ]
+    },
+    {
+      "name": "ClubCreatorGrant",
+      "discriminator": [
+        240,
+        71,
+        10,
+        173,
+        160,
+        153,
+        187,
+        90
       ]
     },
     {
@@ -18758,6 +19002,19 @@
       ]
     },
     {
+      "name": "ClubMarketSettlement",
+      "discriminator": [
+        68,
+        106,
+        100,
+        58,
+        14,
+        255,
+        130,
+        229
+      ]
+    },
+    {
       "name": "ClubMember",
       "discriminator": [
         132,
@@ -18771,6 +19028,45 @@
       ]
     },
     {
+      "name": "ClubOwnerRecord",
+      "discriminator": [
+        78,
+        96,
+        232,
+        159,
+        171,
+        100,
+        60,
+        24
+      ]
+    },
+    {
+      "name": "ClubRulesConfig",
+      "discriminator": [
+        90,
+        38,
+        35,
+        242,
+        208,
+        15,
+        194,
+        255
+      ]
+    },
+    {
+      "name": "DisputeConfig",
+      "discriminator": [
+        230,
+        88,
+        200,
+        99,
+        12,
+        93,
+        56,
+        156
+      ]
+    },
+    {
       "name": "Market",
       "discriminator": [
         219,
@@ -18781,6 +19077,19 @@
         227,
         198,
         154
+      ]
+    },
+    {
+      "name": "MarketDispute",
+      "discriminator": [
+        195,
+        154,
+        226,
+        51,
+        160,
+        133,
+        246,
+        159
       ]
     },
     {
@@ -19041,71 +19350,6 @@
         164,
         211,
         22
-      ]
-    },
-    {
-      "name": "ClubOwnerRecord",
-      "discriminator": [
-        78,
-        96,
-        232,
-        159,
-        171,
-        100,
-        60,
-        24
-      ]
-    },
-    {
-      "name": "ClubRulesConfig",
-      "discriminator": [
-        90,
-        38,
-        35,
-        242,
-        208,
-        15,
-        194,
-        255
-      ]
-    },
-    {
-      "name": "ClubMarketSettlement",
-      "discriminator": [
-        68,
-        106,
-        100,
-        58,
-        14,
-        255,
-        130,
-        229
-      ]
-    },
-    {
-      "name": "DisputeConfig",
-      "discriminator": [
-        230,
-        88,
-        200,
-        99,
-        12,
-        93,
-        56,
-        156
-      ]
-    },
-    {
-      "name": "MarketDispute",
-      "discriminator": [
-        195,
-        154,
-        226,
-        51,
-        160,
-        133,
-        246,
-        159
       ]
     }
   ],
@@ -20631,6 +20875,11 @@
       "code": 6225,
       "name": "InvalidBondRecipient",
       "msg": "The bond account does not belong to the treasury or the disputer"
+    },
+    {
+      "code": 6226,
+      "name": "ClubCreatorGrantRequired",
+      "msg": "This wallet is not approved to open clubs; apply through a club creation track"
     }
   ],
   "types": [
@@ -20910,6 +21159,20 @@
             "type": "bool"
           },
           {
+            "name": "creator_track",
+            "docs": [
+              "The track the creator qualified through, shown as the club's badge.",
+              "`None` for clubs created before creator grants existed."
+            ],
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "ClubCreatorTrack"
+                }
+              }
+            }
+          },
+          {
             "name": "reserved",
             "docs": [
               "Zeroed space for later club settings."
@@ -20917,9 +21180,147 @@
             "type": {
               "array": [
                 "u8",
-                81
+                79
               ]
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClubCreatorGrant",
+      "docs": [
+        "Permission to create clubs and accept club ownership. It exists only while",
+        "granted: an active protocol admin creates it and any active protocol admin",
+        "can close it, refunding the rent to the granting admin.",
+        "",
+        "PDA: [\"club_creator\", wallet]"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "track",
+            "type": {
+              "defined": {
+                "name": "ClubCreatorTrack"
+              }
+            }
+          },
+          {
+            "name": "granted_by",
+            "type": "pubkey"
+          },
+          {
+            "name": "granted_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClubCreatorTrack",
+      "docs": [
+        "How a wallet qualified to open clubs. The program only records it; the",
+        "track rules are checked off-chain before an admin grants."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Leaderboard"
+          },
+          {
+            "name": "Official"
+          },
+          {
+            "name": "ActiveMember"
+          },
+          {
+            "name": "Forecaster"
+          },
+          {
+            "name": "GraduatedMember"
+          },
+          {
+            "name": "Vouched"
+          },
+          {
+            "name": "Creator"
+          },
+          {
+            "name": "Stake"
+          },
+          {
+            "name": "Event"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClubDepositAsset",
+      "docs": [
+        "Token a club's security deposit is held in. Fixed by the first deposit."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "None"
+          },
+          {
+            "name": "Usdc"
+          },
+          {
+            "name": "Sol"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClubDepositRules",
+      "docs": [
+        "Deposit-rule values set by the super-admin."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "private_min_deposit_usd",
+            "type": "u64"
+          },
+          {
+            "name": "public_min_deposit_usd",
+            "type": "u64"
+          },
+          {
+            "name": "sol_buffer_bps",
+            "type": "u16"
+          },
+          {
+            "name": "sol_usd_feed_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "max_price_age_seconds",
+            "type": "u32"
+          },
+          {
+            "name": "max_price_conf_bps",
+            "type": "u16"
           }
         ]
       }
@@ -21012,6 +21413,24 @@
           {
             "name": "bump",
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClubKind",
+      "docs": [
+        "Whether a club may be listed publicly. Fixed at creation; the type sets",
+        "its member cap and its minimum security deposit."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Private"
+          },
+          {
+            "name": "Public"
           }
         ]
       }
@@ -21148,6 +21567,32 @@
       }
     },
     {
+      "name": "ClubMarketSettlement",
+      "docs": [
+        "Marks a club market as settled: finished, with its club fees withdrawn,",
+        "so it no longer counts against closing the club. It exists at most once.",
+        "",
+        "PDA: [\"club_market_settled\", club_market]"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "club_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "settled_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "ClubMember",
       "docs": [
         "Proof of active membership. It exists only while the wallet is a member;",
@@ -21186,6 +21631,31 @@
       }
     },
     {
+      "name": "ClubOwnerRecord",
+      "docs": [
+        "How many clubs a wallet owns right now.",
+        "",
+        "PDA: [\"club_owner\", wallet]"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "owned",
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "ClubRole",
       "docs": [
         "Role of an active member. The owner always holds `Admin`."
@@ -21198,6 +21668,114 @@
           },
           {
             "name": "Admin"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClubRulesConfig",
+      "docs": [
+        "Platform limits for clubs, set by the super-admin.",
+        "",
+        "PDA: [\"club_rules_config\"]. Club creation, joining and admin promotion",
+        "require it, so a limit can never be bypassed by omitting the account."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "public_member_cap",
+            "type": "u32"
+          },
+          {
+            "name": "private_member_cap",
+            "type": "u32"
+          },
+          {
+            "name": "max_owned_clubs",
+            "docs": [
+              "Clubs one wallet may own at a time, any mix of types."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "max_club_admins",
+            "docs": [
+              "Admins per club, the owner included."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "deposit_mint",
+            "docs": [
+              "Mint of USDC deposits. The default key means deposit rules are not set,",
+              "and no club market can be created or opened."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "deposit_mint_decimals",
+            "type": "u8"
+          },
+          {
+            "name": "private_min_deposit_usd",
+            "docs": [
+              "Minimum deposit value in USD with 6 decimals ($100 = 100_000_000)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "public_min_deposit_usd",
+            "type": "u64"
+          },
+          {
+            "name": "sol_buffer_bps",
+            "docs": [
+              "SOL deposits must be worth this share of the minimum when paid (12_000 = 120%)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "sol_usd_feed_id",
+            "docs": [
+              "Pyth SOL/USD price feed id."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "max_price_age_seconds",
+            "docs": [
+              "Oldest accepted Pyth price, in seconds."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "max_price_conf_bps",
+            "docs": [
+              "Widest accepted Pyth confidence band, in basis points of the price."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "reserved",
+            "docs": [
+              "Zeroed space for later platform settings."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                39
+              ]
+            }
           }
         ]
       }
@@ -21256,6 +21834,100 @@
           {
             "name": "free_balance",
             "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DisputeConfig",
+      "docs": [
+        "Platform dispute settings, set by the super-admin.",
+        "",
+        "PDA: [\"dispute_config\"]. Proposals require it, so every new proposal records",
+        "the window it runs under."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "club_window_seconds",
+            "docs": [
+              "Dispute window after a club market's proposal, in seconds (5 days)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "regular_window_seconds",
+            "docs": [
+              "Dispute window after any other market's proposal, in seconds (3 days)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "bond_tokens",
+            "docs": [
+              "Bond in whole collateral tokens (1 = 1 USDC)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "ruling_deadline_seconds",
+            "docs": [
+              "Time an admin has to rule before the market becomes invalid (7 days)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "treasury",
+            "docs": [
+              "Wallet receiving upheld bonds (and, from M4, penalty shares)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "reserved",
+            "docs": [
+              "Zeroed space for M4 penalty settings."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "DisputeState",
+      "docs": [
+        "Where a market's dispute stands."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "None"
+          },
+          {
+            "name": "Open"
+          },
+          {
+            "name": "Upheld"
+          },
+          {
+            "name": "Overturned"
+          },
+          {
+            "name": "Invalidated"
+          },
+          {
+            "name": "Expired"
           }
         ]
       }
@@ -21487,6 +22159,98 @@
           {
             "name": "quote_vault",
             "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarketDispute",
+      "docs": [
+        "Per-market dispute record, created with the market's first proposal.",
+        "",
+        "PDA: [\"market_dispute\", market]. Its bond sits in the token account",
+        "[\"dispute_bond\", market], whose authority is this record."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "window_seconds",
+            "docs": [
+              "Window length fixed at the first proposal; corrections restart it."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "club_market",
+            "type": "bool"
+          },
+          {
+            "name": "state",
+            "type": {
+              "defined": {
+                "name": "DisputeState"
+              }
+            }
+          },
+          {
+            "name": "disputer",
+            "type": "pubkey"
+          },
+          {
+            "name": "bond_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "bond_amount",
+            "type": "u64"
+          },
+          {
+            "name": "opened_at",
+            "type": "i64"
+          },
+          {
+            "name": "ruling_deadline",
+            "docs": [
+              "Last instant (exclusive) for a ruling; fixed when the dispute opens."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "ruled_by",
+            "docs": [
+              "Admin who ruled, if any."
+            ],
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "club_penalty_due",
+            "docs": [
+              "A club market was overturned or ruled invalid; M4 deducts the penalty."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "reserved",
+            "docs": [
+              "Zeroed space for later dispute data."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
           }
         ]
       }
@@ -22520,6 +23284,33 @@
                 "name": "PredictionStatus"
               }
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "MultiOutcomeRuling",
+      "docs": [
+        "An admin's ruling on a multi-outcome market's dispute."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Uphold"
+          },
+          {
+            "name": "Overturn",
+            "fields": [
+              {
+                "defined": {
+                  "name": "OutcomeId"
+                }
+              }
+            ]
+          },
+          {
+            "name": "Invalid"
           }
         ]
       }
@@ -23606,6 +24397,33 @@
       }
     },
     {
+      "name": "PredictionRuling",
+      "docs": [
+        "An admin's ruling on a binary market's dispute."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Uphold"
+          },
+          {
+            "name": "Overturn",
+            "fields": [
+              {
+                "defined": {
+                  "name": "PredictionResolution"
+                }
+              }
+            ]
+          },
+          {
+            "name": "Invalid"
+          }
+        ]
+      }
+    },
+    {
       "name": "PredictionStatus",
       "docs": [
         "Stored lifecycle; trade handlers must also enforce the closing timestamp."
@@ -23627,6 +24445,74 @@
           },
           {
             "name": "Resolved"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PriceFeedMessage",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "feed_id",
+            "docs": [
+              "`FeedId` but avoid the type alias because of compatibility issues with Anchor's `idl-build` feature."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "price",
+            "type": "i64"
+          },
+          {
+            "name": "conf",
+            "type": "u64"
+          },
+          {
+            "name": "exponent",
+            "type": "i32"
+          },
+          {
+            "name": "publish_time",
+            "docs": [
+              "The timestamp of this price update in seconds"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "prev_publish_time",
+            "docs": [
+              "The timestamp of the previous price update. This field is intended to allow users to",
+              "identify the single unique price update for any moment in time:",
+              "for any time t, the unique update is the one such that prev_publish_time < t <= publish_time.",
+              "",
+              "Note that there may not be such an update while we are migrating to the new message-sending logic,",
+              "as some price updates on pythnet may not be sent to other chains (because the message-sending",
+              "logic may not have triggered). We can solve this problem by making the message-sending mandatory",
+              "(which we can do once publishers have migrated over).",
+              "",
+              "Additionally, this field may be equal to publish_time if the message is sent on a slot where",
+              "where the aggregation was unsuccesful. This problem will go away once all publishers have",
+              "migrated over to a recent version of pyth-agent."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "ema_price",
+            "type": "i64"
+          },
+          {
+            "name": "ema_conf",
+            "type": "u64"
           }
         ]
       }
@@ -23727,6 +24613,46 @@
               "Canonical price-level PDA bump."
             ],
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PriceUpdateV2",
+      "docs": [
+        "A price update account. This account is used by the Pyth Receiver program to store a verified price update from a Pyth price feed.",
+        "It contains:",
+        "- `write_authority`: The write authority for this account. This authority can close this account to reclaim rent or update the account to contain a different price update.",
+        "- `verification_level`: The [`VerificationLevel`] of this price update. This represents how many Wormhole guardian signatures have been verified for this price update.",
+        "- `price_message`: The actual price update.",
+        "- `posted_slot`: The slot at which this price update was posted."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "write_authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "verification_level",
+            "type": {
+              "defined": {
+                "name": "VerificationLevel"
+              }
+            }
+          },
+          {
+            "name": "price_message",
+            "type": {
+              "defined": {
+                "name": "PriceFeedMessage"
+              }
+            }
+          },
+          {
+            "name": "posted_slot",
+            "type": "u64"
           }
         ]
       }
@@ -24368,6 +25294,39 @@
       }
     },
     {
+      "name": "VerificationLevel",
+      "docs": [
+        "Pyth price updates are bridged to all blockchains via Wormhole.",
+        "Using the price updates on another chain requires verifying the signatures of the Wormhole guardians.",
+        "The usual process is to check the signatures for two thirds of the total number of guardians, but this can be cumbersome on Solana because of the transaction size limits,",
+        "so we also allow for partial verification.",
+        "",
+        "This enum represents how much a price update has been verified:",
+        "- If `Full`, we have verified the signatures for two thirds of the current guardians.",
+        "- If `Partial`, only `num_signatures` guardian signatures have been checked.",
+        "",
+        "# Warning",
+        "Using partially verified price updates is dangerous, as it lowers the threshold of guardians that need to collude to produce a malicious price update."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Partial",
+            "fields": [
+              {
+                "name": "num_signatures",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "Full"
+          }
+        ]
+      }
+    },
+    {
       "name": "WithdrawalEvent",
       "docs": [
         "Records a free-balance debit and its atomic token transfer out of custody.",
@@ -24403,624 +25362,6 @@
           {
             "name": "free_balance",
             "type": "u64"
-          }
-        ]
-      }
-    },
-    {
-      "name": "ClubKind",
-      "docs": [
-        "Whether a club may be listed publicly. Fixed at creation; the type sets",
-        "its member cap and (from milestone 2) its security deposit."
-      ],
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "Private"
-          },
-          {
-            "name": "Public"
-          }
-        ]
-      }
-    },
-    {
-      "name": "ClubOwnerRecord",
-      "docs": [
-        "How many clubs a wallet owns right now.",
-        "",
-        "PDA: [\"club_owner\", wallet]"
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "wallet",
-            "type": "pubkey"
-          },
-          {
-            "name": "owned",
-            "type": "u16"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          }
-        ]
-      }
-    },
-    {
-      "name": "ClubRulesConfig",
-      "docs": [
-        "Platform limits for clubs, set by the super-admin.",
-        "",
-        "PDA: [\"club_rules_config\"]. Club creation, joining and admin promotion",
-        "require it, so a limit can never be bypassed by omitting the account."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "public_member_cap",
-            "type": "u32"
-          },
-          {
-            "name": "private_member_cap",
-            "type": "u32"
-          },
-          {
-            "name": "max_owned_clubs",
-            "docs": [
-              "Clubs one wallet may own at a time, any mix of types."
-            ],
-            "type": "u16"
-          },
-          {
-            "name": "max_club_admins",
-            "docs": [
-              "Admins per club, the owner included."
-            ],
-            "type": "u16"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          },
-          {
-            "name": "deposit_mint",
-            "docs": [
-              "Mint of USDC deposits. The default key means deposit rules are not set,",
-              "and no club market can be created or opened."
-            ],
-            "type": "pubkey"
-          },
-          {
-            "name": "deposit_mint_decimals",
-            "type": "u8"
-          },
-          {
-            "name": "private_min_deposit_usd",
-            "docs": [
-              "Minimum deposit value in USD with 6 decimals ($100 = 100_000_000)."
-            ],
-            "type": "u64"
-          },
-          {
-            "name": "public_min_deposit_usd",
-            "type": "u64"
-          },
-          {
-            "name": "sol_buffer_bps",
-            "docs": [
-              "SOL deposits must be worth this share of the minimum when paid (12_000 = 120%)."
-            ],
-            "type": "u16"
-          },
-          {
-            "name": "sol_usd_feed_id",
-            "docs": [
-              "Pyth SOL/USD price feed id."
-            ],
-            "type": {
-              "array": [
-                "u8",
-                32
-              ]
-            }
-          },
-          {
-            "name": "max_price_age_seconds",
-            "docs": [
-              "Oldest accepted Pyth price, in seconds."
-            ],
-            "type": "u32"
-          },
-          {
-            "name": "max_price_conf_bps",
-            "docs": [
-              "Widest accepted Pyth confidence band, in basis points of the price."
-            ],
-            "type": "u16"
-          },
-          {
-            "name": "reserved",
-            "docs": [
-              "Zeroed space for later platform settings."
-            ],
-            "type": {
-              "array": [
-                "u8",
-                39
-              ]
-            }
-          }
-        ]
-      }
-    },
-    {
-      "name": "ClubDepositAsset",
-      "docs": [
-        "Token a club's security deposit is held in. Fixed by the first deposit."
-      ],
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "None"
-          },
-          {
-            "name": "Usdc"
-          },
-          {
-            "name": "Sol"
-          }
-        ]
-      }
-    },
-    {
-      "name": "ClubDepositRules",
-      "docs": [
-        "Deposit-rule values set by the super-admin."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "private_min_deposit_usd",
-            "type": "u64"
-          },
-          {
-            "name": "public_min_deposit_usd",
-            "type": "u64"
-          },
-          {
-            "name": "sol_buffer_bps",
-            "type": "u16"
-          },
-          {
-            "name": "sol_usd_feed_id",
-            "type": {
-              "array": [
-                "u8",
-                32
-              ]
-            }
-          },
-          {
-            "name": "max_price_age_seconds",
-            "type": "u32"
-          },
-          {
-            "name": "max_price_conf_bps",
-            "type": "u16"
-          }
-        ]
-      }
-    },
-    {
-      "name": "PriceFeedMessage",
-      "repr": {
-        "kind": "c"
-      },
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "feed_id",
-            "docs": [
-              "`FeedId` but avoid the type alias because of compatibility issues with Anchor's `idl-build` feature."
-            ],
-            "type": {
-              "array": [
-                "u8",
-                32
-              ]
-            }
-          },
-          {
-            "name": "price",
-            "type": "i64"
-          },
-          {
-            "name": "conf",
-            "type": "u64"
-          },
-          {
-            "name": "exponent",
-            "type": "i32"
-          },
-          {
-            "name": "publish_time",
-            "docs": [
-              "The timestamp of this price update in seconds"
-            ],
-            "type": "i64"
-          },
-          {
-            "name": "prev_publish_time",
-            "docs": [
-              "The timestamp of the previous price update. This field is intended to allow users to",
-              "identify the single unique price update for any moment in time:",
-              "for any time t, the unique update is the one such that prev_publish_time < t <= publish_time.",
-              "",
-              "Note that there may not be such an update while we are migrating to the new message-sending logic,",
-              "as some price updates on pythnet may not be sent to other chains (because the message-sending",
-              "logic may not have triggered). We can solve this problem by making the message-sending mandatory",
-              "(which we can do once publishers have migrated over).",
-              "",
-              "Additionally, this field may be equal to publish_time if the message is sent on a slot where",
-              "where the aggregation was unsuccesful. This problem will go away once all publishers have",
-              "migrated over to a recent version of pyth-agent."
-            ],
-            "type": "i64"
-          },
-          {
-            "name": "ema_price",
-            "type": "i64"
-          },
-          {
-            "name": "ema_conf",
-            "type": "u64"
-          }
-        ]
-      }
-    },
-    {
-      "name": "PriceUpdateV2",
-      "docs": [
-        "A price update account. This account is used by the Pyth Receiver program to store a verified price update from a Pyth price feed.",
-        "It contains:",
-        "- `write_authority`: The write authority for this account. This authority can close this account to reclaim rent or update the account to contain a different price update.",
-        "- `verification_level`: The [`VerificationLevel`] of this price update. This represents how many Wormhole guardian signatures have been verified for this price update.",
-        "- `price_message`: The actual price update.",
-        "- `posted_slot`: The slot at which this price update was posted."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "write_authority",
-            "type": "pubkey"
-          },
-          {
-            "name": "verification_level",
-            "type": {
-              "defined": {
-                "name": "VerificationLevel"
-              }
-            }
-          },
-          {
-            "name": "price_message",
-            "type": {
-              "defined": {
-                "name": "PriceFeedMessage"
-              }
-            }
-          },
-          {
-            "name": "posted_slot",
-            "type": "u64"
-          }
-        ]
-      }
-    },
-    {
-      "name": "VerificationLevel",
-      "docs": [
-        "Pyth price updates are bridged to all blockchains via Wormhole.",
-        "Using the price updates on another chain requires verifying the signatures of the Wormhole guardians.",
-        "The usual process is to check the signatures for two thirds of the total number of guardians, but this can be cumbersome on Solana because of the transaction size limits,",
-        "so we also allow for partial verification.",
-        "",
-        "This enum represents how much a price update has been verified:",
-        "- If `Full`, we have verified the signatures for two thirds of the current guardians.",
-        "- If `Partial`, only `num_signatures` guardian signatures have been checked.",
-        "",
-        "# Warning",
-        "Using partially verified price updates is dangerous, as it lowers the threshold of guardians that need to collude to produce a malicious price update."
-      ],
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "Partial",
-            "fields": [
-              {
-                "name": "num_signatures",
-                "type": "u8"
-              }
-            ]
-          },
-          {
-            "name": "Full"
-          }
-        ]
-      }
-    },
-    {
-      "name": "ClubMarketSettlement",
-      "docs": [
-        "Marks a club market as settled: finished, with its club fees withdrawn,",
-        "so it no longer counts against closing the club. It exists at most once.",
-        "",
-        "PDA: [\"club_market_settled\", club_market]"
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "club_market",
-            "type": "pubkey"
-          },
-          {
-            "name": "settled_at",
-            "type": "i64"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          }
-        ]
-      }
-    },
-    {
-      "name": "DisputeConfig",
-      "docs": [
-        "Platform dispute settings, set by the super-admin.",
-        "",
-        "PDA: [\"dispute_config\"]. Proposals require it, so every new proposal records",
-        "the window it runs under."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "club_window_seconds",
-            "docs": [
-              "Dispute window after a club market's proposal, in seconds (5 days)."
-            ],
-            "type": "u64"
-          },
-          {
-            "name": "regular_window_seconds",
-            "docs": [
-              "Dispute window after any other market's proposal, in seconds (3 days)."
-            ],
-            "type": "u64"
-          },
-          {
-            "name": "bond_tokens",
-            "docs": [
-              "Bond in whole collateral tokens (1 = 1 USDC)."
-            ],
-            "type": "u64"
-          },
-          {
-            "name": "ruling_deadline_seconds",
-            "docs": [
-              "Time an admin has to rule before the market becomes invalid (7 days)."
-            ],
-            "type": "u64"
-          },
-          {
-            "name": "treasury",
-            "docs": [
-              "Wallet receiving upheld bonds (and, from M4, penalty shares)."
-            ],
-            "type": "pubkey"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          },
-          {
-            "name": "reserved",
-            "docs": [
-              "Zeroed space for M4 penalty settings."
-            ],
-            "type": {
-              "array": [
-                "u8",
-                64
-              ]
-            }
-          }
-        ]
-      }
-    },
-    {
-      "name": "DisputeState",
-      "docs": [
-        "Where a market's dispute stands."
-      ],
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "None"
-          },
-          {
-            "name": "Open"
-          },
-          {
-            "name": "Upheld"
-          },
-          {
-            "name": "Overturned"
-          },
-          {
-            "name": "Invalidated"
-          },
-          {
-            "name": "Expired"
-          }
-        ]
-      }
-    },
-    {
-      "name": "MarketDispute",
-      "docs": [
-        "Per-market dispute record, created with the market's first proposal.",
-        "",
-        "PDA: [\"market_dispute\", market]. Its bond sits in the token account",
-        "[\"dispute_bond\", market], whose authority is this record."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "market",
-            "type": "pubkey"
-          },
-          {
-            "name": "window_seconds",
-            "docs": [
-              "Window length fixed at the first proposal; corrections restart it."
-            ],
-            "type": "u64"
-          },
-          {
-            "name": "club_market",
-            "type": "bool"
-          },
-          {
-            "name": "state",
-            "type": {
-              "defined": {
-                "name": "DisputeState"
-              }
-            }
-          },
-          {
-            "name": "disputer",
-            "type": "pubkey"
-          },
-          {
-            "name": "bond_mint",
-            "type": "pubkey"
-          },
-          {
-            "name": "bond_amount",
-            "type": "u64"
-          },
-          {
-            "name": "opened_at",
-            "type": "i64"
-          },
-          {
-            "name": "ruling_deadline",
-            "docs": [
-              "Last instant (exclusive) for a ruling; fixed when the dispute opens."
-            ],
-            "type": "i64"
-          },
-          {
-            "name": "ruled_by",
-            "docs": [
-              "Admin who ruled, if any."
-            ],
-            "type": {
-              "option": "pubkey"
-            }
-          },
-          {
-            "name": "club_penalty_due",
-            "docs": [
-              "A club market was overturned or ruled invalid; M4 deducts the penalty."
-            ],
-            "type": "bool"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          },
-          {
-            "name": "reserved",
-            "docs": [
-              "Zeroed space for later dispute data."
-            ],
-            "type": {
-              "array": [
-                "u8",
-                32
-              ]
-            }
-          }
-        ]
-      }
-    },
-    {
-      "name": "MultiOutcomeRuling",
-      "docs": [
-        "An admin's ruling on a multi-outcome market's dispute."
-      ],
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "Uphold"
-          },
-          {
-            "name": "Overturn",
-            "fields": [
-              {
-                "defined": {
-                  "name": "OutcomeId"
-                }
-              }
-            ]
-          },
-          {
-            "name": "Invalid"
-          }
-        ]
-      }
-    },
-    {
-      "name": "PredictionRuling",
-      "docs": [
-        "An admin's ruling on a binary market's dispute."
-      ],
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "Uphold"
-          },
-          {
-            "name": "Overturn",
-            "fields": [
-              {
-                "defined": {
-                  "name": "PredictionResolution"
-                }
-              }
-            ]
-          },
-          {
-            "name": "Invalid"
           }
         ]
       }
@@ -25067,6 +25408,23 @@
       ],
       "type": "bytes",
       "value": "[99, 108, 117, 98, 95, 98, 111, 111, 107]"
+    },
+    {
+      "name": "CLUB_CREATOR_SEED",
+      "docs": [
+        "Permission to create clubs: [\"club_creator\", wallet]."
+      ],
+      "type": "bytes",
+      "value": "[99, 108, 117, 98, 95, 99, 114, 101, 97, 116, 111, 114]"
+    },
+    {
+      "name": "CLUB_DEPOSIT_VAULT_SEED",
+      "docs": [
+        "Token vault of a club's USDC security deposit: [\"club_deposit_vault\", club].",
+        "Its token authority is the club account."
+      ],
+      "type": "bytes",
+      "value": "[99, 108, 117, 98, 95, 100, 101, 112, 111, 115, 105, 116, 95, 118, 97, 117, 108, 116]"
     },
     {
       "name": "CLUB_FEE_CONFIG_SEED",
@@ -25125,12 +25483,28 @@
       "value": "[99, 108, 117, 98, 95, 109, 97, 114, 107, 101, 116]"
     },
     {
+      "name": "CLUB_MARKET_SETTLED_SEED",
+      "docs": [
+        "Settlement marker of a club market: [\"club_market_settled\", club_market]."
+      ],
+      "type": "bytes",
+      "value": "[99, 108, 117, 98, 95, 109, 97, 114, 107, 101, 116, 95, 115, 101, 116, 116, 108, 101, 100]"
+    },
+    {
       "name": "CLUB_MEMBER_SEED",
       "docs": [
         "Active membership: [\"club_member\", club, wallet]."
       ],
       "type": "bytes",
       "value": "[99, 108, 117, 98, 95, 109, 101, 109, 98, 101, 114]"
+    },
+    {
+      "name": "CLUB_OWNER_SEED",
+      "docs": [
+        "Clubs a wallet currently owns: [\"club_owner\", wallet]."
+      ],
+      "type": "bytes",
+      "value": "[99, 108, 117, 98, 95, 111, 119, 110, 101, 114]"
     },
     {
       "name": "CLUB_PREDICTION_MARKET_SEED",
@@ -25141,12 +25515,44 @@
       "value": "[99, 108, 117, 98, 95, 112, 114, 101, 100, 105, 99, 116, 105, 111, 110, 95, 109, 97, 114, 107, 101, 116]"
     },
     {
+      "name": "CLUB_RULES_CONFIG_SEED",
+      "docs": [
+        "Platform club rules set by the super-admin: [\"club_rules_config\"]."
+      ],
+      "type": "bytes",
+      "value": "[99, 108, 117, 98, 95, 114, 117, 108, 101, 115, 95, 99, 111, 110, 102, 105, 103]"
+    },
+    {
       "name": "CLUB_SEED",
       "docs": [
         "Club keyed by a creator-chosen identifier: [\"club\", club_id]."
       ],
       "type": "bytes",
       "value": "[99, 108, 117, 98]"
+    },
+    {
+      "name": "DISPUTE_BOND_SEED",
+      "docs": [
+        "Token account holding a dispute bond: [\"dispute_bond\", market]."
+      ],
+      "type": "bytes",
+      "value": "[100, 105, 115, 112, 117, 116, 101, 95, 98, 111, 110, 100]"
+    },
+    {
+      "name": "DISPUTE_CONFIG_SEED",
+      "docs": [
+        "Platform dispute settings: [\"dispute_config\"]."
+      ],
+      "type": "bytes",
+      "value": "[100, 105, 115, 112, 117, 116, 101, 95, 99, 111, 110, 102, 105, 103]"
+    },
+    {
+      "name": "MARKET_DISPUTE_SEED",
+      "docs": [
+        "Per-market dispute record: [\"market_dispute\", market]."
+      ],
+      "type": "bytes",
+      "value": "[109, 97, 114, 107, 101, 116, 95, 100, 105, 115, 112, 117, 116, 101]"
     },
     {
       "name": "MARKET_FEES_SEED",
@@ -25351,63 +25757,6 @@
       ],
       "type": "bytes",
       "value": "[118, 97, 117, 108, 116]"
-    },
-    {
-      "name": "CLUB_OWNER_SEED",
-      "docs": [
-        "Clubs a wallet currently owns: [\"club_owner\", wallet]."
-      ],
-      "type": "bytes",
-      "value": "[99, 108, 117, 98, 95, 111, 119, 110, 101, 114]"
-    },
-    {
-      "name": "CLUB_RULES_CONFIG_SEED",
-      "docs": [
-        "Platform club rules set by the super-admin: [\"club_rules_config\"]."
-      ],
-      "type": "bytes",
-      "value": "[99, 108, 117, 98, 95, 114, 117, 108, 101, 115, 95, 99, 111, 110, 102, 105, 103]"
-    },
-    {
-      "name": "CLUB_DEPOSIT_VAULT_SEED",
-      "docs": [
-        "Token vault of a club's USDC security deposit: [\"club_deposit_vault\", club].",
-        "Its token authority is the club account."
-      ],
-      "type": "bytes",
-      "value": "[99, 108, 117, 98, 95, 100, 101, 112, 111, 115, 105, 116, 95, 118, 97, 117, 108, 116]"
-    },
-    {
-      "name": "CLUB_MARKET_SETTLED_SEED",
-      "docs": [
-        "Settlement marker of a club market: [\"club_market_settled\", club_market]."
-      ],
-      "type": "bytes",
-      "value": "[99, 108, 117, 98, 95, 109, 97, 114, 107, 101, 116, 95, 115, 101, 116, 116, 108, 101, 100]"
-    },
-    {
-      "name": "DISPUTE_BOND_SEED",
-      "docs": [
-        "Token account holding a dispute bond: [\"dispute_bond\", market]."
-      ],
-      "type": "bytes",
-      "value": "[100, 105, 115, 112, 117, 116, 101, 95, 98, 111, 110, 100]"
-    },
-    {
-      "name": "DISPUTE_CONFIG_SEED",
-      "docs": [
-        "Platform dispute settings: [\"dispute_config\"]."
-      ],
-      "type": "bytes",
-      "value": "[100, 105, 115, 112, 117, 116, 101, 95, 99, 111, 110, 102, 105, 103]"
-    },
-    {
-      "name": "MARKET_DISPUTE_SEED",
-      "docs": [
-        "Per-market dispute record: [\"market_dispute\", market]."
-      ],
-      "type": "bytes",
-      "value": "[109, 97, 114, 107, 101, 116, 95, 100, 105, 115, 112, 117, 116, 101]"
     }
   ]
 }

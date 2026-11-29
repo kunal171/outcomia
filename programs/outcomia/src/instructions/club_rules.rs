@@ -163,7 +163,8 @@ pub fn handle_migrate_club(ctx: Context<MigrateClub>, kind: ClubKind, owner: Pub
         // Its existing markets are uncounted until the super-admin backfills them.
         live_markets_ready: false,
         closed: false,
-        reserved: [0; 81],
+        creator_track: None,
+        reserved: [0; 79],
     };
     let mut data = info.try_borrow_mut_data()?;
     let mut cursor: &mut [u8] = &mut data;

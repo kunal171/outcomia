@@ -1,13 +1,14 @@
 //! Club creation and club-wide settings.
 //!
-//! Any wallet may create a club and becomes its owner. The owner also receives
+//! A wallet with a club creator grant may create a club and becomes its owner. The owner also receives
 //! an admin membership record so every club check can rely on `ClubMember`.
 
 use anchor_lang::prelude::*;
 
 use crate::{
     constants::{
-        CLUB_MEMBER_SEED, CLUB_NAME_MAX_LENGTH, CLUB_OWNER_SEED, CLUB_RULES_CONFIG_SEED, CLUB_SEED,
+        CLUB_CREATOR_SEED, CLUB_MEMBER_SEED, CLUB_NAME_MAX_LENGTH, CLUB_OWNER_SEED,
+        CLUB_RULES_CONFIG_SEED, CLUB_SEED,
     },
     errors::club,
     state::{
@@ -32,6 +33,9 @@ pub struct CreateClub<'info> {
     #[account(init, payer = owner, space = 8 + ClubMember::INIT_SPACE,
         seeds = [CLUB_MEMBER_SEED, club.key().as_ref(), owner.key().as_ref()], bump)]
     pub owner_member: Account<'info, ClubMember>,
+    /// CHECK: The owner's creator grant PDA; it must exist (checked in the handler).
+    #[account(seeds = [CLUB_CREATOR_SEED, owner.key().as_ref()], bump)]
+    pub creator_grant: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
 }
 
@@ -61,17 +65,20 @@ pub(crate) fn validate_club_name(name: &str) -> Result<()> {
 /// # Inputs
 /// Paying owner, new club and owner-membership PDAs; a unique id and display name.
 /// # Errors
-/// Invalid name, an id already in use, the owner already owning the maximum
-/// number of clubs, missing club rules or insufficient rent.
+/// No creator grant for the owner, invalid name, an id already in use, the
+/// owner already owning the maximum number of clubs, missing club rules or
+/// insufficient rent.
 /// # Returns
 /// A club of the chosen type with one admin member (the owner) and the
-/// admins-only market policy; the owner's record counts it.
+/// admins-only market policy and the grant's track as its badge; the owner's
+/// record counts it.
 pub fn handle_create_club(
     ctx: Context<CreateClub>,
     club_id: [u8; 32],
     name: String,
     kind: ClubKind,
 ) -> Result<()> {
+    let track = crate::instructions::club_creators::creator_track(&ctx.accounts.creator_grant)?;
     validate_club_name(&name)?;
     let max = ctx.accounts.club_rules.max_owned_clubs;
     let bump = ctx.bumps.owner_record;
@@ -98,7 +105,8 @@ pub fn handle_create_club(
         live_markets: 0,
         live_markets_ready: true,
         closed: false,
-        reserved: [0; 81],
+        creator_track: Some(track),
+        reserved: [0; 79],
     });
     ctx.accounts.owner_member.set_inner(ClubMember {
         club: club_key,

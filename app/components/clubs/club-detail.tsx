@@ -16,6 +16,7 @@ import { predictionStatus } from "../../lib/prediction";
 import {
   CLUBS_ENABLED,
   acceptClubOwnershipInstruction,
+  readCreatorGrant,
   canCreateClubMarket,
   clubMarketHref,
   clubRole,
@@ -51,6 +52,7 @@ import {
 } from "../../lib/clubs";
 import { useProtocolRole } from "../protocol-role-provider";
 import { ClubFeedback, shortKey, useClubTransaction } from "./club-transaction";
+import { ClubTrackBadge } from "./club-creator-tracks";
 import { roleLabel } from "./clubs-home";
 import { STATUS_LABELS } from "./club-market";
 import { ClubDeposit } from "./club-deposit";
@@ -112,6 +114,20 @@ export function ClubDetail({ address }: { address: string }) {
       dead = true;
     };
   }, [program, club, revision]);
+
+  // A nominee needs a club creator grant to accept ownership.
+  const nominated = !!wallet && !!snapshot?.club.pendingOwner?.equals(wallet);
+  const [nomineeApproved, setNomineeApproved] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!wallet || !nominated) return;
+    let dead = false;
+    void readCreatorGrant(program, wallet)
+      .then((grant) => !dead && setNomineeApproved(!!grant))
+      .catch(() => !dead && setNomineeApproved(null));
+    return () => {
+      dead = true;
+    };
+  }, [program, wallet, nominated, revision]);
 
   const me = wallet
     ? snapshot?.members.find((m) => m.wallet.equals(wallet))
@@ -228,6 +244,7 @@ export function ClubDetail({ address }: { address: string }) {
                 <p className="ui-eyebrow">{t("Club")}</p>
                 <h1 className="ui-title">{snapshot.club.name}</h1>
                 <div className="club-head-meta">
+                  <ClubTrackBadge track={snapshot.club.creatorTrack} />
                   {kind ? (
                     <span className="ui-badge">
                       {kind === "public" ? t("Public club") : t("Private club")}
@@ -696,11 +713,18 @@ export function ClubDetail({ address }: { address: string }) {
                           {t("Cancel ownership nomination")}
                         </button>
                       )}
+                      {nominated && nomineeApproved === false && (
+                        <p className="ui-notice" role="status">
+                          {t(
+                            "Accepting ownership needs approval to open clubs. Ask an Outcomia admin to approve your wallet.",
+                          )}
+                        </p>
+                      )}
                       {wallet && snapshot.club.pendingOwner?.equals(wallet) && (
                         <button
                           type="button"
                           className="ui-btn ui-btn-primary"
-                          disabled={tx.pending}
+                          disabled={tx.pending || nomineeApproved === false}
                           onClick={() =>
                             run(async (p, signer) => [
                               await acceptClubOwnershipInstruction(
