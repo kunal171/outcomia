@@ -35,6 +35,7 @@ pub async fn ensure(
             .bind(&keys)
             .fetch_all(pool)
             .await?;
+    let known: std::collections::HashSet<_> = known.into_iter().collect();
     let missing: Vec<_> = keys.into_iter().filter(|k| !known.contains(k)).collect();
     for batch in missing.chunks(100) {
         let addresses = batch.to_vec();
@@ -48,13 +49,44 @@ pub async fn ensure(
             return Err("incomplete mint response".into());
         }
         for (address, row) in batch.iter().zip(rows) {
-            let raw = row["data"][0].as_str().ok_or("mint not found")?;
-            let bytes = STANDARD.decode(raw)?;
-            if row["owner"] != TOKEN || bytes.len() != 82 || bytes[45] != 1 {
-                return Err("unsupported or uninitialized mint".into());
-            }
-            sqlx::query("INSERT INTO mint_cache(address,owner,raw_base64,decimals) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING").bind(address).bind(TOKEN).bind(raw).bind(i16::from(bytes[44])).execute(pool).await?;
+            // One unreadable mint is left for the next scan; it must not stop
+            // every other account from updating.
+            let Some((raw, decimals)) = classic_mint(row) else {
+                eprintln!("Mint {address} is missing or unsupported; skipped");
+                continue;
+            };
+            sqlx::query("INSERT INTO mint_cache(address,owner,raw_base64,decimals) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING").bind(address).bind(TOKEN).bind(raw).bind(decimals).execute(pool).await?;
         }
     }
     Ok(())
+}
+/// A classic SPL mint's encoded data and decimals; `None` if it is not one.
+fn classic_mint(row: &Value) -> Option<(&str, i16)> {
+    let raw = row["data"][0].as_str()?;
+    let bytes = STANDARD.decode(raw).ok()?;
+    (row["owner"] == TOKEN && bytes.len() == 82 && bytes[45] == 1)
+        .then(|| (raw, i16::from(bytes[44])))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_initialized_classic_mints_are_read() {
+        let mint = |owner: &str, size: usize, initialized: u8| {
+            let mut bytes = vec![0; size];
+            bytes[44] = 6;
+            bytes[45] = initialized;
+            json!({"owner":owner,"data":[STANDARD.encode(bytes),"base64"]})
+        };
+        assert_eq!(classic_mint(&mint(TOKEN, 82, 1)).unwrap().1, 6);
+        for bad in [
+            mint("other", 82, 1),
+            mint(TOKEN, 90, 1),
+            mint(TOKEN, 82, 0),
+            Value::Null,
+        ] {
+            assert!(classic_mint(&bad).is_none());
+        }
+    }
 }

@@ -191,6 +191,27 @@ fn decode_in(idl: &Value, ty: &Value, input: &mut &[u8], depth: usize) -> io::Re
     }
     Err(invalid("unsupported IDL type"))
 }
+/// The account type an 8-byte discriminator names, in any known IDL.
+pub fn account_kind(bytes: &[u8]) -> io::Result<&'static str> {
+    static KINDS: OnceLock<std::collections::HashMap<Vec<u8>, &'static str>> = OnceLock::new();
+    let kinds = KINDS.get_or_init(|| {
+        idl_versions()
+            .iter()
+            .flat_map(|idl| idl["accounts"].as_array().unwrap())
+            .map(|account| {
+                let bytes = serde_json::from_value(account["discriminator"].clone());
+                (
+                    bytes.expect("discriminator"),
+                    account["name"].as_str().unwrap(),
+                )
+            })
+            .collect()
+    });
+    bytes
+        .get(..8)
+        .and_then(|start| kinds.get(start).copied())
+        .ok_or_else(|| invalid("unknown account discriminator; check deployed IDL"))
+}
 pub fn decode_account(bytes: &[u8]) -> io::Result<(String, Value)> {
     if bytes.len() > 131072 || bytes.len() < 8 {
         return Err(invalid("invalid account data length"));
