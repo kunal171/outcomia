@@ -8,6 +8,7 @@ use sqlx::Row;
 pub struct WalletQuery;
 #[Object]
 impl WalletQuery {
+    #[graphql(complexity = "50")]
     async fn me(&self, ctx: &Context<'_>) -> async_graphql::Result<Option<GqlJson<Value>>> {
         Ok(ctx
             .data::<Option<auth::User>>()?
@@ -15,6 +16,7 @@ impl WalletQuery {
             .map(|user| GqlJson(serde_json::to_value(user).expect("user serializes"))))
     }
 
+    #[graphql(complexity = "50")]
     async fn wallet_assets(
         &self,
         ctx: &Context<'_>,

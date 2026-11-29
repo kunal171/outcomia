@@ -16,6 +16,7 @@ impl T {
         let schema = Schema::build(Query::default(), Mutation::default(), Changes)
             .data(ApiState {
                 pool: pool.clone(),
+                heavy: pool.clone(),
                 revisions,
             })
             .limit_depth(8)

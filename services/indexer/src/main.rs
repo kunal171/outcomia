@@ -50,7 +50,7 @@ use solana_commitment_config::CommitmentConfig;
 use solana_pubkey::Pubkey;
 use solana_rpc_client::rpc_client::RpcClient;
 use sqlx::PgPool;
-use storage::connect;
+use storage::{connect, connect_api};
 use subscription::{run_log_subscription, ReconnectBackoff};
 use tokio::net::TcpListener;
 
@@ -160,7 +160,9 @@ async fn main() -> Result<(), BoxError> {
         .map(|state| auth::AuthState { canton, ..state })
         .map_err(io::Error::other)?;
     let api_listener = TcpListener::bind(&config.api_address).await?;
-    let router = api::router(pool.clone(), auth);
+    let reads = connect_api(&config.database_url, 5)?;
+    let heavy = connect_api(&config.database_url, 2)?;
+    let router = api::router(pool.clone(), reads, heavy, auth);
     // Peer addresses key sign-in rate limits when no trusted proxy header exists.
     let mut api_server = tokio::spawn(async move {
         axum::serve(

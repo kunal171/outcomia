@@ -1,5 +1,6 @@
 //! HTTP transport and service wiring; query logic is grouped in graphql/.
 mod graphql;
+mod limits;
 use crate::auth;
 use async_graphql::Schema;
 use axum::{
@@ -20,6 +21,8 @@ use tokio::sync::broadcast;
 #[derive(Clone)]
 pub struct ApiState {
     pub pool: PgPool,
+    /// Serves aggregates, so slow ones cannot hold the connections `pool` needs.
+    pub heavy: PgPool,
     pub revisions: broadcast::Sender<String>,
 }
 type AppSchema = Schema<Query, Mutation, Changes>;
@@ -33,15 +36,38 @@ pub struct SignedInWith(pub String);
 #[derive(Clone)]
 struct HttpState {
     schema: AppSchema,
-    pool: PgPool,
-    origin: std::sync::Arc<str>,
+    auth: auth::AuthState,
+    queries: limits::Gate,
+    streams: limits::Gate,
+}
+/// Streams end after this long; clients reconnect.
+const STREAM_LIFETIME: Duration = Duration::from_secs(300);
+fn refused(status: StatusCode, message: &str) -> (StatusCode, Json<async_graphql::Response>) {
+    (
+        status,
+        Json(async_graphql::Response::from_errors(vec![
+            async_graphql::ServerError::new(message, None),
+        ])),
+    )
+}
+fn busy() -> (StatusCode, Json<async_graphql::Response>) {
+    refused(
+        StatusCode::TOO_MANY_REQUESTS,
+        "Too many requests; retry shortly",
+    )
 }
 async fn execute(
     State(state): State<HttpState>,
     headers: HeaderMap,
-    Json(request): Json<async_graphql::Request>,
+    Json(mut request): Json<async_graphql::Request>,
 ) -> (StatusCode, Json<async_graphql::Response>) {
-    let session = match auth::current_session(&state.pool, &headers).await {
+    let Some(_place) = state.queries.enter(&state.auth, &headers).await else {
+        return busy();
+    };
+    if let Err(error) = limits::check_document(&mut request) {
+        return graphql_response(async_graphql::Response::from_errors(vec![error]));
+    }
+    let session = match auth::current_session(&state.auth.pool, &headers).await {
         Ok(session) => session,
         Err(_) => {
             return (
@@ -55,7 +81,7 @@ async fn execute(
     let same_origin = headers
         .get(axum::http::header::ORIGIN)
         .and_then(|value| value.to_str().ok())
-        == Some(state.origin.as_ref());
+        == Some(state.auth.origin.as_ref());
     let (user, method) = session.map_or((None, String::new()), |s| (Some(s.user), s.method));
     graphql_response(
         state
@@ -88,25 +114,55 @@ fn graphql_response(
 }
 async fn stream(
     State(state): State<HttpState>,
-    Json(request): Json<async_graphql::Request>,
-) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    let stream = state.schema.execute_stream(request).map(|response| {
-        Ok(Event::default()
-            .json_data(response)
-            .expect("GraphQL response"))
+    headers: HeaderMap,
+    Json(mut request): Json<async_graphql::Request>,
+) -> Result<
+    Sse<impl Stream<Item = Result<Event, Infallible>>>,
+    (StatusCode, Json<async_graphql::Response>),
+> {
+    let place = state
+        .streams
+        .enter(&state.auth, &headers)
+        .await
+        .ok_or_else(busy)?;
+    let document = limits::check_document(&mut request)
+        .map_err(|error| refused(StatusCode::BAD_REQUEST, &error.message))?;
+    let subscriptions_only = document.operations.iter().all(|(_, operation)| {
+        operation.node.ty == async_graphql::parser::types::OperationType::Subscription
     });
-    Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(15)))
+    if !subscriptions_only {
+        return Err(refused(
+            StatusCode::BAD_REQUEST,
+            "Only subscriptions can be streamed",
+        ));
+    }
+    let stream = state
+        .schema
+        .execute_stream(request)
+        .take_until(tokio::time::sleep(STREAM_LIFETIME))
+        .map(move |response| {
+            // Held until the stream ends, so it counts as open until then.
+            let _place = &place;
+            Ok(Event::default()
+                .json_data(response)
+                .expect("GraphQL response"))
+        });
+    Ok(Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(15))))
 }
-pub fn router(pool: PgPool, auth: auth::AuthState) -> Router {
+/// Inputs: `pool` for change notifications, `reads` and `heavy` for queries
+/// (kept apart from ingestion and from each other), and sign-in state.
+pub fn router(pool: PgPool, reads: PgPool, heavy: PgPool, auth: auth::AuthState) -> Router {
     let (revisions, _) = broadcast::channel(64);
     let state = ApiState {
-        pool: pool.clone(),
+        pool: reads,
+        heavy,
         revisions: revisions.clone(),
     };
     let schema = Schema::build(Query::default(), Mutation::default(), Changes)
         .data(state)
         .limit_depth(8)
         .limit_complexity(2500)
+        .disable_introspection()
         .finish();
     tokio::spawn(async move {
         loop {
@@ -131,8 +187,9 @@ pub fn router(pool: PgPool, auth: auth::AuthState) -> Router {
         .route("/health/live", get(|| async { StatusCode::OK }))
         .with_state(HttpState {
             schema,
-            pool: auth.pool.clone(),
-            origin: auth.origin.clone(),
+            auth: auth.clone(),
+            queries: limits::Gate::queries(),
+            streams: limits::Gate::streams(),
         })
         .merge(auth::router(auth))
         .layer(DefaultBodyLimit::max(32768))

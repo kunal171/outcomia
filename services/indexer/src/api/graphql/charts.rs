@@ -8,7 +8,7 @@ pub struct ChartsQuery;
 impl ChartsQuery {
     // Keep chart dimensions explicit in the GraphQL schema.
     #[allow(clippy::too_many_arguments)]
-    #[graphql(complexity = "500")]
+    #[graphql(complexity = "500 + 100 * child_complexity")]
     async fn candles(
         &self,
         ctx: &Context<'_>,

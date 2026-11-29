@@ -23,6 +23,7 @@ mod account_queries {
         let schema = Schema::build(Query::default(), Mutation::default(), Changes)
             .data(ApiState {
                 pool: pool.clone(),
+                heavy: pool.clone(),
                 revisions,
             })
             .limit_depth(8)
@@ -124,7 +125,7 @@ mod browser_fixture {
                 .bind(signature).bind(fixture["market"].as_str().unwrap()).bind(price).execute(&pool).await.unwrap();
         }
         let state = auth::state(pool.clone(), "http://127.0.0.1:3024").unwrap();
-        let mut app = router(pool.clone(), state);
+        let mut app = router(pool.clone(), pool.clone(), pool.clone(), state);
         let update_pool = pool.clone();
         let update_fixture = fixture.clone();
         app = app.route(
@@ -241,6 +242,7 @@ mod receipt_tests {
         let schema = Schema::build(Query::default(), Mutation::default(), Changes)
             .data(ApiState {
                 pool: pool.clone(),
+                heavy: pool.clone(),
                 revisions,
             })
             .finish();
@@ -319,6 +321,7 @@ async fn known_chain_wallet_reads_resume_tracking_without_a_session(pool: PgPool
     let schema = Schema::build(Query::default(), Mutation::default(), Changes)
         .data(ApiState {
             pool: pool.clone(),
+            heavy: pool.clone(),
             revisions,
         })
         .finish();
@@ -366,6 +369,7 @@ mod profiles_and_leaderboards {
         Schema::build(Query::default(), Mutation::default(), Changes)
             .data(ApiState {
                 pool: pool.clone(),
+                heavy: pool.clone(),
                 revisions,
             })
             .finish()
@@ -683,5 +687,84 @@ mod profiles_and_leaderboards {
         assert_eq!(batch["partyProfiles"].as_array().unwrap().len(), 1);
         assert_eq!(batch["partyProfiles"][0]["party"], party);
         assert_eq!(batch["partyProfiles"][0]["profile"]["username"], "carol");
+    }
+}
+
+mod public_limits {
+    use super::*;
+    use axum::{body::Body, http::Request};
+    use tower::ServiceExt;
+
+    async fn post(path: &str, query: String) -> (StatusCode, String) {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://localhost/none")
+            .unwrap();
+        let auth = auth::state(pool.clone(), "http://localhost:3000").unwrap();
+        let response = router(pool.clone(), pool.clone(), pool, auth)
+            .oneshot(
+                Request::post(path)
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::json!({ "query": query }).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        let body = axum::body::to_bytes(response.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        (status, String::from_utf8(body.to_vec()).unwrap())
+    }
+    fn nested_fragments(root: &str) -> String {
+        let mut query = format!("{root} {{...f0}}");
+        for i in 0..30 {
+            query += &format!(" fragment f{i} on Query{{...f{0} ...f{0}}}", i + 1);
+        }
+        query + " fragment f30 on Query{__typename}"
+    }
+
+    #[tokio::test]
+    async fn nested_fragments_are_refused_before_validation() {
+        for (path, root) in [("/graphql", "query"), ("/graphql/stream", "subscription")] {
+            let start = std::time::Instant::now();
+            let (_, body) = post(path, nested_fragments(root)).await;
+            assert!(body.contains("Named fragments are not supported"), "{body}");
+            assert!(start.elapsed() < Duration::from_secs(1));
+        }
+    }
+
+    #[tokio::test]
+    async fn repeated_expensive_fields_are_refused() {
+        let key = "11111111111111111111111111111111";
+        for field in [
+            format!("marketLeaderboard(period:ALL,mint:\"{key}\"){{rank}}"),
+            format!("traderStats(wallet:\"{key}\"){{wallet}}"),
+            "myClubProgress{wallet}".into(),
+            "leaderboardMints{mint}".into(),
+        ] {
+            let aliases: String = (0..3).map(|i| format!(" a{i}:{field}")).collect();
+            let (_, body) = post("/graphql", format!("{{{aliases}}}")).await;
+            assert!(body.contains("Query is too complex"), "{body}");
+        }
+        let aliases: String = (0..51)
+            .map(|i| format!(" a{i}:latestTrade(market:\"m\",engine:\"e\")"))
+            .collect();
+        let (_, body) = post("/graphql", format!("{{{aliases}}}")).await;
+        assert!(body.contains("Query is too complex"), "{body}");
+        let copies: String = (0..40).map(|i| format!(" d{i}:data")).collect();
+        let (_, body) = post(
+            "/graphql",
+            format!("{{accounts(accountType:\"Order\"){{nodes{{{copies}}}}}}}"),
+        )
+        .await;
+        assert!(body.contains("Query is too complex"), "{body}");
+    }
+
+    #[tokio::test]
+    async fn streams_accept_subscriptions_only() {
+        let (status, _) = post("/graphql/stream", "{leaderboardMints{mint}}".into()).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
     }
 }
