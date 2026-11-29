@@ -49,10 +49,79 @@ type Changes {
 	revisions(commitment: String, owner: String): Revision!
 }
 
+type ClubApplication {
+	id: ID!
+	wallet: String!
+	"""
+	Track key as in the app: `official`, `creator`, ...
+	"""
+	track: String!
+	name: String!
+	link: String!
+	statement: String!
+	contact: String!
+	"""
+	`pending`, `approved`, `rejected` or `withdrawn`.
+	"""
+	status: String!
+	note: String!
+	createdAt: String!
+	decidedAt: String
+	decidedBy: String
+	"""
+	Whether the wallet has an indexed on-chain grant now.
+	"""
+	granted: Boolean!
+	profile: Profile
+}
+
+input ClubApplicationInput {
+	track: ReviewedTrack!
+	name: String!
+	"""
+	https address that supports the application.
+	"""
+	link: String!
+	statement: String!
+	contact: String!
+}
+
 type ClubMembership {
 	club: String!
 	name: String
 	role: String!
+}
+
+"""
+Progress on the tracks measured from trade history, in the token the
+platform takes club deposits in.
+"""
+type ClubProgress {
+	wallet: String!
+	profile: Profile
+	"""
+	Rank among wallets meeting the season's minimums; `None` below them.
+	"""
+	seasonRank: Int
+	"""
+	Realized dollars in resolved markets that closed in the last 30 days.
+	"""
+	seasonProfit: String!
+	seasonTrades: Int!
+	seasonMarkets: Int!
+	ageDays: Int!
+	activeWeeks: Int!
+	trades: Int!
+	markets: Int!
+	volume: String!
+	"""
+	Resolved markets with a non-zero result, and those won.
+	"""
+	decided: Int!
+	wins: Int!
+	leaderboard: Boolean!
+	activeMember: Boolean!
+	forecaster: Boolean!
 }
 
 type ClubRow {
@@ -152,6 +221,19 @@ type Mutation {
 	Creates or replaces the signed-in user's profile (Solana or Canton sign-in).
 	"""
 	updateProfile(input: ProfileInput!): Profile!
+	"""
+	Applies for a reviewed track. One application can be pending at a time.
+	"""
+	submitClubApplication(input: ClubApplicationInput!): ClubApplication!
+	"""
+	Withdraws the signed-in user's pending application.
+	"""
+	withdrawClubApplication: Boolean!
+	"""
+	Protocol admins: records a decision on a pending application. Approval
+	needs the wallet's on-chain grant, for the same track, already indexed.
+	"""
+	decideClubApplication(id: ID!, approve: Boolean!, note: String): ClubApplication!
 }
 
 type OpenPosition {
@@ -299,6 +381,31 @@ type Query {
 	Wallets that traded one market, by value traded, with their holdings.
 	"""
 	marketTraders(market: String!, first: Int): [MarketTraderRow!]!
+	"""
+	The signed-in wallet's track progress; `None` if it never traded.
+	"""
+	myClubProgress: ClubProgress
+	"""
+	The signed-in user's applications, newest first.
+	"""
+	myClubApplications: [ClubApplication!]!
+	"""
+	Protocol admins: pending applications, oldest first.
+	"""
+	clubApplications: [ClubApplication!]!
+	"""
+	Protocol admins: wallets that qualify from trade history and have no
+	grant yet, best season rank first.
+	"""
+	qualifiedClubWallets: [ClubProgress!]!
+}
+
+enum ReviewedTrack {
+	OFFICIAL
+	CREATOR
+	EVENT
+	GRADUATED_MEMBER
+	VOUCHED
 }
 
 type Revision {

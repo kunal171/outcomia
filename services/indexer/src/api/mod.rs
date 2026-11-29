@@ -27,6 +27,9 @@ type AppSchema = Schema<Query, Mutation, Changes>;
 /// mutations require it, so another site cannot act for a signed-in user.
 #[derive(Clone, Copy)]
 pub struct SameOrigin(pub bool);
+/// How the session was proven: "solana" or "canton"; empty when signed out.
+#[derive(Clone)]
+pub struct SignedInWith(pub String);
 #[derive(Clone)]
 struct HttpState {
     schema: AppSchema,
@@ -38,8 +41,8 @@ async fn execute(
     headers: HeaderMap,
     Json(request): Json<async_graphql::Request>,
 ) -> (StatusCode, Json<async_graphql::Response>) {
-    let user = match auth::current(&state.pool, &headers).await {
-        Ok(user) => user,
+    let session = match auth::current_session(&state.pool, &headers).await {
+        Ok(session) => session,
         Err(_) => {
             return (
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -53,10 +56,16 @@ async fn execute(
         .get(axum::http::header::ORIGIN)
         .and_then(|value| value.to_str().ok())
         == Some(state.origin.as_ref());
+    let (user, method) = session.map_or((None, String::new()), |s| (Some(s.user), s.method));
     graphql_response(
         state
             .schema
-            .execute(request.data(user).data(SameOrigin(same_origin)))
+            .execute(
+                request
+                    .data(user)
+                    .data(SignedInWith(method))
+                    .data(SameOrigin(same_origin)),
+            )
             .await,
     )
 }
@@ -144,5 +153,7 @@ pub fn schema_sdl() -> String {
         .sdl()
 }
 
+#[cfg(test)]
+mod club_application_tests;
 #[cfg(test)]
 mod tests;
