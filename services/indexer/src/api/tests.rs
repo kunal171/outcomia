@@ -16,6 +16,7 @@ mod account_queries {
             &pool,
             "confirmed",
             crate::account_store::parse_snapshot(fixture["snapshot"].clone(), program).unwrap(),
+            true,
         )
         .await
         .unwrap();
@@ -52,6 +53,42 @@ mod account_queries {
             .await
             .errors
             .is_empty());
+        // A type on hold is refused, and so is an address that may belong to
+        // it. Everything else is still served.
+        sqlx::query("UPDATE account_sync SET held='{MultiOutcomePosition}'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let market = fixture["market"].as_str().unwrap();
+        for (query, served) in [
+            (
+                "{accounts(accountType:\"MultiOutcomeMarket\"){nodes{address}}}".into(),
+                true,
+            ),
+            (
+                "{accounts(accountType:\"MultiOutcomePosition\"){nodes{address}}}".into(),
+                false,
+            ),
+            (
+                format!("{{account(address:\"{market}\"){{address}}}}"),
+                true,
+            ),
+            ("{account(address:\"unknown\"){address}}".into(), false),
+            (format!("{{rawAccounts(addresses:[\"{market}\"])}}"), true),
+            (
+                format!("{{rawAccounts(addresses:[\"{market}\",\"unknown\"])}}"),
+                false,
+            ),
+        ] as [(String, bool); 6]
+        {
+            let response = schema.execute(query.as_str()).await;
+            assert_eq!(
+                response.errors.is_empty(),
+                served,
+                "{query} {:?}",
+                response.errors
+            );
+        }
         sqlx::query("UPDATE account_sync SET ready=FALSE WHERE commitment='confirmed'")
             .execute(&pool)
             .await
@@ -88,6 +125,7 @@ mod browser_fixture {
                     fixture["program"].as_str().unwrap(),
                 )
                 .unwrap(),
+                true,
             )
             .await
             .unwrap();
@@ -154,6 +192,7 @@ mod browser_fixture {
                             fixture["program"].as_str().unwrap(),
                         )
                         .unwrap(),
+                        true,
                     )
                     .await
                     .unwrap();

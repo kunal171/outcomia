@@ -29,13 +29,20 @@ async fn scan(
     pool: &PgPool,
     program: Pubkey,
     commitment: &str,
+    reproject: bool,
 ) -> Result<()> {
     let level = commitment.to_owned();
     let mint_client = Arc::clone(&client);
     let response:Value=tokio::task::spawn_blocking(move || client.send(RpcRequest::GetProgramAccounts,json!([program.to_string(),{"encoding":"base64","commitment":level,"withContext":true}]))).await??;
     let snapshot = account_store::parse_snapshot(response, &program.to_string())?;
     crate::mints::observe(pool, Arc::clone(&mint_client), &snapshot).await?;
-    account_store::apply(pool, commitment, snapshot).await?;
+    if !snapshot.held.is_empty() {
+        eprintln!(
+            "Too many accounts; not updating {commitment} {}",
+            snapshot.held.join(", ")
+        );
+    }
+    account_store::apply(pool, commitment, snapshot, reproject).await?;
     Ok(())
 }
 async fn watch(ws: String, program: Pubkey, dirty: Arc<AtomicBool>, pool: PgPool) {
@@ -95,6 +102,8 @@ pub async fn run(pool: PgPool, client: Arc<RpcClient>, program: Pubkey, ws: Stri
     let mut timer = tokio::time::interval(Duration::from_secs(2));
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut ticks = 0_u64;
+    // Until each view's first scan succeeds, also compare decoded data.
+    let (mut reproject_confirmed, mut reproject_finalized) = (true, true);
     loop {
         tokio::select! {
             _=wait_for_shutdown()=>{subscription.abort(); return Ok(());}
@@ -105,14 +114,32 @@ pub async fn run(pool: PgPool, client: Arc<RpcClient>, program: Pubkey, ws: Stri
         let reconcile = ticks.is_multiple_of(15);
         ticks = ticks.wrapping_add(1);
         if dirty.swap(false, Ordering::AcqRel) || reconcile {
-            if let Err(error) = scan(Arc::clone(&client), &pool, program, "confirmed").await {
+            let result = scan(
+                Arc::clone(&client),
+                &pool,
+                program,
+                "confirmed",
+                reproject_confirmed,
+            )
+            .await;
+            reproject_confirmed &= result.is_err();
+            if let Err(error) = result {
                 account_store::failed(&pool, "confirmed", &error.to_string()).await;
                 dirty.store(true, Ordering::Release);
                 eprintln!("Confirmed account scan unavailable: {error}");
             }
         }
         if reconcile {
-            if let Err(error) = scan(Arc::clone(&client), &pool, program, "finalized").await {
+            let result = scan(
+                Arc::clone(&client),
+                &pool,
+                program,
+                "finalized",
+                reproject_finalized,
+            )
+            .await;
+            reproject_finalized &= result.is_err();
+            if let Err(error) = result {
                 account_store::failed(&pool, "finalized", &error.to_string()).await;
                 eprintln!("Finalized account scan unavailable: {error}");
             }

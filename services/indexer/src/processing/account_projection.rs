@@ -1,11 +1,17 @@
 //! A complete contextual scan becomes one atomic, queryable revision.
-use crate::account_data::{decode_account, IDL_BYTES, IDL_HISTORY};
+use crate::account_data::{account_kind, decode_account, IDL_BYTES, IDL_HISTORY};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use futures_util::TryStreamExt;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use solana_pubkey::Pubkey;
 use sqlx::{types::Json, PgPool, Row};
-use std::{collections::HashSet, error::Error, io, str::FromStr};
+use std::{
+    collections::{BTreeSet, HashMap, HashSet},
+    error::Error,
+    io,
+    str::FromStr,
+};
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
 #[derive(Debug)]
@@ -19,26 +25,70 @@ pub struct AccountRow {
 #[derive(Debug)]
 pub struct Snapshot {
     pub slot: i64,
+    /// Account types left out because there are too many accounts.
+    pub held: Vec<String>,
     pub rows: Vec<AccountRow>,
 }
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
+/// Most accounts one scan projects. Past it the largest types are held back,
+/// so flooding one type (anyone can create some) leaves the others live.
+const MAX_ACCOUNTS: usize = 100_000;
+/// Rows written by one statement.
+const BATCH: usize = 1000;
+
+/// Types to leave out, largest first, so the rest fit in `most`.
+fn held_back(mut counts: Vec<(&'static str, usize)>, most: usize) -> Vec<&'static str> {
+    let mut total: usize = counts.iter().map(|(_, count)| count).sum();
+    counts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    let mut held = vec![];
+    for (kind, count) in counts {
+        if total <= most {
+            break;
+        }
+        total -= count;
+        held.push(kind);
+    }
+    // In name order, so that a change of size alone is not a change of hold.
+    held.sort_unstable();
+    held
+}
+fn kind_of(account: &Value) -> Result<&'static str> {
+    if account["data"][1] != "base64" {
+        return Err(invalid("unexpected account encoding").into());
+    }
+    let raw = account["data"][0]
+        .as_str()
+        .ok_or_else(|| invalid("account data"))?;
+    // Twelve base64 characters hold the 8-byte discriminator.
+    let start = STANDARD.decode(raw.get(..12).ok_or_else(|| invalid("account data"))?)?;
+    Ok(account_kind(&start)?)
+}
 pub fn parse_snapshot(value: Value, program: &str) -> Result<Snapshot> {
+    parse_limited(value, program, MAX_ACCOUNTS)
+}
+fn parse_limited(mut value: Value, program: &str, most: usize) -> Result<Snapshot> {
     let slot = i64::try_from(
         value
             .pointer("/context/slot")
             .and_then(Value::as_u64)
             .ok_or_else(|| invalid("missing account context slot"))?,
     )?;
-    let accounts = value["value"]
-        .as_array()
-        .ok_or_else(|| invalid("missing program accounts"))?;
-    if accounts.len() > 50000 {
-        return Err(invalid("program scan exceeds 50000-account limit").into());
-    }
+    let Some(Value::Array(accounts)) = value.get_mut("value").map(Value::take) else {
+        return Err(invalid("missing program accounts").into());
+    };
+    let held = if accounts.len() > most {
+        let mut counts = HashMap::new();
+        for record in &accounts {
+            *counts.entry(kind_of(&record["account"])?).or_insert(0) += 1;
+        }
+        held_back(counts.into_iter().collect(), most)
+    } else {
+        vec![]
+    };
     let mut seen = HashSet::new();
-    let mut rows = Vec::with_capacity(accounts.len());
+    let mut rows = Vec::with_capacity(accounts.len().min(most));
     for record in accounts {
         let address = record["pubkey"]
             .as_str()
@@ -53,6 +103,9 @@ pub fn parse_snapshot(value: Value, program: &str) -> Result<Snapshot> {
         }
         if account["data"][1] != "base64" {
             return Err(invalid("unexpected account encoding").into());
+        }
+        if !held.is_empty() && held.contains(&kind_of(account)?) {
+            continue;
         }
         let raw = account["data"][0]
             .as_str()
@@ -69,7 +122,11 @@ pub fn parse_snapshot(value: Value, program: &str) -> Result<Snapshot> {
                 .to_string(),
         });
     }
-    Ok(Snapshot { slot, rows })
+    Ok(Snapshot {
+        slot,
+        held: held.into_iter().map(str::to_owned).collect(),
+        rows,
+    })
 }
 pub async fn bind_identity(pool: &PgPool, genesis: &str, program: &str) -> Result<()> {
     let hash = format!("{:x}", Sha256::digest(IDL_BYTES.as_bytes()));
@@ -109,52 +166,75 @@ pub async fn bind_identity(pool: &PgPool, genesis: &str, program: &str) -> Resul
     }
     Ok(())
 }
-pub async fn apply(pool: &PgPool, commitment: &str, snapshot: Snapshot) -> Result<i64> {
+/// Stores a scan. With `reproject`, rows whose decoded data differs are
+/// rewritten too; the first scan after a start needs it, since a new build can
+/// decode the same bytes differently.
+pub async fn apply(
+    pool: &PgPool,
+    commitment: &str,
+    snapshot: Snapshot,
+    reproject: bool,
+) -> Result<i64> {
+    let Snapshot { slot, held, rows } = snapshot;
     let mut tx = pool.begin().await?;
     let state =
-        sqlx::query("SELECT slot,revision FROM account_sync WHERE commitment=$1 FOR UPDATE")
+        sqlx::query("SELECT slot,revision,held FROM account_sync WHERE commitment=$1 FOR UPDATE")
             .bind(commitment)
             .fetch_one(&mut *tx)
             .await?;
-    if commitment == "finalized" && snapshot.slot < state.get::<i64, _>("slot") {
+    if commitment == "finalized" && slot < state.get::<i64, _>("slot") {
         return Err(invalid("finalized account scan moved backwards").into());
     }
     // Periodic reconciliation usually finds nothing new. Then only record the
     // fresher slot: no new revision, no row rewrites and no notification, so
     // open pages do not refetch everything on every scan.
     let current = state.get::<i64, _>("revision");
-    let scope = if current > 0 {
-        changed_scope(&mut tx, commitment, &snapshot.rows).await?
-    } else {
-        Some(Vec::new())
-    };
-    if scope.is_none() {
+    let changes = changes(&mut tx, commitment, &rows, &held, reproject).await?;
+    if current > 0
+        && changes.rows.is_empty()
+        && changes.closed.is_empty()
+        && state.get::<Vec<String>, _>("held") == held
+    {
         sqlx::query("UPDATE account_sync SET slot=GREATEST(slot,$2),observed_at=NOW(),ready=TRUE,last_error=NULL WHERE commitment=$1")
             .bind(commitment)
-            .bind(snapshot.slot)
+            .bind(slot)
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
         return Ok(current);
     }
-    let revision = state
-        .get::<i64, _>("revision")
+    let revision = current
         .checked_add(1)
         .ok_or_else(|| invalid("revision overflow"))?;
-    for row in snapshot.rows {
-        sqlx::query("INSERT INTO indexed_accounts(commitment,address,account_type,data,raw_base64,lamports,slot,revision,deleted) VALUES($1,$2,$3,$4,$5,$6::text::numeric,$7,$8,FALSE) ON CONFLICT(commitment,address) DO UPDATE SET account_type=EXCLUDED.account_type,data=EXCLUDED.data,raw_base64=EXCLUDED.raw_base64,lamports=EXCLUDED.lamports,slot=EXCLUDED.slot,revision=EXCLUDED.revision,deleted=FALSE")
-            .bind(commitment).bind(row.address).bind(row.kind).bind(Json(row.data)).bind(row.raw).bind(row.lamports).bind(snapshot.slot).bind(revision).execute(&mut *tx).await?;
+    for batch in changes.rows.chunks(BATCH) {
+        let column = |get: fn(&AccountRow) -> &str| -> Vec<&str> {
+            batch.iter().map(|row| get(row)).collect()
+        };
+        let data: Vec<Json<&Value>> = batch.iter().map(|row| Json(&row.data)).collect();
+        sqlx::query("INSERT INTO indexed_accounts(commitment,address,account_type,data,raw_base64,lamports,slot,revision,deleted) SELECT $1,address,kind,data,raw,lamports::numeric,$7,$8,FALSE FROM UNNEST($2::text[],$3::text[],$4::jsonb[],$5::text[],$6::text[]) AS t(address,kind,data,raw,lamports) ON CONFLICT(commitment,address) DO UPDATE SET account_type=EXCLUDED.account_type,data=EXCLUDED.data,raw_base64=EXCLUDED.raw_base64,lamports=EXCLUDED.lamports,slot=EXCLUDED.slot,revision=EXCLUDED.revision,deleted=FALSE")
+            .bind(commitment)
+            .bind(column(|row| &row.address))
+            .bind(column(|row| &row.kind))
+            .bind(data)
+            .bind(column(|row| &row.raw))
+            .bind(column(|row| &row.lamports))
+            .bind(slot)
+            .bind(revision)
+            .execute(&mut *tx)
+            .await?;
     }
     // A failed/truncated scan never reaches this function. Absence in a complete
     // bank-context scan can tombstone a closed account without guessing its action.
-    sqlx::query("UPDATE indexed_accounts SET deleted=TRUE,slot=$2,revision=$3 WHERE commitment=$1 AND revision<>$3 AND NOT deleted")
-        .bind(commitment).bind(snapshot.slot).bind(revision).execute(&mut *tx).await?;
-    sqlx::query("UPDATE account_sync SET slot=$2,revision=$3,observed_at=NOW(),ready=TRUE,last_error=NULL WHERE commitment=$1")
-        .bind(commitment).bind(snapshot.slot).bind(revision).execute(&mut *tx).await?;
+    for batch in changes.closed.chunks(BATCH) {
+        sqlx::query("UPDATE indexed_accounts SET deleted=TRUE,slot=$2,revision=$3 WHERE commitment=$1 AND address=ANY($4)")
+            .bind(commitment).bind(slot).bind(revision).bind(batch).execute(&mut *tx).await?;
+    }
+    sqlx::query("UPDATE account_sync SET slot=$2,revision=$3,observed_at=NOW(),ready=TRUE,last_error=NULL,held=$4 WHERE commitment=$1")
+        .bind(commitment).bind(slot).bind(revision).bind(&held).execute(&mut *tx).await?;
     // "confirmed:42|addr,addr" names what changed; an empty or oversized scope
     // is omitted, which clients treat as "anything may have changed".
-    let names = scope.unwrap_or_default().join(",");
-    let payload = if names.is_empty() || names.len() > 6000 {
+    let names = changes.scope.into_iter().collect::<Vec<_>>().join(",");
+    let payload = if current == 0 || names.is_empty() || names.len() > 6000 {
         format!("{commitment}:{revision}")
     } else {
         format!("{commitment}:{revision}|{names}")
@@ -166,40 +246,20 @@ pub async fn apply(pool: &PgPool, commitment: &str, snapshot: Snapshot) -> Resul
     tx.commit().await?;
     Ok(revision)
 }
-/// Addresses a scan changes, or None when the stored live accounts already
-/// equal the snapshot (same addresses, data and lamports). The scope holds
-/// each changed or deleted account plus the market, owner, wallet, club and
-/// authority it names, so pages can ignore changes to other markets.
-async fn changed_scope(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    commitment: &str,
-    rows: &[AccountRow],
-) -> Result<Option<Vec<String>>> {
-    let stored = sqlx::query(
-        "SELECT address,raw_base64,lamports::text AS lamports,account_type,data FROM indexed_accounts WHERE commitment=$1 AND NOT deleted",
-    )
-    .bind(commitment)
-    .fetch_all(&mut **tx)
-    .await?;
-    let mut existing: std::collections::HashMap<String, (String, String, String, Value)> = stored
-        .into_iter()
-        .map(|r| {
-            (
-                r.get::<String, _>("address"),
-                (
-                    r.get::<String, _>("raw_base64"),
-                    r.get::<String, _>("lamports"),
-                    r.get::<String, _>("account_type"),
-                    r.get::<Json<Value>, _>("data").0,
-                ),
-            )
-        })
-        .collect();
-    let mut scope = std::collections::BTreeSet::new();
-    // Markets and books also name the protocol admin as `authority`; only an
-    // admin record's authority is the wallet it concerns.
-    let mut note = |address: &str, kind: &str, data: &Value| {
-        scope.insert(address.to_owned());
+/// What a scan changes. The scope holds each changed or closed account plus
+/// the market, owner, wallet, club and authority it names, so pages can ignore
+/// changes to other markets.
+#[derive(Default)]
+struct Changes<'a> {
+    rows: Vec<&'a AccountRow>,
+    closed: Vec<String>,
+    scope: BTreeSet<String>,
+}
+impl Changes<'_> {
+    fn note(&mut self, address: &str, kind: &str, data: &Value) {
+        self.scope.insert(address.to_owned());
+        // Markets and books also name the protocol admin as `authority`; only
+        // an admin record's authority is the wallet it concerns.
         let authority = if kind == "AdminRecord" {
             "authority"
         } else {
@@ -207,25 +267,69 @@ async fn changed_scope(
         };
         for field in ["market", "owner", "wallet", "club", authority] {
             if let Some(value) = data.get(field).and_then(Value::as_str) {
-                scope.insert(value.to_owned());
+                self.scope.insert(value.to_owned());
             }
         }
-    };
-    for row in rows {
-        match existing.remove(&row.address) {
-            Some((raw, lamports, _, _)) if raw == row.raw && lamports == row.lamports => {}
-            _ => note(&row.address, &row.kind, &row.data),
+    }
+}
+/// Compares a scan with the stored live accounts. Types on hold were not
+/// scanned, so their absence says nothing and they stay as they are.
+async fn changes<'a>(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    commitment: &str,
+    rows: &'a [AccountRow],
+    held: &[String],
+    reproject: bool,
+) -> Result<Changes<'a>> {
+    let mut scanned: HashMap<&str, &AccountRow> =
+        rows.iter().map(|row| (row.address.as_str(), row)).collect();
+    let mut changes = Changes::default();
+    {
+        // Streamed, and without `data` unless needed: this runs on every scan.
+        let mut stored = sqlx::query("SELECT address,raw_base64,lamports::text AS lamports,CASE WHEN $3 THEN data END AS data,CASE WHEN $3 THEN account_type END AS kind FROM indexed_accounts WHERE commitment=$1 AND NOT deleted AND account_type<>ALL($2)")
+            .bind(commitment)
+            .bind(held)
+            .bind(reproject)
+            .fetch(&mut **tx);
+        while let Some(old) = stored.try_next().await? {
+            let address: &str = old.get("address");
+            match scanned.get(address) {
+                None => changes.closed.push(address.to_owned()),
+                Some(row)
+                    if row.raw == old.get::<&str, _>("raw_base64")
+                        && row.lamports == old.get::<&str, _>("lamports")
+                        && (!reproject
+                            || (old.get::<Option<&str>, _>("kind") == Some(row.kind.as_str())
+                                && old
+                                    .get::<Option<Json<Value>>, _>("data")
+                                    .is_some_and(|data| data.0 == row.data))) =>
+                {
+                    scanned.remove(address);
+                }
+                Some(_) => {}
+            }
         }
     }
-    // Whatever is left was closed since the last scan.
-    for (address, (_, _, kind, data)) in &existing {
-        note(address, kind, data);
+    // What is left is new or different.
+    for row in scanned.into_values() {
+        changes.note(&row.address, &row.kind, &row.data);
+        changes.rows.push(row);
     }
-    Ok(if scope.is_empty() {
-        None
-    } else {
-        Some(scope.into_iter().collect())
-    })
+    for batch in changes.closed.clone().chunks(BATCH) {
+        let closed = sqlx::query("SELECT address,account_type,data FROM indexed_accounts WHERE commitment=$1 AND address=ANY($2)")
+            .bind(commitment)
+            .bind(batch)
+            .fetch_all(&mut **tx)
+            .await?;
+        for row in closed {
+            changes.note(
+                row.get("address"),
+                row.get("account_type"),
+                &row.get::<Json<Value>, _>("data").0,
+            );
+        }
+    }
+    Ok(changes)
 }
 
 pub async fn failed(pool: &PgPool, commitment: &str, message: &str) {
@@ -260,6 +364,137 @@ mod tests {
         )
         .is_err());
     }
+    #[test]
+    fn the_largest_types_are_held_back_until_the_rest_fit() {
+        let counts = vec![
+            ("Order", 20),
+            ("AssetBalance", 90),
+            ("Market", 5),
+            ("Club", 5),
+        ];
+        assert!(held_back(counts.clone(), 120).is_empty());
+        assert_eq!(held_back(counts.clone(), 119), ["AssetBalance"]);
+        assert_eq!(held_back(counts, 29), ["AssetBalance", "Order"]);
+    }
+    fn account(kind: &str, n: u32) -> Value {
+        let idl = crate::account_data::idl();
+        let definition = idl["accounts"].as_array().unwrap();
+        let definition = definition.iter().find(|a| a["name"] == kind).unwrap();
+        let mut raw: Vec<u8> = serde_json::from_value(definition["discriminator"].clone()).unwrap();
+        raw.resize(400, 0);
+        let mut address = [7; 32];
+        address[..4].copy_from_slice(&n.to_le_bytes());
+        address[4] = kind.len() as u8;
+        serde_json::json!({"pubkey":bs58::encode(address).into_string(),"account":{
+            "owner":"program","executable":false,"lamports":1,"data":[STANDARD.encode(raw),"base64"]}})
+    }
+    fn scan(slot: u64, kinds: &[(&str, u32)]) -> Value {
+        let accounts: Vec<_> = kinds
+            .iter()
+            .flat_map(|(kind, count)| (0..*count).map(|n| account(kind, n)))
+            .collect();
+        serde_json::json!({"context":{"slot":slot},"value":accounts})
+    }
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn flooding_one_type_leaves_the_others_live(pool: PgPool) {
+        let live = || async {
+            sqlx::query_as::<_, (String, i64)>("SELECT account_type,COUNT(*) FROM indexed_accounts WHERE NOT deleted GROUP BY 1 ORDER BY 1")
+                .fetch_all(&pool).await.unwrap()
+        };
+        let store = |value: Value| {
+            let pool = pool.clone();
+            async move {
+                let snapshot = parse_limited(value, "program", 10).unwrap();
+                apply(&pool, "confirmed", snapshot, false).await.unwrap()
+            }
+        };
+        store(scan(1, &[("AssetBalance", 3), ("Club", 1)])).await;
+        // Eight balances more than fit: they are held, clubs still update, and
+        // the balances already stored are not taken for closed.
+        store(scan(2, &[("AssetBalance", 11), ("Club", 2)])).await;
+        assert_eq!(
+            live().await,
+            [("AssetBalance".into(), 3), ("Club".into(), 2)]
+        );
+        let held: Vec<String> =
+            sqlx::query_scalar("SELECT held FROM account_sync WHERE commitment='confirmed'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(held, ["AssetBalance"]);
+        // The hold ends by itself, and closed accounts are noticed again.
+        store(scan(3, &[("AssetBalance", 2), ("Club", 2)])).await;
+        assert_eq!(
+            live().await,
+            [("AssetBalance".into(), 2), ("Club".into(), 2)]
+        );
+        let synced: (bool, Vec<String>) =
+            sqlx::query_as("SELECT ready,held FROM account_sync WHERE commitment='confirmed'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(synced, (true, vec![]));
+    }
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn more_than_fifty_thousand_accounts_are_stored(pool: PgPool) {
+        let value = scan(1, &[("AssetBalance", 60_000), ("Club", 1)]);
+        let snapshot = parse_snapshot(value, "program").unwrap();
+        assert!(snapshot.held.is_empty());
+        apply(&pool, "confirmed", snapshot, true).await.unwrap();
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM indexed_accounts")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 60_001);
+    }
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn only_changed_rows_are_written_and_a_start_reprojects(pool: PgPool) {
+        let snapshot = |slot| Snapshot {
+            slot,
+            held: vec![],
+            rows: vec![row(1), row(2)],
+        };
+        assert_eq!(
+            apply(&pool, "confirmed", snapshot(1), true).await.unwrap(),
+            1
+        );
+        assert_eq!(
+            apply(&pool, "confirmed", snapshot(2), true).await.unwrap(),
+            1
+        );
+        let mut changed = snapshot(3);
+        changed.rows[0].lamports = "7".into();
+        assert_eq!(apply(&pool, "confirmed", changed, false).await.unwrap(), 2);
+        let written: Vec<String> =
+            sqlx::query_scalar("SELECT address FROM indexed_accounts WHERE revision=2")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(written, [row(1).address]);
+        // An older build decoded these bytes differently.
+        sqlx::query("UPDATE indexed_accounts SET data='{}',lamports=$1::text::numeric")
+            .bind(row(1).lamports)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            apply(&pool, "confirmed", snapshot(4), false).await.unwrap(),
+            2
+        );
+        assert_eq!(
+            apply(&pool, "confirmed", snapshot(5), true).await.unwrap(),
+            3
+        );
+        let stale: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM indexed_accounts WHERE data='{}'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(stale, 0);
+    }
     #[sqlx::test(migrations = "./migrations")]
     #[ignore = "requires isolated PostgreSQL"]
     async fn revisions_close_missing_accounts_and_keep_commitments_separate(pool: PgPool) {
@@ -268,8 +503,10 @@ mod tests {
             "confirmed",
             Snapshot {
                 slot: 20,
+                held: vec![],
                 rows: vec![row(1), row(2)],
             },
+            true,
         )
         .await
         .unwrap();
@@ -278,8 +515,10 @@ mod tests {
             "finalized",
             Snapshot {
                 slot: 15,
+                held: vec![],
                 rows: vec![row(1)],
             },
+            true,
         )
         .await
         .unwrap();
@@ -288,8 +527,10 @@ mod tests {
             "confirmed",
             Snapshot {
                 slot: 19,
+                held: vec![],
                 rows: vec![row(2)],
             },
+            true,
         )
         .await
         .unwrap();
@@ -309,8 +550,10 @@ mod tests {
             "finalized",
             Snapshot {
                 slot: 14,
+                held: vec![],
                 rows: vec![]
-            }
+            },
+            true
         )
         .await
         .is_err());

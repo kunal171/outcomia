@@ -13,7 +13,11 @@ pub struct SyncInfo {
     pub ready: bool,
     pub observed_at: Option<String>,
     pub error: Option<String>,
+    /// Account types the index cannot currently update.
+    #[graphql(skip)]
+    held: Vec<String>,
 }
+const STALE: &str = "Account index is warming or stale";
 #[derive(SimpleObject)]
 pub struct IndexedAccount {
     pub address: String,
@@ -52,6 +56,7 @@ async fn sync(conn: &mut sqlx::PgConnection, level: &str) -> async_graphql::Resu
         ready: row.get("fresh"),
         observed_at: row.get("observed"),
         error: row.get("last_error"),
+        held: row.get("held"),
     })
 }
 fn account(row: sqlx::postgres::PgRow) -> IndexedAccount {
@@ -97,12 +102,24 @@ impl AccountsQuery {
         sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             .execute(&mut *tx)
             .await?;
-        if !sync(&mut tx, &level).await?.ready {
-            return Err("Account index is warming or stale".into());
+        let status = sync(&mut tx, &level).await?;
+        if !status.ready {
+            return Err(STALE.into());
         }
         let row=sqlx::query("SELECT *,lamports::text AS atoms FROM indexed_accounts WHERE commitment=$1 AND address=$2 AND NOT deleted").bind(level).bind(address).fetch_optional(&mut *tx).await?;
         tx.commit().await?;
-        Ok(row.map(account))
+        let found = row.map(account);
+        // While a type is on hold its rows are old, and a missing address may
+        // just not have been scanned.
+        let held = &status.held;
+        if !held.is_empty()
+            && found
+                .as_ref()
+                .is_none_or(|a| held.contains(&a.account_type))
+        {
+            return Err(STALE.into());
+        }
+        Ok(found)
     }
 
     // Independent GraphQL filters are part of the public query contract.
@@ -141,8 +158,8 @@ impl AccountsQuery {
             .execute(&mut *tx)
             .await?;
         let status = sync(&mut tx, &level).await?;
-        if !status.ready {
-            return Err("Account index is warming or stale".into());
+        if !status.ready || status.held.contains(&account_type) {
+            return Err(STALE.into());
         }
         if revision.is_some_and(|r| r != status.revision) {
             return Err("Account revision changed; reload pagination".into());
@@ -207,14 +224,25 @@ impl AccountsQuery {
         sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             .execute(&mut *tx)
             .await?;
-        if !sync(&mut tx, "confirmed").await?.ready {
-            return Err("Account index is warming or stale".into());
+        let status = sync(&mut tx, "confirmed").await?;
+        if !status.ready {
+            return Err(STALE.into());
         }
         let program: Option<String> =
             sqlx::query_scalar("SELECT program_id FROM indexer_identity WHERE singleton")
                 .fetch_optional(&mut *tx)
                 .await?;
-        let rows=sqlx::query("SELECT address,raw_base64,lamports::text AS lamports,$2::text AS owner FROM indexed_accounts WHERE commitment='confirmed' AND NOT deleted AND address=ANY($1) UNION ALL SELECT address,raw_base64,'0',owner FROM mint_cache WHERE address=ANY($1)").bind(&addresses).bind(program.unwrap_or_default()).fetch_all(&mut *tx).await?;
+        let rows=sqlx::query("SELECT address,raw_base64,lamports::text AS lamports,$2::text AS owner,account_type FROM indexed_accounts WHERE commitment='confirmed' AND NOT deleted AND address=ANY($1) UNION ALL SELECT address,raw_base64,'0',owner,'' FROM mint_cache WHERE address=ANY($1)").bind(&addresses).bind(program.unwrap_or_default()).fetch_all(&mut *tx).await?;
+        if !status.held.is_empty() {
+            let known: std::collections::HashSet<String> = rows
+                .iter()
+                .filter(|r| !status.held.contains(&r.get("account_type")))
+                .map(|r| r.get("address"))
+                .collect();
+            if !addresses.iter().all(|address| known.contains(address)) {
+                return Err(STALE.into());
+            }
+        }
         let mapped:std::collections::HashMap<String,Value>=rows.into_iter().map(|r| (r.get("address"),serde_json::json!({"rawBase64":r.get::<String,_>("raw_base64"),"lamports":r.get::<String,_>("lamports"),"owner":r.get::<String,_>("owner")}))).collect();
         tx.commit().await?;
         Ok(GqlJson(Value::Array(
