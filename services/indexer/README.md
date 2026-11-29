@@ -111,8 +111,9 @@ cargo run --manifest-path services/indexer/Cargo.toml
   browser IP when `INDEXER_PROXY_SECRET` is set; other callers share one small
   budget. Fields are priced by cost, streams last 5 minutes, and named fragments
   and introspection are off (use `--schema`).
-- **Rate limits:** 10 per minute per client, 5 per minute per wallet, and 600 per
-  minute overall.
+- **Rate limits:** 10 per minute per client, 5 of them for one wallet or party.
+  Past 600 per minute overall, 3 per client. Other clients' requests never count
+  against a client, and an IPv6 /64 is one client.
 
 **Canton.**
 - **Settings:** needs the `CANTON_*` variables.

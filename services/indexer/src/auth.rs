@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 use solana_pubkey::Pubkey;
 use sqlx::{PgPool, Row};
 use std::{
-    net::{IpAddr, SocketAddr},
+    net::{IpAddr, Ipv6Addr, SocketAddr},
     str::FromStr,
     sync::Arc,
 };
@@ -49,10 +49,51 @@ pub(crate) type Result<T> = std::result::Result<T, AuthError>;
 pub(crate) const SESSION: &str = "outcomia_session";
 /// Challenges any one client may request per minute.
 const CHALLENGES_PER_CLIENT: i64 = 10;
-/// Challenges for one wallet address per minute.
-const CHALLENGES_PER_WALLET: i64 = 5;
-/// Safety ceiling across all clients per minute; not the primary control.
-const CHALLENGES_GLOBAL: i64 = 600;
+/// Of those, for one wallet or party. Asking needs no proof of ownership, so
+/// requests by other clients never count.
+const CHALLENGES_PER_ACCOUNT: i64 = 5;
+/// When all clients together pass this many a minute, each gets fewer, but no
+/// client is refused because of the others.
+const CHALLENGES_BUSY: i64 = 600;
+const CHALLENGES_PER_CLIENT_BUSY: i64 = 3;
+/// A client's challenges in the last minute, and everyone's.
+#[derive(sqlx::FromRow)]
+pub(crate) struct Recent {
+    pub everyone: i64,
+    pub client: i64,
+    pub account: i64,
+}
+impl Recent {
+    /// Errors: the client has asked too often.
+    pub(crate) fn check(&self) -> Result<()> {
+        let most = if self.everyone >= CHALLENGES_BUSY {
+            CHALLENGES_PER_CLIENT_BUSY
+        } else {
+            CHALLENGES_PER_CLIENT
+        };
+        if self.client >= most || self.account >= CHALLENGES_PER_ACCOUNT {
+            return Err(AuthError(
+                StatusCode::TOO_MANY_REQUESTS,
+                "Too many sign-in requests; retry shortly",
+            ));
+        }
+        Ok(())
+    }
+}
+/// Makes one client's requests take turns, so parallel ones cannot pass its
+/// limit. Other clients do not wait. `kind` separates the challenge tables.
+pub(crate) async fn lock_client(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    kind: i64,
+    client: &str,
+) -> sqlx::Result<()> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1,$2))")
+        .bind(client)
+        .bind(kind)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
 /// Headers set by the app's server-side proxy, never trusted without the secret.
 pub(crate) const CLIENT_IP_HEADER: &str = "x-outcomia-client-ip";
 pub(crate) const PROXY_TOKEN_HEADER: &str = "x-outcomia-proxy-token";
@@ -157,7 +198,14 @@ pub(crate) fn client_key(
         (None, None) => hash("unknown"),
     }
 }
-/// The browser IP, when the app's proxy vouches for it with the secret.
+/// One subscriber usually controls a whole IPv6 /64, so it counts as one client.
+fn network(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from_bits(v6.to_bits() & (!0 << 64))),
+        v4 => v4,
+    }
+}
+/// The browser's network, when the app's proxy vouches for it with the secret.
 pub(crate) fn forwarded_ip(state: &AuthState, headers: &HeaderMap) -> Option<IpAddr> {
     state.proxy_secret.as_deref().and_then(|secret| {
         let token = headers.get(PROXY_TOKEN_HEADER)?.to_str().ok()?;
@@ -171,6 +219,7 @@ pub(crate) fn forwarded_ip(state: &AuthState, headers: &HeaderMap) -> Option<IpA
             .trim()
             .parse::<IpAddr>()
             .ok()
+            .map(network)
     })
 }
 #[derive(Deserialize)]
@@ -212,23 +261,13 @@ async fn challenge(
     );
     let nonce = random();
     let mut tx = state.pool.begin().await?;
-    // One bounded global issuance gate also serializes per-wallet rate checks.
-    sqlx::query("SELECT pg_advisory_xact_lock(718219491)")
+    lock_client(&mut tx, 718219491, &client).await?;
+    // Skips rows another request is deleting instead of waiting for it.
+    sqlx::query("DELETE FROM login_challenges WHERE challenge_hash IN (SELECT challenge_hash FROM login_challenges WHERE expires_at<NOW() LIMIT 1000 FOR UPDATE SKIP LOCKED)")
         .execute(&mut *tx)
         .await?;
-    sqlx::query("DELETE FROM login_challenges WHERE expires_at<NOW()")
-        .execute(&mut *tx)
-        .await?;
-    let (global,owned,from_client):(i64,i64,i64)=sqlx::query_as("SELECT COUNT(*),COUNT(*) FILTER(WHERE wallet_address=$1),COUNT(*) FILTER(WHERE client_hash=$2) FROM login_challenges WHERE created_at>NOW()-INTERVAL '1 minute'").bind(&input.wallet).bind(&client).fetch_one(&mut *tx).await?;
-    if from_client >= CHALLENGES_PER_CLIENT
-        || owned >= CHALLENGES_PER_WALLET
-        || global >= CHALLENGES_GLOBAL
-    {
-        return Err(AuthError(
-            StatusCode::TOO_MANY_REQUESTS,
-            "Too many sign-in requests; retry shortly",
-        ));
-    }
+    let recent: Recent = sqlx::query_as("SELECT COUNT(*) AS everyone,COUNT(*) FILTER(WHERE client_hash=$2) AS client,COUNT(*) FILTER(WHERE client_hash=$2 AND wallet_address=$1) AS account FROM login_challenges WHERE created_at>NOW()-INTERVAL '1 minute'").bind(&input.wallet).bind(&client).fetch_one(&mut *tx).await?;
+    recent.check()?;
     let (issued,expires):(String,String)=sqlx::query_as("SELECT to_char(NOW() AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),to_char((NOW()+INTERVAL '5 minutes') AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')").fetch_one(&mut *tx).await?;
     let message=format!("{} wants you to sign in with your Solana account:\n{}\n\nSign in to Outcomia.\n\nURI: {}\nVersion: 1\nChain ID: devnet\nNonce: {}\nIssued At: {}\nExpiration Time: {}",state.domain,input.wallet,state.origin,nonce,issued,expires);
     sqlx::query("INSERT INTO login_challenges(challenge_hash,wallet_address,domain,message,expires_at,client_hash) VALUES($1,$2,$3,$4,NOW()+INTERVAL '5 minutes',$5)")
@@ -699,6 +738,120 @@ mod tests {
         // Another browser is unaffected.
         let other = app.clone().oneshot(ask("198.51.100.2", 100)).await.unwrap();
         assert_eq!(other.status(), StatusCode::OK);
+    }
+    fn ask(ip: &str, wallet: &str) -> axum::http::Request<axum::body::Body> {
+        axum::http::Request::builder()
+            .uri("/auth/challenge")
+            .method("POST")
+            .header("content-type", "application/json")
+            .header("origin", "http://localhost:3000")
+            .header(CLIENT_IP_HEADER, ip)
+            .header(PROXY_TOKEN_HEADER, SECRET)
+            .body(axum::body::Body::from(
+                serde_json::json!({ "wallet": wallet }).to_string(),
+            ))
+            .unwrap()
+    }
+    fn limited_app(pool: PgPool) -> Router {
+        router(
+            state(pool, "http://localhost:3000")
+                .unwrap()
+                .with_proxy_secret(Some(SECRET.into()))
+                .unwrap(),
+        )
+    }
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn strangers_cannot_use_up_a_wallets_sign_ins(pool: PgPool) {
+        use tower::ServiceExt;
+        let app = limited_app(pool);
+        let wallet = Pubkey::from([7; 32]).to_string();
+        let status = |ip: String| {
+            let request = ask(&ip, &wallet);
+            let app = app.clone();
+            async move { app.oneshot(request).await.unwrap().status() }
+        };
+        for attacker in 1..=4 {
+            for _ in 0..5 {
+                status(format!("198.51.100.{attacker}")).await;
+            }
+        }
+        assert_eq!(
+            status("198.51.100.1".into()).await,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        assert_eq!(status("203.0.113.1".into()).await, StatusCode::OK);
+        // Addresses in one IPv6 network are one client.
+        for n in 0..5 {
+            status(format!("2001:db8::{n}")).await;
+        }
+        assert_eq!(
+            status("2001:db8::ffff".into()).await,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        assert_eq!(status("2001:db8:0:1::1".into()).await, StatusCode::OK);
+    }
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn a_flood_lowers_limits_but_does_not_stop_new_clients(pool: PgPool) {
+        use tower::ServiceExt;
+        sqlx::query("INSERT INTO login_challenges(challenge_hash,wallet_address,domain,message,expires_at,client_hash) SELECT md5(n::text),'w','d','m',NOW()+INTERVAL '5 minutes','c'||n FROM generate_series(1,600) n")
+            .execute(&pool).await.unwrap();
+        let app = limited_app(pool);
+        let wallet = Pubkey::from([7; 32]).to_string();
+        let mut seen = vec![];
+        for _ in 0..4 {
+            seen.push(
+                app.clone()
+                    .oneshot(ask("203.0.113.1", &wallet))
+                    .await
+                    .unwrap()
+                    .status()
+                    .as_u16(),
+            );
+        }
+        assert_eq!(seen, [200, 200, 200, 429]);
+    }
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn parallel_requests_cannot_pass_a_clients_limit(pool: PgPool) {
+        use tower::ServiceExt;
+        let app = limited_app(pool);
+        let wallet = Pubkey::from([7; 32]).to_string();
+        let all = futures_util::future::join_all(
+            (0..20).map(|_| app.clone().oneshot(ask("203.0.113.1", &wallet))),
+        )
+        .await;
+        let issued = all
+            .into_iter()
+            .filter(|r| r.as_ref().unwrap().status() == StatusCode::OK)
+            .count();
+        assert_eq!(issued as i64, 5);
+    }
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn one_slow_sign_in_does_not_hold_up_other_clients(pool: PgPool) {
+        use tower::ServiceExt;
+        // Another client's request is in progress and holds its lock, as
+        // well as an expired challenge it is deleting.
+        sqlx::query("INSERT INTO login_challenges(challenge_hash,wallet_address,domain,message,expires_at,client_hash) VALUES('h','w','d','m',NOW()-INTERVAL '1 minute','c')")
+            .execute(&pool).await.unwrap();
+        let mut held = pool.begin().await.unwrap();
+        sqlx::query("SELECT pg_advisory_xact_lock(718219491), pg_advisory_xact_lock(hashtextextended('other',718219491))")
+            .execute(&mut *held).await.unwrap();
+        sqlx::query("DELETE FROM login_challenges WHERE challenge_hash='h'")
+            .execute(&mut *held)
+            .await
+            .unwrap();
+        let wallet = Pubkey::from([7; 32]).to_string();
+        let response = tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            limited_app(pool.clone()).oneshot(ask("203.0.113.1", &wallet)),
+        )
+        .await
+        .expect("not blocked")
+        .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
     }
     #[sqlx::test(migrations = "./migrations")]
     #[ignore = "requires isolated PostgreSQL"]
