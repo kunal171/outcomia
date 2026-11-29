@@ -177,6 +177,11 @@ export function ClubsHome() {
               )}
             </p>
           </div>
+          {CLUBS_ENABLED && (
+            <Link className="ui-btn" href="/clubs/open">
+              {t("How to open a club")}
+            </Link>
+          )}
         </header>
         {!CLUBS_ENABLED && (
           <div className="ui-notice">
