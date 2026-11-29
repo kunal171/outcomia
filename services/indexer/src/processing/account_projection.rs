@@ -27,6 +27,9 @@ pub struct Snapshot {
     pub slot: i64,
     /// Account types left out because there are too many accounts.
     pub held: Vec<String>,
+    /// Accounts missing from the scan that were not looked up yet. They stay
+    /// as they are until a later scan gets to them.
+    pub unverified: HashSet<String>,
     pub rows: Vec<AccountRow>,
 }
 fn invalid(message: &str) -> io::Error {
@@ -65,6 +68,67 @@ fn kind_of(account: &Value) -> Result<&'static str> {
     let start = STANDARD.decode(raw.get(..12).ok_or_else(|| invalid("account data"))?)?;
     Ok(account_kind(&start)?)
 }
+/// Decodes one program account of an RPC response.
+fn account_row(address: &str, account: &Value) -> Result<AccountRow> {
+    if account["data"][1] != "base64" {
+        return Err(invalid("unexpected account encoding").into());
+    }
+    let raw = account["data"][0]
+        .as_str()
+        .ok_or_else(|| invalid("account data"))?;
+    let (kind, data) = decode_account(&STANDARD.decode(raw)?)?;
+    Ok(AccountRow {
+        address: address.to_owned(),
+        kind,
+        data,
+        raw: raw.to_owned(),
+        lamports: account["lamports"]
+            .as_u64()
+            .ok_or_else(|| invalid("account lamports"))?
+            .to_string(),
+    })
+}
+/// Stored live accounts a scan does not contain, in address order. Types on
+/// hold were not scanned, so they are not missing.
+pub async fn missing(pool: &PgPool, commitment: &str, snapshot: &Snapshot) -> Result<Vec<String>> {
+    let scanned: HashSet<&str> = snapshot.rows.iter().map(|r| r.address.as_str()).collect();
+    let mut stored = sqlx::query("SELECT address FROM indexed_accounts WHERE commitment=$1 AND NOT deleted AND account_type<>ALL($2) ORDER BY address")
+        .bind(commitment)
+        .bind(&snapshot.held)
+        .fetch(pool);
+    let mut missing = vec![];
+    while let Some(row) = stored.try_next().await? {
+        let address: &str = row.get("address");
+        if !scanned.contains(address) {
+            missing.push(address.to_owned());
+        }
+    }
+    Ok(missing)
+}
+/// Adds back the accounts of `addresses` that a direct lookup still finds.
+/// Returns: how many. Errors: a response that does not cover every address.
+pub fn restore(
+    snapshot: &mut Snapshot,
+    addresses: &[String],
+    response: &Value,
+    program: &str,
+) -> Result<usize> {
+    let accounts = response["value"]
+        .as_array()
+        .filter(|accounts| accounts.len() == addresses.len())
+        .ok_or_else(|| invalid("incomplete account lookup"))?;
+    let before = snapshot.rows.len();
+    for (address, account) in addresses.iter().zip(accounts) {
+        // A closed account is null, or belongs to another program by now.
+        if account["owner"].as_str() == Some(program) {
+            let row = account_row(address, account)?;
+            if !snapshot.held.contains(&row.kind) {
+                snapshot.rows.push(row);
+            }
+        }
+    }
+    Ok(snapshot.rows.len() - before)
+}
 pub fn parse_snapshot(value: Value, program: &str) -> Result<Snapshot> {
     parse_limited(value, program, MAX_ACCOUNTS)
 }
@@ -101,30 +165,15 @@ fn parse_limited(mut value: Value, program: &str, most: usize) -> Result<Snapsho
         if account["owner"].as_str() != Some(program) || account["executable"] != false {
             return Err(invalid("invalid program account owner").into());
         }
-        if account["data"][1] != "base64" {
-            return Err(invalid("unexpected account encoding").into());
-        }
         if !held.is_empty() && held.contains(&kind_of(account)?) {
             continue;
         }
-        let raw = account["data"][0]
-            .as_str()
-            .ok_or_else(|| invalid("account data"))?;
-        let (kind, data) = decode_account(&STANDARD.decode(raw)?)?;
-        rows.push(AccountRow {
-            address: address.to_owned(),
-            kind,
-            data,
-            raw: raw.to_owned(),
-            lamports: account["lamports"]
-                .as_u64()
-                .ok_or_else(|| invalid("account lamports"))?
-                .to_string(),
-        });
+        rows.push(account_row(address, account)?);
     }
     Ok(Snapshot {
         slot,
         held: held.into_iter().map(str::to_owned).collect(),
+        unverified: HashSet::new(),
         rows,
     })
 }
@@ -175,7 +224,12 @@ pub async fn apply(
     snapshot: Snapshot,
     reproject: bool,
 ) -> Result<i64> {
-    let Snapshot { slot, held, rows } = snapshot;
+    let Snapshot {
+        slot,
+        held,
+        unverified,
+        rows,
+    } = snapshot;
     let mut tx = pool.begin().await?;
     let state =
         sqlx::query("SELECT slot,revision,held FROM account_sync WHERE commitment=$1 FOR UPDATE")
@@ -189,7 +243,7 @@ pub async fn apply(
     // fresher slot: no new revision, no row rewrites and no notification, so
     // open pages do not refetch everything on every scan.
     let current = state.get::<i64, _>("revision");
-    let changes = changes(&mut tx, commitment, &rows, &held, reproject).await?;
+    let changes = changes(&mut tx, commitment, &rows, &held, &unverified, reproject).await?;
     if current > 0
         && changes.rows.is_empty()
         && changes.closed.is_empty()
@@ -279,6 +333,7 @@ async fn changes<'a>(
     commitment: &str,
     rows: &'a [AccountRow],
     held: &[String],
+    unverified: &HashSet<String>,
     reproject: bool,
 ) -> Result<Changes<'a>> {
     let mut scanned: HashMap<&str, &AccountRow> =
@@ -294,6 +349,7 @@ async fn changes<'a>(
         while let Some(old) = stored.try_next().await? {
             let address: &str = old.get("address");
             match scanned.get(address) {
+                None if unverified.contains(address) => {}
                 None => changes.closed.push(address.to_owned()),
                 Some(row)
                     if row.raw == old.get::<&str, _>("raw_base64")
@@ -344,7 +400,7 @@ pub async fn failed(pool: &PgPool, commitment: &str, message: &str) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     fn row(n: u8) -> AccountRow {
         AccountRow {
@@ -376,7 +432,7 @@ mod tests {
         assert_eq!(held_back(counts.clone(), 119), ["AssetBalance"]);
         assert_eq!(held_back(counts, 29), ["AssetBalance", "Order"]);
     }
-    fn account(kind: &str, n: u32) -> Value {
+    pub(crate) fn account(kind: &str, n: u32) -> Value {
         let idl = crate::account_data::idl();
         let definition = idl["accounts"].as_array().unwrap();
         let definition = definition.iter().find(|a| a["name"] == kind).unwrap();
@@ -455,6 +511,7 @@ mod tests {
         let snapshot = |slot| Snapshot {
             slot,
             held: vec![],
+            unverified: HashSet::new(),
             rows: vec![row(1), row(2)],
         };
         assert_eq!(
@@ -504,6 +561,7 @@ mod tests {
             Snapshot {
                 slot: 20,
                 held: vec![],
+                unverified: HashSet::new(),
                 rows: vec![row(1), row(2)],
             },
             true,
@@ -516,6 +574,7 @@ mod tests {
             Snapshot {
                 slot: 15,
                 held: vec![],
+                unverified: HashSet::new(),
                 rows: vec![row(1)],
             },
             true,
@@ -528,6 +587,7 @@ mod tests {
             Snapshot {
                 slot: 19,
                 held: vec![],
+                unverified: HashSet::new(),
                 rows: vec![row(2)],
             },
             true,
@@ -551,6 +611,7 @@ mod tests {
             Snapshot {
                 slot: 14,
                 held: vec![],
+                unverified: HashSet::new(),
                 rows: vec![]
             },
             true

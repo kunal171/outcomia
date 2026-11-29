@@ -110,6 +110,9 @@ cargo run --manifest-path services/indexer/Cargo.toml
   largest account types are put on hold until the rest fit. Held types are logged,
   keep their last rows, and are refused by the account queries (the app reads them
   over RPC); the hold ends by itself.
+- **Closed accounts:** an account missing from a scan is looked up directly and
+  marked closed only if it is gone (1,000 per scan; the rest wait). Some RPC nodes
+  answer whole-program scans from an incomplete index.
 - **API limits:** queries use their own database connections with a 4 s statement
   limit, and aggregates a separate pair. Open requests and streams are capped per
   browser IP when `INDEXER_PROXY_SECRET` is set; other callers share one small
