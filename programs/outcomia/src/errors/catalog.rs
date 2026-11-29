@@ -598,4 +598,7 @@ pub enum OutcomiaError {
     DisputeWindowOpen = 224,
     #[msg("The bond account does not belong to the treasury or the disputer")]
     InvalidBondRecipient = 225,
+
+    #[msg("This wallet is not approved to open clubs; apply through a club creation track")]
+    ClubCreatorGrantRequired = 226,
 }

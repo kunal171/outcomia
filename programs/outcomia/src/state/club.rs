@@ -73,8 +73,11 @@ pub struct Club {
     /// change. The account stays so its id is never reused and existing member
     /// records can only be closed, never revived.
     pub closed: bool,
+    /// The track the creator qualified through, shown as the club's badge.
+    /// `None` for clubs created before creator grants existed.
+    pub creator_track: Option<ClubCreatorTrack>,
     /// Zeroed space for later club settings.
-    pub reserved: [u8; 81],
+    pub reserved: [u8; 79],
 }
 
 /// Marks a club market as settled: finished, with its club fees withdrawn,
@@ -248,6 +251,36 @@ impl ClubRulesConfig {
     pub fn deposits_configured(&self) -> bool {
         self.deposit_mint != Pubkey::default()
     }
+}
+
+/// How a wallet qualified to open clubs. The program only records it; the
+/// track rules are checked off-chain before an admin grants.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq, InitSpace)]
+pub enum ClubCreatorTrack {
+    Leaderboard,
+    Official,
+    ActiveMember,
+    Forecaster,
+    GraduatedMember,
+    Vouched,
+    Creator,
+    Stake,
+    Event,
+}
+
+/// Permission to create clubs and accept club ownership. It exists only while
+/// granted: an active protocol admin creates it and any active protocol admin
+/// can close it, refunding the rent to the granting admin.
+///
+/// PDA: ["club_creator", wallet]
+#[account]
+#[derive(InitSpace, Debug)]
+pub struct ClubCreatorGrant {
+    pub wallet: Pubkey,
+    pub track: ClubCreatorTrack,
+    pub granted_by: Pubkey,
+    pub granted_at: i64,
+    pub bump: u8,
 }
 
 /// How many clubs a wallet owns right now.

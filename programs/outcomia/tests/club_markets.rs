@@ -19,6 +19,10 @@ use solana_transaction::versioned::VersionedTransaction;
 use OrderSide::{Ask, Bid};
 use SharedOutcome::{No, Yes};
 
+#[path = "support/creator_grant.rs"]
+mod creator_grant;
+use creator_grant::*;
+
 const PROGRAM_BYTES: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../target/deploy/outcomia.so"
@@ -122,6 +126,7 @@ impl Fixture {
         install_dispute_config(&mut svm);
         let owner = Keypair::new();
         svm.airdrop(&owner.pubkey(), 10_000_000_000).unwrap();
+        store_creator_grant(&mut svm, &owner.pubkey());
         let mint = Pubkey::new_unique();
         let mut data = vec![0; Mint::LEN];
         Mint::pack(
@@ -165,6 +170,7 @@ impl Fixture {
                     owner_record: owner_record_pda(&owner.pubkey()),
                     club: f.club,
                     owner_member: f.member_pda(&owner.pubkey()),
+                    creator_grant: creator_grant_pda(&owner.pubkey()),
                     system_program: system_program::ID,
                 },
                 outcomia::instruction::CreateClub {
@@ -192,6 +198,7 @@ impl Fixture {
     fn wallet(&mut self) -> Keypair {
         let k = Keypair::new();
         self.svm.airdrop(&k.pubkey(), 1_000_000_000).unwrap();
+        store_creator_grant(&mut self.svm, &k.pubkey());
         k
     }
     fn member_pda(&self, wallet: &Pubkey) -> Pubkey {
@@ -1211,6 +1218,7 @@ fn members_only_splits_need_current_membership_but_merges_never_do() {
                     CLUB_MEMBER_SEED,
                     &[rival_club.as_ref(), rival.pubkey().as_ref()],
                 ),
+                creator_grant: creator_grant_pda(&rival.pubkey()),
                 system_program: system_program::ID,
             },
             outcomia::instruction::CreateClub {

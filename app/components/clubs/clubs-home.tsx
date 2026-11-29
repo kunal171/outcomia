@@ -1,5 +1,6 @@
 "use client";
-/** A wallet's clubs, its invitations and club creation. */
+/** A wallet's clubs, its invitations and club creation, which needs a club
+ * creator grant from an Outcomia admin. */
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,8 +21,10 @@ import {
   closeClubRequestInstruction,
   readClubListings,
   readClubRules,
+  readCreatorGrant,
   readOwnedClubCount,
   readWalletClubs,
+  creatorTrackLabel,
   type ClubKind,
   type ClubRulesConfigAccount,
   requestClubMembershipInstruction,
@@ -37,6 +40,7 @@ import {
   minimumDepositUsd,
 } from "../../lib/club-deposits";
 import { ClubFeedback, useClubTransaction } from "./club-transaction";
+import { ClubCreatorTracks, ClubTrackBadge } from "./club-creator-tracks";
 
 type WalletClubs = Awaited<ReturnType<typeof readWalletClubs>>;
 type Listings = Awaited<ReturnType<typeof readClubListings>>;
@@ -59,6 +63,9 @@ export function ClubsHome() {
     ),
     [payWith, setPayWith] = useState<"usdc" | "sol" | "later">("usdc"),
     [owned, setOwned] = useState<number | null>(null),
+    [grant, setGrant] = useState<
+      Awaited<ReturnType<typeof readCreatorGrant>> | undefined
+    >(undefined),
     [listings, setListings] = useState<Listings | null>(null);
   const tx = useClubTransaction(() => setRevision((v) => v + 1));
   const wallet = tx.wallet?.publicKey;
@@ -82,15 +89,21 @@ export function ClubsHome() {
     void readClubRules(program)
       .then((value) => !dead && setRules(value))
       .catch(() => !dead && setRules(null));
-    if (wallet)
+    if (wallet) {
       void readOwnedClubCount(program, wallet)
         .then((value) => !dead && setOwned(value))
         .catch(() => !dead && setOwned(null));
+      setGrant(undefined);
+      void readCreatorGrant(program, wallet)
+        .then((value) => !dead && setGrant(value))
+        .catch(() => !dead && setGrant(null));
+    }
     return () => {
       dead = true;
     };
   }, [program, wallet, revision]);
   const atLimit = !!rules && owned !== null && owned >= rules.maxOwnedClubs;
+  const approved = !!grant;
 
   // Verified public and open clubs are discoverable without a wallet.
   useEffect(() => {
@@ -198,6 +211,7 @@ export function ClubsHome() {
                       {listing.topic && (
                         <span className="ui-badge">{listing.topic}</span>
                       )}
+                      <ClubTrackBadge track={club.creatorTrack} />
                     </div>
                     <h3 className="club-card-title">
                       <Link href={`/clubs/${key}`}>{club.name}</Link>
@@ -327,6 +341,7 @@ export function ClubsHome() {
                               </p>
                             </div>
                             <div className="club-badges">
+                              <ClubTrackBadge track={club.creatorTrack} />
                               <span
                                 className={`ui-badge ${r === "owner" ? "ui-badge-accent" : r === "admin" ? "ui-badge-yes" : ""}`}
                               >
@@ -425,6 +440,15 @@ export function ClubsHome() {
             <aside className="club-side">
               <section className="ui-card">
                 <h2 className="ui-h3">{t("Create a club")}</h2>
+                {grant === null && <ClubCreatorTracks />}
+                {grant && (
+                  <p className="club-help">
+                    {t("Approved to open clubs: {value0} track.", {
+                      value0: t(creatorTrackLabel(grant.track) ?? "Unknown"),
+                    })}
+                  </p>
+                )}
+                {grant !== null && (
                 <form className="club-form" onSubmit={(e) => void create(e)}>
                   <label className="ui-field">
                     <span>{t("Club name")}</span>
@@ -541,11 +565,14 @@ export function ClubsHome() {
                   <button
                     className="ui-btn ui-btn-primary ui-btn-block"
                     type="submit"
-                    disabled={tx.pending || !name || !rules || atLimit}
+                    disabled={
+                      tx.pending || !name || !rules || atLimit || !approved
+                    }
                   >
                     {t("Create club")}
                   </button>
                 </form>
+                )}
               </section>
             </aside>
           </section>

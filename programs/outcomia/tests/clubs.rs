@@ -13,6 +13,10 @@ use solana_message::{Message, VersionedMessage};
 use solana_signer::Signer;
 use solana_transaction::versioned::VersionedTransaction;
 
+#[path = "support/creator_grant.rs"]
+mod creator_grant;
+use creator_grant::*;
+
 const PROGRAM_BYTES: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../target/deploy/outcomia.so"
@@ -94,6 +98,7 @@ impl Fixture {
         install_club_rules(&mut svm, 100_000, 1_000, 2, 5);
         let owner = Keypair::new();
         svm.airdrop(&owner.pubkey(), 10_000_000_000).unwrap();
+        store_creator_grant(&mut svm, &owner.pubkey());
         let mut f = Fixture {
             svm,
             owner,
@@ -107,6 +112,7 @@ impl Fixture {
     fn wallet(&mut self) -> Keypair {
         let k = Keypair::new();
         self.svm.airdrop(&k.pubkey(), 1_000_000_000).unwrap();
+        store_creator_grant(&mut self.svm, &k.pubkey());
         k
     }
     fn set_clock(&mut self, now: i64) {
@@ -186,6 +192,7 @@ fn create_club(owner: &Pubkey, club_id: [u8; 32], name: &str) -> Instruction {
             owner_record: owner_record_pda(owner),
             club,
             owner_member: member_pda(&club, owner),
+            creator_grant: creator_grant_pda(owner),
             system_program: system_program::ID,
         },
         outcomia::instruction::CreateClub {
@@ -207,7 +214,7 @@ fn set_policy(club: &Pubkey, admin: &Pubkey, policy: ClubMarketPolicy) -> Instru
 }
 
 #[test]
-fn any_wallet_creates_a_club_and_becomes_its_admin_owner() {
+fn a_granted_wallet_creates_a_club_and_becomes_its_admin_owner() {
     let f = Fixture::new();
     let club = f.club();
     assert_eq!(club.owner, f.owner.pubkey());
@@ -641,6 +648,7 @@ fn take_ownership(club: &Pubkey, candidate: &Pubkey, previous: &Pubkey) -> Instr
             club_rules: club_rules_pda(),
             candidate_record: owner_record_pda(candidate),
             previous_record: owner_record_pda(previous),
+            candidate_grant: creator_grant_pda(candidate),
             system_program: system_program::ID,
         },
         outcomia::instruction::AcceptClubOwnership {},
@@ -686,6 +694,16 @@ fn ownership_moves_only_when_a_nominated_member_accepts() {
     );
 
     f.ok(&owner, nominate(&f.club, &owner.pubkey(), &heir.pubkey()));
+    // A nominee without a club creator grant cannot accept.
+    f.svm
+        .set_account(creator_grant_pda(&heir.pubkey()), Default::default())
+        .unwrap();
+    f.fails(
+        &heir,
+        take_ownership(&f.club, &heir.pubkey(), &owner.pubkey()),
+        "ClubCreatorGrantRequired",
+    );
+    store_creator_grant(&mut f.svm, &heir.pubkey());
     f.ok(
         &heir,
         take_ownership(&f.club, &heir.pubkey(), &owner.pubkey()),

@@ -177,7 +177,8 @@ export function AppHeader() {
             href: "/clubs",
             label: "Clubs",
             icon: "clubs" as const,
-            active: pathname.startsWith("/clubs"),
+            active:
+              pathname.startsWith("/clubs") && pathname !== "/clubs/creators",
           },
         ]
       : []),
@@ -198,6 +199,16 @@ export function AppHeader() {
             label: "Manage admins",
             icon: "admins" as const,
             active: pathname === "/admin",
+          },
+        ]
+      : []),
+    ...(canCreateMarket
+      ? [
+          {
+            href: "/clubs/creators",
+            label: "Club creators",
+            icon: "admins" as const,
+            active: pathname === "/clubs/creators",
           },
         ]
       : []),

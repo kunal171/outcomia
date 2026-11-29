@@ -15,6 +15,10 @@ use solana_message::{Message, VersionedMessage};
 use solana_signer::Signer;
 use solana_transaction::versioned::VersionedTransaction;
 
+#[path = "support/creator_grant.rs"]
+mod creator_grant;
+use creator_grant::*;
+
 const PROGRAM_BYTES: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../target/deploy/outcomia.so"
@@ -81,6 +85,7 @@ impl Fixture {
     fn wallet(&mut self) -> Keypair {
         let k = Keypair::new();
         self.svm.airdrop(&k.pubkey(), 5_000_000_000).unwrap();
+        store_creator_grant(&mut self.svm, &k.pubkey());
         k
     }
     fn send(&mut self, signer: &Keypair, ix: Instruction) -> Result<(), Vec<String>> {
@@ -161,6 +166,7 @@ fn create(owner: &Pubkey, club_id: [u8; 32], kind: ClubKind) -> Instruction {
             owner_record: record_pda(owner),
             club,
             owner_member: member_pda(&club, owner),
+            creator_grant: creator_grant_pda(owner),
             system_program: system_program::ID,
         },
         outcomia::instruction::CreateClub {
@@ -229,6 +235,7 @@ fn take_ownership(club: &Pubkey, candidate: &Pubkey, previous: &Pubkey) -> Instr
             club_rules: rules_pda(),
             candidate_record: record_pda(candidate),
             previous_record: record_pda(previous),
+            candidate_grant: creator_grant_pda(candidate),
             system_program: system_program::ID,
         },
         outcomia::instruction::AcceptClubOwnership {},

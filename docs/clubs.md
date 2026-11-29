@@ -13,6 +13,7 @@ Canton has the same club model; see
 | Feature | Solana |
 | --- | --- |
 | Clubs, membership, binary club markets, fee share | Live |
+| Club creator grants: only approved wallets open clubs | Built, not deployed |
 | Public listings, join requests, open clubs (CC1) | Live |
 | Club rules: types, caps, limits (M1) | Live |
 | Security deposits (M2a), switching type, settling, closing (M2b) | Live |
@@ -20,12 +21,28 @@ Canton has the same club model; see
 | Penalties for wrong club outcomes (M4) | Next |
 | Multi-outcome club markets | Not built ([#68](https://github.com/kunal171/outcomia/issues/68)) |
 
+## Who can open a club
+
+- **Grant:** creating a club or accepting club ownership needs a
+  `ClubCreatorGrant` for the wallet. Without one, both fail with
+  `ClubCreatorGrantRequired`.
+- **Granting:** any active protocol admin grants at `/clubs/creators`, choosing
+  the track the wallet qualified through. The admin checks the track's rule
+  first; the program only records the track. The admin pays the rent.
+- **Revoking:** any active protocol admin can revoke. The rent goes back to the
+  admin who granted it. Revoking stops new clubs only: owned clubs keep running.
+- **Changing a track:** revoke, then grant again.
+- **Badge:** a new club stores its creator's track in `Club.creator_track` and
+  shows it as a badge. Clubs created before grants have none.
+- **Tracks and thresholds:** see the [roadmap](roadmap.md).
+
 ## Roles and membership
 
-- **Owner:** creates the club and pays its rent.
+- **Owner:** creates the club (with a creator grant) and pays its rent.
   - **Admins:** promotes and demotes them, and removes admins.
   - **Transfer:** hands over ownership in two steps (`nominate_club_owner`, then
-    `accept_club_ownership`). The previous owner stays an admin.
+    `accept_club_ownership`). The previous owner stays an admin. The new owner
+    needs a creator grant.
   - **Leaving:** can't leave without transferring ownership first.
 - **Admins:** invite and remove members, run club markets and resolve them.
 - **Members:** anyone except the owner may leave.
@@ -51,11 +68,12 @@ How a wallet joins:
 
 | Account | Seeds | Holds |
 | --- | --- | --- |
-| `Club` | `["club", club_id]` | Owner, name, type, market policy, counts, deposit fields, `live_markets`, `closed` |
+| `Club` | `["club", club_id]` | Owner, name, type, market policy, counts, deposit fields, `live_markets`, `closed`, `creator_track` |
 | `ClubMember` | `["club_member", club, wallet]` | Role; it exists only while the wallet is a member |
 | `ClubInvite` | `["club_invite", club, wallet]` | Inviter and expiry |
 | `ClubListing` / `ClubJoinRequest` | `["club_listing", club]` / `["club_join_request", club, wallet]` | Public listing and requests |
 | `ClubOwnerRecord` | `["club_owner", wallet]` | How many clubs a wallet owns |
+| `ClubCreatorGrant` | `["club_creator", wallet]` | Permission to open clubs: track, granting admin, time |
 | `ClubRulesConfig` | `["club_rules_config"]` | Caps, limits, deposit rules (super admin) |
 | `ClubMarket` | `["club_market", market]` | Club, access (`MembersOnly` / `Public`), creator, accrued club fees |
 | `ClubFeeConfig` | `["club_fee_config"]` | The club's share of the taker fee, in basis points (at most 50%) |
