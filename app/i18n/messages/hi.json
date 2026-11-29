@@ -1776,5 +1776,9 @@
   "Active weeks of the last 4": "पिछले 4 में से सक्रिय हफ़्ते",
   "Markets traded": "ट्रेड किए बाज़ार",
   "Resolved markets": "हल हुए बाज़ार",
-  "Markets won": "जीते हुए बाज़ार"
+  "Markets won": "जीते हुए बाज़ार",
+  "Trade history": "ट्रेड इतिहास",
+  "Transaction": "ट्रांज़ैक्शन",
+  "How to open a club": "क्लब कैसे खोलें",
+  "No resting orders. Orders that filled at once are in Trade history below.": "कोई लंबित ऑर्डर नहीं। तुरंत पूरे हुए ऑर्डर नीचे ट्रेड इतिहास में हैं।"
 }
