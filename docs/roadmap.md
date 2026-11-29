@@ -14,11 +14,11 @@ settle its permissions, backing, lifecycle and recovery rules.
   See [clubs](clubs.md#next-penalties-m4).
 - **Multi-outcome club markets:** the same membership checks on multi-outcome
   books ([#68](https://github.com/kunal171/outcomia/issues/68)).
-- **Club creation tracks:** only proven users and verified organizations can
-  open a club; today anyone can. Every track below grants the right to create
-  a club, and the club card shows a badge for the track the owner qualified
-  through. The numbers are defaults, set by the super admin in
-  `ClubRulesConfig` like the other club rules.
+- **Club creation tracks:** only proven users and verified organizations should
+  open clubs. The grant, admin approval page and badge are
+  [live on Solana](clubs.md#who-can-open-a-club). Everything else here is
+  planned: admins check the rules by hand, and the numbers are guidelines that
+  aren't stored on-chain. Canton has no grants yet.
 
   | Track | Default rule | Check |
   | --- | --- | --- |
@@ -44,9 +44,9 @@ settle its permissions, backing, lifecycle and recovery rules.
   - **Needs indexer work:**
     - **Leaderboard:** season windows. Today it is all-time combined P&L.
     - **Forecaster:** per-trader Brier scores.
-  - **Enforcement:** `create_club` checks for an eligibility entry for the
-    wallet, granted by an admin or by an indexer-signed attestation. The track
-    rules themselves are not evaluated on-chain.
+  - **Enforcement:** `create_club` and `accept_club_ownership` check for an
+    admin-issued grant (live). Automatic grants from an indexer-signed
+    attestation are planned.
   - **Limits:** automatic tracks allow one club. Official and Creator allow the
     full per-owner limit (2 today).
   - **Keeping it:** eligibility is rechecked at each season end. Owners keep

@@ -13,7 +13,7 @@ Canton has the same club model; see
 | Feature | Solana |
 | --- | --- |
 | Clubs, membership, binary club markets, fee share | Live |
-| Club creator grants: only approved wallets open clubs | Built, not deployed |
+| Club creator grants: only approved wallets open clubs | Live |
 | Public listings, join requests, open clubs (CC1) | Live |
 | Club rules: types, caps, limits (M1) | Live |
 | Security deposits (M2a), switching type, settling, closing (M2b) | Live |
@@ -35,6 +35,7 @@ Canton has the same club model; see
 - **Badge:** a new club stores its creator's track in `Club.creator_track` and
   shows it as a badge. Clubs created before grants have none.
 - **Tracks and thresholds:** see the [roadmap](roadmap.md).
+- **Canton:** not built there yet; anyone can still open a Canton club.
 
 ## Roles and membership
 
