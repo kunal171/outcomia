@@ -106,6 +106,11 @@ cargo run --manifest-path services/indexer/Cargo.toml
 - **Session:** `GET /auth/me` returns the current user and `POST /auth/logout`
   ends the session.
 - **Expiry:** a session ends after 2 h idle or 24 h in total.
+- **API limits:** queries use their own database connections with a 4 s statement
+  limit, and aggregates a separate pair. Open requests and streams are capped per
+  browser IP when `INDEXER_PROXY_SECRET` is set; other callers share one small
+  budget. Fields are priced by cost, streams last 5 minutes, and named fragments
+  and introspection are off (use `--schema`).
 - **Rate limits:** 10 per minute per client, 5 per minute per wallet, and 600 per
   minute overall.
 
