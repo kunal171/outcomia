@@ -34,6 +34,18 @@ Canton has the same club model; see
 - **Changing a track:** revoke, then grant again.
 - **Badge:** a new club stores its creator's track in `Club.creator_track` and
   shows it as a badge. Clubs created before grants have none.
+- **Qualifying:** `/clubs/open` shows the nine tracks.
+  - **Measured** (Leaderboard, Active member, Forecaster): the indexer computes
+    progress from trades in the platform's deposit token. Self-trades don't
+    count. Qualified wallets without a grant appear in the admin queue.
+  - **Reviewed** (Official, Creator, Event, Graduated, Vouched): a signed-in
+    wallet applies. Postgres keeps the form in `club_applications`: one pending
+    at a time and three in 30 days.
+  - **Privacy:** only the applicant and active protocol admins read an
+    application. Rows are kept until the user is deleted.
+  - **Deciding:** the API checks the indexed `AdminRecord` and needs a Solana
+    sign-in. Approving signs the on-chain grant first, and the application closes
+    only once that grant is indexed for the same track.
 - **Tracks and thresholds:** see the [roadmap](roadmap.md).
 - **Canton:** not built there yet; anyone can still open a Canton club.
 

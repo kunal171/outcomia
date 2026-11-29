@@ -20,6 +20,7 @@ import {
   CLUB_TRACK_POINTS,
   CLUB_TRACKS_LATER,
 } from "../../lib/club-tracks";
+import { ClubTrackApply } from "./club-track-apply";
 import { ClubHeroArt, ClubTrackArt } from "./club-track-art";
 
 const info = (track: ClubCreatorTrack) =>
@@ -38,19 +39,15 @@ export function ClubOwnerTracks() {
   const [grant, setGrant] =
     useState<Awaited<ReturnType<typeof readCreatorGrant>>>();
   const [open, setOpen] = useState<ClubCreatorTrack | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [copied, setCopied] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     setGrant(undefined);
-    setFailed(false);
-    setCopied(false);
     if (!wallet || !CLUBS_ENABLED) return;
     let dead = false;
     void readCreatorGrant(program, wallet)
       .then((value) => !dead && setGrant(value))
-      .catch(() => !dead && setFailed(true));
+      .catch(() => {});
     return () => {
       dead = true;
     };
@@ -61,29 +58,6 @@ export function ClubOwnerTracks() {
   useEffect(() => {
     if (open && !dialog.current?.open) dialog.current?.showModal();
   }, [open]);
-
-  async function copy() {
-    if (!address) return;
-    try {
-      await navigator.clipboard.writeText(address);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
-
-  // A failed check still offers the address; it never claims "not approved".
-  const copyButton = address && (grant === null || failed) && (
-    <button
-      type="button"
-      className="ui-btn ui-btn-primary"
-      onClick={() => void copy()}
-    >
-      <span aria-live="polite">
-        {copied ? t("Address copied") : t("Copy my wallet address")}
-      </span>
-    </button>
-  );
 
   return (
     <div className="app-shell">
@@ -113,9 +87,7 @@ export function ClubOwnerTracks() {
                     })}
                   </span>
                 </>
-              ) : (
-                copyButton
-              )}
+              ) : null}
             </div>
           </div>
           <ClubHeroArt />
@@ -190,16 +162,7 @@ export function ClubOwnerTracks() {
                     <li key={point}>{t(point)}</li>
                   ))}
                 </ul>
-                <p className="ui-notice">
-                  {CLUB_TRACKS_LATER.includes(open)
-                    ? t(
-                        "This track is planned. You cannot lock a stake in the app yet.",
-                      )
-                    : t(
-                        "Meet every requirement, then send your wallet address to an Outcomia admin for review.",
-                      )}
-                </p>
-                {!CLUB_TRACKS_LATER.includes(open) && copyButton}
+                {!grant && <ClubTrackApply track={open} address={address} />}
               </div>
             </div>
           )}

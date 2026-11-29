@@ -12,7 +12,7 @@ use async_graphql::{Context, Enum, Object, SimpleObject};
 use sqlx::{PgPool, Row};
 
 /// Placeholder maker of the taker leg in a multi-outcome complementary fill.
-const SET_ADDRESS: &str = "11111111111111111111111111111111";
+pub(super) const SET_ADDRESS: &str = "11111111111111111111111111111111";
 
 /// Wallets whose owners opted out of public rankings.
 fn visible(column: &str) -> String {

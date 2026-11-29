@@ -20,18 +20,18 @@ export const CLUB_TRACK_GROUPS: {
 export const CLUB_TRACKS_LATER: ClubCreatorTrack[] = ["stake"];
 export const CLUB_TRACK_POINTS: Record<ClubCreatorTrack, string[]> = {
   leaderboard: [
-    "Top 25 by realized profit in a 30-day season, or top 10 in a category",
-    "At least 20 trades in 10 resolved markets",
+    "Top 25 by realized profit in markets that closed in the last 30 days",
+    "At least 20 trades across 10 of those markets",
     "Realized profit above zero",
   ],
   activeMember: [
-    "Account at least 30 days old",
+    "First trade at least 30 days ago",
     "Active in 3 of the last 4 weeks",
     "At least 40 trades across 15 markets and $500 volume",
   ],
   forecaster: [
-    "Traded in at least 30 resolved markets",
-    "Brier score of 0.20 or lower; lower means more accurate",
+    "At least 30 resolved markets with a profit or loss",
+    "At least 60% of them won, and profitable overall",
   ],
   graduatedMember: [
     "Club member for at least 60 days",

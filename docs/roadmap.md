@@ -22,13 +22,13 @@ settle its permissions, backing, lifecycle and recovery rules.
 
   | Track | Default rule | Check |
   | --- | --- | --- |
-  | Leaderboard | Top 25 by realized P&L in a 30-day season, or top 10 in a category; at least 20 trades in 10 markets that resolved, and P&L above zero | Automatic |
+  | Leaderboard | Top 25 by realized P&L in resolved markets that closed in the last 30 days; at least 20 trades across 10 of them, and P&L above zero | Measured; admin approves |
   | Official | A verified business, team, media outlet, DAO or community | Apply with proof (domain TXT record, official social post, DAO multisig signature); admin approves |
-  | Active member | Account at least 30 days old, active in 3 of the last 4 weeks, at least 40 trades across 15 markets and $500 volume | Automatic |
-  | Forecaster | At least 30 resolved markets traded and a Brier score of 0.20 or lower (always guessing 50% scores 0.25), whatever the trade size | Automatic |
-  | Graduated member | A member for 60+ days who is in the top 3 by club P&L (or top 10% in clubs over 30 members), endorsed by the owner; one endorsement per owner every 90 days | Owner endorsement |
-  | Vouched | 3 vouchers who each qualified on another track 60+ days ago; one vouch per voucher every 90 days. A penalty on the new club within 90 days removes the vouchers' right to vouch for 180 days | Vouches |
-  | Creator | An individual with 10,000+ followers on one platform and an account at least a year old | Linked social account; admin approves |
+  | Active member | First trade at least 30 days ago, active in 3 of the last 4 weeks, at least 40 trades across 15 markets and $500 volume | Measured; admin approves |
+  | Forecaster | At least 30 decided markets, 60% of them won, and profitable overall | Measured; admin approves |
+  | Graduated member | A member for 60+ days who is in the top 3 by club P&L (or top 10% in clubs over 30 members), endorsed by the owner; one endorsement per owner every 90 days | Application; admin approves |
+  | Vouched | 3 vouchers who each qualified on another track 60+ days ago; one vouch per voucher every 90 days. A penalty on the new club within 90 days removes the vouchers' right to vouch for 180 days | Application; admin approves |
+  | Creator | An individual with 10,000+ followers on one platform and an account at least a year old | Application; admin approves |
   | Stake | $1,000 locked (five times the public deposit minimum, separate from it) with a 30-day unlock, plus 14 days and 10 trades of activity | On-chain deposit |
   | Event | A club for a tournament, election or conference, running at most 60 days and closing 7 days after the event | Admin grant |
 
@@ -37,16 +37,15 @@ settle its permissions, backing, lifecycle and recovery rules.
       small. Raise them as it grows.
     - **Luck:** the minimum trade and market counts stop one lucky bet from
       qualifying.
-    - **Fairness:** the Brier score rewards good calibration, so small traders
-      can qualify too.
-  - **First milestone:** Leaderboard, Active member and Official. Two are
-    automatic, and the third is an admin review queue like `/disputes`.
-  - **Needs indexer work:**
-    - **Leaderboard:** season windows. Today it is all-time combined P&L.
-    - **Forecaster:** per-trader Brier scores.
+    - **No Brier score:** trades show the price paid, not the trader's own
+      forecast, so a Brier score can't be computed from them.
+  - **Built:** track progress, the application form and the admin review queue
+    ([clubs](clubs.md#who-can-open-a-club)).
+  - **Not built:** the Stake track, per-category rankings, closing event clubs
+    automatically, and penalties for vouchers.
   - **Enforcement:** `create_club` and `accept_club_ownership` check for an
-    admin-issued grant (live). Automatic grants from an indexer-signed
-    attestation are planned.
+    admin-issued grant (live). Granting stays manual: profit can be faked by
+    trading between one person's wallets.
   - **Limits:** automatic tracks allow one club. Official and Creator allow the
     full per-owner limit (2 today).
   - **Keeping it:** eligibility is rechecked at each season end. Owners keep
@@ -55,9 +54,6 @@ settle its permissions, backing, lifecycle and recovery rules.
     days.
   - **Existing clubs:** clubs created before the tracks launch keep running. Their
     owners need to qualify before opening another one.
-  - **UI:** a "Become a club owner" page lists the tracks with the user's
-    progress ("#63, top 25 qualifies", "18 of 30 resolved markets") and an
-    Apply button for the reviewed tracks.
   - **Overlap:** the Creator track builds on CC4 attestations, and the Stake
     track builds on the CC4 stake and the M2a deposit.
 
