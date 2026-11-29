@@ -57,15 +57,17 @@ solana-keygen new --no-bip39-passphrase -o <private-dir>/buffer-keypair.json
 solana program deploy target/deploy/outcomia.so \
   --program-id AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL \
   --upgrade-authority ~/.config/solana/id.json \
-  --buffer <private-dir>/buffer-keypair.json --use-rpc
+  --buffer <private-dir>/buffer-keypair.json \
+  --with-compute-unit-price 20000 --max-sign-attempts 30 -u devnet
 ```
 
 **Rules.**
 - **Program ID:** always pass `--program-id`. In a fresh checkout, `anchor build`
   makes a random `target/deploy/outcomia-keypair.json`, and a bare
   `anchor deploy` would deploy to a new address. Don't run `anchor keys sync`.
-- **RPC:** prefer an authenticated RPC (`-u`), because public devnet rate-limits
-  writes.
+- **RPC:** add `--use-rpc` only with an authenticated RPC, because public devnet
+  rate-limits writes. Without it, writes go straight to validators.
+- **Buffer key:** keep it somewhere that survives a restart, not a temp folder.
 - **Resuming:** rerun the same command with the same buffer key.
 - **Verification:**
   - **Bytes:** dump the program and compare the first `len(outcomia.so)` bytes
@@ -75,16 +77,19 @@ solana program deploy target/deploy/outcomia.so \
   step fails with `Cannot find module '@solana/kit'`. The app uses the locally
   built IDL (`app/scripts/sync-idl.mjs`).
 - **Order:**
-  1. **Indexer first:** rebuild it from `master`. It keeps older IDLs, so it
-     decodes both versions.
+  1. **Indexer first:** back up its database, then merge. Northflank builds
+     `master` on every merge; confirm the new version is running. It keeps older
+     IDLs, so it decodes both versions.
   2. **Program:** upgrade it.
   3. **Settings:** set any new ones in Admin → Platform config.
-  4. **App:** Vercel deploys the app from `master`.
+  4. **App:** Vercel deploys `master` on merge, so the app can go live before
+     the program. Keep the gap short.
 
 ## Release history
 
 | Date | Release | Size | Notes |
 | --- | --- | --- | --- |
+| 2026-11-29 | Club creator grants (#114) | 2,760,168 B (account 2,843,192 B, extended by 100,000) | Slot 527547461; byte-identical; all 1,651 accounts unchanged; program upgraded before the indexer; no wallets granted |
 | 2026-11-28 | Club deposits, lifecycle, disputes (M2a, M2b, M3) | 2,743,192 B (extended by 340,000) | Slot 527209470; byte-identical; settings above applied; counts recorded for the 6 existing clubs |
 | 2026-11-23 to 25 | Public clubs (CC1), then club rules (M1) | 2,403,192 B after M1 | Club rules set; existing clubs upgraded |
 | 2026-11-22 | Clubs and private markets | 2,229,320 B | Slot 525062763; all 70 accounts unchanged |
