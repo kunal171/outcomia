@@ -1776,5 +1776,9 @@
   "Active weeks of the last 4": "Semanas ativas das últimas 4",
   "Markets traded": "Mercados negociados",
   "Resolved markets": "Mercados resolvidos",
-  "Markets won": "Mercados vencidos"
+  "Markets won": "Mercados vencidos",
+  "Trade history": "Histórico de negociações",
+  "Transaction": "Transação",
+  "How to open a club": "Como abrir um clube",
+  "No resting orders. Orders that filled at once are in Trade history below.": "Nenhuma ordem em espera. As executadas na hora estão no histórico abaixo."
 }

@@ -1776,5 +1776,9 @@
   "Active weeks of the last 4": "Active weeks of the last 4",
   "Markets traded": "Markets traded",
   "Resolved markets": "Resolved markets",
-  "Markets won": "Markets won"
+  "Markets won": "Markets won",
+  "Trade history": "Trade history",
+  "Transaction": "Transaction",
+  "How to open a club": "How to open a club",
+  "No resting orders. Orders that filled at once are in Trade history below.": "No resting orders. Orders that filled at once are in Trade history below."
 }

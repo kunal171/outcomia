@@ -192,7 +192,9 @@ export function MultiWalletActivity({
         <p className="orders-empty">
           {filter === "open"
             ? t("No open orders.")
-            : t("No orders found for this wallet.")}
+            : t(
+                "No resting orders. Orders that filled at once are in Trade history below.",
+              )}
         </p>
       ) : (
         <div className="orders-table-scroll">

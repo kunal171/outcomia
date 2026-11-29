@@ -4,6 +4,7 @@ import { MultiWalletActivity } from "./multi-outcome/wallet-activity";
 import { accountInfos } from "../lib/indexed-accounts";
 import { useI18n } from "./preferences-provider";
 
+import { TradeHistory } from "./trade-history";
 import { SharedOrders } from "./shared-orders";
 import { SHARED_BALANCES_ENABLED } from "../lib/shared";
 
@@ -59,6 +60,7 @@ export function Orders() {
           <>
             <SharedOrders />
             <MultiWalletActivity key={identity} mode="orders" />
+            <TradeHistory wallet={wallet.publicKey.toBase58()} />
             <details
               className="orders-legacy"
               onToggle={(event) => setLegacyOpen(event.currentTarget.open)}
