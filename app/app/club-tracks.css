@@ -1,0 +1,450 @@
+/* Open-a-club page: illustrated track cards, their popup and the artwork. */
+.ct-page,
+.ct-dialog,
+.ct-invite {
+  --track: var(--hue-1-rgb);
+}
+[data-track="activeMember"],
+[data-track="creator"] {
+  --track: var(--hue-3-rgb);
+}
+[data-track="forecaster"],
+[data-track="graduatedMember"] {
+  --track: var(--hue-2-rgb);
+}
+[data-track="leaderboard"],
+[data-track="stake"] {
+  --track: var(--hue-4-rgb);
+}
+[data-track="vouched"] {
+  --track: var(--hue-6-rgb);
+}
+[data-track="event"] {
+  --track: var(--hue-5-rgb);
+}
+[data-track="official"] {
+  --track: var(--hue-1-rgb);
+}
+
+.ct-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  align-items: center;
+  gap: var(--space-6);
+  margin-bottom: var(--space-7);
+}
+.ct-hero > div {
+  max-width: 560px;
+}
+.ct-actions {
+  margin-top: var(--space-5);
+  align-items: center;
+}
+.ct-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(260px, 30%)), 1fr)
+  );
+  gap: var(--space-4);
+}
+.ct-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: ct-in 420ms ease-out backwards;
+  transition:
+    transform 200ms ease-out,
+    border-color 200ms ease-out,
+    box-shadow 200ms ease-out;
+}
+.ct-card:hover {
+  transform: translateY(-4px);
+  border-color: rgb(var(--track) / 0.6);
+  box-shadow: 0 18px 44px -20px rgb(var(--track) / 0.6);
+}
+.ct-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ct-stage {
+  position: relative;
+  display: block;
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      rgb(var(--track) / 0.24),
+      transparent 68%
+    ),
+    var(--surface-0);
+}
+.ct-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+}
+.ct-card .ct-art {
+  transition: transform 320ms ease-out;
+}
+.ct-card:hover .ct-art {
+  transform: scale(1.05);
+}
+.ct-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+}
+.ct-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-h3);
+  font-weight: 600;
+}
+.ct-rule {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.ct-more {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  color: var(--accent);
+  font-weight: 600;
+}
+.ct-more span {
+  display: inline-block;
+  transition: transform 200ms ease-out;
+}
+.ct-card:hover .ct-more span {
+  transform: translateX(4px);
+}
+
+.ct-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  color: var(--ink);
+  box-shadow: var(--shadow-2);
+}
+.ct-dialog[open] {
+  animation: ct-pop 260ms ease-out;
+}
+.ct-dialog::backdrop {
+  background: rgb(0 0 0 / 0.65);
+  backdrop-filter: blur(4px);
+  animation: ct-fade 200ms ease-out;
+}
+.ct-dialog .ct-stage .ct-art {
+  max-height: 250px;
+}
+.ct-dialog-text {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+.ct-dialog-text .ui-notice {
+  margin: 0;
+}
+.ct-close {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface-1);
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ct-points {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ct-points li {
+  position: relative;
+  padding-left: 32px;
+  line-height: 1.5;
+}
+.ct-points li::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0.5em;
+  width: 10px;
+  height: 10px;
+  border: 2px solid rgb(var(--track));
+  border-radius: 50%;
+}
+.ct-invite {
+  display: grid;
+  gap: var(--space-4);
+}
+.ct-invite .ct-stage {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.ct-invite .ct-art {
+  max-height: 200px;
+}
+.ct-invite p {
+  margin: 0;
+}
+
+/* Artwork */
+.ct-soft {
+  fill: rgb(var(--track) / 0.28);
+}
+.ct-fill {
+  fill: rgb(var(--track) / 0.62);
+}
+.ct-solid {
+  fill: rgb(var(--track));
+}
+.ct-hole {
+  fill: var(--surface-0);
+}
+.ct-panel {
+  fill: var(--surface-2);
+  stroke: rgb(var(--track) / 0.6);
+  stroke-width: 2;
+}
+.ct-line {
+  fill: none;
+  stroke: rgb(var(--track) / 0.55);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.ct-strong {
+  stroke: rgb(var(--track));
+  stroke-width: 5;
+}
+.ct-dash {
+  stroke-dasharray: 3 8;
+  stroke-width: 1.5;
+}
+.ct-tick {
+  fill: none;
+  stroke: var(--surface-0);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: ct-draw 4s ease-out infinite;
+}
+.ct-art g,
+.ct-art rect,
+.ct-art path,
+.ct-art circle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ct-float {
+  animation: ct-float 4s ease-in-out infinite;
+}
+.ct-pulse {
+  animation: ct-pulse 2.8s ease-in-out infinite;
+}
+.ct-spin {
+  animation: ct-spin 6s ease-in-out infinite;
+}
+.ct-ring {
+  animation: ct-ring 2.8s ease-out infinite;
+}
+.ct-arrow {
+  animation: ct-hit 2.8s ease-out infinite;
+}
+.ct-flow {
+  stroke-dasharray: 5 7;
+  animation: ct-flow 1.4s linear infinite;
+}
+.ct-wave {
+  animation: ct-wave 1.8s ease-in-out infinite;
+}
+.ct-drop {
+  animation: ct-drop 420ms ease-out backwards;
+}
+.ct-art .ct-rise {
+  transform-origin: bottom;
+  animation: ct-rise 420ms ease-out backwards;
+}
+.ct-d1 {
+  animation-delay: 160ms;
+}
+.ct-d2 {
+  animation-delay: 320ms;
+}
+.ct-art .ct-orbit {
+  transform-box: view-box;
+  transform-origin: 180px 140px;
+  animation: ct-orbit 28s linear infinite;
+}
+.ct-art .ct-orbit-back {
+  animation-direction: reverse;
+  animation-duration: 20s;
+}
+/* The attribute rotation places each orb, so CSS must not move its origin. */
+.ct-art .ct-orb {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+.ct-orb-0 {
+  fill: rgb(var(--hue-3-rgb));
+}
+.ct-orb-1 {
+  fill: rgb(var(--hue-4-rgb));
+}
+.ct-orb-2 {
+  fill: rgb(var(--hue-5-rgb));
+}
+.ct-orb-3 {
+  fill: rgb(var(--hue-2-rgb));
+}
+.ct-orb-4 {
+  fill: rgb(var(--hue-6-rgb));
+}
+.ct-art .ct-flag {
+  transform-origin: left;
+  animation: ct-flag 3s ease-in-out infinite;
+}
+
+@keyframes ct-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes ct-pop {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96);
+  }
+}
+@keyframes ct-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ct-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes ct-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes ct-spin {
+  50% {
+    transform: rotate(72deg);
+  }
+}
+@keyframes ct-ring {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+@keyframes ct-hit {
+  0% {
+    opacity: 0;
+    transform: translate(44px, -39px);
+  }
+  14%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ct-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@keyframes ct-wave {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes ct-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+}
+@keyframes ct-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes ct-draw {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  15%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ct-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ct-flag {
+  50% {
+    transform: scaleX(0.82);
+  }
+}
+
+@media (max-width: 720px) {
+  .ct-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ct-hero-art {
+    max-height: 220px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-card,
+  .ct-card *,
+  .ct-art *,
+  .ct-dialog[open],
+  .ct-dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ct-card:hover,
+  .ct-card:hover .ct-art {
+    transform: none;
+  }
+}
