@@ -70,6 +70,7 @@ fn account(row: sqlx::postgres::PgRow) -> IndexedAccount {
 pub struct AccountsQuery;
 #[Object]
 impl AccountsQuery {
+    #[graphql(complexity = "50 + child_complexity")]
     async fn sync_status(
         &self,
         ctx: &Context<'_>,
@@ -80,6 +81,7 @@ impl AccountsQuery {
         sync(&mut conn, &self::commitment(commitment)?).await
     }
 
+    #[graphql(complexity = "100 + 10 * child_complexity")]
     async fn account(
         &self,
         ctx: &Context<'_>,
@@ -105,7 +107,7 @@ impl AccountsQuery {
 
     // Independent GraphQL filters are part of the public query contract.
     #[allow(clippy::too_many_arguments)]
-    #[graphql(complexity = "500")]
+    #[graphql(complexity = "500 + 100 * child_complexity")]
     async fn accounts(
         &self,
         ctx: &Context<'_>,
@@ -191,6 +193,7 @@ impl AccountsQuery {
         })
     }
 
+    #[graphql(complexity = "100")]
     async fn raw_accounts(
         &self,
         ctx: &Context<'_>,

@@ -7,6 +7,7 @@ use sqlx::Row;
 pub struct ReceiptsQuery;
 #[Object]
 impl ReceiptsQuery {
+    #[graphql(complexity = "50")]
     async fn transaction(
         &self,
         ctx: &Context<'_>,

@@ -31,3 +31,30 @@ pub async fn connect(database_url: &str) -> Result<PgPool, Box<dyn Error + Send 
 
     Ok(pool)
 }
+
+/// Creates a pool for public API queries: few connections, and a limit on how
+/// long one statement may run. Connections open on first use.
+///
+/// # Inputs
+/// PostgreSQL URL and the most connections to hold.
+///
+/// # Errors
+/// An invalid URL. Connection errors surface on the queries themselves.
+///
+/// # Returns
+/// A pool separate from the one ingestion uses.
+pub fn connect_api(database_url: &str, connections: u32) -> Result<PgPool, sqlx::Error> {
+    PgPoolOptions::new()
+        .max_connections(connections)
+        .acquire_timeout(Duration::from_secs(3))
+        // Set after connecting: some poolers reject it as a startup option.
+        .after_connect(|connection, _| {
+            Box::pin(async move {
+                sqlx::query("SET statement_timeout='4s'")
+                    .execute(connection)
+                    .await?;
+                Ok(())
+            })
+        })
+        .connect_lazy(database_url)
+}

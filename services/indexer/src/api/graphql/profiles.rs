@@ -295,6 +295,7 @@ pub struct ProfilesQuery;
 impl ProfilesQuery {
     /// One profile by Solana wallet, username or linked Canton party.
     /// Exactly one is required.
+    #[graphql(complexity = "50 + child_complexity")]
     async fn profile(
         &self,
         ctx: &Context<'_>,
@@ -337,6 +338,7 @@ impl ProfilesQuery {
     }
 
     /// Profiles for up to 100 wallets, so lists can show names in one request.
+    #[graphql(complexity = "100 + 10 * child_complexity")]
     async fn profiles(
         &self,
         ctx: &Context<'_>,
@@ -352,6 +354,7 @@ impl ProfilesQuery {
 
     /// The profile linked to each of up to 100 Canton parties, in request
     /// order; parties without a profile are left out.
+    #[graphql(complexity = "100 + 10 * child_complexity")]
     async fn party_profiles(
         &self,
         ctx: &Context<'_>,
@@ -397,6 +400,7 @@ pub struct ProfilesMutation;
 #[Object]
 impl ProfilesMutation {
     /// Creates or replaces the signed-in user's profile (Solana or Canton sign-in).
+    #[graphql(complexity = "500 + child_complexity")]
     async fn update_profile(
         &self,
         ctx: &Context<'_>,

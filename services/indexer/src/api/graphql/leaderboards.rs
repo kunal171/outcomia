@@ -260,8 +260,9 @@ pub struct LeaderboardsQuery;
 #[Object]
 impl LeaderboardsQuery {
     /// Mints that have trades, largest volume first, for the token switch.
+    #[graphql(complexity = "1000 + 10 * child_complexity")]
     async fn leaderboard_mints(&self, ctx: &Context<'_>) -> async_graphql::Result<Vec<MintRow>> {
-        let pool = &ctx.data::<ApiState>()?.pool;
+        let pool = &ctx.data::<ApiState>()?.heavy;
         let rows = sqlx::query(
             "SELECT a.mint, MAX(mc.decimals) AS decimals, SUM(t.quote_atoms)::text AS volume,
                     (SELECT md.data->>'quoteSymbol' FROM indexed_accounts md
@@ -288,6 +289,7 @@ impl LeaderboardsQuery {
     }
 
     /// The latest indexed trade slot; leaderboards are current as of it.
+    #[graphql(complexity = "50 + child_complexity")]
     async fn leaderboard_slot(&self, ctx: &Context<'_>) -> async_graphql::Result<Option<String>> {
         let pool = &ctx.data::<ApiState>()?.pool;
         Ok(
@@ -301,6 +303,7 @@ impl LeaderboardsQuery {
     /// prediction markets and ignore `period`; accuracy needs `minMarkets`
     /// decided (non-zero result) markets, default 3.
     #[allow(clippy::too_many_arguments)]
+    #[graphql(complexity = "1000 + 10 * child_complexity")]
     async fn trader_leaderboard(
         &self,
         ctx: &Context<'_>,
@@ -313,7 +316,7 @@ impl LeaderboardsQuery {
     ) -> async_graphql::Result<Vec<TraderRow>> {
         check_address(&mint)?;
         let (first, offset) = page(first, offset)?;
-        let pool = &ctx.data::<ApiState>()?.pool;
+        let pool = &ctx.data::<ApiState>()?.heavy;
         let rows = match board {
             TraderBoard::Volume | TraderBoard::Activity | TraderBoard::Makers => {
                 let order = match board {
@@ -418,6 +421,7 @@ impl LeaderboardsQuery {
     }
 
     /// Most traded markets for one mint.
+    #[graphql(complexity = "1000 + 10 * child_complexity")]
     async fn market_leaderboard(
         &self,
         ctx: &Context<'_>,
@@ -428,7 +432,7 @@ impl LeaderboardsQuery {
     ) -> async_graphql::Result<Vec<MarketRow>> {
         check_address(&mint)?;
         let (first, offset) = page(first, offset)?;
-        let pool = &ctx.data::<ApiState>()?.pool;
+        let pool = &ctx.data::<ApiState>()?.heavy;
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "WITH legs AS (
                  SELECT l.market, l.wallet FROM trade_legs l
@@ -464,6 +468,7 @@ impl LeaderboardsQuery {
     }
 
     /// Winning entries bought cheapest relative to their payout (all time).
+    #[graphql(complexity = "1000 + 10 * child_complexity")]
     async fn best_calls(
         &self,
         ctx: &Context<'_>,
@@ -472,7 +477,7 @@ impl LeaderboardsQuery {
     ) -> async_graphql::Result<Vec<CallRow>> {
         check_address(&mint)?;
         let (first, _) = page(first, None)?;
-        let pool = &ctx.data::<ApiState>()?.pool;
+        let pool = &ctx.data::<ApiState>()?.heavy;
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT l.wallet, l.market, a.kind, a.title, l.outcome,
                     a.labels->>(l.outcome::int) AS outcome_label,
@@ -522,6 +527,7 @@ impl LeaderboardsQuery {
     }
 
     /// Clubs by traded value in their markets for one mint, then members.
+    #[graphql(complexity = "1000 + 10 * child_complexity")]
     async fn club_leaderboard(
         &self,
         ctx: &Context<'_>,
@@ -531,7 +537,7 @@ impl LeaderboardsQuery {
     ) -> async_graphql::Result<Vec<ClubRow>> {
         check_address(&mint)?;
         let (first, _) = page(first, None)?;
-        let pool = &ctx.data::<ApiState>()?.pool;
+        let pool = &ctx.data::<ApiState>()?.heavy;
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "WITH clubs AS (
                  SELECT DISTINCT ON (address) address, data->>'name' AS name,
@@ -575,6 +581,7 @@ impl LeaderboardsQuery {
     }
 
     /// Market creators by the traded value their prediction markets drew.
+    #[graphql(complexity = "1000 + 10 * child_complexity")]
     async fn creator_leaderboard(
         &self,
         ctx: &Context<'_>,
@@ -584,7 +591,7 @@ impl LeaderboardsQuery {
     ) -> async_graphql::Result<Vec<CreatorRow>> {
         check_address(&mint)?;
         let (first, _) = page(first, None)?;
-        let pool = &ctx.data::<ApiState>()?.pool;
+        let pool = &ctx.data::<ApiState>()?.heavy;
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "WITH club_creators AS (
                  SELECT DISTINCT ON (data->>'market') data->>'market' AS market, data->>'creator' AS creator
@@ -634,13 +641,14 @@ impl LeaderboardsQuery {
     }
 
     /// Everything a profile page shows about one wallet's trading.
+    #[graphql(complexity = "1000 + 10 * child_complexity")]
     async fn trader_stats(
         &self,
         ctx: &Context<'_>,
         wallet: String,
     ) -> async_graphql::Result<TraderStats> {
         check_address(&wallet)?;
-        let pool = &ctx.data::<ApiState>()?.pool;
+        let pool = &ctx.data::<ApiState>()?.heavy;
         let per_mint = sqlx::query(
             "WITH legs AS (
                  SELECT a.mint, l.* FROM trade_legs l JOIN market_assets a ON a.market = l.market
@@ -808,6 +816,7 @@ impl LeaderboardsQuery {
     }
 
     /// Wallets that traded one market, by value traded, with their holdings.
+    #[graphql(complexity = "1000 + 10 * child_complexity")]
     async fn market_traders(
         &self,
         ctx: &Context<'_>,
@@ -816,7 +825,7 @@ impl LeaderboardsQuery {
     ) -> async_graphql::Result<Vec<MarketTraderRow>> {
         check_address(&market)?;
         let (first, _) = page(first, None)?;
-        let pool = &ctx.data::<ApiState>()?.pool;
+        let pool = &ctx.data::<ApiState>()?.heavy;
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT l.wallet, COALESCE(SUM(l.volume) FILTER (WHERE l.wallet <> l.counterparty), 0)::text AS volume,
                     COUNT(*) AS trades

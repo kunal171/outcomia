@@ -151,7 +151,15 @@ pub(crate) fn client_key(
     headers: &HeaderMap,
     peer: Option<SocketAddr>,
 ) -> String {
-    let forwarded = state.proxy_secret.as_deref().and_then(|secret| {
+    match (forwarded_ip(state, headers), peer) {
+        (Some(ip), _) => hash(&format!("client:{ip}")),
+        (None, Some(addr)) => hash(&format!("peer:{}", addr.ip())),
+        (None, None) => hash("unknown"),
+    }
+}
+/// The browser IP, when the app's proxy vouches for it with the secret.
+pub(crate) fn forwarded_ip(state: &AuthState, headers: &HeaderMap) -> Option<IpAddr> {
+    state.proxy_secret.as_deref().and_then(|secret| {
         let token = headers.get(PROXY_TOKEN_HEADER)?.to_str().ok()?;
         if !constant_time_eq(token.as_bytes(), secret.as_bytes()) {
             return None;
@@ -163,12 +171,7 @@ pub(crate) fn client_key(
             .trim()
             .parse::<IpAddr>()
             .ok()
-    });
-    match (forwarded, peer) {
-        (Some(ip), _) => hash(&format!("client:{ip}")),
-        (None, Some(addr)) => hash(&format!("peer:{}", addr.ip())),
-        (None, None) => hash("unknown"),
-    }
+    })
 }
 #[derive(Deserialize)]
 struct WalletInput {

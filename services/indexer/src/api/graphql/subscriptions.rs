@@ -14,6 +14,7 @@ pub struct Revision {
 pub struct Changes;
 #[Subscription]
 impl Changes {
+    #[graphql(complexity = "1000 + child_complexity")]
     async fn revisions(
         &self,
         ctx: &Context<'_>,

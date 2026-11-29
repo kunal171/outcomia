@@ -326,16 +326,18 @@ pub struct ClubApplicationsQuery;
 #[Object]
 impl ClubApplicationsQuery {
     /// The signed-in wallet's track progress; `None` if it never traded.
+    #[graphql(complexity = "1000 + 10 * child_complexity")]
     async fn my_club_progress(
         &self,
         ctx: &Context<'_>,
     ) -> async_graphql::Result<Option<ClubProgress>> {
         let (_, wallet) = signed_in(ctx)?;
-        let pool = &ctx.data::<ApiState>()?.pool;
+        let pool = &ctx.data::<ApiState>()?.heavy;
         Ok(progress(pool, Some(wallet), "TRUE").await?.pop())
     }
 
     /// The signed-in user's applications, newest first.
+    #[graphql(complexity = "100 + 10 * child_complexity")]
     async fn my_club_applications(
         &self,
         ctx: &Context<'_>,
@@ -351,6 +353,7 @@ impl ClubApplicationsQuery {
     }
 
     /// Protocol admins: pending applications, oldest first.
+    #[graphql(complexity = "100 + 10 * child_complexity")]
     async fn club_applications(
         &self,
         ctx: &Context<'_>,
@@ -373,13 +376,14 @@ impl ClubApplicationsQuery {
 
     /// Protocol admins: wallets that qualify from trade history and have no
     /// grant yet, best season rank first.
+    #[graphql(complexity = "1000 + 10 * child_complexity")]
     async fn qualified_club_wallets(
         &self,
         ctx: &Context<'_>,
     ) -> async_graphql::Result<Vec<ClubProgress>> {
         admin(ctx).await?;
         progress(
-            &ctx.data::<ApiState>()?.pool,
+            &ctx.data::<ApiState>()?.heavy,
             None,
             "(leaderboard OR active_member OR forecaster) AND NOT EXISTS(SELECT 1 FROM indexed_accounts g
                WHERE g.commitment='confirmed' AND g.account_type='ClubCreatorGrant' AND NOT g.deleted AND g.data->>'wallet'=scored.wallet)",
@@ -393,6 +397,7 @@ pub struct ClubApplicationsMutation;
 #[Object]
 impl ClubApplicationsMutation {
     /// Applies for a reviewed track. One application can be pending at a time.
+    #[graphql(complexity = "500 + child_complexity")]
     async fn submit_club_application(
         &self,
         ctx: &Context<'_>,
@@ -441,6 +446,7 @@ impl ClubApplicationsMutation {
     }
 
     /// Withdraws the signed-in user's pending application.
+    #[graphql(complexity = "500 + child_complexity")]
     async fn withdraw_club_application(&self, ctx: &Context<'_>) -> async_graphql::Result<bool> {
         same_origin(ctx)?;
         let (user, _) = signed_in(ctx)?;
@@ -453,6 +459,7 @@ impl ClubApplicationsMutation {
 
     /// Protocol admins: records a decision on a pending application. Approval
     /// needs the wallet's on-chain grant, for the same track, already indexed.
+    #[graphql(complexity = "500 + child_complexity")]
     async fn decide_club_application(
         &self,
         ctx: &Context<'_>,

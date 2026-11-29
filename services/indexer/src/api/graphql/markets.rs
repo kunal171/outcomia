@@ -7,6 +7,7 @@ use sqlx::Row;
 pub struct MarketsQuery;
 #[Object]
 impl MarketsQuery {
+    #[graphql(complexity = "50")]
     async fn latest_trade(
         &self,
         ctx: &Context<'_>,
