@@ -19,9 +19,6 @@ use std::{net::SocketAddr, sync::Arc};
 
 /// Canton parties one profile may link.
 pub const MAX_PARTIES: i64 = 5;
-const PER_CLIENT: i64 = 10;
-const PER_PARTY: i64 = 5;
-const GLOBAL: i64 = 600;
 /// Claim nonces stay valid this long, enough for a wallet approval.
 const CHALLENGE_SECONDS: u32 = 600;
 
@@ -134,26 +131,20 @@ async fn challenge(
     );
     let nonce = nonce();
     let mut tx = state.pool.begin().await?;
-    sqlx::query("SELECT pg_advisory_xact_lock(718219492)")
+    auth::lock_client(&mut tx, 718219492, &client).await?;
+    sqlx::query("DELETE FROM canton_challenges WHERE challenge_hash IN (SELECT challenge_hash FROM canton_challenges WHERE expires_at<NOW() LIMIT 1000 FOR UPDATE SKIP LOCKED)")
         .execute(&mut *tx)
         .await?;
-    sqlx::query("DELETE FROM canton_challenges WHERE expires_at<NOW()")
-        .execute(&mut *tx)
-        .await?;
-    let (global, party, from_client): (i64, i64, i64) = sqlx::query_as(
-        "SELECT COUNT(*),COUNT(*) FILTER(WHERE party=$1),COUNT(*) FILTER(WHERE client_hash=$2)
+    let recent: auth::Recent = sqlx::query_as(
+        "SELECT COUNT(*) AS everyone,COUNT(*) FILTER(WHERE client_hash=$2) AS client,
+                COUNT(*) FILTER(WHERE client_hash=$2 AND party=$1) AS account
            FROM canton_challenges WHERE created_at>NOW()-INTERVAL '1 minute'",
     )
     .bind(&input.party)
     .bind(&client)
     .fetch_one(&mut *tx)
     .await?;
-    if from_client >= PER_CLIENT || party >= PER_PARTY || global >= GLOBAL {
-        return Err(AuthError(
-            StatusCode::TOO_MANY_REQUESTS,
-            "Too many sign-in requests; retry shortly",
-        ));
-    }
+    recent.check()?;
     sqlx::query(
         "INSERT INTO canton_challenges(challenge_hash,network,party,purpose,user_id,solana_wallet,client_hash,expires_at)
          VALUES($1,$2,$3,$4,$5::uuid,$6,$7,NOW()+make_interval(secs => $8))",
@@ -573,6 +564,19 @@ mod tests {
             .clone()
     }
 
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn strangers_cannot_use_up_a_partys_sign_ins(pool: PgPool) {
+        let h = Harness::new(pool.clone());
+        // Other clients have asked for Alice many times this minute.
+        sqlx::query("INSERT INTO canton_challenges(challenge_hash,network,party,purpose,client_hash,expires_at) SELECT md5(n::text),'canton:testnet',$1,'signIn','c'||n,NOW()+INTERVAL '5 minutes' FROM generate_series(1,50) n")
+            .bind(ALICE).execute(&pool).await.unwrap();
+        let body = serde_json::json!({"party": ALICE, "purpose": "signIn"});
+        for expected in [200, 200, 200, 200, 200, 429] {
+            let (status, ..) = h.post("/auth/canton/challenge", body.clone(), "").await;
+            assert_eq!(status.as_u16(), expected);
+        }
+    }
     #[sqlx::test(migrations = "./migrations")]
     #[ignore = "requires isolated PostgreSQL"]
     async fn canton_sign_in_link_merge_and_unlink(pool: PgPool) {

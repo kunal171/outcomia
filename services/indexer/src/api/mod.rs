@@ -40,6 +40,23 @@ struct HttpState {
     queries: limits::Gate,
     streams: limits::Gate,
 }
+/// Caps a caller's open sign-in requests. Separate from its query budget, so a
+/// busy page cannot keep someone from signing in.
+async fn limit_sign_in(
+    State((gate, auth)): State<(limits::Gate, auth::AuthState)>,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let Some(_place) = gate.enter(&auth, request.headers()).await else {
+        return auth::AuthError(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many sign-in requests; retry shortly",
+        )
+        .into_response();
+    };
+    next.run(request).await
+}
 /// Streams end after this long; clients reconnect.
 const STREAM_LIFETIME: Duration = Duration::from_secs(300);
 fn refused(status: StatusCode, message: &str) -> (StatusCode, Json<async_graphql::Response>) {
@@ -191,7 +208,12 @@ pub fn router(pool: PgPool, reads: PgPool, heavy: PgPool, auth: auth::AuthState)
             queries: limits::Gate::queries(),
             streams: limits::Gate::streams(),
         })
-        .merge(auth::router(auth))
+        .merge(
+            auth::router(auth.clone()).layer(axum::middleware::from_fn_with_state(
+                (limits::Gate::queries(), auth),
+                limit_sign_in,
+            )),
+        )
         .layer(DefaultBodyLimit::max(32768))
         .layer(axum::middleware::map_response(
             |mut response: axum::response::Response| async move {

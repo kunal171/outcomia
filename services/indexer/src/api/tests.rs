@@ -763,6 +763,43 @@ mod public_limits {
     }
 
     #[tokio::test]
+    async fn open_sign_in_requests_are_capped_per_client() {
+        // A database that accepts connections and never answers.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy(&format!(
+                "postgres://u@{}/none",
+                listener.local_addr().unwrap()
+            ))
+            .unwrap();
+        let auth = auth::state(pool.clone(), "http://localhost:3000")
+            .unwrap()
+            .with_proxy_secret(Some("s".repeat(32)))
+            .unwrap();
+        let app = router(pool.clone(), pool.clone(), pool, auth);
+        let me = |ip: &str| {
+            Request::get("/auth/me")
+                .header("cookie", "outcomia_session=x")
+                .header(auth::PROXY_TOKEN_HEADER, "s".repeat(32))
+                .header(auth::CLIENT_IP_HEADER, ip)
+                .body(Body::empty())
+                .unwrap()
+        };
+        let open: Vec<_> = (0..8)
+            .map(|_| tokio::spawn(app.clone().oneshot(me("192.0.2.1"))))
+            .collect();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let refused = app.clone().oneshot(me("192.0.2.1")).await.unwrap();
+        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+        // Another client gets in, and waits on the database instead.
+        let other = app.clone().oneshot(me("192.0.2.2"));
+        assert!(tokio::time::timeout(Duration::from_secs(3), other)
+            .await
+            .is_err());
+        open.iter().for_each(|request| request.abort());
+    }
+
+    #[tokio::test]
     async fn streams_accept_subscriptions_only() {
         let (status, _) = post("/graphql/stream", "{leaderboardMints{mint}}".into()).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
