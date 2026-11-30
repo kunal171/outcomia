@@ -1011,6 +1011,10 @@ body:has(.lp) {
   margin-top: var(--space-8);
   text-align: left;
 }
+.entry-networks-one {
+  grid-template-columns: minmax(0, 440px);
+  justify-content: center;
+}
 .entry-network {
   position: relative;
   display: grid;

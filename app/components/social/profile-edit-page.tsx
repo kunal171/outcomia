@@ -1,4 +1,5 @@
 "use client";
+import { CANTON_ENABLED } from "../../lib/canton-enabled";
 import Link from "next/link";
 import { useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
@@ -77,9 +78,11 @@ export function ProfileEditPage({ id }: { id: string }) {
           <div className="access-card profile-sign-in">
             <h2>{t("Sign in to edit your profile.")}</h2>
             <p>
-              {t(
-                "Use the Solana wallet or the Canton wallet this profile belongs to.",
-              )}
+              {CANTON_ENABLED
+                ? t(
+                    "Use the Solana wallet or the Canton wallet this profile belongs to.",
+                  )
+                : t("Use the Solana wallet this profile belongs to.")}
             </p>
             {publicKey && (
               <button
@@ -91,7 +94,7 @@ export function ProfileEditPage({ id }: { id: string }) {
                 {t("Sign in with Solana")}
               </button>
             )}
-            {canton.session ? (
+            {CANTON_ENABLED && canton.session ? (
               <button
                 type="button"
                 className="ui-btn"

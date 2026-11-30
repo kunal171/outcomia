@@ -1,5 +1,6 @@
 "use client";
 
+import { CANTON_ENABLED } from "../lib/canton-enabled";
 import {
   createContext,
   useCallback,
@@ -81,7 +82,10 @@ export function CantonWalletProvider({ children }: { children: ReactNode }) {
     try {
       const saved = sessionStorage.getItem(restoreKey);
       const legacy = sessionStorage.getItem("outcomia-canton:restore-console");
-      if (sessionStorage.getItem("outcomia:active-chain") === "canton") {
+      if (
+        CANTON_ENABLED &&
+        sessionStorage.getItem("outcomia:active-chain") === "canton"
+      ) {
         if (saved === "loop" || saved === "console") restore = saved;
         else if (legacy === "1") {
           restore = "console";

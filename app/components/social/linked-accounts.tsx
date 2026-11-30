@@ -1,4 +1,5 @@
 "use client";
+import { CANTON_ENABLED } from "../../lib/canton-enabled";
 import { useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useI18n } from "../preferences-provider";
@@ -38,6 +39,8 @@ export function LinkedAccounts({ user }: { user: WalletUser }) {
     }
   }
 
+  // Linking only exists to join a Solana wallet and Canton parties.
+  if (!CANTON_ENABLED) return null;
   return (
     <section className="admin-card profile-accounts">
       <h2>{t("Linked accounts")}</h2>

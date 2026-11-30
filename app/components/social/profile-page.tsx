@@ -1,4 +1,5 @@
 "use client";
+import { CANTON_ENABLED } from "../../lib/canton-enabled";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { PublicKey } from "@solana/web3.js";
@@ -161,7 +162,7 @@ function ProfileBody({
                   <code>{shortAddress(stats.wallet)}</code> ↗
                 </a>
               )}
-              {profile?.cantonParties.map((p) => (
+              {CANTON_ENABLED && profile?.cantonParties.map((p) => (
                 <span key={p} title={p}>
                   Canton <code>{shortParty(p)}</code>
                 </span>
@@ -221,7 +222,7 @@ function ProfileBody({
         )}{" "}
         <Link href="/leaderboard">{t("See the leaderboard →")}</Link>
       </p>
-      {!!profile?.cantonParties.length && (
+      {CANTON_ENABLED && !!profile?.cantonParties.length && (
         <p className="profile-footnote">
           {t(
             "Canton trading is not included yet; it is added once Canton history is indexed.",
