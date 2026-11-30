@@ -229,14 +229,14 @@ if (DEVNET) {
     }),
     // Short windows so the local run finishes quickly.
     await dis.setDisputeConfigInstruction(P, admin.publicKey, {
-      clubWindowSeconds: new BN(3),
-      regularWindowSeconds: new BN(3),
+      clubWindowSeconds: new BN(20),
+      regularWindowSeconds: new BN(20),
       bondTokens: new BN(1),
       rulingDeadlineSeconds: new BN(600),
       treasury: admin.publicKey,
     }),
   ]);
-  log("club rules and 3-second dispute windows set");
+  log("club rules and 20-second dispute windows set");
 }
 const fee = Math.ceil((600_000 * takerFeeBps) / 10_000),
   clubFee = Math.floor((fee * clubShareBps) / 10_000);
@@ -315,6 +315,9 @@ const created = await c.createClubInstruction(
   "private",
 );
 const club = created.club;
+await send(admin, [
+  await c.grantClubCreatorInstruction(P, admin.publicKey, owner.publicKey, "official"),
+]);
 await send(owner, [created.instruction]);
 // The security deposit: USDC (the test mint) locally, SOL on devnet, where the
 // deposit mint is the real tUSDC. Closing the club refunds it at the end.
@@ -561,7 +564,7 @@ await retry(() => spl.mintTo(conn, admin, usd, aliceToken, admin, 1_000_000));
 await send(alice, [
   await dis.openDisputeInstruction(P, "binary", alice.publicKey, market, usd, aliceToken, club),
 ]);
-while ((await chainNow()) < proposedAt + 4) await sleep(1000);
+while ((await chainNow()) < proposedAt + 21) await sleep(1000);
 await rejects(
   send(carol, [await c.advanceClubPredictionInstruction(P, market, 2)]),
   /DisputeOpen|0x184a/,

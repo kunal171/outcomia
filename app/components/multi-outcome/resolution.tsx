@@ -1,4 +1,5 @@
 "use client";
+import { StrandedMarket } from "../stranded-market";
 import { useState } from "react";
 import { Transaction, SystemProgram } from "@solana/web3.js";
 import { deriveAdminRecordPda } from "../../lib/outcomia";
@@ -253,6 +254,15 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
             .filter((o) => proposed?.outcome.winner?.[0][0] !== o.value),
           proposedLabel: proposed ? outcomeText(proposed.outcome) : null,
         }}
+        club={null}
+        onChanged={() => void s.refresh(true)}
+      />
+      <StrandedMarket
+        family="multi"
+        address={d.key}
+        status={d.market.status as Record<string, object>}
+        proposed={!!d.market.proposal}
+        schedule={d.market.terms}
         club={null}
         onChanged={() => void s.refresh(true)}
       />

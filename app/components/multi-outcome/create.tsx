@@ -16,7 +16,7 @@ import {
   serializePredictionRulesDraft,
   MULTI_INVALID_REFUND,
 } from "../../lib/prediction-rules-draft";
-import { parseMultiOutcomeRules } from "../../lib/prediction";
+import { parseMultiOutcomeRules, scheduleIssue } from "../../lib/prediction";
 import {
   uploadArweaveRules,
   verifyArweaveRules,
@@ -186,6 +186,8 @@ export function CreateMultiOutcome() {
                     new TextEncoder().encode(content).buffer,
                     outcomeLabels,
                   );
+                  const unbounded = scheduleIssue(rules);
+                  if (unbounded) throw new Error(unbounded);
                   const record = await getOutcomiaAccounts(
                     p,
                   ).adminRecord.fetchNullable(deriveAdminRecordPda(owner));

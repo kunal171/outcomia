@@ -148,3 +148,23 @@ test("dispute settings encode in seconds and whole tokens", async () => {
   assert(a.treasury.equals(key(9)));
   assert(account(ix, "protocol_config").equals(derive("protocol_config")));
 });
+
+test("a market is stranded 60 days after it could have been resolved", async () => {
+  const days = 60 * 24 * 60 * 60;
+  const schedule = (close, earliest, available) => ({
+    closeTs: new BN(close),
+    earliestResolutionTs: earliest === null ? null : new BN(earliest),
+    fallback: available === null ? null : { availableTs: new BN(available) },
+  });
+  assert.equal(d.strandedAt(schedule(100, null, null)), 100 + days);
+  assert.equal(d.strandedAt(schedule(100, 200, null)), 200 + days);
+  assert.equal(d.strandedAt(schedule(100, 200, 300)), 300 + days);
+  const [admin, mkt, club] = [1, 2, 3].map(key);
+  const ix = await d.voidStrandedInstruction(p, "binary", admin, mkt, club);
+  assert.equal(name(ix), "voidStrandedPrediction");
+  assert(account(ix, "admin_position").equals(derive("prediction_position", mkt.toBuffer(), admin.toBuffer())));
+  assert(account(ix, "admin_club_member").equals(derive("club_member", club.toBuffer(), admin.toBuffer())));
+  const multi = await d.voidStrandedInstruction(p, "multi", admin, mkt, null);
+  assert.equal(name(multi), "voidStrandedMultiOutcome");
+  assert(account(multi, "admin_position").equals(derive("multi_position", mkt.toBuffer(), admin.toBuffer())));
+});

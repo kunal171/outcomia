@@ -14,6 +14,7 @@ const draftRules = loadTypeScript(
 
 const require = createRequire(import.meta.url);
 const { PublicKey } = require("@solana/web3.js");
+const { BN } = require("@anchor-lang/core");
 const mod = { exports: {} };
 const source = readFileSync(
   new URL("../lib/prediction.ts", import.meta.url),
@@ -42,6 +43,7 @@ runInNewContext(code, {
 });
 const {
   parsePredictionRules,
+  scheduleIssue,
   derivePredictionMarketPda,
   derivePredictionPositionPda,
   derivePredictionBookPda,
@@ -111,6 +113,27 @@ test("hashes exact document bytes and unnormalized UTF-8 question", async () => 
   );
   assert.equal(result.earliestResolutionTs, null);
   assert.equal(result.fallback, null);
+});
+
+test("new markets need a schedule that ends", () => {
+  const month = 30 * 24 * 60 * 60;
+  const rules = (available, deadline, delay = 10) => ({
+    closeTs: new BN(100),
+    earliestResolutionTs: new BN(200),
+    resolutionDelaySeconds: new BN(delay),
+    fallback:
+      available === null
+        ? null
+        : { availableTs: new BN(available), deadlineTs: deadline === null ? null : new BN(deadline) },
+  });
+  assert.equal(scheduleIssue(rules(200 + month, 200 + 2 * month)), null);
+  assert.equal(scheduleIssue(rules(null, null), true), null);
+  assert.match(scheduleIssue(rules(null, null)), /fallback resolver/);
+  assert.match(scheduleIssue(rules(300, null)), /deadline/);
+  assert.match(scheduleIssue(rules(201 + month, 202 + month)), /30 days/);
+  assert.match(scheduleIssue(rules(300, 301 + month)), /30 days/);
+  assert.match(scheduleIssue(rules(300, 400, 7 * 86400 + 1)), /7 days/);
+  assert.match(scheduleIssue(rules(null, null, 7 * 86400 + 1), true), /7 days/);
 });
 
 test("optional fallback deadline has explicit timeout semantics", async () => {
@@ -2432,6 +2455,9 @@ test("multi-outcome rules bind ordered labels, criteria, policy and exact bytes"
     resolutionSource: "Official results",
     closeTime: "2035-01-01T00:00",
     earliestResolutionTime: "2035-01-02T00:00",
+    fallbackResolver: PublicKey.unique().toBase58(),
+    fallbackAvailableTime: "2035-01-03T00:00",
+    fallbackDeadlineTime: "2035-01-04T00:00",
   });
   const outcomes = ["Red", "Blue", "Green"].map((label) => ({
     label,
