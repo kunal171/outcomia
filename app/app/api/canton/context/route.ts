@@ -1,6 +1,8 @@
+import { CANTON_ENABLED } from "../../../../lib/canton-enabled";
 import { registryContext } from "../../../../lib/canton/server";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
+  if (!CANTON_ENABLED) return new Response("Not found", { status: 404 });
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return Response.json({ error: "Invalid request origin." }, { status: 403 });
   try {

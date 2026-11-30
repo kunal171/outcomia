@@ -1,4 +1,5 @@
 /** Which account or profile a `/u/<id>` route names, and who owns it. */
+import { CANTON_ENABLED } from "../../lib/canton-enabled";
 import { PublicKey } from "@solana/web3.js";
 import type { WalletUser } from "../../lib/auth/client";
 import type { Profile } from "../../lib/graphql/social";
@@ -20,7 +21,7 @@ export type Target = {
 };
 
 export function isParty(value: string) {
-  return /^[A-Za-z0-9_:-]+::[0-9a-fA-F]{8,}$/.test(value);
+  return CANTON_ENABLED && /^[A-Za-z0-9_:-]+::[0-9a-fA-F]{8,}$/.test(value);
 }
 
 /** Whether `user` owns the profile or account the route names. */

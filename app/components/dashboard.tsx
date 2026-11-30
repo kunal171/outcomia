@@ -1,4 +1,5 @@
 "use client";
+import { CANTON_ENABLED } from "../lib/canton-enabled";
 import type { CSSProperties } from "react";
 import { NetworkHeader } from "./network-workspace";
 import { useNetworkWallet } from "./network-wallet-provider";
@@ -19,13 +20,17 @@ export function Dashboard() {
       wallets: t("Any Solana wallet"),
       tone: "solana" as const,
     },
-    {
-      name: "Canton",
-      tag: t("Predictions"),
-      body: t("Private, institutional prediction markets and clubs."),
-      wallets: "Console · Loop Wallet",
-      tone: "canton" as const,
-    },
+    ...(CANTON_ENABLED
+      ? [
+          {
+            name: "Canton",
+            tag: t("Predictions"),
+            body: t("Private, institutional prediction markets and clubs."),
+            wallets: "Console · Loop Wallet",
+            tone: "canton" as const,
+          },
+        ]
+      : []),
   ];
   return (
     <div className="entry ui-standalone">
@@ -42,17 +47,21 @@ export function Dashboard() {
             className="entry-title lp-in"
             style={{ "--d": 1 } as CSSProperties}
           >
-            {t("Choose a network")}
+            {CANTON_ENABLED ? t("Choose a network") : t("Connect wallet")}
           </h1>
           <p className="ui-lead lp-in" style={{ "--d": 2 } as CSSProperties}>
-            {t("Connect a wallet. Its network opens your workspace.")}
+            {CANTON_ENABLED
+              ? t("Connect a wallet. Its network opens your workspace.")
+              : t("Connect a Solana wallet to open your workspace.")}
           </p>
           {error ? (
             <p role="alert" className="ui-notice entry-error">
               {error}
             </p>
           ) : null}
-          <div className="entry-networks">
+          <div
+            className={`entry-networks${networks.length === 1 ? " entry-networks-one" : ""}`}
+          >
             {networks.map((n, i) => (
               <button
                 key={n.name}

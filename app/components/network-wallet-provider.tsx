@@ -1,5 +1,6 @@
 "use client";
 
+import { CANTON_ENABLED } from "../lib/canton-enabled";
 import {
   createContext,
   useContext,
@@ -54,7 +55,9 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
   const [pendingName, setPendingName] = useState<string | null>(null);
   const operation = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [network, setNetwork] = useState<Chain | null>(null);
+  const [picked, setNetwork] = useState<Chain | null>(null);
+  // With Canton hidden the picker only ever offers Solana wallets.
+  const network = CANTON_ENABLED ? picked : "solana";
   const openPicker = (only?: Chain) => {
     setNetwork(only ?? null);
     setVisible(true);
@@ -83,7 +86,8 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
         setReady(true);
         return;
       }
-      if (saved === "solana" || saved === "canton") setIntent(saved);
+      if (saved === "solana" || (saved === "canton" && CANTON_ENABLED))
+        setIntent(saved);
       if (saved === "solana") {
         const name: unknown = JSON.parse(
           localStorage.getItem("walletName") ?? "null",

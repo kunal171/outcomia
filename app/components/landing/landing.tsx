@@ -1,4 +1,5 @@
 "use client";
+import { CANTON_ENABLED } from "../../lib/canton-enabled";
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { BrandMark } from "../workspace-brand";
@@ -182,13 +183,17 @@ export function Landing() {
       art: <BookArt />,
       wide: true,
     },
-    {
-      title: t("Two chains, one app"),
-      body: t(
-        "Public speed on Solana. Private, institutional markets on Canton.",
-      ),
-      art: <ChainsArt />,
-    },
+    ...(CANTON_ENABLED
+      ? [
+          {
+            title: t("Two chains, one app"),
+            body: t(
+              "Public speed on Solana. Private, institutional markets on Canton.",
+            ),
+            art: <ChainsArt />,
+          },
+        ]
+      : []),
     {
       title: t("Rules you can read"),
       body: t(
@@ -211,14 +216,18 @@ export function Landing() {
       body: t("Trades, fees and payouts settle together or not at all."),
       art: <SettleArt />,
     },
-    {
-      title: t("An open standard"),
-      body: t(
-        "Canton markets are created through an open-source factory anyone can run.",
-      ),
-      art: <StandardArt />,
-      wide: true,
-    },
+    ...(CANTON_ENABLED
+      ? [
+          {
+            title: t("An open standard"),
+            body: t(
+              "Canton markets are created through an open-source factory anyone can run.",
+            ),
+            art: <StandardArt />,
+            wide: true,
+          },
+        ]
+      : []),
   ];
 
   const steps = [
@@ -264,7 +273,9 @@ export function Landing() {
                 className="ui-eyebrow lp-in"
                 style={{ "--d": 0 } as CSSProperties}
               >
-                {t("Prediction markets on Solana and Canton")}
+                {CANTON_ENABLED
+                  ? t("Prediction markets on Solana and Canton")
+                  : t("Prediction markets on Solana")}
               </p>
               <h1 id="lp-title" className="lp-display">
                 <span className="lp-in" style={{ "--d": 1 } as CSSProperties}>

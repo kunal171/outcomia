@@ -1,3 +1,4 @@
+import { CANTON_ENABLED } from "@/lib/canton-enabled";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { cookies } from "next/headers";
@@ -26,8 +27,9 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Outcomia | Every Outcome Has a Market.",
-  description:
-    "Prediction markets on Solana and Canton. Connect your wallet to choose your network.",
+  description: CANTON_ENABLED
+    ? "Prediction markets on Solana and Canton. Connect your wallet to choose your network."
+    : "Prediction markets on Solana. Connect your wallet to start trading.",
 };
 
 export default async function RootLayout({
