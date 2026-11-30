@@ -6,6 +6,10 @@ the Canton contracts and services, but it has no frontend of its own.
 
 ## Networks and wallets
 
+Canton is hidden unless `NEXT_PUBLIC_CANTON_ENABLED=true` at build time
+(`lib/canton-enabled.ts`). Hidden means no Canton wallets, pages, API routes, linked
+accounts or mentions on the landing page. The code and tests stay.
+
 - **Landing page:** the user picks a wallet.
   - **Solana wallet:** opens `/predictions`, plus the spot, wallet and order pages.
   - **Loop or Console:** opens `/canton/markets`, `/positions`, `/orders` and
