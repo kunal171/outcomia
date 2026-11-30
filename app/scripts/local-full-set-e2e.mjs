@@ -137,7 +137,11 @@ const now =
   Math.floor(Date.now() / 1000);
 const terms = {
   resolver: admin.publicKey,
-  fallback: null,
+  fallback: {
+    resolver: Keypair.generate().publicKey,
+    availableTs: new BN(now + 7200),
+    deadlineTs: new BN(now + 10800),
+  },
   outcomeLabels: Array.from({ length: 8 }, (_, i) => `Outcome ${i}`),
   questionHash: [...crypto.randomBytes(32)],
   rulesHash: [...crypto.randomBytes(32)],

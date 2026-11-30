@@ -140,6 +140,22 @@ export function rulerIssue(
     return "The market's resolvers cannot rule on its dispute.";
   return null;
 }
+/** The schedule a market is stranded by. */
+export interface MarketSchedule {
+  closeTs: BN;
+  earliestResolutionTs: BN | null;
+  fallback: { availableTs: BN } | null;
+}
+/** First second an admin may void a market nobody proposed an outcome for: 60
+ * days after it could have been resolved, as the program computes it. */
+export const strandedAt = (m: MarketSchedule) =>
+  Math.max(
+    m.closeTs.toNumber(),
+    m.earliestResolutionTs?.toNumber() ?? 0,
+    m.fallback?.availableTs.toNumber() ?? 0,
+  ) +
+  60 * 24 * 60 * 60;
+
 /** Bond in base units: whole tokens at the mint's decimals. */
 export const bondUnits = (config: Pick<DisputeConfigAccount, "bondTokens">, decimals: number) =>
   BigInt(config.bondTokens.toString()) * BigInt(10) ** BigInt(decimals);
@@ -293,4 +309,35 @@ export function expireDisputeInstruction(
   )
     .accountsStrict(accounts)
     .instruction();
+}
+
+/** Voids a market left without a proposal (an admin with no conflict). */
+export function voidStrandedInstruction(
+  p: Program,
+  family: MarketFamily,
+  admin: PublicKey,
+  market: PublicKey,
+  club: PublicKey | null,
+): Promise<TransactionInstruction> {
+  const common = {
+    admin,
+    adminRecord: adminRecordPda(admin),
+    market,
+    adminPosition: address(
+      family === "binary" ? "prediction_position" : "multi_position",
+      market.toBytes(),
+      admin.toBytes(),
+    ),
+  };
+  return family === "multi"
+    ? p.methods.voidStrandedMultiOutcome().accountsStrict(common).instruction()
+    : p.methods
+        .voidStrandedPrediction()
+        .accountsStrict({
+          ...common,
+          clubMarket: clubMarketPda(market),
+          adminClubMember: club ? clubMemberPda(club, admin) : PROGRAM_ID,
+          adminClubExit: club ? clubAdminExitPda(club, admin) : PROGRAM_ID,
+        })
+        .instruction();
 }

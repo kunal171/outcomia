@@ -6,6 +6,8 @@ import { type PredictionRulesDraft } from "../lib/prediction-rules-draft";
 
 interface Props {
   outcomeCriteria?: ReactNode;
+  /** Club markets have no fallback: their club admins resolve them. */
+  clubMarket?: boolean;
   value: PredictionRulesDraft;
   creator: string;
   disabled: boolean;
@@ -18,6 +20,7 @@ interface Props {
 export function PredictionRulesEditor({
   value,
   outcomeCriteria,
+  clubMarket = false,
   creator,
   disabled,
   json,
@@ -136,6 +139,7 @@ export function PredictionRulesEditor({
         <input
           type="number"
           min="1"
+          max={7 * 24 * 60 * 60}
           step="1"
           required
           value={value.resolutionDelaySeconds}
@@ -149,15 +153,7 @@ export function PredictionRulesEditor({
           {t("The connected creator wallet will be the primary resolver.")}
         </small>
       </label>
-      <label className="rules-checkbox">
-        <input
-          type="checkbox"
-          checked={value.fallbackEnabled}
-          onChange={(e) => set("fallbackEnabled", e.target.checked)}
-        />
-        {t("Add a fallback resolver")}
-      </label>
-      {value.fallbackEnabled ? (
+      {!clubMarket && (
         <div className="rules-fallback">
           <label>
             {t("Fallback resolver address")}
@@ -180,13 +176,14 @@ export function PredictionRulesEditor({
             {t("Fallback proposal deadline (local time)")}
             <input
               type="datetime-local"
+              required
               aria-label={t("Fallback proposal deadline (local time)")}
               value={value.fallbackDeadlineTime}
               onChange={(e) => set("fallbackDeadlineTime", e.target.value)}
             />
             <small>
               {t(
-                "Optional. Without a deadline there is no automatic timeout outcome.",
+                "Required. If nobody proposes by then, anyone can finalize the market as Invalid.",
               )}
             </small>
           </label>
@@ -203,23 +200,13 @@ export function PredictionRulesEditor({
             {t(
               "Fallback activates only when no primary proposal exists at activation. {value0}",
               {
-                value0: value.fallbackDeadlineTime
-                  ? t(
-                      "If no proposal exists by its deadline, the configured timeout outcome is Invalid.",
-                    )
-                  : t(
-                      "Otherwise positions may remain unresolved while waiting for a resolver.",
-                    ),
+                value0: t(
+                  "If no proposal exists by its deadline, the configured timeout outcome is Invalid.",
+                ),
               },
             )}
           </p>
         </div>
-      ) : (
-        <p className="rules-help">
-          {t(
-            "No fallback: only the creator can propose. There is no automatic timeout payout.",
-          )}
-        </p>
       )}
       <div className="rules-section-heading">
         <h3>{t("Additional rules")}</h3>

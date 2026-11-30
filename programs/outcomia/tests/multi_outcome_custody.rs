@@ -181,7 +181,11 @@ impl Fixture {
     fn terms(&self, count: u8) -> MultiOutcomeTerms {
         MultiOutcomeTerms {
             resolver: self.admin.pubkey(),
-            fallback: None,
+            fallback: Some(PredictionFallback {
+                resolver: Pubkey::new_from_array([77; 32]),
+                available_ts: 300,
+                deadline_ts: Some(400),
+            }),
             outcome_labels: (0..count).map(|i| format!("Candidate {i}")).collect(),
             question_hash: [1; 32],
             rules_hash: [2; 32],
@@ -763,4 +767,29 @@ fn finalized_markets_cannot_share_complete_set_merge_accounting() {
     store(&mut f.svm, key, &market);
     f.reject(f.complete(3, false), Some("PredictionMergeUnavailable"));
     f.reject(f.complete(3, true), Some("PredictionSplitUnavailable"));
+}
+
+#[test]
+fn new_multi_outcome_markets_need_a_schedule_that_ends() {
+    let mut f = Fixture::new();
+    let month = 30 * 24 * 60 * 60;
+    let edits: [fn(&mut MultiOutcomeTerms, i64); 5] = [
+        |t, _| t.fallback = None,
+        |t, _| t.fallback.as_mut().unwrap().deadline_ts = None,
+        |t, month| {
+            let f = t.fallback.as_mut().unwrap();
+            f.available_ts = 200 + month + 1;
+            f.deadline_ts = Some(200 + month + 2);
+        },
+        |t, month| t.fallback.as_mut().unwrap().deadline_ts = Some(300 + month + 1),
+        |t, _| t.resolution_delay_seconds = 7 * 24 * 60 * 60 + 1,
+    ];
+    for edit in edits {
+        let mut terms = f.terms(3);
+        edit(&mut terms, month);
+        let creation = f.creation(terms);
+        assert!(f.send(creation).is_err());
+    }
+    let creation = f.creation(f.terms(3));
+    assert!(f.send(creation).is_ok());
 }

@@ -1047,6 +1047,13 @@ fn club_markets_reject_fallbacks_foreign_resolvers_and_bad_terms() {
         "InvalidPredictionPayout",
     );
     c = config(&owner.pubkey());
+    c.resolution_delay_seconds = 7 * 24 * 60 * 60 + 1;
+    f.fails(
+        &owner,
+        f.create_market(&owner.pubkey(), MARKET_ID, c, ClubMarketAccess::Public),
+        "PredictionScheduleUnbounded",
+    );
+    c = config(&owner.pubkey());
     c.close_ts = 100;
     assert!(f
         .send(

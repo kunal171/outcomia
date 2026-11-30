@@ -1083,3 +1083,83 @@ fn a_dispute_opened_before_holds_existed_can_still_be_ruled_on() {
         assert_eq!(d.club().dispute_holds, holds);
     }
 }
+
+/// When the fixture's club market (closing at PROPOSED_AT) may be voided.
+const STRANDED: i64 = PROPOSED_AT + STRANDED_MARKET_SECONDS;
+
+impl Disputes {
+    fn void(&self, admin: &Pubkey) -> Instruction {
+        ix(
+            outcomia::accounts::VoidStrandedPrediction {
+                admin: *admin,
+                admin_record: pda(&[ADMIN_SEED, admin.as_ref()]),
+                market: market(),
+                club_market: pda(&[CLUB_MARKET_SEED, market().as_ref()]),
+                admin_club_member: member_pda(&self.club, admin),
+                admin_club_exit: exit_pda(&self.club, admin),
+                admin_position: pda(&[PREDICTION_POSITION_SEED, market().as_ref(), admin.as_ref()]),
+            },
+            outcomia::instruction::VoidStrandedPrediction {},
+        )
+    }
+}
+
+#[test]
+fn an_admin_voids_a_market_nobody_resolved_for_sixty_days() {
+    let mut d = Disputes::new();
+    let admin = d.admin(false);
+    d.f.set_clock(STRANDED - 1);
+    let ix = d.void(&admin.pubkey());
+    d.f.fails(&admin, ix, "PredictionMarketNotStranded");
+    d.f.set_clock(STRANDED);
+    let stranger = Keypair::new();
+    d.f.svm.airdrop(&stranger.pubkey(), SOL).unwrap();
+    let ix = d.void(&stranger.pubkey());
+    d.f.fails(&stranger, ix, "AccountNotInitialized");
+    let ix = d.void(&admin.pubkey());
+    d.f.ok(&admin, ix);
+    let m = d.market();
+    assert_eq!(
+        (m.status, m.final_outcome),
+        (
+            PredictionStatus::Resolved,
+            Some(PredictionResolution::Invalid)
+        )
+    );
+    // Once only, and settlement works as for any resolved market.
+    let ix = d.void(&admin.pubkey());
+    d.f.svm.expire_blockhash();
+    d.f.fails(&admin, ix, "PredictionMarketNotStranded");
+    let owner = d.f.owner.insecure_clone();
+    let ix = d.settle();
+    d.f.ok(&owner, ix);
+}
+
+#[test]
+fn a_proposed_market_is_not_stranded() {
+    let mut d = Disputes::new().proposed();
+    let admin = d.admin(false);
+    d.f.set_clock(STRANDED + 1);
+    let ix = d.void(&admin.pubkey());
+    d.f.fails(&admin, ix, "PredictionMarketNotStranded");
+}
+
+#[test]
+fn conflicted_or_disabled_admins_cannot_void_a_market() {
+    let mut d = Disputes::new();
+    d.f.set_clock(STRANDED);
+    // Creator and club admin; another club admin; a holder; a disabled admin.
+    let owner = d.f.owner.insecure_clone();
+    d.admin_record(&owner.pubkey());
+    let club_admin = d.admin(true);
+    let (holder, _) = d.holder(1);
+    d.admin_record(&holder.pubkey());
+    for admin in [&owner, &club_admin, &holder] {
+        let ix = d.void(&admin.pubkey());
+        d.f.fails(admin, ix, "IneligibleDisputeRuler");
+    }
+    let disabled = d.admin(false);
+    d.set_admin_status(&disabled.pubkey(), AdminStatus::Disabled);
+    let ix = d.void(&disabled.pubkey());
+    d.f.fails(&disabled, ix, "AdminDisabled");
+}

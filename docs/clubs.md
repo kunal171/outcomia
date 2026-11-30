@@ -269,6 +269,22 @@ opened before extensions existed have none, and their bond is refunded.
 - **Disputes page:** `/disputes` lists open disputes for admins.
 - **Finalize buttons:** they wait for the window.
 
+## Stranded markets
+
+A market whose resolver disappears must still end.
+
+- **New markets:** the review delay is at most 7 days. Public markets need a
+  fallback resolver that starts within 30 days of the resolution time and has a
+  deadline within 30 days of that. If nobody proposes by then, anyone can finalize
+  the market as Invalid. Club markets have no fallback, because any club admin
+  resolves them.
+- **Any market** (`void_stranded_*`): 60 days after it could have been resolved,
+  an active admin can void one that nobody proposed an outcome for. It becomes
+  Invalid. The 60 days run from the earliest resolution time, or from the
+  fallback's start if that is later.
+- **Who:** an admin who could rule on the market's dispute, so a resolver can't
+  void a market by staying silent.
+
 ## Next: penalties (M4)
 
 - **Amount:** each Overturn or Invalid club ruling takes **$50** from the club's

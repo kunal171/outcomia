@@ -50,6 +50,12 @@ pub fn handle_initialize_multi_outcome_market(
     collateral_symbol: String,
 ) -> Result<()> {
     let economics = validate_multi_outcome_terms(&terms, Clock::get()?.unix_timestamp)?;
+    crate::resolution::require_bounded_schedule(
+        terms.earliest_resolution_ts.unwrap_or(terms.close_ts),
+        terms.resolution_delay_seconds,
+        terms.fallback.as_ref(),
+        false,
+    )?;
     require_keys_eq!(
         terms.resolver,
         ctx.accounts.authority.key(),
