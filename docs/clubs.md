@@ -236,8 +236,13 @@ Markets can't receive proposals until these settings exist.
 
 **Ruling** (`rule_*_dispute`).
 - **Who:** an active protocol admin, before the deadline, who isn't the creator,
-  the resolver or the fallback resolver, or (for a club market) one of the club's
-  admins.
+  the resolver, the fallback resolver, the disputer or a holder of the market's
+  contracts. For a club market, not one of the club's admins either, now or in
+  the last 90 days.
+- **Former club admins:** leaving, removal and demotion write
+  `["club_admin_exit", club, wallet]`, so giving up the role does not clear the
+  conflict. Whoever signs pays its rent.
+- **Limit:** the checks are per wallet, so a second wallet gets around them.
 
   | Ruling | Result | Bond |
   | --- | --- | --- |
