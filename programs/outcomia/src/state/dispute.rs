@@ -4,7 +4,8 @@
 //! after its proposal: longer for club markets. A holder may dispute once, with
 //! a bond; a protocol admin who is neither the market's creator nor its
 //! resolver (nor, for a club market, a club admin) rules, and the ruling is
-//! final. Without a ruling in time the market becomes invalid.
+//! final. After the deadline the super-admin may rule too, for one extension;
+//! without a ruling by then the market becomes invalid.
 
 use anchor_lang::prelude::*;
 
@@ -21,7 +22,8 @@ pub struct DisputeConfig {
     pub regular_window_seconds: u64,
     /// Bond in whole collateral tokens (1 = 1 USDC).
     pub bond_tokens: u64,
-    /// Time an admin has to rule before the market becomes invalid (7 days).
+    /// Time the admins have to rule; the super-admin then gets the same again
+    /// before the market becomes invalid (7 days).
     pub ruling_deadline_seconds: u64,
     /// Wallet receiving upheld bonds (and, from M4, penalty shares).
     pub treasury: Pubkey,
@@ -43,7 +45,8 @@ pub enum DisputeState {
     Overturned,
     /// An admin ruled the market invalid; the bond was refunded.
     Invalidated,
-    /// Nobody ruled in time: the market became invalid, the bond was refunded.
+    /// Nobody ruled in time: the market became invalid, the bond went to the
+    /// treasury (refunded for disputes without an extension).
     Expired,
 }
 
@@ -63,15 +66,34 @@ pub struct MarketDispute {
     pub bond_mint: Pubkey,
     pub bond_amount: u64,
     pub opened_at: i64,
-    /// Last instant (exclusive) for a ruling; fixed when the dispute opens.
+    /// End of the first ruling period; fixed when the dispute opens.
     pub ruling_deadline: i64,
     /// Admin who ruled, if any.
     pub ruled_by: Option<Pubkey>,
     /// A club market was overturned or ruled invalid; M4 deducts the penalty.
     pub club_penalty_due: bool,
     pub bump: u8,
+    /// How long after the deadline the super-admin may rule too; zero for
+    /// disputes opened before extensions existed.
+    pub extension_seconds: u64,
+    /// Whether this market counts in its club's `dispute_holds`.
+    pub club_held: bool,
     /// Zeroed space for later dispute data.
-    pub reserved: [u8; 32],
+    pub reserved: [u8; 23],
+}
+
+impl MarketDispute {
+    /// Last instant (exclusive) for any ruling; from then on it can expire.
+    pub fn ruling_end(&self) -> i64 {
+        self.ruling_deadline
+            .saturating_add(i64::try_from(self.extension_seconds).unwrap_or(i64::MAX))
+    }
+
+    /// Whether an expired dispute's bond goes to the treasury. Disputes opened
+    /// before extensions existed were promised a refund.
+    pub fn expiry_forfeits_bond(&self) -> bool {
+        self.extension_seconds > 0
+    }
 }
 
 /// An admin's ruling on a binary market's dispute.

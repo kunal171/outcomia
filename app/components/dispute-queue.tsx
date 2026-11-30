@@ -10,7 +10,8 @@ import { AppHeader } from "./app-header";
 import { useI18n } from "./preferences-provider";
 import { useProtocolRole } from "./protocol-role-provider";
 import { getOutcomiaReadProgram } from "../lib/outcomia";
-import { readOpenDisputes, type MarketDisputeAccount } from "../lib/disputes";
+import { readOpenDisputes,
+  rulingEnd, type MarketDisputeAccount } from "../lib/disputes";
 import { clubAccounts, clubMarketHref } from "../lib/clubs";
 
 type Row = { dispute: MarketDisputeAccount; href: string; name: string | null };
@@ -100,7 +101,8 @@ export function DisputeQueue() {
         ) : (
           <ul className="ui-list">
             {rows.map((row) => {
-              const deadline = row.dispute.rulingDeadline.toNumber();
+              const first = row.dispute.rulingDeadline.toNumber();
+              const deadline = now < first ? first : rulingEnd(row.dispute);
               return (
                 <li className="ui-row" key={row.dispute.market.toBase58()}>
                   <Link href={row.href}>

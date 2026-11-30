@@ -45,7 +45,8 @@ pub struct SetClubKind<'info> {
 /// - the club is closed, the type is unchanged or deposit rules are not set;
 /// - to public: the deposit is below the public payment minimum (SOL with the
 ///   buffer at the current price);
-/// - to private: more members than the private cap.
+/// - to private: more members than the private cap, or a refund is due while
+///   the club has an open dispute or an uncollected penalty.
 /// # Returns
 /// `Ok(())` with the type changed. A club that becomes private loses its
 /// listing, and the deposit above the private payment minimum is refunded.
@@ -93,6 +94,7 @@ pub fn handle_set_club_kind(ctx: Context<SetClubKind>, kind: ClubKind) -> Result
             );
             let excess = club.deposit_amount.saturating_sub(target);
             if excess > 0 {
+                require!(club.dispute_holds == 0, club::ClubDisputeHold);
                 refund(
                     &ctx.accounts.club,
                     &ctx.accounts.owner.to_account_info(),
@@ -124,6 +126,10 @@ pub struct SettleClubMarket<'info> {
     #[account(seeds = [CLUB_PREDICTION_MARKET_SEED, market.market_id.as_ref()],
         bump = market.bump)]
     pub market: Box<Account<'info, PredictionMarket>>,
+    /// CHECK: The market's dispute record PDA; empty if it was never proposed
+    /// under dispute rules.
+    #[account(seeds = [MARKET_DISPUTE_SEED, market.key().as_ref()], bump)]
+    pub dispute: UncheckedAccount<'info>,
     #[account(init, payer = payer, space = 8 + ClubMarketSettlement::INIT_SPACE,
         seeds = [CLUB_MARKET_SETTLED_SEED, club_market.key().as_ref()], bump)]
     pub settlement: Box<Account<'info, ClubMarketSettlement>>,
@@ -141,6 +147,7 @@ pub struct SettleClubMarket<'info> {
 /// - the market is neither resolved nor an unopened, empty draft past its
 ///   close time;
 /// - its club fees are not withdrawn;
+/// - it has a penalty that is not collected yet;
 /// - it was already settled (the record exists).
 /// # Returns
 /// `Ok(())` with the record created and the club's live markets reduced by one.
@@ -168,6 +175,11 @@ pub fn handle_settle_club_market(ctx: Context<SettleClubMarket>) -> Result<()> {
         ctx.accounts.club_market.accrued_club_fees == 0,
         club::ClubFeesNotWithdrawn
     );
+    let dispute = ctx.accounts.dispute.to_account_info();
+    if !dispute.data_is_empty() {
+        let dispute = MarketDispute::try_deserialize(&mut &dispute.try_borrow_data()?[..])?;
+        require!(!dispute.club_penalty_due, club::ClubDisputeHold);
+    }
     ctx.accounts.settlement.set_inner(ClubMarketSettlement {
         club_market: ctx.accounts.club_market.key(),
         settled_at: now,
@@ -213,6 +225,7 @@ pub struct CloseClub<'info> {
 /// # Errors
 /// - the club is already closed;
 /// - its market count is not recorded, or a market is not settled yet;
+/// - it has an open dispute or an uncollected penalty;
 /// - USDC refund accounts are missing.
 /// # Returns
 /// `Ok(())`. The deposit is refunded (USDC vault emptied and closed, or SOL
@@ -223,6 +236,7 @@ pub fn handle_close_club(ctx: Context<CloseClub>) -> Result<()> {
     club.require_open()?;
     require!(club.live_markets_ready, club::ClubMarketCountNotSet);
     require!(club.live_markets == 0, club::ClubHasLiveMarkets);
+    require!(club.dispute_holds == 0, club::ClubDisputeHold);
     let owner = ctx.accounts.owner.to_account_info();
 
     match club.deposit_asset {

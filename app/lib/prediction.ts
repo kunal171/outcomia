@@ -1178,6 +1178,29 @@ async function parseRules(bytes: ArrayBuffer, labels?: string[]) {
   };
 }
 
+const DAY = 24 * 60 * 60;
+/** Why a new market's schedule is refused, mirroring the program: the review
+ * delay is bounded and, unless club admins resolve it, a fallback ends it. */
+export function scheduleIssue(
+  rules: Pick<
+    PredictionMarketAccount,
+    "fallback" | "closeTs" | "earliestResolutionTs" | "resolutionDelaySeconds"
+  >,
+  clubMarket = false,
+) {
+  if (rules.resolutionDelaySeconds.gtn(7 * DAY))
+    return "New markets need a review delay of at most 7 days.";
+  if (!rules.fallback)
+    return clubMarket ? null : "New markets need a fallback resolver with a proposal deadline.";
+  const { availableTs, deadlineTs } = rules.fallback;
+  if (!deadlineTs) return "New markets need a fallback resolver with a proposal deadline.";
+  const month = new BN(30 * DAY);
+  return availableTs.sub(rules.earliestResolutionTs ?? rules.closeTs).gt(month) ||
+    deadlineTs.sub(availableTs).gt(month)
+    ? "The fallback must start within 30 days of the resolution time and end within 30 days of its start."
+    : null;
+}
+
 export function predictionStatus(market: PredictionMarketAccount) {
   return Object.keys(market.status)[0] ?? "unknown";
 }

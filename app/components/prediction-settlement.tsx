@@ -1,4 +1,5 @@
 "use client";
+import { StrandedMarket } from "./stranded-market";
 import { useI18n } from "./preferences-provider";
 
 /** Resolution and owner redemption use different authorization paths on chain. */
@@ -314,6 +315,7 @@ function Settlement({
       )}
       {view !== "position" && <PredictionResolutionSummary market={market} />}
       {view !== "position" && (
+        <>
         <MarketDispute
           family="binary"
           address={address}
@@ -321,6 +323,16 @@ function Settlement({
           club={null}
           onChanged={onChanged}
         />
+        <StrandedMarket
+          family="binary"
+          address={address}
+          status={market.status}
+          proposed={!!market.proposal}
+          schedule={market}
+          club={null}
+          onChanged={onChanged}
+        />
+        </>
       )}
       {view !== "position" && <ResolutionPolicy chain="solana" />}
       {wallet && (

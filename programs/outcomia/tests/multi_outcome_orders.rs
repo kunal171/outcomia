@@ -2164,10 +2164,15 @@ fn multi_outcome_dispute_is_overturned_by_an_eligible_admin() {
             &outcomia::instruction::RuleMultiOutcomeDispute { ruling }.data(),
             outcomia::accounts::RuleMultiOutcomeDispute {
                 admin: ruler,
-                admin_record: pda(ADMIN_SEED, &[ruler.as_ref()]),
+                admin_record: Some(pda(ADMIN_SEED, &[ruler.as_ref()])),
+                protocol_config: pda(PROTOCOL_CONFIG_SEED, &[]),
                 market,
                 dispute: record,
                 dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+                admin_position: pda(
+                    MULTI_OUTCOME_POSITION_SEED,
+                    &[market.as_ref(), ruler.as_ref()],
+                ),
                 bond_vault: vault,
                 recipient: wallet_owner,
                 disputer: owner_key,
@@ -2198,6 +2203,46 @@ fn multi_outcome_dispute_is_overturned_by_an_eligible_admin() {
         rule(fallback_key, MultiOutcomeRuling::Invalid),
         Some("IneligibleDisputeRuler"),
     );
+    // The disputer, then an admin holding the market's contracts.
+    let (disputer_record, bump) =
+        Pubkey::find_program_address(&[ADMIN_SEED, owner_key.as_ref()], &outcomia::ID);
+    store(
+        &mut f.svm,
+        disputer_record,
+        &AdminRecord {
+            authority: owner_key,
+            added_by: admin_key,
+            status: AdminStatus::Active,
+            bump,
+        },
+    );
+    f.reject(
+        rule(owner_key, MultiOutcomeRuling::Invalid),
+        Some("IneligibleDisputeRuler"),
+    );
+    let (position, bump) = Pubkey::find_program_address(
+        &[
+            MULTI_OUTCOME_POSITION_SEED,
+            market.as_ref(),
+            taker_key.as_ref(),
+        ],
+        &outcomia::ID,
+    );
+    let mut held = MultiOutcomePosition {
+        market,
+        owner: taker_key,
+        free: [0; MULTI_OUTCOME_CAPACITY],
+        locked: [0; MULTI_OUTCOME_CAPACITY],
+        bump,
+    };
+    held.locked[1] = 1;
+    store(&mut f.svm, position, &held);
+    f.reject(
+        rule(taker_key, MultiOutcomeRuling::Invalid),
+        Some("IneligibleDisputeRuler"),
+    );
+    held.locked[1] = 0;
+    store(&mut f.svm, position, &held);
     f.reject(
         rule(taker_key, MultiOutcomeRuling::Overturn(one)),
         Some("InvalidDisputeRuling"),
@@ -2213,4 +2258,148 @@ fn multi_outcome_dispute_is_overturned_by_an_eligible_admin() {
     assert_eq!(dispute.state, DisputeState::Overturned);
     assert!(!dispute.club_market && !dispute.club_penalty_due);
     assert_eq!(dispute.window_seconds, 1);
+}
+
+/// Tests that nobody ruling, not even in the extension, makes the market invalid
+/// and sends the bond to the treasury.
+#[test]
+fn an_unruled_multi_outcome_dispute_expires_and_loses_the_bond() {
+    let mut f = Fixture::new();
+    f.setup_active_market(3);
+    let owner_key = f.owner.pubkey();
+    f.send(f.complete(&owner_key, 6, true)).expect("split");
+    let mut clock = f.svm.get_sysvar::<Clock>();
+    clock.unix_timestamp = 205;
+    f.svm.set_sysvar(&clock);
+    let one = OutcomeId::new(1, 3).unwrap();
+    let admin_key = f.admin.pubkey();
+    f.send(f.propose(
+        &admin_key,
+        MultiOutcomeResolution::Winner(one),
+        "ar://evidence".into(),
+        [9; 32],
+        false,
+    ))
+    .expect("propose");
+
+    let market = f.market_key();
+    let record = pda(MARKET_DISPUTE_SEED, &[market.as_ref()]);
+    let vault = pda(DISPUTE_BOND_SEED, &[market.as_ref()]);
+    let wallet_owner = f.wallet_owner;
+    let before = f.tokens(wallet_owner);
+    let open = Instruction::new_with_bytes(
+        outcomia::ID,
+        &outcomia::instruction::OpenMultiOutcomeDispute {}.data(),
+        outcomia::accounts::OpenMultiOutcomeDispute {
+            disputer: owner_key,
+            market,
+            dispute: record,
+            position: f.position_key(&owner_key),
+            dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+            mint: f.mint,
+            disputer_token: wallet_owner,
+            bond_vault: vault,
+            token_program: anchor_spl::token::ID,
+            system_program: anchor_lang::solana_program::system_program::ID,
+        }
+        .to_account_metas(None),
+    );
+    f.send(open).expect("open dispute");
+    assert_eq!(f.tokens(vault), 1_000_000);
+    assert_eq!(f.tokens(wallet_owner), before - 1_000_000);
+
+    let config: DisputeConfig = f.read(pda(DISPUTE_CONFIG_SEED, &[]));
+    let treasury_token = Pubkey::new_unique();
+    let mut account = f.svm.get_account(&wallet_owner).unwrap();
+    let mut token = TokenAccount::unpack(&account.data).unwrap();
+    (token.owner, token.amount) = (config.treasury, 0);
+    TokenAccount::pack(token, &mut account.data).unwrap();
+    f.svm.set_account(treasury_token, account).unwrap();
+    let expire = |recipient: Pubkey| {
+        Instruction::new_with_bytes(
+            outcomia::ID,
+            &outcomia::instruction::ExpireMultiOutcomeDispute {}.data(),
+            outcomia::accounts::ExpireMultiOutcomeDispute {
+                market,
+                dispute: record,
+                dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+                bond_vault: vault,
+                recipient,
+                disputer: owner_key,
+                token_program: anchor_spl::token::ID,
+            }
+            .to_account_metas(None),
+        )
+    };
+    let dispute: MarketDispute = f.read(record);
+    clock.unix_timestamp = dispute.ruling_end() - 1;
+    f.svm.set_sysvar(&clock);
+    f.reject(expire(treasury_token), Some("DisputeRulingNotExpired"));
+    clock.unix_timestamp = dispute.ruling_end();
+    f.svm.set_sysvar(&clock);
+    f.reject(expire(wallet_owner), Some("InvalidBondRecipient"));
+    f.send(expire(treasury_token)).expect("expire");
+    assert_eq!(
+        f.market().final_outcome,
+        Some(MultiOutcomeResolution::Invalid)
+    );
+    assert_eq!(f.tokens(wallet_owner), before - 1_000_000);
+    assert_eq!(f.tokens(treasury_token), 1_000_000);
+    assert!(dispute.extension_seconds > 0);
+}
+
+/// Tests that an admin with no role or holding voids a multi-outcome market
+/// nobody proposed an outcome for, 60 days after its fallback could act.
+#[test]
+fn an_admin_voids_a_stranded_multi_outcome_market() {
+    let mut f = Fixture::new();
+    f.setup_active_market(3);
+    let owner_key = f.owner.pubkey();
+    f.send(f.complete(&owner_key, 6, true)).expect("split");
+    let (market, admin_key, taker_key) = (f.market_key(), f.admin.pubkey(), f.taker.pubkey());
+    for wallet in [taker_key, owner_key] {
+        let (record, bump) =
+            Pubkey::find_program_address(&[ADMIN_SEED, wallet.as_ref()], &outcomia::ID);
+        store(
+            &mut f.svm,
+            record,
+            &AdminRecord {
+                authority: wallet,
+                added_by: admin_key,
+                status: AdminStatus::Active,
+                bump,
+            },
+        );
+    }
+    let void = |admin: Pubkey| {
+        Instruction::new_with_bytes(
+            outcomia::ID,
+            &outcomia::instruction::VoidStrandedMultiOutcome {}.data(),
+            outcomia::accounts::VoidStrandedMultiOutcome {
+                admin,
+                admin_record: pda(ADMIN_SEED, &[admin.as_ref()]),
+                market,
+                admin_position: pda(
+                    MULTI_OUTCOME_POSITION_SEED,
+                    &[market.as_ref(), admin.as_ref()],
+                ),
+            }
+            .to_account_metas(None),
+        )
+    };
+    let fallback = f.market().terms.fallback.unwrap();
+    let stranded = fallback.available_ts + STRANDED_MARKET_SECONDS;
+    let mut clock = f.svm.get_sysvar::<Clock>();
+    clock.unix_timestamp = stranded - 1;
+    f.svm.set_sysvar(&clock);
+    f.reject(void(taker_key), Some("PredictionMarketNotStranded"));
+    clock.unix_timestamp = stranded;
+    f.svm.set_sysvar(&clock);
+    // The resolver, who could have proposed, and a holder.
+    f.reject(void(admin_key), Some("IneligibleDisputeRuler"));
+    f.reject(void(owner_key), Some("IneligibleDisputeRuler"));
+    f.send(void(taker_key)).expect("void");
+    let m = f.market();
+    assert_eq!(m.status, PredictionStatus::Resolved);
+    assert_eq!(m.final_outcome, Some(MultiOutcomeResolution::Invalid));
 }

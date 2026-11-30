@@ -1,6 +1,7 @@
 "use client";
 /** A club market: trading on its club book, positions, exits and resolution.
  * Exits (cancel, merge, redeem) never depend on membership. */
+import { StrandedMarket } from "../stranded-market";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { BN } from "@anchor-lang/core";
@@ -509,6 +510,15 @@ export function ClubMarket({
           family="binary"
           address={market}
           market={binaryDisputedMarket(m)}
+          club={club}
+          onChanged={() => setRevision((v) => v + 1)}
+        />
+        <StrandedMarket
+          family="binary"
+          address={market}
+          status={m.status}
+          proposed={!!m.proposal}
+          schedule={m}
           club={club}
           onChanged={() => setRevision((v) => v + 1)}
         />

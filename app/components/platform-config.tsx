@@ -61,7 +61,7 @@ const DISPUTE_FIELDS: { key: keyof DisputeForm; label: string }[] = [
   { key: "clubDays", label: "Club market dispute window (days)" },
   { key: "regularDays", label: "Other markets' dispute window (days)" },
   { key: "bond", label: "Dispute bond (whole collateral tokens)" },
-  { key: "deadlineDays", label: "Time to rule before the market becomes invalid (days)" },
+  { key: "deadlineDays", label: "Time to rule; the super admin then gets the same again (days)" },
   { key: "treasury", label: "Treasury wallet" },
 ];
 const DAY = 86_400;

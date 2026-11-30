@@ -130,6 +130,9 @@ export const clubBookPda = (market: PublicKey) =>
   address("club_book", market.toBytes());
 export const clubMemberPda = (club: PublicKey, wallet: PublicKey) =>
   address("club_member", club.toBytes(), wallet.toBytes());
+/** Kept when a wallet stops being a club admin; it blocks ruling for 90 days. */
+export const clubAdminExitPda = (club: PublicKey, wallet: PublicKey) =>
+  address("club_admin_exit", club.toBytes(), wallet.toBytes());
 export const clubFeeConfigPda = () => address("club_fee_config");
 /** Trading context of a club market. In members-only markets the program
  * requires current membership for placement and for both sides of every fill;

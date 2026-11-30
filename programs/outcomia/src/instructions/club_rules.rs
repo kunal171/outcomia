@@ -164,7 +164,8 @@ pub fn handle_migrate_club(ctx: Context<MigrateClub>, kind: ClubKind, owner: Pub
         live_markets_ready: false,
         closed: false,
         creator_track: None,
-        reserved: [0; 79],
+        dispute_holds: 0,
+        reserved: [0; 75],
     };
     let mut data = info.try_borrow_mut_data()?;
     let mut cursor: &mut [u8] = &mut data;

@@ -76,8 +76,11 @@ pub struct Club {
     /// The track the creator qualified through, shown as the club's badge.
     /// `None` for clubs created before creator grants existed.
     pub creator_track: Option<ClubCreatorTrack>,
+    /// The club's markets with an open dispute or an uncollected penalty. Its
+    /// deposit cannot leave while there are any.
+    pub dispute_holds: u32,
     /// Zeroed space for later club settings.
-    pub reserved: [u8; 79],
+    pub reserved: [u8; 75],
 }
 
 /// Marks a club market as settled: finished, with its club fees withdrawn,
@@ -103,6 +106,20 @@ pub struct ClubMember {
     pub wallet: Pubkey,
     pub role: ClubRole,
     pub joined_at: i64,
+    pub bump: u8,
+}
+
+/// Proof that a wallet was a club admin, kept after it leaves, is removed or is
+/// demoted: a dispute ruler must not clear a conflict by giving up the role.
+///
+/// PDA: ["club_admin_exit", club, wallet]
+#[account]
+#[derive(InitSpace, Debug)]
+pub struct ClubAdminExit {
+    pub club: Pubkey,
+    pub wallet: Pubkey,
+    /// When the wallet last stopped being an admin.
+    pub left_at: i64,
     pub bump: u8,
 }
 

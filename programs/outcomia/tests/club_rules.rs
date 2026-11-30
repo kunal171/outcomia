@@ -210,6 +210,14 @@ fn promote(club: &Pubkey, owner: &Pubkey, wallet: &Pubkey) -> Instruction {
             club: *club,
             member: member_pda(club, wallet),
             club_rules: rules_pda(),
+            admin_exit: Some(
+                Pubkey::find_program_address(
+                    &[CLUB_ADMIN_EXIT_SEED, club.as_ref(), wallet.as_ref()],
+                    &outcomia::ID,
+                )
+                .0,
+            ),
+            system_program: system_program::ID,
         },
         outcomia::instruction::SetClubMemberRole {
             role: ClubRole::Admin,

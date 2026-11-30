@@ -28,6 +28,7 @@ import {
   derivePredictionMarketPda,
   derivePredictionBookPda,
   parsePredictionRules,
+  scheduleIssue,
   PREDICTION_DRAFTS_ENABLED,
   validatePredictionCreatorResolver,
 } from "../lib/prediction";
@@ -142,7 +143,10 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
   const preview = useMemo(() => {
     try {
       return {
-        json: serializePredictionRulesDraft(draft, creator),
+        json: serializePredictionRulesDraft(
+          { ...draft, fallbackEnabled: !clubKey },
+          creator,
+        ),
         issue: null,
       };
     } catch (cause) {
@@ -211,6 +215,8 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
         throw new Error(
           "Club markets have no fallback resolver; club admins resolve them",
         );
+      const unbounded = scheduleIssue(rules, !!clubKey);
+      if (unbounded) throw new Error(unbounded);
       if (rules.closeTs.lte(new BN(String(Math.floor(Date.now() / 1000)))))
         throw new Error("Trading close time must be in the future");
       if (!clubKey) {
@@ -505,6 +511,7 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
               </p>
             </details>
             <PredictionRulesEditor
+              clubMarket={!!clubKey}
               value={draft}
               creator={creator}
               disabled={pending}

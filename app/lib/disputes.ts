@@ -26,6 +26,8 @@ const clubMarketPda = (market: PublicKey) =>
   address("club_market", market.toBytes());
 const clubMemberPda = (club: PublicKey, wallet: PublicKey) =>
   address("club_member", club.toBytes(), wallet.toBytes());
+const clubAdminExitPda = (club: PublicKey, wallet: PublicKey) =>
+  address("club_admin_exit", club.toBytes(), wallet.toBytes());
 const adminRecordPda = (wallet: PublicKey) => address("admin", wallet.toBytes());
 
 export interface DisputeConfigAccount {
@@ -51,7 +53,10 @@ export interface MarketDisputeAccount {
   bondMint: PublicKey;
   bondAmount: BN;
   openedAt: BN;
+  /** End of the first ruling period. */
   rulingDeadline: BN;
+  /** How long the super-admin may rule after it; zero for older disputes. */
+  extensionSeconds: BN;
   ruledBy: PublicKey | null;
   clubPenaltyDue: boolean;
 }
@@ -82,6 +87,15 @@ export async function readOpenDisputes(p: Program) {
     .sort((a, b) => a.account.rulingDeadline.cmp(b.account.rulingDeadline));
 }
 
+/** First second nobody may rule any more, and anyone may expire the dispute. */
+export const rulingEnd = (d: Pick<MarketDisputeAccount, "rulingDeadline" | "extensionSeconds">) =>
+  d.rulingDeadline.toNumber() + d.extensionSeconds.toNumber();
+/** Who receives the bond when nobody ruled: older disputes were promised a refund. */
+export const expiredBondOwner = (
+  d: Pick<MarketDisputeAccount, "disputer" | "extensionSeconds">,
+  treasury: PublicKey,
+) => (d.extensionSeconds.isZero() ? d.disputer : treasury);
+
 /** The proposal fields the window depends on. */
 export interface ProposedMarket {
   proposal: { proposedAt: BN } | null;
@@ -109,19 +123,39 @@ export function canDispute(
   const end = windowEnd(market, dispute);
   return end !== null && nowSeconds < end;
 }
-/** Why this wallet cannot rule, mirroring the program (club admins are
- * checked on chain only). */
+/** Why this wallet cannot rule, mirroring the program (current and recent club
+ * admins are checked on chain only). */
 export function rulerIssue(
   ruler: PublicKey,
   creator: PublicKey,
   resolver: PublicKey,
   fallback: { resolver: PublicKey } | null,
+  disputer: PublicKey,
+  holdsContracts: boolean,
 ) {
+  if (ruler.equals(disputer)) return "The disputer cannot rule on their own dispute.";
+  if (holdsContracts) return "Holders of this market's contracts cannot rule on its dispute.";
   if (ruler.equals(creator)) return "The market's creator cannot rule on its dispute.";
   if (ruler.equals(resolver) || fallback?.resolver.equals(ruler))
     return "The market's resolvers cannot rule on its dispute.";
   return null;
 }
+/** The schedule a market is stranded by. */
+export interface MarketSchedule {
+  closeTs: BN;
+  earliestResolutionTs: BN | null;
+  fallback: { availableTs: BN } | null;
+}
+/** First second an admin may void a market nobody proposed an outcome for: 60
+ * days after it could have been resolved, as the program computes it. */
+export const strandedAt = (m: MarketSchedule) =>
+  Math.max(
+    m.closeTs.toNumber(),
+    m.earliestResolutionTs?.toNumber() ?? 0,
+    m.fallback?.availableTs.toNumber() ?? 0,
+  ) +
+  60 * 24 * 60 * 60;
+
 /** Bond in base units: whole tokens at the mint's decimals. */
 export const bondUnits = (config: Pick<DisputeConfigAccount, "bondTokens">, decimals: number) =>
   BigInt(config.bondTokens.toString()) * BigInt(10) ** BigInt(decimals);
@@ -156,7 +190,16 @@ export const setDisputeConfigInstruction = (
     })
     .instruction();
 
-/** Opens a dispute, paying the bond from the disputer's token account. */
+/** A binary market's club binding, and its club; public markets have none. */
+const clubAccounts = (
+  family: MarketFamily,
+  market: PublicKey,
+  club: PublicKey | null,
+): Record<string, PublicKey> =>
+  family === "binary" ? { clubMarket: clubMarketPda(market), club: club ?? PROGRAM_ID } : {};
+
+/** Opens a dispute, paying the bond from the disputer's token account. `club`
+ * is the club of a club market. */
 export function openDisputeInstruction(
   p: Program,
   family: MarketFamily,
@@ -164,6 +207,7 @@ export function openDisputeInstruction(
   market: PublicKey,
   mint: PublicKey,
   disputerToken: PublicKey,
+  club: PublicKey | null,
 ): Promise<TransactionInstruction> {
   const position =
     family === "binary"
@@ -180,6 +224,7 @@ export function openDisputeInstruction(
     bondVault: disputeBondPda(market),
     tokenProgram: TOKEN_PROGRAM_ID,
     systemProgram: SystemProgram.programId,
+    ...clubAccounts(family, market, club),
   };
   return (
     family === "binary"
@@ -191,7 +236,8 @@ export function openDisputeInstruction(
 }
 
 /** Rules on an open dispute. `recipient` is the treasury's token account when
- * upholding, otherwise the disputer's; `club` is the club of a club market. */
+ * upholding, otherwise the disputer's; `club` is the club of a club market.
+ * Only the super-admin, during the extension, may rule without an admin record. */
 export function ruleDisputeInstruction(
   p: Program,
   family: MarketFamily,
@@ -201,13 +247,20 @@ export function ruleDisputeInstruction(
   recipient: PublicKey,
   disputer: PublicKey,
   club: PublicKey | null,
+  hasAdminRecord = true,
 ): Promise<TransactionInstruction> {
   const common = {
     admin,
-    adminRecord: adminRecordPda(admin),
+    adminRecord: hasAdminRecord ? adminRecordPda(admin) : PROGRAM_ID,
+    protocolConfig: address("protocol_config"),
     market,
     dispute: marketDisputePda(market),
     disputeConfig: disputeConfigPda(),
+    adminPosition: address(
+      family === "binary" ? "prediction_position" : "multi_position",
+      market.toBytes(),
+      admin.toBytes(),
+    ),
     bondVault: disputeBondPda(market),
     recipient,
     disputer,
@@ -222,28 +275,32 @@ export function ruleDisputeInstruction(
     .rulePredictionDispute(binaryRuling(ruling as BinaryRuling))
     .accountsStrict({
       ...common,
-      clubMarket: clubMarketPda(market),
+      ...clubAccounts(family, market, club),
       // Read only for club markets; any address otherwise.
       adminClubMember: club ? clubMemberPda(club, admin) : PROGRAM_ID,
+      adminClubExit: club ? clubAdminExitPda(club, admin) : PROGRAM_ID,
     })
     .instruction();
 }
 
-/** Makes the market invalid after the ruling deadline (anyone). */
+/** Makes the market invalid after the extension (anyone). */
 export function expireDisputeInstruction(
   p: Program,
   family: MarketFamily,
   market: PublicKey,
   recipient: PublicKey,
   disputer: PublicKey,
+  club: PublicKey | null,
 ): Promise<TransactionInstruction> {
   const accounts = {
     market,
     dispute: marketDisputePda(market),
+    disputeConfig: disputeConfigPda(),
     bondVault: disputeBondPda(market),
     recipient,
     disputer,
     tokenProgram: TOKEN_PROGRAM_ID,
+    ...clubAccounts(family, market, club),
   };
   return (
     family === "binary"
@@ -252,4 +309,35 @@ export function expireDisputeInstruction(
   )
     .accountsStrict(accounts)
     .instruction();
+}
+
+/** Voids a market left without a proposal (an admin with no conflict). */
+export function voidStrandedInstruction(
+  p: Program,
+  family: MarketFamily,
+  admin: PublicKey,
+  market: PublicKey,
+  club: PublicKey | null,
+): Promise<TransactionInstruction> {
+  const common = {
+    admin,
+    adminRecord: adminRecordPda(admin),
+    market,
+    adminPosition: address(
+      family === "binary" ? "prediction_position" : "multi_position",
+      market.toBytes(),
+      admin.toBytes(),
+    ),
+  };
+  return family === "multi"
+    ? p.methods.voidStrandedMultiOutcome().accountsStrict(common).instruction()
+    : p.methods
+        .voidStrandedPrediction()
+        .accountsStrict({
+          ...common,
+          clubMarket: clubMarketPda(market),
+          adminClubMember: club ? clubMemberPda(club, admin) : PROGRAM_ID,
+          adminClubExit: club ? clubAdminExitPda(club, admin) : PROGRAM_ID,
+        })
+        .instruction();
 }

@@ -165,6 +165,12 @@ pub fn handle_create_club_prediction_market(
         config.fallback.is_none() && config.resolver == ctx.accounts.creator.key(),
         club::InvalidClubMarket
     );
+    crate::resolution::require_bounded_schedule(
+        config.earliest_resolution_ts.unwrap_or(config.close_ts),
+        config.resolution_delay_seconds,
+        config.fallback.as_ref(),
+        true,
+    )?;
     super::market_metadata::validate_labels("YES-NO", &collateral_symbol, &display_name)?;
     super::initialize_prediction_market::validate_binary_payout(
         &config,

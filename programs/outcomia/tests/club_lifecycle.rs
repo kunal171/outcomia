@@ -61,6 +61,7 @@ impl Fixture {
                 club,
                 club_market: club_market_pda(id),
                 market: market_pda(&[id; 32]),
+                dispute: pda(&[MARKET_DISPUTE_SEED, market_pda(&[id; 32]).as_ref()]),
                 settlement: settlement_pda(id),
                 system_program: system_program::ID,
             },
@@ -145,6 +146,14 @@ impl Fixture {
                 club,
                 member: member_pda(&club, wallet),
                 club_rules: rules_pda(),
+                admin_exit: Some(
+                    Pubkey::find_program_address(
+                        &[CLUB_ADMIN_EXIT_SEED, club.as_ref(), wallet.as_ref()],
+                        &outcomia::ID,
+                    )
+                    .0,
+                ),
+                system_program: system_program::ID,
             },
             outcomia::instruction::SetClubMemberRole {
                 role: ClubRole::Admin,
@@ -157,6 +166,14 @@ impl Fixture {
                 wallet: *wallet,
                 club,
                 member: member_pda(&club, wallet),
+                admin_exit: Some(
+                    Pubkey::find_program_address(
+                        &[CLUB_ADMIN_EXIT_SEED, club.as_ref(), wallet.as_ref()],
+                        &outcomia::ID,
+                    )
+                    .0,
+                ),
+                system_program: system_program::ID,
             },
             outcomia::instruction::LeaveClub {},
         )

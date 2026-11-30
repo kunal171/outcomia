@@ -212,7 +212,7 @@ These apply to every prediction market: public binary, club and multi-outcome.
 | Club markets window | 5 days |
 | Other markets window | 3 days |
 | Bond | 1 whole collateral token |
-| Ruling deadline | 7 days |
+| Ruling deadline | 7 days, then 7 more with the super admin |
 | Treasury | A wallet |
 
 Markets can't receive proposals until these settings exist.
@@ -235,9 +235,16 @@ Markets can't receive proposals until these settings exist.
   and redemption.
 
 **Ruling** (`rule_*_dispute`).
-- **Who:** an active protocol admin, before the deadline, who isn't the creator,
-  the resolver or the fallback resolver, or (for a club market) one of the club's
-  admins.
+- **When:** within the deadline, or within one extension of the same length.
+- **Who:** an active protocol admin, or during the extension also the super admin
+  (with or without an admin record), who isn't the creator,
+  the resolver, the fallback resolver, the disputer or a holder of the market's
+  contracts. For a club market, not one of the club's admins either, now or in
+  the last 90 days.
+- **Former club admins:** leaving, removal and demotion write
+  `["club_admin_exit", club, wallet]`, so giving up the role does not clear the
+  conflict. Whoever signs pays its rent.
+- **Limit:** the checks are per wallet, so a second wallet gets around them.
 
   | Ruling | Result | Bond |
   | --- | --- | --- |
@@ -246,15 +253,37 @@ Markets can't receive proposals until these settings exist.
   | Invalid | Binary pays ½ per side; multi-outcome pays 1/N | Refunded |
 
 - **Club penalty:** Overturn or Invalid on a club market sets `club_penalty_due`.
+- **Deposit hold:** a club market with an open dispute, or a penalty that is due,
+  counts in the club's `dispute_holds`. While there are any, the club can't close,
+  and can't become private if that refunds part of the deposit. A market whose
+  penalty is due can't be settled. Uphold and expiry release the hold; until M4
+  collects penalties, a penalty keeps it.
 
-**Expiry** (`expire_*_dispute`, anyone): once the deadline passes, the market
-becomes Invalid and the bond is refunded, with no club penalty.
+**Expiry** (`expire_*_dispute`, anyone): once the extension passes, the market
+becomes Invalid and the bond goes to the treasury, with no club penalty. Disputes
+opened before extensions existed have none, and their bond is refunded.
 
 **App.**
 - **Dispute card:** every market page has one, showing the window, the open
   button, the ruling form and the final ruling.
 - **Disputes page:** `/disputes` lists open disputes for admins.
 - **Finalize buttons:** they wait for the window.
+
+## Stranded markets
+
+A market whose resolver disappears must still end.
+
+- **New markets:** the review delay is at most 7 days. Public markets need a
+  fallback resolver that starts within 30 days of the resolution time and has a
+  deadline within 30 days of that. If nobody proposes by then, anyone can finalize
+  the market as Invalid. Club markets have no fallback, because any club admin
+  resolves them.
+- **Any market** (`void_stranded_*`): 60 days after it could have been resolved,
+  an active admin can void one that nobody proposed an outcome for. It becomes
+  Invalid. The 60 days run from the earliest resolution time, or from the
+  fallback's start if that is later.
+- **Who:** an admin who could rule on the market's dispute, so a resolver can't
+  void a market by staying silent.
 
 ## Next: penalties (M4)
 

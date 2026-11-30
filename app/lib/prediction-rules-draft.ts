@@ -55,7 +55,7 @@ export function initialPredictionRulesDraft(): PredictionRulesDraft {
     closeTime: "",
     earliestResolutionTime: "",
     resolutionDelaySeconds: "3600",
-    fallbackEnabled: false,
+    fallbackEnabled: true,
     fallbackResolver: "",
     fallbackAvailableTime: "",
     fallbackDeadlineTime: "",

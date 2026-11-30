@@ -601,4 +601,16 @@ pub enum OutcomiaError {
 
     #[msg("This wallet is not approved to open clubs; apply through a club creation track")]
     ClubCreatorGrantRequired = 226,
+
+    #[msg("A wallet that stops being a club admin needs its exit record account")]
+    ClubAdminExitMissing = 227,
+
+    #[msg("This club has an open dispute or a penalty that is not collected yet")]
+    ClubDisputeHold = 228,
+
+    #[msg("A market needs a review delay of at most 7 days and a fallback resolver with a start and a deadline within 30 days each")]
+    PredictionScheduleUnbounded = 229,
+
+    #[msg("A market can be voided only 60 days after its resolution time, if nobody proposed an outcome")]
+    PredictionMarketNotStranded = 230,
 }

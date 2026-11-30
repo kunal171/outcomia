@@ -252,6 +252,18 @@ impl Fixture {
                         club: self.club,
                         member: self.member_pda(&wallet.pubkey()),
                         club_rules: club_rules_pda(),
+                        admin_exit: Some(
+                            Pubkey::find_program_address(
+                                &[
+                                    CLUB_ADMIN_EXIT_SEED,
+                                    self.club.as_ref(),
+                                    wallet.pubkey().as_ref(),
+                                ],
+                                &outcomia::ID,
+                            )
+                            .0,
+                        ),
+                        system_program: system_program::ID,
                     },
                     outcomia::instruction::SetClubMemberRole {
                         role: ClubRole::Admin,
@@ -272,6 +284,14 @@ impl Fixture {
                     admin_member: self.member_pda(&owner.pubkey()),
                     member: self.member_pda(wallet),
                     wallet: *wallet,
+                    admin_exit: Some(
+                        Pubkey::find_program_address(
+                            &[CLUB_ADMIN_EXIT_SEED, self.club.as_ref(), wallet.as_ref()],
+                            &outcomia::ID,
+                        )
+                        .0,
+                    ),
+                    system_program: system_program::ID,
                 },
                 outcomia::instruction::RemoveClubMember {},
             ),
@@ -1025,6 +1045,13 @@ fn club_markets_reject_fallbacks_foreign_resolvers_and_bad_terms() {
         &owner,
         f.create_market(&owner.pubkey(), MARKET_ID, c, ClubMarketAccess::Public),
         "InvalidPredictionPayout",
+    );
+    c = config(&owner.pubkey());
+    c.resolution_delay_seconds = 7 * 24 * 60 * 60 + 1;
+    f.fails(
+        &owner,
+        f.create_market(&owner.pubkey(), MARKET_ID, c, ClubMarketAccess::Public),
+        "PredictionScheduleUnbounded",
     );
     c = config(&owner.pubkey());
     c.close_ts = 100;

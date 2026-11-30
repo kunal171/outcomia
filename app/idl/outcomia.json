@@ -5303,9 +5303,36 @@
           }
         },
         {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "recipient",
           "docs": [
-            "The disputer's token account for the bond mint (checked in the handler)."
+            "The treasury's token account for the bond mint, or the disputer's for a",
+            "dispute without an extension (checked in the handler)."
           ],
           "writable": true
         },
@@ -5401,15 +5428,77 @@
           }
         },
         {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "recipient",
           "docs": [
-            "The disputer's token account for the bond mint (checked in the handler)."
+            "The treasury's token account for the bond mint, or the disputer's for a",
+            "dispute without an extension (checked in the handler)."
           ],
           "writable": true
         },
         {
           "name": "disputer",
           "writable": true
+        },
+        {
+          "name": "club_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "club",
+          "docs": [
+            "The market's club; required for a club market."
+          ],
+          "writable": true,
+          "optional": true
         },
         {
           "name": "token_program",
@@ -8447,6 +8536,50 @@
               }
             ]
           }
+        },
+        {
+          "name": "admin_exit",
+          "docs": [
+            "Required when the wallet stops being an admin; the wallet pays its rent."
+          ],
+          "writable": true,
+          "optional": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  97,
+                  100,
+                  109,
+                  105,
+                  110,
+                  95,
+                  101,
+                  120,
+                  105,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "club"
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": []
@@ -12530,6 +12663,41 @@
           }
         },
         {
+          "name": "club_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "club",
+          "docs": [
+            "The market's club; required for a club market."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
@@ -15094,6 +15262,7 @@
       "accounts": [
         {
           "name": "admin",
+          "writable": true,
           "signer": true
         },
         {
@@ -15166,6 +15335,50 @@
         {
           "name": "wallet",
           "writable": true
+        },
+        {
+          "name": "admin_exit",
+          "docs": [
+            "Required when the wallet stops being an admin; the admin pays its rent."
+          ],
+          "writable": true,
+          "optional": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  97,
+                  100,
+                  109,
+                  105,
+                  110,
+                  95,
+                  101,
+                  120,
+                  105,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "club"
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": []
@@ -15406,6 +15619,10 @@
         },
         {
           "name": "admin_record",
+          "docs": [
+            "The admin's record; only the super-admin may rule without one."
+          ],
+          "optional": true,
           "pda": {
             "seeds": [
               {
@@ -15421,6 +15638,33 @@
               {
                 "kind": "account",
                 "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
               }
             ]
           }
@@ -15513,6 +15757,40 @@
           }
         },
         {
+          "name": "admin_position",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  117,
+                  108,
+                  116,
+                  105,
+                  95,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
           "name": "bond_vault",
           "writable": true,
           "pda": {
@@ -15587,6 +15865,10 @@
         },
         {
           "name": "admin_record",
+          "docs": [
+            "The admin's record; only the super-admin may rule without one."
+          ],
+          "optional": true,
           "pda": {
             "seeds": [
               {
@@ -15602,6 +15884,33 @@
               {
                 "kind": "account",
                 "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
               }
             ]
           }
@@ -15701,6 +16010,51 @@
           ]
         },
         {
+          "name": "admin_club_exit",
+          "docs": [
+            "handler); empty, or old enough."
+          ]
+        },
+        {
+          "name": "admin_position",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  101,
+                  100,
+                  105,
+                  99,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
           "name": "bond_vault",
           "writable": true,
           "pda": {
@@ -15736,6 +16090,14 @@
         {
           "name": "disputer",
           "writable": true
+        },
+        {
+          "name": "club",
+          "docs": [
+            "The market's club; required for a club market."
+          ],
+          "writable": true,
+          "optional": true
         },
         {
           "name": "token_program",
@@ -16324,6 +16686,7 @@
       "accounts": [
         {
           "name": "owner",
+          "writable": true,
           "signer": true,
           "relations": [
             "club"
@@ -16394,6 +16757,51 @@
               }
             ]
           }
+        },
+        {
+          "name": "admin_exit",
+          "docs": [
+            "Required when the wallet stops being an admin; the owner pays its rent."
+          ],
+          "writable": true,
+          "optional": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  97,
+                  100,
+                  109,
+                  105,
+                  110,
+                  95,
+                  101,
+                  120,
+                  105,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "club"
+              },
+              {
+                "kind": "account",
+                "path": "member.wallet",
+                "account": "ClubMember"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -16785,6 +17193,39 @@
           "relations": [
             "club_market"
           ]
+        },
+        {
+          "name": "dispute",
+          "docs": [
+            "under dispute rules."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
         },
         {
           "name": "settlement",
@@ -17453,6 +17894,237 @@
           "type": "bool"
         }
       ]
+    },
+    {
+      "name": "void_stranded_multi_outcome",
+      "docs": [
+        "Lets an eligible admin void a multi-outcome market left without a proposal for 60 days."
+      ],
+      "discriminator": [
+        152,
+        96,
+        24,
+        117,
+        123,
+        87,
+        28,
+        152
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  117,
+                  108,
+                  116,
+                  105,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "MultiOutcomeMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin_position",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  117,
+                  108,
+                  116,
+                  105,
+                  95,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "void_stranded_prediction",
+      "docs": [
+        "Lets an eligible admin void a binary market left without a proposal for 60 days."
+      ],
+      "discriminator": [
+        135,
+        191,
+        174,
+        147,
+        96,
+        85,
+        33,
+        63
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "docs": [
+            "A public or club binary market."
+          ],
+          "writable": true
+        },
+        {
+          "name": "club_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin_club_member"
+        },
+        {
+          "name": "admin_club_exit"
+        },
+        {
+          "name": "admin_position",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  101,
+                  100,
+                  105,
+                  99,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
     },
     {
       "name": "withdraw",
@@ -18921,6 +19593,19 @@
         164,
         94,
         181
+      ]
+    },
+    {
+      "name": "ClubAdminExit",
+      "discriminator": [
+        170,
+        120,
+        225,
+        157,
+        23,
+        124,
+        124,
+        190
       ]
     },
     {
@@ -20880,6 +21565,26 @@
       "code": 6226,
       "name": "ClubCreatorGrantRequired",
       "msg": "This wallet is not approved to open clubs; apply through a club creation track"
+    },
+    {
+      "code": 6227,
+      "name": "ClubAdminExitMissing",
+      "msg": "A wallet that stops being a club admin needs its exit record account"
+    },
+    {
+      "code": 6228,
+      "name": "ClubDisputeHold",
+      "msg": "This club has an open dispute or a penalty that is not collected yet"
+    },
+    {
+      "code": 6229,
+      "name": "PredictionScheduleUnbounded",
+      "msg": "A market needs a review delay of at most 7 days and a fallback resolver with a start and a deadline within 30 days each"
+    },
+    {
+      "code": 6230,
+      "name": "PredictionMarketNotStranded",
+      "msg": "A market can be voided only 60 days after its resolution time, if nobody proposed an outcome"
     }
   ],
   "types": [
@@ -21173,6 +21878,14 @@
             }
           },
           {
+            "name": "dispute_holds",
+            "docs": [
+              "The club's markets with an open dispute or an uncollected penalty. Its",
+              "deposit cannot leave while there are any."
+            ],
+            "type": "u32"
+          },
+          {
             "name": "reserved",
             "docs": [
               "Zeroed space for later club settings."
@@ -21180,9 +21893,42 @@
             "type": {
               "array": [
                 "u8",
-                79
+                75
               ]
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClubAdminExit",
+      "docs": [
+        "Proof that a wallet was a club admin, kept after it leaves, is removed or is",
+        "demoted: a dispute ruler must not clear a conflict by giving up the role.",
+        "",
+        "PDA: [\"club_admin_exit\", club, wallet]"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "club",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "left_at",
+            "docs": [
+              "When the wallet last stopped being an admin."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -21873,7 +22619,8 @@
           {
             "name": "ruling_deadline_seconds",
             "docs": [
-              "Time an admin has to rule before the market becomes invalid (7 days)."
+              "Time the admins have to rule; the super-admin then gets the same again",
+              "before the market becomes invalid (7 days)."
             ],
             "type": "u64"
           },
@@ -22216,7 +22963,7 @@
           {
             "name": "ruling_deadline",
             "docs": [
-              "Last instant (exclusive) for a ruling; fixed when the dispute opens."
+              "End of the first ruling period; fixed when the dispute opens."
             ],
             "type": "i64"
           },
@@ -22241,6 +22988,21 @@
             "type": "u8"
           },
           {
+            "name": "extension_seconds",
+            "docs": [
+              "How long after the deadline the super-admin may rule too; zero for",
+              "disputes opened before extensions existed."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "club_held",
+            "docs": [
+              "Whether this market counts in its club's `dispute_holds`."
+            ],
+            "type": "bool"
+          },
+          {
             "name": "reserved",
             "docs": [
               "Zeroed space for later dispute data."
@@ -22248,7 +23010,7 @@
             "type": {
               "array": [
                 "u8",
-                32
+                23
               ]
             }
           }
@@ -25399,6 +26161,14 @@
       ],
       "type": "bytes",
       "value": "[97, 115, 115, 101, 116, 95, 118, 97, 117, 108, 116]"
+    },
+    {
+      "name": "CLUB_ADMIN_EXIT_SEED",
+      "docs": [
+        "When a wallet last stopped being a club admin: [\"club_admin_exit\", club, wallet]."
+      ],
+      "type": "bytes",
+      "value": "[99, 108, 117, 98, 95, 97, 100, 109, 105, 110, 95, 101, 120, 105, 116]"
     },
     {
       "name": "CLUB_BOOK_SEED",

@@ -752,7 +752,11 @@ impl Fixture {
                 market_id: [7; 32],
                 config: PredictionMarketConfig {
                     resolver: creator.pubkey(),
-                    fallback: None,
+                    fallback: Some(PredictionFallback {
+                        resolver: Pubkey::new_from_array([77; 32]),
+                        available_ts: 10001,
+                        deadline_ts: Some(10002),
+                    }),
                     close_ts: 10000,
                     earliest_resolution_ts: None,
                     resolution_delay_seconds: 10,

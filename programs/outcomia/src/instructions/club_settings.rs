@@ -106,7 +106,8 @@ pub fn handle_create_club(
         live_markets_ready: true,
         closed: false,
         creator_track: Some(track),
-        reserved: [0; 79],
+        dispute_holds: 0,
+        reserved: [0; 75],
     });
     ctx.accounts.owner_member.set_inner(ClubMember {
         club: club_key,

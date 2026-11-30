@@ -139,6 +139,16 @@ pub mod outcomia {
         crate::instructions::disputes::handle_rule_multi_outcome_dispute(ctx, ruling)
     }
 
+    /// Lets an eligible admin void a binary market left without a proposal for 60 days.
+    pub fn void_stranded_prediction(ctx: Context<VoidStrandedPrediction>) -> Result<()> {
+        crate::instructions::disputes::handle_void_stranded_prediction(ctx)
+    }
+
+    /// Lets an eligible admin void a multi-outcome market left without a proposal for 60 days.
+    pub fn void_stranded_multi_outcome(ctx: Context<VoidStrandedMultiOutcome>) -> Result<()> {
+        crate::instructions::disputes::handle_void_stranded_multi_outcome(ctx)
+    }
+
     /// Lets anyone make a binary market invalid when its dispute was not ruled in time.
     pub fn expire_prediction_dispute(ctx: Context<ExpirePredictionDispute>) -> Result<()> {
         crate::instructions::disputes::handle_expire_prediction_dispute(ctx)

@@ -2278,6 +2278,8 @@ fn public_market_dispute_ruled_invalid_pays_the_invalid_payout() {
             mint: f.mint,
             disputer_token: f.wallet_token,
             bond_vault: vault,
+            club_market: pda(CLUB_MARKET_SEED, &[market.as_ref()]),
+            club: None,
             token_program: anchor_spl::token::ID,
             system_program: system_program::ID,
         },
@@ -2300,19 +2302,36 @@ fn public_market_dispute_ruled_invalid_pays_the_invalid_payout() {
             bump,
         },
     );
+    let (config, bump) = Pubkey::find_program_address(&[PROTOCOL_CONFIG_SEED], &outcomia::ID);
+    store(
+        &mut f.svm,
+        config,
+        &ProtocolConfig {
+            super_admin: owner,
+            taker_fee_bps: 0,
+            bump,
+        },
+    );
     let rule = ix(
         outcomia::accounts::RulePredictionDispute {
             admin: ruler.pubkey(),
-            admin_record,
+            admin_record: Some(admin_record),
+            protocol_config: pda(PROTOCOL_CONFIG_SEED, &[]),
             market,
             dispute: record,
             dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
             // Public market: no club binding, so the membership is not read.
             club_market: pda(CLUB_MARKET_SEED, &[market.as_ref()]),
             admin_club_member: Pubkey::new_unique(),
+            admin_club_exit: Pubkey::new_unique(),
+            admin_position: pda(
+                PREDICTION_POSITION_SEED,
+                &[market.as_ref(), ruler.pubkey().as_ref()],
+            ),
             bond_vault: vault,
             recipient: f.wallet_token,
             disputer: owner,
+            club: None,
             token_program: anchor_spl::token::ID,
         },
         outcomia::instruction::RulePredictionDispute {

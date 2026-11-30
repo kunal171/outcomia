@@ -66,17 +66,21 @@ test("the window ends after the review delay and the dispute window", () => {
 });
 
 test("creators and resolvers cannot rule; the bond is whole tokens", () => {
-  const [creator, resolver, fallback, admin] = [key(1), key(2), key(3), key(4)];
-  assert.match(d.rulerIssue(creator, creator, resolver, null), /creator/);
-  assert.match(d.rulerIssue(resolver, creator, resolver, null), /resolvers/);
-  assert.match(d.rulerIssue(fallback, creator, resolver, { resolver: fallback }), /resolvers/);
-  assert.equal(d.rulerIssue(admin, creator, resolver, { resolver: fallback }), null);
+  const [creator, resolver, fallback, admin, disputer] = [1, 2, 3, 4, 5].map(key);
+  assert.match(d.rulerIssue(creator, creator, resolver, null, disputer, false), /creator/);
+  assert.match(d.rulerIssue(resolver, creator, resolver, null, disputer, false), /resolvers/);
+  assert.match(d.rulerIssue(fallback, creator, resolver, { resolver: fallback }, disputer, false), /resolvers/);
+  assert.equal(d.rulerIssue(admin, creator, resolver, { resolver: fallback }, disputer, false), null);
+  assert.match(d.rulerIssue(disputer, creator, resolver, null, disputer, false), /disputer/);
+  assert.match(d.rulerIssue(admin, creator, resolver, null, disputer, true), /Holders/);
   assert.equal(d.bondUnits({ bondTokens: new BN(2) }, 6), 2_000_000n);
 });
 
 test("binary dispute instructions name the right accounts and rulings", async () => {
   const [disputer, mkt, mint, token, admin, club, recipient] = [1, 2, 3, 4, 5, 6, 7].map(key);
-  const open = await d.openDisputeInstruction(p, "binary", disputer, mkt, mint, token);
+  const open = await d.openDisputeInstruction(p, "binary", disputer, mkt, mint, token, club);
+  assert(account(open, "club").equals(club));
+  assert(account(open, "club_market").equals(derive("club_market", mkt.toBuffer())));
   assert.equal(name(open), "openPredictionDispute");
   assert(account(open, "dispute").equals(derive("market_dispute", mkt.toBuffer())));
   assert(account(open, "position").equals(derive("prediction_position", mkt.toBuffer(), disputer.toBuffer())));
@@ -85,6 +89,8 @@ test("binary dispute instructions name the right accounts and rulings", async ()
 
   const rule = await d.ruleDisputeInstruction(p, "binary", admin, mkt, "no", recipient, disputer, club);
   assert.ok("no" in args(rule).ruling.overturn[0]);
+  assert(account(rule, "admin_position").equals(derive("prediction_position", mkt.toBuffer(), admin.toBuffer())));
+  assert(account(rule, "admin_club_exit").equals(derive("club_admin_exit", club.toBuffer(), admin.toBuffer())));
   assert(account(rule, "admin_record").equals(derive("admin", admin.toBuffer())));
   assert(account(rule, "club_market").equals(derive("club_market", mkt.toBuffer())));
   assert(account(rule, "admin_club_member").equals(derive("club_member", club.toBuffer(), admin.toBuffer())));
@@ -94,20 +100,37 @@ test("binary dispute instructions name the right accounts and rulings", async ()
   const invalid = await d.ruleDisputeInstruction(p, "binary", admin, mkt, "invalid", recipient, disputer, null);
   assert.ok("invalid" in args(invalid).ruling);
 
-  const expire = await d.expireDisputeInstruction(p, "binary", mkt, recipient, disputer);
+  const expire = await d.expireDisputeInstruction(p, "binary", mkt, recipient, disputer, club);
+  assert(account(expire, "club").equals(club));
+  assert(account(rule, "club").equals(club));
+  assert(account(publicRule, "club").equals(programId));
   assert.equal(name(expire), "expirePredictionDispute");
+  assert(account(expire, "dispute_config").equals(derive("dispute_config")));
+  assert(account(rule, "admin_record").equals(derive("admin", admin.toBuffer())));
+  assert(account(rule, "protocol_config").equals(derive("protocol_config")));
+  const late = await d.ruleDisputeInstruction(p, "binary", admin, mkt, "uphold", recipient, disputer, null, false);
+  assert(account(late, "admin_record").equals(programId));
   assert(account(expire, "disputer").equals(disputer));
+});
+
+test("the extension follows the deadline; older disputes have none and refund the bond", () => {
+  const [disputer, treasury] = [key(1), key(2)];
+  const dispute = (extension) => ({ disputer, rulingDeadline: new BN(100), extensionSeconds: new BN(extension) });
+  assert.equal(d.rulingEnd(dispute(50)), 150);
+  assert.equal(d.rulingEnd(dispute(0)), 100);
+  assert(d.expiredBondOwner(dispute(50), treasury).equals(treasury));
+  assert(d.expiredBondOwner(dispute(0), treasury).equals(disputer));
 });
 
 test("multi-outcome dispute instructions use the multi position and outcome ids", async () => {
   const [disputer, mkt, mint, token, admin, recipient] = [1, 2, 3, 4, 5, 7].map(key);
-  const open = await d.openDisputeInstruction(p, "multi", disputer, mkt, mint, token);
+  const open = await d.openDisputeInstruction(p, "multi", disputer, mkt, mint, token, null);
   assert.equal(name(open), "openMultiOutcomeDispute");
   assert(account(open, "position").equals(derive("multi_position", mkt.toBuffer(), disputer.toBuffer())));
   const rule = await d.ruleDisputeInstruction(p, "multi", admin, mkt, 2, recipient, disputer, null);
   assert.equal(name(rule), "ruleMultiOutcomeDispute");
   assert.equal(args(rule).ruling.overturn[0][0], 2);
-  const expire = await d.expireDisputeInstruction(p, "multi", mkt, recipient, disputer);
+  const expire = await d.expireDisputeInstruction(p, "multi", mkt, recipient, disputer, null);
   assert.equal(name(expire), "expireMultiOutcomeDispute");
 });
 
@@ -124,4 +147,24 @@ test("dispute settings encode in seconds and whole tokens", async () => {
   assert.equal(a.rulingDeadlineSeconds.toString(), "604800");
   assert(a.treasury.equals(key(9)));
   assert(account(ix, "protocol_config").equals(derive("protocol_config")));
+});
+
+test("a market is stranded 60 days after it could have been resolved", async () => {
+  const days = 60 * 24 * 60 * 60;
+  const schedule = (close, earliest, available) => ({
+    closeTs: new BN(close),
+    earliestResolutionTs: earliest === null ? null : new BN(earliest),
+    fallback: available === null ? null : { availableTs: new BN(available) },
+  });
+  assert.equal(d.strandedAt(schedule(100, null, null)), 100 + days);
+  assert.equal(d.strandedAt(schedule(100, 200, null)), 200 + days);
+  assert.equal(d.strandedAt(schedule(100, 200, 300)), 300 + days);
+  const [admin, mkt, club] = [1, 2, 3].map(key);
+  const ix = await d.voidStrandedInstruction(p, "binary", admin, mkt, club);
+  assert.equal(name(ix), "voidStrandedPrediction");
+  assert(account(ix, "admin_position").equals(derive("prediction_position", mkt.toBuffer(), admin.toBuffer())));
+  assert(account(ix, "admin_club_member").equals(derive("club_member", club.toBuffer(), admin.toBuffer())));
+  const multi = await d.voidStrandedInstruction(p, "multi", admin, mkt, null);
+  assert.equal(name(multi), "voidStrandedMultiOutcome");
+  assert(account(multi, "admin_position").equals(derive("multi_position", mkt.toBuffer(), admin.toBuffer())));
 });
