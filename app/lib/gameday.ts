@@ -47,3 +47,76 @@ export const clockPercent = (minute: number) =>
   ((Math.min(CLOCK_END, Math.max(CLOCK_START, minute)) - CLOCK_START) /
     (CLOCK_END - CLOCK_START)) *
   100;
+
+/** The demo match. Both clubs are invented; nothing here is a real result. */
+export const DEMO_CLUBS = {
+  home: { name: "Nova FC", short: "NOV" },
+  away: { name: "Vertex United", short: "VTX" },
+} as const;
+export type Side = keyof typeof DEMO_CLUBS;
+
+export interface DemoQuestion {
+  /** Translation key; `{value0}` is the named club. */
+  text: string;
+  club?: Side;
+  /** YES and NO, or one chip per club plus no goal. */
+  kind: "binary" | "next";
+}
+export interface DemoScene {
+  scorer: Side;
+  score: readonly [home: number, away: number];
+  minute: number;
+  questions: readonly DemoQuestion[];
+  /** Where the ball crosses the line, in the stadium's drawing units. */
+  target: readonly [x: number, y: number];
+}
+export const DEMO_SCENES: readonly DemoScene[] = [
+  {
+    scorer: "home",
+    score: [1, 0],
+    minute: 23,
+    target: [418, 162],
+    questions: [
+      { text: "Will {value0} equalize?", club: "away", kind: "binary" },
+      { text: "Will {value0} make it 2–0?", club: "home", kind: "binary" },
+    ],
+  },
+  {
+    scorer: "away",
+    score: [1, 1],
+    minute: 58,
+    target: [302, 158],
+    questions: [
+      { text: "Who scores next?", kind: "next" },
+      { text: "Will there be another goal?", kind: "binary" },
+    ],
+  },
+  {
+    scorer: "home",
+    score: [2, 1],
+    minute: 81,
+    target: [324, 144],
+    questions: [
+      { text: "Will {value0} equalize?", club: "away", kind: "binary" },
+      { text: "Will {value0} win?", club: "home", kind: "binary" },
+    ],
+  },
+];
+/** The score before a scene's goal: the previous scene's, or 0–0. */
+export const scoreBefore = (scene: number): readonly [number, number] =>
+  scene === 0 ? [0, 0] : DEMO_SCENES[scene - 1].score;
+
+/** Phases of a scene and how long each lasts, in milliseconds. */
+export const DEMO_PHASES = [
+  ["lock", 1300],
+  ["shot", 1000],
+  ["goal", 2100],
+  ["ask", 4600],
+] as const;
+export type DemoPhase = (typeof DEMO_PHASES)[number][0];
+export const nextDemoStep = (scene: number, phase: DemoPhase) => {
+  const i = DEMO_PHASES.findIndex(([name]) => name === phase);
+  return i + 1 < DEMO_PHASES.length
+    ? { scene, phase: DEMO_PHASES[i + 1][0] }
+    : { scene: (scene + 1) % DEMO_SCENES.length, phase: DEMO_PHASES[0][0] };
+};

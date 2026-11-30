@@ -78,6 +78,9 @@ export function MatchClock() {
       <div className="gd-clock-head">
         <div className="gd-mini" style={ball} aria-hidden="true">
           <i />
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <s key={i} style={{ "--i": i } as CSSProperties} />
+          ))}
           <b />
         </div>
         <strong className="gd-minute ui-num">{label}</strong>
@@ -124,7 +127,7 @@ export function MatchClock() {
         {MATCH_WINDOWS.map((w) => {
           const state = windowState(w, minute);
           return (
-            <li key={w.key} className="gd-window" data-state={state}>
+            <li key={`${w.key}-${state}`} className="gd-window" data-state={state}>
               <span className="gd-window-lock" aria-hidden="true">
                 <svg viewBox="0 0 64 72">
                   <path className="gd-shackle" d="M18 34V22a14 14 0 0 1 28 0v12" />

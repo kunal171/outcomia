@@ -5,7 +5,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { BrandMark } from "../workspace-brand";
 import { DisplayPreferences } from "../display-preferences";
 import { useI18n } from "../preferences-provider";
-import { StadiumArt } from "../gameday/gameday-art";
+import { StadiumArt } from "../gameday/stadium";
 import { useReveal } from "../ui/use-reveal";
 import { APP_HOME } from "../network-workspace";
 

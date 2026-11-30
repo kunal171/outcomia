@@ -14,9 +14,10 @@ import {
   OneBookArt,
   ResultArt,
   SportIcons,
-  StadiumArt,
 } from "./gameday-art";
+import { PenaltyGame, QuestionStrip } from "./extras";
 import { MatchClock } from "./match-clock";
+import { StadiumArt } from "./stadium";
 
 function Content() {
   const { t } = useI18n();
@@ -66,7 +67,14 @@ function Content() {
             </Link>
           </div>
         </div>
-        <StadiumArt />
+        <div className="gd-hero-art">
+          <StadiumArt />
+          <p className="gd-note">
+            {t(
+              "Demo with invented clubs. Questions that open during a match are planned for a later stage.",
+            )}
+          </p>
+        </div>
       </header>
 
       <section id="gd-clock" className="gd-section" aria-labelledby="gd-clock-title" data-reveal>
@@ -82,6 +90,8 @@ function Content() {
         </div>
         <MatchClock />
       </section>
+
+      <QuestionStrip />
 
       <section className="gd-section" aria-labelledby="gd-build-title">
         <div className="gd-section-head" data-reveal>
@@ -105,6 +115,10 @@ function Content() {
             </article>
           ))}
         </div>
+      </section>
+
+      <section className="gd-section" data-reveal>
+        <PenaltyGame />
       </section>
 
       <section className="gd-section gd-final" data-reveal>
