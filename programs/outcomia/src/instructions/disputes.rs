@@ -8,8 +8,9 @@
 //! dispute, posting a bond of whole collateral tokens. Trading has already
 //! closed by then, so a dispute only holds finalization (and with it
 //! redemption) and the resolver's corrections. An eligible protocol admin
-//! rules before the deadline; otherwise anyone can expire the dispute and the
-//! market becomes invalid. Every ruling is final.
+//! rules before the deadline. After it the super-admin may rule too, for one
+//! extension of the same length. Then anyone can expire the dispute: the market
+//! becomes invalid and the bond is lost. Every ruling is final.
 
 use anchor_lang::prelude::*;
 use anchor_spl::token::{
@@ -170,6 +171,7 @@ fn open<'info, M: ResolutionMarket>(
     record.bond_amount = bond;
     record.opened_at = now;
     record.ruling_deadline = deadline;
+    record.extension_seconds = config.ruling_deadline_seconds;
     Ok(())
 }
 
@@ -306,6 +308,34 @@ fn release_bond<'info>(
     ))
 }
 
+/// Checks when and by whom a ruling may be made: an active admin until the end
+/// of the extension, or the super-admin during the extension.
+fn check_ruling_right(
+    ruler: Pubkey,
+    admin_record: Option<&AdminRecord>,
+    super_admin: Pubkey,
+    record: &MarketDispute,
+    now: i64,
+) -> Result<()> {
+    require!(record.state == DisputeState::Open, dispute::NoOpenDispute);
+    require!(now < record.ruling_end(), dispute::DisputeRulingExpired);
+    let Some(admin_record) = admin_record else {
+        require!(
+            ruler == super_admin && now >= record.ruling_deadline,
+            admin::UnauthorizedAdmin
+        );
+        return Ok(());
+    };
+    require_keys_eq!(admin_record.authority, ruler, admin::UnauthorizedAdmin);
+    // A super-admin whose own admin record is disabled may still rule late.
+    require!(
+        admin_record.status == AdminStatus::Active
+            || (ruler == super_admin && now >= record.ruling_deadline),
+        admin::AdminDisabled
+    );
+    Ok(())
+}
+
 /// Checks the ruler is an eligible admin for this market: not its creator or a
 /// resolver, not the disputer, and not holding its contracts.
 fn check_ruler(
@@ -383,15 +413,15 @@ fn position<T: AccountDeserialize>(account: &AccountInfo) -> Result<Option<T>> {
     )?))
 }
 
-/// The token account a bond goes to: the treasury's when upheld, otherwise
-/// the disputer's.
+/// The token account a bond goes to: the treasury's when the disputer loses
+/// it, otherwise the disputer's.
 fn check_recipient(
     recipient: &TokenAccount,
     record: &MarketDispute,
     config: &DisputeConfig,
-    upheld: bool,
+    lost: bool,
 ) -> Result<()> {
-    let owner = if upheld {
+    let owner = if lost {
         config.treasury
     } else {
         record.disputer
@@ -406,10 +436,11 @@ fn check_recipient(
 #[derive(Accounts)]
 pub struct RulePredictionDispute<'info> {
     pub admin: Signer<'info>,
-    #[account(seeds = [ADMIN_SEED, admin.key().as_ref()], bump = admin_record.bump,
-        constraint = admin_record.authority == admin.key() @ admin::UnauthorizedAdmin,
-        constraint = admin_record.status == AdminStatus::Active @ admin::AdminDisabled)]
-    pub admin_record: Box<Account<'info, AdminRecord>>,
+    /// The admin's record; only the super-admin may rule without one.
+    #[account(seeds = [ADMIN_SEED, admin.key().as_ref()], bump = admin_record.bump)]
+    pub admin_record: Option<Box<Account<'info, AdminRecord>>>,
+    #[account(seeds = [PROTOCOL_CONFIG_SEED], bump = protocol_config.bump)]
+    pub protocol_config: Box<Account<'info, ProtocolConfig>>,
     #[account(mut)]
     pub market: Box<Account<'info, PredictionMarket>>,
     #[account(mut, seeds = [MARKET_DISPUTE_SEED, market.key().as_ref()], bump = dispute.bump)]
@@ -441,7 +472,8 @@ pub struct RulePredictionDispute<'info> {
 /// Rules on a binary market's open dispute. The ruling is final.
 ///
 /// # Inputs
-/// An eligible active admin, the market, its dispute record, the settings, the
+/// An eligible active admin (or the super-admin during the extension), the market,
+/// its dispute record, the settings, the
 /// club binding and the admin's club membership and exit record (for club
 /// markets), the admin's position, the bond
 /// vault, the bond recipient (treasury when upheld, disputer otherwise) and the
@@ -460,10 +492,15 @@ pub fn handle_rule_prediction_dispute(
     let now = Clock::get()?.unix_timestamp;
     let accounts = &ctx.accounts;
     let record = &accounts.dispute;
-    require!(record.state == DisputeState::Open, dispute::NoOpenDispute);
-    require!(now < record.ruling_deadline, dispute::DisputeRulingExpired);
     let market = &accounts.market;
     let admin = accounts.admin.key();
+    check_ruling_right(
+        admin,
+        accounts.admin_record.as_deref().map(|r| &**r),
+        accounts.protocol_config.super_admin,
+        record,
+        now,
+    )?;
     check_ruler(
         admin,
         record.disputer,
@@ -524,10 +561,11 @@ pub fn handle_rule_prediction_dispute(
 #[derive(Accounts)]
 pub struct RuleMultiOutcomeDispute<'info> {
     pub admin: Signer<'info>,
-    #[account(seeds = [ADMIN_SEED, admin.key().as_ref()], bump = admin_record.bump,
-        constraint = admin_record.authority == admin.key() @ admin::UnauthorizedAdmin,
-        constraint = admin_record.status == AdminStatus::Active @ admin::AdminDisabled)]
-    pub admin_record: Box<Account<'info, AdminRecord>>,
+    /// The admin's record; only the super-admin may rule without one.
+    #[account(seeds = [ADMIN_SEED, admin.key().as_ref()], bump = admin_record.bump)]
+    pub admin_record: Option<Box<Account<'info, AdminRecord>>>,
+    #[account(seeds = [PROTOCOL_CONFIG_SEED], bump = protocol_config.bump)]
+    pub protocol_config: Box<Account<'info, ProtocolConfig>>,
     #[account(mut, seeds = [MULTI_OUTCOME_MARKET_SEED, market.market_id.as_ref()], bump = market.bump)]
     pub market: Box<Account<'info, MultiOutcomeMarket>>,
     #[account(mut, seeds = [MARKET_DISPUTE_SEED, market.key().as_ref()], bump = dispute.bump)]
@@ -557,10 +595,15 @@ pub fn handle_rule_multi_outcome_dispute(
     let now = Clock::get()?.unix_timestamp;
     let accounts = &ctx.accounts;
     let record = &accounts.dispute;
-    require!(record.state == DisputeState::Open, dispute::NoOpenDispute);
-    require!(now < record.ruling_deadline, dispute::DisputeRulingExpired);
     let market = &accounts.market;
     let admin = accounts.admin.key();
+    check_ruling_right(
+        admin,
+        accounts.admin_record.as_deref().map(|r| &**r),
+        accounts.protocol_config.super_admin,
+        record,
+        now,
+    )?;
     check_ruler(
         admin,
         record.disputer,
@@ -623,7 +666,10 @@ pub struct ExpirePredictionDispute<'info> {
     pub dispute: Box<Account<'info, MarketDispute>>,
     #[account(mut, seeds = [DISPUTE_BOND_SEED, market.key().as_ref()], bump)]
     pub bond_vault: Box<Account<'info, TokenAccount>>,
-    /// The disputer's token account for the bond mint (checked in the handler).
+    #[account(seeds = [DISPUTE_CONFIG_SEED], bump = dispute_config.bump)]
+    pub dispute_config: Box<Account<'info, DisputeConfig>>,
+    /// The treasury's token account for the bond mint, or the disputer's for a
+    /// dispute without an extension (checked in the handler).
     #[account(mut)]
     pub recipient: Box<Account<'info, TokenAccount>>,
     /// CHECK: The disputer; receives the bond vault's rent.
@@ -633,10 +679,15 @@ pub struct ExpirePredictionDispute<'info> {
 }
 
 /// Makes a binary market invalid when nobody ruled on its dispute in time.
-/// Anyone may call it; the bond returns to the disputer and no club penalty
-/// applies, because nobody found the club wrong.
+/// Anyone may call it, after the extension. The bond goes to the treasury, so
+/// that stalling a losing market to an invalid payout is not free. No club
+/// penalty applies, because nobody found the club wrong.
 pub fn handle_expire_prediction_dispute(ctx: Context<ExpirePredictionDispute>) -> Result<()> {
-    expire_checks(&ctx.accounts.dispute, &ctx.accounts.recipient)?;
+    expire_checks(
+        &ctx.accounts.dispute,
+        &ctx.accounts.recipient,
+        &ctx.accounts.dispute_config,
+    )?;
     release_bond(
         &ctx.accounts.dispute,
         &ctx.accounts.bond_vault,
@@ -659,7 +710,10 @@ pub struct ExpireMultiOutcomeDispute<'info> {
     pub dispute: Box<Account<'info, MarketDispute>>,
     #[account(mut, seeds = [DISPUTE_BOND_SEED, market.key().as_ref()], bump)]
     pub bond_vault: Box<Account<'info, TokenAccount>>,
-    /// The disputer's token account for the bond mint (checked in the handler).
+    #[account(seeds = [DISPUTE_CONFIG_SEED], bump = dispute_config.bump)]
+    pub dispute_config: Box<Account<'info, DisputeConfig>>,
+    /// The treasury's token account for the bond mint, or the disputer's for a
+    /// dispute without an extension (checked in the handler).
     #[account(mut)]
     pub recipient: Box<Account<'info, TokenAccount>>,
     /// CHECK: The disputer; receives the bond vault's rent.
@@ -670,7 +724,11 @@ pub struct ExpireMultiOutcomeDispute<'info> {
 
 /// Makes a multi-outcome market invalid when nobody ruled in time.
 pub fn handle_expire_multi_outcome_dispute(ctx: Context<ExpireMultiOutcomeDispute>) -> Result<()> {
-    expire_checks(&ctx.accounts.dispute, &ctx.accounts.recipient)?;
+    expire_checks(
+        &ctx.accounts.dispute,
+        &ctx.accounts.recipient,
+        &ctx.accounts.dispute_config,
+    )?;
     release_bond(
         &ctx.accounts.dispute,
         &ctx.accounts.bond_vault,
@@ -691,15 +749,15 @@ pub fn handle_expire_multi_outcome_dispute(ctx: Context<ExpireMultiOutcomeDisput
     Ok(())
 }
 
-fn expire_checks(record: &MarketDispute, recipient: &TokenAccount) -> Result<()> {
+fn expire_checks(
+    record: &MarketDispute,
+    recipient: &TokenAccount,
+    config: &DisputeConfig,
+) -> Result<()> {
     require!(record.state == DisputeState::Open, dispute::NoOpenDispute);
     require!(
-        Clock::get()?.unix_timestamp >= record.ruling_deadline,
+        Clock::get()?.unix_timestamp >= record.ruling_end(),
         dispute::DisputeRulingNotExpired
     );
-    require!(
-        recipient.mint == record.bond_mint && recipient.owner == record.disputer,
-        dispute::InvalidBondRecipient
-    );
-    Ok(())
+    check_recipient(recipient, record, config, record.expiry_forfeits_bond())
 }

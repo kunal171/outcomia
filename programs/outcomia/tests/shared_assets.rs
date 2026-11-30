@@ -2300,10 +2300,21 @@ fn public_market_dispute_ruled_invalid_pays_the_invalid_payout() {
             bump,
         },
     );
+    let (config, bump) = Pubkey::find_program_address(&[PROTOCOL_CONFIG_SEED], &outcomia::ID);
+    store(
+        &mut f.svm,
+        config,
+        &ProtocolConfig {
+            super_admin: owner,
+            taker_fee_bps: 0,
+            bump,
+        },
+    );
     let rule = ix(
         outcomia::accounts::RulePredictionDispute {
             admin: ruler.pubkey(),
-            admin_record,
+            admin_record: Some(admin_record),
+            protocol_config: pda(PROTOCOL_CONFIG_SEED, &[]),
             market,
             dispute: record,
             dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),

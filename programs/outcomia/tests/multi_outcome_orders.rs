@@ -2164,7 +2164,8 @@ fn multi_outcome_dispute_is_overturned_by_an_eligible_admin() {
             &outcomia::instruction::RuleMultiOutcomeDispute { ruling }.data(),
             outcomia::accounts::RuleMultiOutcomeDispute {
                 admin: ruler,
-                admin_record: pda(ADMIN_SEED, &[ruler.as_ref()]),
+                admin_record: Some(pda(ADMIN_SEED, &[ruler.as_ref()])),
+                protocol_config: pda(PROTOCOL_CONFIG_SEED, &[]),
                 market,
                 dispute: record,
                 dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
@@ -2257,4 +2258,92 @@ fn multi_outcome_dispute_is_overturned_by_an_eligible_admin() {
     assert_eq!(dispute.state, DisputeState::Overturned);
     assert!(!dispute.club_market && !dispute.club_penalty_due);
     assert_eq!(dispute.window_seconds, 1);
+}
+
+/// Tests that nobody ruling, not even in the extension, makes the market invalid
+/// and sends the bond to the treasury.
+#[test]
+fn an_unruled_multi_outcome_dispute_expires_and_loses_the_bond() {
+    let mut f = Fixture::new();
+    f.setup_active_market(3);
+    let owner_key = f.owner.pubkey();
+    f.send(f.complete(&owner_key, 6, true)).expect("split");
+    let mut clock = f.svm.get_sysvar::<Clock>();
+    clock.unix_timestamp = 205;
+    f.svm.set_sysvar(&clock);
+    let one = OutcomeId::new(1, 3).unwrap();
+    let admin_key = f.admin.pubkey();
+    f.send(f.propose(
+        &admin_key,
+        MultiOutcomeResolution::Winner(one),
+        "ar://evidence".into(),
+        [9; 32],
+        false,
+    ))
+    .expect("propose");
+
+    let market = f.market_key();
+    let record = pda(MARKET_DISPUTE_SEED, &[market.as_ref()]);
+    let vault = pda(DISPUTE_BOND_SEED, &[market.as_ref()]);
+    let wallet_owner = f.wallet_owner;
+    let before = f.tokens(wallet_owner);
+    let open = Instruction::new_with_bytes(
+        outcomia::ID,
+        &outcomia::instruction::OpenMultiOutcomeDispute {}.data(),
+        outcomia::accounts::OpenMultiOutcomeDispute {
+            disputer: owner_key,
+            market,
+            dispute: record,
+            position: f.position_key(&owner_key),
+            dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+            mint: f.mint,
+            disputer_token: wallet_owner,
+            bond_vault: vault,
+            token_program: anchor_spl::token::ID,
+            system_program: anchor_lang::solana_program::system_program::ID,
+        }
+        .to_account_metas(None),
+    );
+    f.send(open).expect("open dispute");
+    assert_eq!(f.tokens(vault), 1_000_000);
+    assert_eq!(f.tokens(wallet_owner), before - 1_000_000);
+
+    let config: DisputeConfig = f.read(pda(DISPUTE_CONFIG_SEED, &[]));
+    let treasury_token = Pubkey::new_unique();
+    let mut account = f.svm.get_account(&wallet_owner).unwrap();
+    let mut token = TokenAccount::unpack(&account.data).unwrap();
+    (token.owner, token.amount) = (config.treasury, 0);
+    TokenAccount::pack(token, &mut account.data).unwrap();
+    f.svm.set_account(treasury_token, account).unwrap();
+    let expire = |recipient: Pubkey| {
+        Instruction::new_with_bytes(
+            outcomia::ID,
+            &outcomia::instruction::ExpireMultiOutcomeDispute {}.data(),
+            outcomia::accounts::ExpireMultiOutcomeDispute {
+                market,
+                dispute: record,
+                dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+                bond_vault: vault,
+                recipient,
+                disputer: owner_key,
+                token_program: anchor_spl::token::ID,
+            }
+            .to_account_metas(None),
+        )
+    };
+    let dispute: MarketDispute = f.read(record);
+    clock.unix_timestamp = dispute.ruling_end() - 1;
+    f.svm.set_sysvar(&clock);
+    f.reject(expire(treasury_token), Some("DisputeRulingNotExpired"));
+    clock.unix_timestamp = dispute.ruling_end();
+    f.svm.set_sysvar(&clock);
+    f.reject(expire(wallet_owner), Some("InvalidBondRecipient"));
+    f.send(expire(treasury_token)).expect("expire");
+    assert_eq!(
+        f.market().final_outcome,
+        Some(MultiOutcomeResolution::Invalid)
+    );
+    assert_eq!(f.tokens(wallet_owner), before - 1_000_000);
+    assert_eq!(f.tokens(treasury_token), 1_000_000);
+    assert!(dispute.extension_seconds > 0);
 }

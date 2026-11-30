@@ -5303,9 +5303,36 @@
           }
         },
         {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "recipient",
           "docs": [
-            "The disputer's token account for the bond mint (checked in the handler)."
+            "The treasury's token account for the bond mint, or the disputer's for a",
+            "dispute without an extension (checked in the handler)."
           ],
           "writable": true
         },
@@ -5401,9 +5428,36 @@
           }
         },
         {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "recipient",
           "docs": [
-            "The disputer's token account for the bond mint (checked in the handler)."
+            "The treasury's token account for the bond mint, or the disputer's for a",
+            "dispute without an extension (checked in the handler)."
           ],
           "writable": true
         },
@@ -15495,6 +15549,10 @@
         },
         {
           "name": "admin_record",
+          "docs": [
+            "The admin's record; only the super-admin may rule without one."
+          ],
+          "optional": true,
           "pda": {
             "seeds": [
               {
@@ -15510,6 +15568,33 @@
               {
                 "kind": "account",
                 "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
               }
             ]
           }
@@ -15710,6 +15795,10 @@
         },
         {
           "name": "admin_record",
+          "docs": [
+            "The admin's record; only the super-admin may rule without one."
+          ],
+          "optional": true,
           "pda": {
             "seeds": [
               {
@@ -15725,6 +15814,33 @@
               {
                 "kind": "account",
                 "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
               }
             ]
           }
@@ -22138,7 +22254,8 @@
           {
             "name": "ruling_deadline_seconds",
             "docs": [
-              "Time an admin has to rule before the market becomes invalid (7 days)."
+              "Time the admins have to rule; the super-admin then gets the same again",
+              "before the market becomes invalid (7 days)."
             ],
             "type": "u64"
           },
@@ -22481,7 +22598,7 @@
           {
             "name": "ruling_deadline",
             "docs": [
-              "Last instant (exclusive) for a ruling; fixed when the dispute opens."
+              "End of the first ruling period; fixed when the dispute opens."
             ],
             "type": "i64"
           },
@@ -22506,6 +22623,14 @@
             "type": "u8"
           },
           {
+            "name": "extension_seconds",
+            "docs": [
+              "How long after the deadline the super-admin may rule too; zero for",
+              "disputes opened before extensions existed."
+            ],
+            "type": "u64"
+          },
+          {
             "name": "reserved",
             "docs": [
               "Zeroed space for later dispute data."
@@ -22513,7 +22638,7 @@
             "type": {
               "array": [
                 "u8",
-                32
+                24
               ]
             }
           }

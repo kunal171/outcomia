@@ -220,7 +220,8 @@ impl Disputes {
         ix(
             outcomia::accounts::RulePredictionDispute {
                 admin: *admin,
-                admin_record: pda(&[ADMIN_SEED, admin.as_ref()]),
+                admin_record: Some(pda(&[ADMIN_SEED, admin.as_ref()])),
+                protocol_config: pda(&[PROTOCOL_CONFIG_SEED]),
                 market: market(),
                 dispute: record_pda(),
                 dispute_config: pda(&[DISPUTE_CONFIG_SEED]),
@@ -241,6 +242,7 @@ impl Disputes {
             outcomia::accounts::ExpirePredictionDispute {
                 market: market(),
                 dispute: record_pda(),
+                dispute_config: pda(&[DISPUTE_CONFIG_SEED]),
                 bond_vault: bond_pda(),
                 recipient,
                 disputer,
@@ -494,30 +496,40 @@ fn overturned_and_invalid_rulings_refund_the_bond_and_mark_the_club_penalty() {
     }
 }
 
+/// The end of the first ruling period, and of the extension.
+const FIRST: i64 = PROPOSED_AT + DEADLINE as i64;
+const END: i64 = FIRST + DEADLINE as i64;
+
 #[test]
-fn an_unruled_dispute_expires_to_invalid_without_a_penalty() {
+fn an_unruled_dispute_expires_to_invalid_and_loses_the_bond() {
     let (mut d, disputer, token) = Disputes::disputed();
     let anyone = d.f.owner.insecure_clone();
-    let deadline = PROPOSED_AT + DEADLINE as i64;
-    d.f.set_clock(deadline - 1);
-    let ix = d.expire(token, disputer.pubkey());
-    d.f.fails(&anyone, ix, "DisputeRulingNotExpired");
-    // The refund goes only to the disputer.
-    let other = d.f.token_account(&anyone.pubkey(), 0);
-    d.f.set_clock(deadline);
-    let ix = d.expire(other, disputer.pubkey());
-    d.f.fails(&anyone, ix, "InvalidBondRecipient");
+    let treasury = d.f.token_account(&d.treasury.pubkey(), 0);
+    // Not after the first period, nor during the extension.
+    for now in [FIRST, END - 1] {
+        d.f.set_clock(now);
+        let ix = d.expire(treasury, disputer.pubkey());
+        d.f.fails(&anyone, ix, "DisputeRulingNotExpired");
+    }
+    d.f.set_clock(END);
     let admin = d.admin(false);
     let ix = d.rule(
         &admin.pubkey(),
         PredictionRuling::Uphold,
-        token,
+        treasury,
         disputer.pubkey(),
     );
     d.f.fails(&admin, ix, "DisputeRulingExpired");
-    let ix = d.expire(token, disputer.pubkey());
+    // Neither the disputer nor the caller gets the bond.
+    let other = d.f.token_account(&anyone.pubkey(), 0);
+    for wrong in [token, other] {
+        let ix = d.expire(wrong, disputer.pubkey());
+        d.f.fails(&anyone, ix, "InvalidBondRecipient");
+    }
+    let ix = d.expire(treasury, disputer.pubkey());
     d.f.ok(&anyone, ix);
-    assert_eq!(d.f.token_amount(&token), 10_000_000);
+    assert_eq!(d.f.token_amount(&token), 9_000_000);
+    assert_eq!(d.f.token_amount(&treasury), 1_000_000);
     let m = d.market();
     assert_eq!(
         (m.status, m.final_outcome),
@@ -529,6 +541,125 @@ fn an_unruled_dispute_expires_to_invalid_without_a_penalty() {
     let record = d.record();
     assert_eq!(record.state, DisputeState::Expired);
     assert!(!record.club_penalty_due);
+}
+
+#[test]
+fn admins_may_rule_during_the_extension() {
+    for now in [FIRST - 1, FIRST, END - 1] {
+        let (mut d, disputer, _) = Disputes::disputed();
+        let admin = d.admin(false);
+        d.f.set_clock(now);
+        d.upholds(&admin, &disputer.pubkey());
+    }
+}
+
+impl Disputes {
+    /// Uphold as a wallet that shows no admin record.
+    fn uphold_without_record(&mut self, signer: &Pubkey, disputer: &Pubkey) -> Instruction {
+        let treasury = self.f.token_account(&self.treasury.pubkey(), 0);
+        let mut ix = self.rule(signer, PredictionRuling::Uphold, treasury, *disputer);
+        let record = pda(&[ADMIN_SEED, signer.as_ref()]);
+        let meta = ix.accounts.iter_mut().find(|m| m.pubkey == record).unwrap();
+        meta.pubkey = outcomia::ID;
+        ix
+    }
+    fn set_admin_status(&mut self, wallet: &Pubkey, status: AdminStatus) {
+        let (address, bump) =
+            Pubkey::find_program_address(&[ADMIN_SEED, wallet.as_ref()], &outcomia::ID);
+        let mut data = Vec::new();
+        AdminRecord {
+            authority: *wallet,
+            added_by: *wallet,
+            status,
+            bump,
+        }
+        .try_serialize(&mut data)
+        .unwrap();
+        self.f.store(address, data, outcomia::ID);
+    }
+}
+
+#[test]
+fn the_super_admin_rules_without_a_record_only_during_the_extension() {
+    let (mut d, disputer, _) = Disputes::disputed();
+    let sa = d.f.super_admin.insecure_clone();
+    d.f.set_clock(FIRST - 1);
+    let ix = d.uphold_without_record(&sa.pubkey(), &disputer.pubkey());
+    d.f.fails(&sa, ix, "UnauthorizedAdmin");
+    // Nobody else rules without a record, then or later.
+    let stranger = Keypair::new();
+    d.f.svm.airdrop(&stranger.pubkey(), SOL).unwrap();
+    d.f.set_clock(FIRST);
+    let ix = d.uphold_without_record(&stranger.pubkey(), &disputer.pubkey());
+    d.f.fails(&stranger, ix, "UnauthorizedAdmin");
+    let ix = d.uphold_without_record(&sa.pubkey(), &disputer.pubkey());
+    d.f.ok(&sa, ix);
+    assert_eq!(d.record().ruled_by, Some(sa.pubkey()));
+}
+
+#[test]
+fn disabled_admins_never_rule_unless_they_are_the_super_admin_in_the_extension() {
+    let (mut d, disputer, _) = Disputes::disputed();
+    let admin = d.admin(false);
+    d.set_admin_status(&admin.pubkey(), AdminStatus::Disabled);
+    let sa = d.f.super_admin.insecure_clone();
+    d.set_admin_status(&sa.pubkey(), AdminStatus::Disabled);
+    d.f.set_clock(FIRST - 1);
+    d.uphold_fails(&admin, &disputer.pubkey(), "AdminDisabled");
+    d.uphold_fails(&sa, &disputer.pubkey(), "AdminDisabled");
+    d.f.set_clock(FIRST);
+    d.uphold_fails(&admin, &disputer.pubkey(), "AdminDisabled");
+    d.upholds(&sa, &disputer.pubkey());
+}
+
+#[test]
+fn a_conflicted_super_admin_cannot_rule_in_the_extension() {
+    let (mut d, disputer, _) = Disputes::disputed();
+    let sa = d.f.super_admin.insecure_clone();
+    let (address, bump) = Pubkey::find_program_address(
+        &[
+            PREDICTION_POSITION_SEED,
+            market().as_ref(),
+            sa.pubkey().as_ref(),
+        ],
+        &outcomia::ID,
+    );
+    let mut data = Vec::new();
+    PredictionPosition {
+        market: market(),
+        owner: sa.pubkey(),
+        collateral_free: 0,
+        collateral_locked: 0,
+        yes_free: 0,
+        yes_locked: 0,
+        no_free: 1,
+        no_locked: 0,
+        bump,
+    }
+    .try_serialize(&mut data)
+    .unwrap();
+    d.f.store(address, data, outcomia::ID);
+    d.f.set_clock(FIRST);
+    let ix = d.uphold_without_record(&sa.pubkey(), &disputer.pubkey());
+    d.f.fails(&sa, ix, "IneligibleDisputeRuler");
+}
+
+#[test]
+fn disputes_opened_before_extensions_keep_their_terms() {
+    let (mut d, disputer, token) = Disputes::disputed();
+    let mut record = d.record();
+    record.extension_seconds = 0;
+    let mut data = Vec::new();
+    record.try_serialize(&mut data).unwrap();
+    data.resize(8 + MarketDispute::INIT_SPACE, 0);
+    d.f.store(record_pda(), data, outcomia::ID);
+    let anyone = d.f.owner.insecure_clone();
+    d.f.set_clock(FIRST);
+    let admin = d.admin(false);
+    d.uphold_fails(&admin, &disputer.pubkey(), "DisputeRulingExpired");
+    let ix = d.expire(token, disputer.pubkey());
+    d.f.ok(&anyone, ix);
+    assert_eq!(d.f.token_amount(&token), 10_000_000);
 }
 
 impl Disputes {
