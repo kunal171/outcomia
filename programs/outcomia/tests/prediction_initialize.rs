@@ -141,7 +141,11 @@ impl Fixture {
     fn config(&self) -> PredictionMarketConfig {
         PredictionMarketConfig {
             resolver: self.admin.pubkey(),
-            fallback: None,
+            fallback: Some(PredictionFallback {
+                resolver: Pubkey::new_from_array([77; 32]),
+                available_ts: 300,
+                deadline_ts: Some(400),
+            }),
             close_ts: 200,
             earliest_resolution_ts: None,
             resolution_delay_seconds: 10,
@@ -441,7 +445,7 @@ fn active_admin_creates_draft_with_zeroed_accounting_and_pda_controlled_vault() 
     assert_eq!(market.market_id, [7; 32]);
     assert_eq!(market.authority, f.admin.pubkey());
     assert_eq!(market.resolver, config.resolver);
-    assert_eq!(market.fallback, None);
+    assert_eq!(market.fallback, config.fallback);
     assert_eq!(market.earliest_resolution_ts, None);
     assert_eq!(market.proposal, None);
     assert_eq!(market.final_outcome, None);
@@ -513,7 +517,7 @@ fn active_admin_creates_draft_with_zeroed_accounting_and_pda_controlled_vault() 
 
 #[test]
 fn optional_fallback_terms_are_stored_without_enabling_trading() {
-    for deadline in [None, Some(400)] {
+    for deadline in [Some(301), Some(400)] {
         let mut f = Fixture::new();
         let mut config = f.config();
         config.earliest_resolution_ts = Some(250);
@@ -529,6 +533,38 @@ fn optional_fallback_terms_are_stored_without_enabling_trading() {
         assert_eq!(market.fallback, config.fallback);
         assert_eq!(market.earliest_resolution_ts, Some(250));
         assert_eq!(market.status, PredictionStatus::Draft);
+    }
+}
+
+#[test]
+fn new_markets_need_a_schedule_that_ends() {
+    let (day, close) = (24 * 60 * 60, 200);
+    let fallback = |available_ts, deadline_ts| {
+        Some(PredictionFallback {
+            resolver: Pubkey::new_unique(),
+            available_ts,
+            deadline_ts,
+        })
+    };
+    let last = close + 30 * day;
+    for (config_fallback, delay, allowed) in [
+        (None, 10, false),
+        (fallback(300, None), 10, false),
+        (fallback(last, Some(last + 30 * day)), 10, true),
+        (fallback(last + 1, Some(last + 2)), 10, false),
+        (fallback(last, Some(last + 30 * day + 1)), 10, false),
+        (fallback(300, Some(400)), 7 * day as u64, true),
+        (fallback(300, Some(400)), 7 * day as u64 + 1, false),
+    ] {
+        let mut f = Fixture::new();
+        let mut config = f.config();
+        config.fallback = config_fallback;
+        config.resolution_delay_seconds = delay;
+        let instruction = f.instruction(config);
+        assert_eq!(f.send(instruction.clone()).is_ok(), allowed);
+        if !allowed {
+            f.assert_no_created_accounts(&instruction);
+        }
     }
 }
 

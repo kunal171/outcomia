@@ -820,3 +820,102 @@ fn expire_checks(
     );
     check_recipient(recipient, record, config, record.expiry_forfeits_bond())
 }
+
+// ----- Stranded markets -----
+
+#[derive(Accounts)]
+pub struct VoidStrandedPrediction<'info> {
+    pub admin: Signer<'info>,
+    #[account(seeds = [ADMIN_SEED, admin.key().as_ref()], bump = admin_record.bump,
+        constraint = admin_record.authority == admin.key() @ admin::UnauthorizedAdmin,
+        constraint = admin_record.status == AdminStatus::Active @ admin::AdminDisabled)]
+    pub admin_record: Box<Account<'info, AdminRecord>>,
+    /// A public or club binary market.
+    #[account(mut)]
+    pub market: Box<Account<'info, PredictionMarket>>,
+    /// CHECK: The market's club binding PDA; empty for a public market.
+    #[account(seeds = [CLUB_MARKET_SEED, market.key().as_ref()], bump)]
+    pub club_market: UncheckedAccount<'info>,
+    /// CHECK: The admin's membership PDA in the market's club (verified in the handler).
+    pub admin_club_member: UncheckedAccount<'info>,
+    /// CHECK: The admin's exit PDA in the market's club (verified in the handler).
+    pub admin_club_exit: UncheckedAccount<'info>,
+    /// CHECK: The admin's position PDA in this market; empty or without contracts.
+    #[account(seeds = [PREDICTION_POSITION_SEED, market.key().as_ref(), admin.key().as_ref()], bump)]
+    pub admin_position: UncheckedAccount<'info>,
+}
+
+/// Voids a binary market nobody proposed an outcome for, 60 days after it could
+/// have been resolved, so that its holders get the Invalid payout.
+///
+/// # Inputs
+/// An active admin, the market, its club binding with the admin's membership and
+/// exit record (for club markets) and the admin's position.
+/// # Errors
+/// Too early, a proposal exists, or the admin could not rule on its dispute: a
+/// resolver must not be able to void a market by staying silent.
+/// # Returns
+/// `Ok(())` with the market resolved as Invalid. No funds move.
+pub fn handle_void_stranded_prediction(ctx: Context<VoidStrandedPrediction>) -> Result<()> {
+    let now = Clock::get()?.unix_timestamp;
+    let accounts = ctx.accounts;
+    let ruler = accounts.admin.key();
+    check_ruler(
+        ruler,
+        Pubkey::default(),
+        position::<PredictionPosition>(&accounts.admin_position)?
+            .is_some_and(|p| p.holds_contracts()),
+        accounts.market.authority,
+        accounts.market.resolver,
+        accounts.market.fallback.as_ref(),
+    )?;
+    let binding = accounts.club_market.to_account_info();
+    if !binding.data_is_empty() {
+        let binding = ClubMarket::try_deserialize(&mut &binding.try_borrow_data()?[..])?;
+        check_club_ruler(
+            binding.club,
+            ruler,
+            &accounts.admin_club_member,
+            &accounts.admin_club_exit,
+            now,
+        )?;
+    }
+    resolution::void_stranded(&mut **accounts.market, now)
+}
+
+#[derive(Accounts)]
+pub struct VoidStrandedMultiOutcome<'info> {
+    pub admin: Signer<'info>,
+    #[account(seeds = [ADMIN_SEED, admin.key().as_ref()], bump = admin_record.bump,
+        constraint = admin_record.authority == admin.key() @ admin::UnauthorizedAdmin,
+        constraint = admin_record.status == AdminStatus::Active @ admin::AdminDisabled)]
+    pub admin_record: Box<Account<'info, AdminRecord>>,
+    #[account(mut, seeds = [MULTI_OUTCOME_MARKET_SEED, market.market_id.as_ref()], bump = market.bump)]
+    pub market: Box<Account<'info, MultiOutcomeMarket>>,
+    /// CHECK: The admin's position PDA in this market; empty or without contracts.
+    #[account(seeds = [MULTI_OUTCOME_POSITION_SEED, market.key().as_ref(), admin.key().as_ref()], bump)]
+    pub admin_position: UncheckedAccount<'info>,
+}
+
+/// Voids a multi-outcome market nobody proposed an outcome for. Same rules as binary.
+pub fn handle_void_stranded_multi_outcome(ctx: Context<VoidStrandedMultiOutcome>) -> Result<()> {
+    let now = Clock::get()?.unix_timestamp;
+    let key = ctx.accounts.market.key();
+    let accounts = ctx.accounts;
+    check_ruler(
+        accounts.admin.key(),
+        Pubkey::default(),
+        position::<MultiOutcomePosition>(&accounts.admin_position)?
+            .is_some_and(|p| p.holds_contracts()),
+        accounts.market.authority,
+        accounts.market.terms.resolver,
+        accounts.market.terms.fallback.as_ref(),
+    )?;
+    resolution::void_stranded(&mut **accounts.market, now)?;
+    emit!(crate::MultiOutcomeResolutionEvent {
+        market: key,
+        outcome: Some(MultiOutcomeResolution::Invalid),
+        status: PredictionStatus::Resolved,
+    });
+    Ok(())
+}

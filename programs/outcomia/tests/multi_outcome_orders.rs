@@ -2347,3 +2347,59 @@ fn an_unruled_multi_outcome_dispute_expires_and_loses_the_bond() {
     assert_eq!(f.tokens(treasury_token), 1_000_000);
     assert!(dispute.extension_seconds > 0);
 }
+
+/// Tests that an admin with no role or holding voids a multi-outcome market
+/// nobody proposed an outcome for, 60 days after its fallback could act.
+#[test]
+fn an_admin_voids_a_stranded_multi_outcome_market() {
+    let mut f = Fixture::new();
+    f.setup_active_market(3);
+    let owner_key = f.owner.pubkey();
+    f.send(f.complete(&owner_key, 6, true)).expect("split");
+    let (market, admin_key, taker_key) = (f.market_key(), f.admin.pubkey(), f.taker.pubkey());
+    for wallet in [taker_key, owner_key] {
+        let (record, bump) =
+            Pubkey::find_program_address(&[ADMIN_SEED, wallet.as_ref()], &outcomia::ID);
+        store(
+            &mut f.svm,
+            record,
+            &AdminRecord {
+                authority: wallet,
+                added_by: admin_key,
+                status: AdminStatus::Active,
+                bump,
+            },
+        );
+    }
+    let void = |admin: Pubkey| {
+        Instruction::new_with_bytes(
+            outcomia::ID,
+            &outcomia::instruction::VoidStrandedMultiOutcome {}.data(),
+            outcomia::accounts::VoidStrandedMultiOutcome {
+                admin,
+                admin_record: pda(ADMIN_SEED, &[admin.as_ref()]),
+                market,
+                admin_position: pda(
+                    MULTI_OUTCOME_POSITION_SEED,
+                    &[market.as_ref(), admin.as_ref()],
+                ),
+            }
+            .to_account_metas(None),
+        )
+    };
+    let fallback = f.market().terms.fallback.unwrap();
+    let stranded = fallback.available_ts + STRANDED_MARKET_SECONDS;
+    let mut clock = f.svm.get_sysvar::<Clock>();
+    clock.unix_timestamp = stranded - 1;
+    f.svm.set_sysvar(&clock);
+    f.reject(void(taker_key), Some("PredictionMarketNotStranded"));
+    clock.unix_timestamp = stranded;
+    f.svm.set_sysvar(&clock);
+    // The resolver, who could have proposed, and a holder.
+    f.reject(void(admin_key), Some("IneligibleDisputeRuler"));
+    f.reject(void(owner_key), Some("IneligibleDisputeRuler"));
+    f.send(void(taker_key)).expect("void");
+    let m = f.market();
+    assert_eq!(m.status, PredictionStatus::Resolved);
+    assert_eq!(m.final_outcome, Some(MultiOutcomeResolution::Invalid));
+}

@@ -218,6 +218,15 @@ pub const CLUB_MARKET_SETTLED_SEED: &[u8] = b"club_market_settled";
 #[constant]
 pub const DISPUTE_CONFIG_SEED: &[u8] = b"dispute_config";
 
+/// Longest review delay of a new prediction market (7 days).
+pub const MAX_RESOLUTION_DELAY_SECONDS: u64 = 7 * 24 * 60 * 60;
+/// Longest a new market's fallback may wait for, and then keep, its window (30
+/// days each), so that a market nobody resolves ends within 60 days.
+pub const MAX_FALLBACK_PERIOD_SECONDS: i64 = 30 * 24 * 60 * 60;
+/// How long after its resolution time a market nobody proposed an outcome for
+/// may be voided by an admin (60 days).
+pub const STRANDED_MARKET_SECONDS: i64 = 60 * 24 * 60 * 60;
+
 /// Per-market dispute record: ["market_dispute", market].
 #[constant]
 pub const MARKET_DISPUTE_SEED: &[u8] = b"market_dispute";

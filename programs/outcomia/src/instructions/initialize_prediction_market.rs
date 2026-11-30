@@ -101,6 +101,12 @@ pub fn handle_initialize_prediction_market(
     collateral_symbol: String,
 ) -> Result<()> {
     validate_prediction_market_config(&config, Clock::get()?.unix_timestamp)?;
+    crate::resolution::require_bounded_schedule(
+        config.earliest_resolution_ts.unwrap_or(config.close_ts),
+        config.resolution_delay_seconds,
+        config.fallback.as_ref(),
+        false,
+    )?;
     // The first version trusts the creator to choose the outcome. A rules
     // document cannot silently delegate primary resolution to another wallet.
     require_keys_eq!(

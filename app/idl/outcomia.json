@@ -17896,6 +17896,237 @@
       ]
     },
     {
+      "name": "void_stranded_multi_outcome",
+      "docs": [
+        "Lets an eligible admin void a multi-outcome market left without a proposal for 60 days."
+      ],
+      "discriminator": [
+        152,
+        96,
+        24,
+        117,
+        123,
+        87,
+        28,
+        152
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  117,
+                  108,
+                  116,
+                  105,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "MultiOutcomeMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin_position",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  117,
+                  108,
+                  116,
+                  105,
+                  95,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "void_stranded_prediction",
+      "docs": [
+        "Lets an eligible admin void a binary market left without a proposal for 60 days."
+      ],
+      "discriminator": [
+        135,
+        191,
+        174,
+        147,
+        96,
+        85,
+        33,
+        63
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "docs": [
+            "A public or club binary market."
+          ],
+          "writable": true
+        },
+        {
+          "name": "club_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin_club_member"
+        },
+        {
+          "name": "admin_club_exit"
+        },
+        {
+          "name": "admin_position",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  101,
+                  100,
+                  105,
+                  99,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "withdraw",
       "docs": [
         "Withdraws free base or quote tokens to the caller's token account.",
@@ -21344,6 +21575,16 @@
       "code": 6228,
       "name": "ClubDisputeHold",
       "msg": "This club has an open dispute or a penalty that is not collected yet"
+    },
+    {
+      "code": 6229,
+      "name": "PredictionScheduleUnbounded",
+      "msg": "A market needs a review delay of at most 7 days and a fallback resolver with a start and a deadline within 30 days each"
+    },
+    {
+      "code": 6230,
+      "name": "PredictionMarketNotStranded",
+      "msg": "A market can be voided only 60 days after its resolution time, if nobody proposed an outcome"
     }
   ],
   "types": [

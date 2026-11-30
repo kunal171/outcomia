@@ -13,6 +13,9 @@
 use anchor_lang::prelude::*;
 
 use crate::{
+    constants::{
+        MAX_FALLBACK_PERIOD_SECONDS, MAX_RESOLUTION_DELAY_SECONDS, STRANDED_MARKET_SECONDS,
+    },
     errors::{prediction, shared},
     state::{
         MultiOutcomeMarket, MultiOutcomeResolution, PredictionFallback, PredictionMarket,
@@ -193,6 +196,58 @@ pub fn dispute_window_end<M: ResolutionMarket>(m: &M, window_seconds: u64) -> Re
 pub struct DisputeGate {
     pub window_seconds: u64,
     pub open: bool,
+}
+
+/// Checks that a new market's schedule ends by itself: a bounded review delay
+/// and, unless club admins resolve it, a fallback that starts and ends soon. If
+/// nobody proposes, the fallback's deadline lets anyone finalize Invalid.
+/// # Errors
+/// `PredictionScheduleUnbounded`. Ordering and overflow are checked elsewhere.
+pub fn require_bounded_schedule(
+    earliest: i64,
+    delay_seconds: u64,
+    fallback: Option<&PredictionFallback>,
+    club_market: bool,
+) -> Result<()> {
+    let within = |from: i64, to: i64| to.saturating_sub(from) <= MAX_FALLBACK_PERIOD_SECONDS;
+    let bounded = match fallback {
+        Some(f) => {
+            within(earliest, f.available_ts)
+                && f.deadline_ts.is_some_and(|end| within(f.available_ts, end))
+        }
+        None => club_market,
+    };
+    require!(
+        bounded && delay_seconds <= MAX_RESOLUTION_DELAY_SECONDS,
+        prediction::PredictionScheduleUnbounded
+    );
+    Ok(())
+}
+
+/// Voids a market that nobody proposed an outcome for, long after it could
+/// have been resolved. Caller checks who may do this.
+/// # Errors
+/// A proposal or result exists, the market never opened, or it is too early.
+/// The period runs from the published resolution time, not the trading cutoff,
+/// and from the fallback's start if that is later.
+pub fn void_stranded<M: ResolutionMarket>(m: &mut M, now: i64) -> Result<()> {
+    let start = m
+        .earliest_resolution_ts()
+        .unwrap_or(m.close_ts())
+        .max(m.close_ts())
+        .max(m.fallback().map_or(i64::MIN, |f| f.available_ts));
+    require!(
+        matches!(
+            m.status(),
+            PredictionStatus::Open | PredictionStatus::Frozen
+        ) && m.proposal().is_none()
+            && m.final_outcome().is_none()
+            && now >= start.saturating_add(STRANDED_MARKET_SECONDS),
+        prediction::PredictionMarketNotStranded
+    );
+    m.set_final_outcome(M::INVALID);
+    m.set_status(PredictionStatus::Resolved);
+    Ok(())
 }
 
 /// Moves a market with a freshly stored proposal into the Proposed state.
@@ -627,6 +682,29 @@ mod tests {
         assert_eq!(correction_deadline(&m), i64::MAX);
     }
 
+    fn stranded_markets_wait_for_the_whole_period<M: Fixture>() {
+        // From the earliest resolution, which is later than the cutoff.
+        for (fallback, start) in [(None, EARLIEST), (Some(fallback(None)), AVAILABLE)] {
+            let at = start + STRANDED_MARKET_SECONDS;
+            let build = || M::build(fallback.clone());
+            assert!(void_stranded(&mut build(), at - 1).is_err());
+            for status in [PredictionStatus::Open, PredictionStatus::Frozen] {
+                let mut m = build();
+                m.set_status(status);
+                assert!(void_stranded(&mut m, at).is_ok());
+                assert_eq!(m.status(), PredictionStatus::Resolved);
+                assert!(m.final_outcome().is_some());
+                assert!(void_stranded(&mut m, at).is_err());
+            }
+            let mut draft = build();
+            draft.set_status(PredictionStatus::Draft);
+            assert!(void_stranded(&mut draft, at).is_err());
+            let mut proposed = build();
+            proposed.propose(M::sample(), at - 10);
+            assert!(void_stranded(&mut proposed, i64::MAX).is_err());
+        }
+    }
+
     #[test]
     fn binary_lifecycle() {
         resolver_window_respects_schedule::<PredictionMarket>();
@@ -634,6 +712,7 @@ mod tests {
         advance_follows_the_published_clock::<PredictionMarket>();
         corrections_stop_at_the_phase_deadline::<PredictionMarket>();
         a_stalling_resolver_is_cut_off::<PredictionMarket>();
+        stranded_markets_wait_for_the_whole_period::<PredictionMarket>();
     }
 
     #[test]
@@ -643,6 +722,7 @@ mod tests {
         advance_follows_the_published_clock::<MultiOutcomeMarket>();
         corrections_stop_at_the_phase_deadline::<MultiOutcomeMarket>();
         a_stalling_resolver_is_cut_off::<MultiOutcomeMarket>();
+        stranded_markets_wait_for_the_whole_period::<MultiOutcomeMarket>();
     }
 
     #[test]
