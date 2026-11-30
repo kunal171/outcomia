@@ -1664,6 +1664,8 @@
   "The bond is refunded if an admin overturns the outcome or rules the market invalid, and goes to the treasury if the outcome is upheld. A market can be disputed once.": "A caução é devolvida se um administrador reverter o resultado ou declarar o mercado inválido, e vai para a tesouraria se o resultado for mantido. Um mercado só pode ser disputado uma vez.",
   "The dispute window ended on {value0} with no dispute.": "O prazo de disputa terminou em {value0} sem disputas.",
   "The market's creator cannot rule on its dispute.": "O criador do mercado não pode decidir sobre a disputa.",
+  "The disputer cannot rule on their own dispute.": "Quem abriu a disputa não pode decidi-la.",
+  "Holders of this market's contracts cannot rule on its dispute.": "Quem possui contratos deste mercado não pode decidir a disputa.",
   "The market's resolvers cannot rule on its dispute.": "Os resolvedores do mercado não podem decidir sobre a disputa.",
   "Time to rule before the market becomes invalid (days)": "Prazo para decidir antes de o mercado se tornar inválido (dias)",
   "Treasury wallet": "Carteira da tesouraria",

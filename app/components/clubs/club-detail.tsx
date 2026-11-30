@@ -678,6 +678,7 @@ export function ClubDetail({ address }: { address: string }) {
                                       signer,
                                       club,
                                       m.wallet,
+                                      isAdmin(m),
                                     ),
                                   ])
                                 }
@@ -746,7 +747,7 @@ export function ClubDetail({ address }: { address: string }) {
                           disabled={tx.pending}
                           onClick={() =>
                             run(async (p, signer) => [
-                              await leaveClubInstruction(p, signer, club),
+                              await leaveClubInstruction(p, signer, club, isAdmin(me)),
                             ])
                           }
                         >

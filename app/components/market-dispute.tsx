@@ -143,7 +143,14 @@ export function MarketDispute({
   const admin = role === "admin" || role === "super-admin";
   const notEligible =
     wallet && admin
-      ? rulerIssue(wallet.publicKey, market.creator, market.resolver, market.fallback)
+      ? rulerIssue(
+          wallet.publicKey,
+          market.creator,
+          market.resolver,
+          market.fallback,
+          dispute.disputer,
+          holds,
+        )
       : null;
   const when = (seconds: number) => new Date(seconds * 1000).toLocaleString();
   const bond =

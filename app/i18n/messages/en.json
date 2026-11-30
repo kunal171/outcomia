@@ -1664,6 +1664,8 @@
   "The bond is refunded if an admin overturns the outcome or rules the market invalid, and goes to the treasury if the outcome is upheld. A market can be disputed once.": "The bond is refunded if an admin overturns the outcome or rules the market invalid, and goes to the treasury if the outcome is upheld. A market can be disputed once.",
   "The dispute window ended on {value0} with no dispute.": "The dispute window ended on {value0} with no dispute.",
   "The market's creator cannot rule on its dispute.": "The market's creator cannot rule on its dispute.",
+  "The disputer cannot rule on their own dispute.": "The disputer cannot rule on their own dispute.",
+  "Holders of this market's contracts cannot rule on its dispute.": "Holders of this market's contracts cannot rule on its dispute.",
   "The market's resolvers cannot rule on its dispute.": "The market's resolvers cannot rule on its dispute.",
   "Time to rule before the market becomes invalid (days)": "Time to rule before the market becomes invalid (days)",
   "Treasury wallet": "Treasury wallet",

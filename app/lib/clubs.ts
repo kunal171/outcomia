@@ -17,6 +17,7 @@ import {
   assetBalancePda,
   assetVaultPda,
   clubBookPda,
+  clubAdminExitPda,
   clubMemberPda,
   optionalAccounts,
   type ClubTrading,
@@ -536,6 +537,10 @@ export const closeClubInviteInstruction = (
       }),
     )
     .instruction();
+/** A wallet that stops being a club admin gets an exit record (the signer pays
+ * its rent), so it cannot give up the role to rule on the club's disputes. */
+const adminExit = (club: PublicKey, wallet: PublicKey, isAdmin: boolean) =>
+  isAdmin ? clubAdminExitPda(club, wallet) : null;
 export const setClubMemberRoleInstruction = (
   p: Program,
   owner: PublicKey,
@@ -545,37 +550,52 @@ export const setClubMemberRoleInstruction = (
 ) =>
   p.methods
     .setClubMemberRole(admin ? { admin: {} } : { member: {} })
-    .accountsPartial({
-      owner,
-      club,
-      member: memberOf(club, wallet),
-      clubRules: clubRulesPda(),
-    })
+    .accountsPartial(
+      optionalAccounts({
+        owner,
+        club,
+        member: memberOf(club, wallet),
+        clubRules: clubRulesPda(),
+        adminExit: adminExit(club, wallet, !admin),
+      }),
+    )
     .instruction();
 export const removeClubMemberInstruction = (
   p: Program,
   admin: PublicKey,
   club: PublicKey,
   wallet: PublicKey,
+  wasAdmin: boolean,
 ) =>
   p.methods
     .removeClubMember()
-    .accountsPartial({
-      admin,
-      club,
-      adminMember: memberOf(club, admin),
-      member: memberOf(club, wallet),
-      wallet,
-    })
+    .accountsPartial(
+      optionalAccounts({
+        admin,
+        club,
+        adminMember: memberOf(club, admin),
+        member: memberOf(club, wallet),
+        wallet,
+        adminExit: adminExit(club, wallet, wasAdmin),
+      }),
+    )
     .instruction();
 export const leaveClubInstruction = (
   p: Program,
   wallet: PublicKey,
   club: PublicKey,
+  wasAdmin: boolean,
 ) =>
   p.methods
     .leaveClub()
-    .accountsPartial({ wallet, club, member: memberOf(club, wallet) })
+    .accountsPartial(
+      optionalAccounts({
+        wallet,
+        club,
+        member: memberOf(club, wallet),
+        adminExit: adminExit(club, wallet, wasAdmin),
+      }),
+    )
     .instruction();
 /** Nominating the owner itself cancels a pending nomination. */
 export const nominateClubOwnerInstruction = (

@@ -26,6 +26,8 @@ const clubMarketPda = (market: PublicKey) =>
   address("club_market", market.toBytes());
 const clubMemberPda = (club: PublicKey, wallet: PublicKey) =>
   address("club_member", club.toBytes(), wallet.toBytes());
+const clubAdminExitPda = (club: PublicKey, wallet: PublicKey) =>
+  address("club_admin_exit", club.toBytes(), wallet.toBytes());
 const adminRecordPda = (wallet: PublicKey) => address("admin", wallet.toBytes());
 
 export interface DisputeConfigAccount {
@@ -109,14 +111,18 @@ export function canDispute(
   const end = windowEnd(market, dispute);
   return end !== null && nowSeconds < end;
 }
-/** Why this wallet cannot rule, mirroring the program (club admins are
- * checked on chain only). */
+/** Why this wallet cannot rule, mirroring the program (current and recent club
+ * admins are checked on chain only). */
 export function rulerIssue(
   ruler: PublicKey,
   creator: PublicKey,
   resolver: PublicKey,
   fallback: { resolver: PublicKey } | null,
+  disputer: PublicKey,
+  holdsContracts: boolean,
 ) {
+  if (ruler.equals(disputer)) return "The disputer cannot rule on their own dispute.";
+  if (holdsContracts) return "Holders of this market's contracts cannot rule on its dispute.";
   if (ruler.equals(creator)) return "The market's creator cannot rule on its dispute.";
   if (ruler.equals(resolver) || fallback?.resolver.equals(ruler))
     return "The market's resolvers cannot rule on its dispute.";
@@ -208,6 +214,11 @@ export function ruleDisputeInstruction(
     market,
     dispute: marketDisputePda(market),
     disputeConfig: disputeConfigPda(),
+    adminPosition: address(
+      family === "binary" ? "prediction_position" : "multi_position",
+      market.toBytes(),
+      admin.toBytes(),
+    ),
     bondVault: disputeBondPda(market),
     recipient,
     disputer,
@@ -225,6 +236,7 @@ export function ruleDisputeInstruction(
       clubMarket: clubMarketPda(market),
       // Read only for club markets; any address otherwise.
       adminClubMember: club ? clubMemberPda(club, admin) : PROGRAM_ID,
+      adminClubExit: club ? clubAdminExitPda(club, admin) : PROGRAM_ID,
     })
     .instruction();
 }

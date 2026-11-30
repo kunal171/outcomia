@@ -66,11 +66,13 @@ test("the window ends after the review delay and the dispute window", () => {
 });
 
 test("creators and resolvers cannot rule; the bond is whole tokens", () => {
-  const [creator, resolver, fallback, admin] = [key(1), key(2), key(3), key(4)];
-  assert.match(d.rulerIssue(creator, creator, resolver, null), /creator/);
-  assert.match(d.rulerIssue(resolver, creator, resolver, null), /resolvers/);
-  assert.match(d.rulerIssue(fallback, creator, resolver, { resolver: fallback }), /resolvers/);
-  assert.equal(d.rulerIssue(admin, creator, resolver, { resolver: fallback }), null);
+  const [creator, resolver, fallback, admin, disputer] = [1, 2, 3, 4, 5].map(key);
+  assert.match(d.rulerIssue(creator, creator, resolver, null, disputer, false), /creator/);
+  assert.match(d.rulerIssue(resolver, creator, resolver, null, disputer, false), /resolvers/);
+  assert.match(d.rulerIssue(fallback, creator, resolver, { resolver: fallback }, disputer, false), /resolvers/);
+  assert.equal(d.rulerIssue(admin, creator, resolver, { resolver: fallback }, disputer, false), null);
+  assert.match(d.rulerIssue(disputer, creator, resolver, null, disputer, false), /disputer/);
+  assert.match(d.rulerIssue(admin, creator, resolver, null, disputer, true), /Holders/);
   assert.equal(d.bondUnits({ bondTokens: new BN(2) }, 6), 2_000_000n);
 });
 
@@ -85,6 +87,8 @@ test("binary dispute instructions name the right accounts and rulings", async ()
 
   const rule = await d.ruleDisputeInstruction(p, "binary", admin, mkt, "no", recipient, disputer, club);
   assert.ok("no" in args(rule).ruling.overturn[0]);
+  assert(account(rule, "admin_position").equals(derive("prediction_position", mkt.toBuffer(), admin.toBuffer())));
+  assert(account(rule, "admin_club_exit").equals(derive("club_admin_exit", club.toBuffer(), admin.toBuffer())));
   assert(account(rule, "admin_record").equals(derive("admin", admin.toBuffer())));
   assert(account(rule, "club_market").equals(derive("club_market", mkt.toBuffer())));
   assert(account(rule, "admin_club_member").equals(derive("club_member", club.toBuffer(), admin.toBuffer())));

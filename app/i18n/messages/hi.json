@@ -1664,6 +1664,8 @@
   "The bond is refunded if an admin overturns the outcome or rules the market invalid, and goes to the treasury if the outcome is upheld. A market can be disputed once.": "अगर कोई एडमिन परिणाम बदल दे या मार्केट को अमान्य घोषित करे तो बॉन्ड लौटा दिया जाता है, और परिणाम बना रहे तो यह ट्रेज़री में जाता है। किसी मार्केट पर एक ही बार विवाद हो सकता है।",
   "The dispute window ended on {value0} with no dispute.": "विवाद अवधि {value0} को बिना किसी विवाद के समाप्त हुई।",
   "The market's creator cannot rule on its dispute.": "मार्केट का निर्माता उसके विवाद पर फ़ैसला नहीं दे सकता।",
+  "The disputer cannot rule on their own dispute.": "विवाद खोलने वाला अपने ही विवाद पर निर्णय नहीं दे सकता।",
+  "Holders of this market's contracts cannot rule on its dispute.": "इस बाज़ार के अनुबंध रखने वाले इसके विवाद पर निर्णय नहीं दे सकते।",
   "The market's resolvers cannot rule on its dispute.": "मार्केट के रिज़ॉल्वर उसके विवाद पर फ़ैसला नहीं दे सकते।",
   "Time to rule before the market becomes invalid (days)": "मार्केट अमान्य होने से पहले फ़ैसले का समय (दिन)",
   "Treasury wallet": "ट्रेज़री वॉलेट",

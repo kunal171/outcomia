@@ -165,7 +165,21 @@ test("administration instructions bind the signer's own membership", async () =>
     true,
   );
   assert(account(revoke, "closer_member").equals(c.clubMemberPda(club, owner)));
-  const remove = await c.removeClubMemberInstruction(p, owner, club, wallet);
+  const exit = derive("club_admin_exit", club.toBuffer(), wallet.toBuffer());
+  const remove = await c.removeClubMemberInstruction(p, owner, club, wallet, true);
+  assert(account(remove, "admin_exit").equals(exit));
+  for (const ix of [
+    await c.leaveClubInstruction(p, wallet, club, true),
+    await c.setClubMemberRoleInstruction(p, owner, club, wallet, false),
+  ])
+    assert(account(ix, "admin_exit").equals(exit));
+  // Plain members and promotions create no exit record.
+  for (const ix of [
+    await c.removeClubMemberInstruction(p, owner, club, wallet, false),
+    await c.leaveClubInstruction(p, wallet, club, false),
+    await c.setClubMemberRoleInstruction(p, owner, club, wallet, true),
+  ])
+    assert(account(ix, "admin_exit").equals(programId));
   assert(account(remove, "wallet").equals(wallet));
   assert(account(remove, "admin_member").equals(c.clubMemberPda(club, owner)));
 });

@@ -507,6 +507,7 @@ await send(owner, [
     owner.publicKey,
     club,
     alice.publicKey,
+    false,
   ),
 ]);
 snapshot = await c.readClub(P, club);
