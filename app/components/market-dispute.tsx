@@ -198,6 +198,7 @@ export function MarketDispute({
         address,
         market.mint,
         getAssociatedTokenAddressSync(market.mint, signer, true),
+        club,
       ),
     ]);
   const rule = () =>
@@ -240,7 +241,7 @@ export function MarketDispute({
       if (!config) throw new Error("Dispute settings are not set yet.");
       const before: TransactionInstruction[] = [];
       const recipient = tokenFor(signer, expiredBondOwner(dispute, config.treasury), before);
-      before.push(await expireDisputeInstruction(p, family, address, recipient, dispute.disputer));
+      before.push(await expireDisputeInstruction(p, family, address, recipient, dispute.disputer, club));
       return before;
     });
 

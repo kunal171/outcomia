@@ -174,7 +174,16 @@ export const setDisputeConfigInstruction = (
     })
     .instruction();
 
-/** Opens a dispute, paying the bond from the disputer's token account. */
+/** A binary market's club binding, and its club; public markets have none. */
+const clubAccounts = (
+  family: MarketFamily,
+  market: PublicKey,
+  club: PublicKey | null,
+): Record<string, PublicKey> =>
+  family === "binary" ? { clubMarket: clubMarketPda(market), club: club ?? PROGRAM_ID } : {};
+
+/** Opens a dispute, paying the bond from the disputer's token account. `club`
+ * is the club of a club market. */
 export function openDisputeInstruction(
   p: Program,
   family: MarketFamily,
@@ -182,6 +191,7 @@ export function openDisputeInstruction(
   market: PublicKey,
   mint: PublicKey,
   disputerToken: PublicKey,
+  club: PublicKey | null,
 ): Promise<TransactionInstruction> {
   const position =
     family === "binary"
@@ -198,6 +208,7 @@ export function openDisputeInstruction(
     bondVault: disputeBondPda(market),
     tokenProgram: TOKEN_PROGRAM_ID,
     systemProgram: SystemProgram.programId,
+    ...clubAccounts(family, market, club),
   };
   return (
     family === "binary"
@@ -248,7 +259,7 @@ export function ruleDisputeInstruction(
     .rulePredictionDispute(binaryRuling(ruling as BinaryRuling))
     .accountsStrict({
       ...common,
-      clubMarket: clubMarketPda(market),
+      ...clubAccounts(family, market, club),
       // Read only for club markets; any address otherwise.
       adminClubMember: club ? clubMemberPda(club, admin) : PROGRAM_ID,
       adminClubExit: club ? clubAdminExitPda(club, admin) : PROGRAM_ID,
@@ -263,6 +274,7 @@ export function expireDisputeInstruction(
   market: PublicKey,
   recipient: PublicKey,
   disputer: PublicKey,
+  club: PublicKey | null,
 ): Promise<TransactionInstruction> {
   const accounts = {
     market,
@@ -272,6 +284,7 @@ export function expireDisputeInstruction(
     recipient,
     disputer,
     tokenProgram: TOKEN_PROGRAM_ID,
+    ...clubAccounts(family, market, club),
   };
   return (
     family === "binary"

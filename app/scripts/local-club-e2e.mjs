@@ -559,7 +559,7 @@ const proposedAt = (
 const aliceToken = spl.getAssociatedTokenAddressSync(usd, alice.publicKey);
 await retry(() => spl.mintTo(conn, admin, usd, aliceToken, admin, 1_000_000));
 await send(alice, [
-  await dis.openDisputeInstruction(P, "binary", alice.publicKey, market, usd, aliceToken),
+  await dis.openDisputeInstruction(P, "binary", alice.publicKey, market, usd, aliceToken, club),
 ]);
 while ((await chainNow()) < proposedAt + 4) await sleep(1000);
 await rejects(

@@ -1666,6 +1666,7 @@
   "The bond is refunded if an admin overturns the outcome or rules the market invalid. It goes to the treasury if the outcome is upheld or nobody rules. A market can be disputed once.": "La fianza se devuelve si un administrador cambia el resultado o declara inválido el mercado. Va a la tesorería si el resultado se mantiene o nadie decide. Un mercado solo puede disputarse una vez.",
   "The dispute window ended on {value0} with no dispute.": "El plazo de disputa terminó el {value0} sin disputas.",
   "The market's creator cannot rule on its dispute.": "El creador del mercado no puede dictaminar sobre su disputa.",
+  "A market of this club has an open dispute or a penalty that is not collected yet.": "Un mercado de este club tiene una disputa abierta o una penalización sin cobrar.",
   "The disputer cannot rule on their own dispute.": "Quien abrió la disputa no puede decidirla.",
   "Holders of this market's contracts cannot rule on its dispute.": "Quienes tienen contratos de este mercado no pueden decidir su disputa.",
   "The market's resolvers cannot rule on its dispute.": "Los resolutores del mercado no pueden dictaminar sobre su disputa.",

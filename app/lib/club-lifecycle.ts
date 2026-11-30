@@ -24,6 +24,9 @@ const clubOwnerRecordPda = (wallet: PublicKey) =>
 export const clubMarketSettlementPda = (market: PublicKey) =>
   address("club_market_settled", clubMarketPda(market).toBytes());
 
+const marketDisputePda = (market: PublicKey) =>
+  address("market_dispute", market.toBytes());
+
 /** The market fields settling depends on. */
 export interface SettleableMarket {
   status: Record<string, object>;
@@ -65,6 +68,7 @@ export function closeBlockers(club: {
   closed?: boolean;
   liveMarketsReady?: boolean;
   liveMarkets?: number;
+  disputeHolds?: number;
 }): string[] {
   if (club.closed) return ["This club is closed."];
   const issues: string[] = [];
@@ -75,6 +79,10 @@ export function closeBlockers(club: {
   else if ((club.liveMarkets ?? 0) > 0)
     issues.push(
       "Settle every club market first: each must be resolved with its club fees withdrawn.",
+    );
+  if ((club.disputeHolds ?? 0) > 0)
+    issues.push(
+      "A market of this club has an open dispute or a penalty that is not collected yet.",
     );
   return issues;
 }
@@ -126,6 +134,7 @@ export const settleClubMarketInstruction = (
       club,
       clubMarket: clubMarketPda(market),
       market,
+      dispute: marketDisputePda(market),
       settlement: clubMarketSettlementPda(market),
     })
     .instruction();

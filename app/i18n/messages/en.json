@@ -1666,6 +1666,7 @@
   "The bond is refunded if an admin overturns the outcome or rules the market invalid. It goes to the treasury if the outcome is upheld or nobody rules. A market can be disputed once.": "The bond is refunded if an admin overturns the outcome or rules the market invalid. It goes to the treasury if the outcome is upheld or nobody rules. A market can be disputed once.",
   "The dispute window ended on {value0} with no dispute.": "The dispute window ended on {value0} with no dispute.",
   "The market's creator cannot rule on its dispute.": "The market's creator cannot rule on its dispute.",
+  "A market of this club has an open dispute or a penalty that is not collected yet.": "A market of this club has an open dispute or a penalty that is not collected yet.",
   "The disputer cannot rule on their own dispute.": "The disputer cannot rule on their own dispute.",
   "Holders of this market's contracts cannot rule on its dispute.": "Holders of this market's contracts cannot rule on its dispute.",
   "The market's resolvers cannot rule on its dispute.": "The market's resolvers cannot rule on its dispute.",

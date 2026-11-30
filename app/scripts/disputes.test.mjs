@@ -78,7 +78,9 @@ test("creators and resolvers cannot rule; the bond is whole tokens", () => {
 
 test("binary dispute instructions name the right accounts and rulings", async () => {
   const [disputer, mkt, mint, token, admin, club, recipient] = [1, 2, 3, 4, 5, 6, 7].map(key);
-  const open = await d.openDisputeInstruction(p, "binary", disputer, mkt, mint, token);
+  const open = await d.openDisputeInstruction(p, "binary", disputer, mkt, mint, token, club);
+  assert(account(open, "club").equals(club));
+  assert(account(open, "club_market").equals(derive("club_market", mkt.toBuffer())));
   assert.equal(name(open), "openPredictionDispute");
   assert(account(open, "dispute").equals(derive("market_dispute", mkt.toBuffer())));
   assert(account(open, "position").equals(derive("prediction_position", mkt.toBuffer(), disputer.toBuffer())));
@@ -98,7 +100,10 @@ test("binary dispute instructions name the right accounts and rulings", async ()
   const invalid = await d.ruleDisputeInstruction(p, "binary", admin, mkt, "invalid", recipient, disputer, null);
   assert.ok("invalid" in args(invalid).ruling);
 
-  const expire = await d.expireDisputeInstruction(p, "binary", mkt, recipient, disputer);
+  const expire = await d.expireDisputeInstruction(p, "binary", mkt, recipient, disputer, club);
+  assert(account(expire, "club").equals(club));
+  assert(account(rule, "club").equals(club));
+  assert(account(publicRule, "club").equals(programId));
   assert.equal(name(expire), "expirePredictionDispute");
   assert(account(expire, "dispute_config").equals(derive("dispute_config")));
   assert(account(rule, "admin_record").equals(derive("admin", admin.toBuffer())));
@@ -119,13 +124,13 @@ test("the extension follows the deadline; older disputes have none and refund th
 
 test("multi-outcome dispute instructions use the multi position and outcome ids", async () => {
   const [disputer, mkt, mint, token, admin, recipient] = [1, 2, 3, 4, 5, 7].map(key);
-  const open = await d.openDisputeInstruction(p, "multi", disputer, mkt, mint, token);
+  const open = await d.openDisputeInstruction(p, "multi", disputer, mkt, mint, token, null);
   assert.equal(name(open), "openMultiOutcomeDispute");
   assert(account(open, "position").equals(derive("multi_position", mkt.toBuffer(), disputer.toBuffer())));
   const rule = await d.ruleDisputeInstruction(p, "multi", admin, mkt, 2, recipient, disputer, null);
   assert.equal(name(rule), "ruleMultiOutcomeDispute");
   assert.equal(args(rule).ruling.overturn[0][0], 2);
-  const expire = await d.expireDisputeInstruction(p, "multi", mkt, recipient, disputer);
+  const expire = await d.expireDisputeInstruction(p, "multi", mkt, recipient, disputer, null);
   assert.equal(name(expire), "expireMultiOutcomeDispute");
 });
 

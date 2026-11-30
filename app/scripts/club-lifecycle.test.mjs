@@ -80,6 +80,7 @@ test("close blockers explain what is left", () => {
   assert.equal(l.closeBlockers({ liveMarketsReady: true, liveMarkets: 0 }).length, 0);
   assert.match(l.closeBlockers({ liveMarketsReady: true, liveMarkets: 2 })[0], /Settle every/);
   assert.match(l.closeBlockers({ liveMarketsReady: false, liveMarkets: 0 })[0], /market count/);
+  assert.match(l.closeBlockers({ liveMarketsReady: true, disputeHolds: 1 })[0], /dispute/);
   assert.match(l.closeBlockers({ closed: true })[0], /closed/);
 });
 

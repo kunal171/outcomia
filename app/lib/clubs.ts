@@ -58,6 +58,8 @@ export interface ClubAccount extends ClubDepositAccount {
   kind?: { private?: object; public?: object };
   /** Closed by its owner (milestone 2b); absent before that upgrade. */
   closed?: boolean;
+  /** Markets with an open dispute or an uncollected penalty. */
+  disputeHolds?: number;
   /** The track its creator qualified through; null for clubs created before
    * creator grants, absent before that upgrade. */
   creatorTrack?: TrackValue | null;
