@@ -212,7 +212,7 @@ These apply to every prediction market: public binary, club and multi-outcome.
 | Club markets window | 5 days |
 | Other markets window | 3 days |
 | Bond | 1 whole collateral token |
-| Ruling deadline | 7 days |
+| Ruling deadline | 7 days, then 7 more with the super admin |
 | Treasury | A wallet |
 
 Markets can't receive proposals until these settings exist.
@@ -235,7 +235,9 @@ Markets can't receive proposals until these settings exist.
   and redemption.
 
 **Ruling** (`rule_*_dispute`).
-- **Who:** an active protocol admin, before the deadline, who isn't the creator,
+- **When:** within the deadline, or within one extension of the same length.
+- **Who:** an active protocol admin, or during the extension also the super admin
+  (with or without an admin record), who isn't the creator,
   the resolver, the fallback resolver, the disputer or a holder of the market's
   contracts. For a club market, not one of the club's admins either, now or in
   the last 90 days.
@@ -252,8 +254,9 @@ Markets can't receive proposals until these settings exist.
 
 - **Club penalty:** Overturn or Invalid on a club market sets `club_penalty_due`.
 
-**Expiry** (`expire_*_dispute`, anyone): once the deadline passes, the market
-becomes Invalid and the bond is refunded, with no club penalty.
+**Expiry** (`expire_*_dispute`, anyone): once the extension passes, the market
+becomes Invalid and the bond goes to the treasury, with no club penalty. Disputes
+opened before extensions existed have none, and their bond is refunded.
 
 **App.**
 - **Dispute card:** every market page has one, showing the window, the open
