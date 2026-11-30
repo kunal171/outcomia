@@ -36,8 +36,10 @@ type NavigationItem = {
     | "orders"
     | "admins"
     | "create"
-    | "clubs";
+    | "clubs"
+    | "gameday";
   active: boolean;
+  soon?: boolean;
 };
 
 function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
@@ -54,6 +56,8 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
     admins:
       "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M17 4a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.87",
     create: "M12 5v14 M5 12h14",
+    gameday:
+      "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M12 8l4 3-1.5 4.5h-5L8 11l4-3Z M12 3v5 M16 11l4.6-1.5 M14.5 15.5l3 3.8 M9.5 15.5l-3 3.8 M8 11 3.4 9.5",
     clubs:
       "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1",
   };
@@ -142,6 +146,13 @@ export function AppHeader() {
         pathname === "/markets" ||
         (pathname.startsWith("/markets/") &&
           !pathname.startsWith("/markets/new")),
+    },
+    {
+      href: "/gameday",
+      label: "GameDay",
+      icon: "gameday",
+      active: pathname === "/gameday",
+      soon: true,
     },
     {
       href: "/wallet",
@@ -249,9 +260,13 @@ export function AppHeader() {
           >
             <NavigationIcon name={item.icon} />
             <span>{t(item.label)}</span>
-            <span className="sidebar-link-arrow" aria-hidden="true">
-              ↗
-            </span>
+            {item.soon ? (
+              <span className="sidebar-soon">{t("Soon")}</span>
+            ) : (
+              <span className="sidebar-link-arrow" aria-hidden="true">
+                ↗
+              </span>
+            )}
           </Link>
         ))}
       </nav>

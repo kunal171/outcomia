@@ -39,6 +39,8 @@ export function NetworkHeader() {
 /** Routes rendered without a wallet: the landing page, the password gate and
  * the design reference. */
 const PUBLIC_ROUTES = new Set(["/", "/design"]);
+/** Pages anyone may read; a connected wallet sees them inside the app. */
+const OPEN_ROUTES = new Set(["/gameday"]);
 export { APP_HOME };
 
 export function NetworkBoundary({ children }: { children: ReactNode }) {
@@ -54,17 +56,18 @@ function WalletBoundary({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const cantonRoute =
     pathname === "/canton/markets" || pathname.startsWith("/canton/");
+  const open = OPEN_ROUTES.has(pathname);
   const destination = chain === "canton" ? "/canton/markets" : "/predictions";
   const allowed =
     chain === "canton"
       ? cantonRoute
       : chain === "solana" && !cantonRoute && pathname !== APP_HOME;
   useEffect(() => {
-    if (!ready || busy) return;
+    if (!ready || busy || open) return;
     if (chain && !allowed) router.replace(destination);
     else if (!chain && pathname !== APP_HOME) router.replace(APP_HOME);
-  }, [chain, ready, busy, allowed, destination, pathname, router]);
-  if (pathname === APP_HOME && !chain) return <>{children}</>;
+  }, [chain, ready, busy, open, allowed, destination, pathname, router]);
+  if ((pathname === APP_HOME || open) && !chain) return <>{children}</>;
   if (!ready || busy || !allowed)
     return (
       <main className="network-wait" role="status">
