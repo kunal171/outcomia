@@ -2310,6 +2310,11 @@ fn public_market_dispute_ruled_invalid_pays_the_invalid_payout() {
             // Public market: no club binding, so the membership is not read.
             club_market: pda(CLUB_MARKET_SEED, &[market.as_ref()]),
             admin_club_member: Pubkey::new_unique(),
+            admin_club_exit: Pubkey::new_unique(),
+            admin_position: pda(
+                PREDICTION_POSITION_SEED,
+                &[market.as_ref(), ruler.pubkey().as_ref()],
+            ),
             bond_vault: vault,
             recipient: f.wallet_token,
             disputer: owner,

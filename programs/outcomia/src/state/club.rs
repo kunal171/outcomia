@@ -106,6 +106,20 @@ pub struct ClubMember {
     pub bump: u8,
 }
 
+/// Proof that a wallet was a club admin, kept after it leaves, is removed or is
+/// demoted: a dispute ruler must not clear a conflict by giving up the role.
+///
+/// PDA: ["club_admin_exit", club, wallet]
+#[account]
+#[derive(InitSpace, Debug)]
+pub struct ClubAdminExit {
+    pub club: Pubkey,
+    pub wallet: Pubkey,
+    /// When the wallet last stopped being an admin.
+    pub left_at: i64,
+    pub bump: u8,
+}
+
 /// Pending invitation. The inviter pays its rent and receives it back when the
 /// invitation is accepted, revoked, declined or closed after expiry.
 ///

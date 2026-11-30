@@ -211,9 +211,7 @@ pub struct OpenPredictionDispute<'info> {
 /// `Ok(())` with the bond held and the dispute open.
 pub fn handle_open_prediction_dispute(ctx: Context<OpenPredictionDispute>) -> Result<()> {
     let p = &ctx.accounts.position;
-    let holds = [p.yes_free, p.yes_locked, p.no_free, p.no_locked]
-        .iter()
-        .any(|&n| n > 0);
+    let holds = p.holds_contracts();
     open(
         &**ctx.accounts.market,
         &mut ctx.accounts.dispute,
@@ -255,7 +253,7 @@ pub struct OpenMultiOutcomeDispute<'info> {
 /// Disputes a multi-outcome market's pending proposal. Same rules as binary.
 pub fn handle_open_multi_outcome_dispute(ctx: Context<OpenMultiOutcomeDispute>) -> Result<()> {
     let p = &ctx.accounts.position;
-    let holds = p.free.iter().chain(p.locked.iter()).any(|&n| n > 0);
+    let holds = p.holds_contracts();
     open(
         &**ctx.accounts.market,
         &mut ctx.accounts.dispute,
@@ -308,18 +306,81 @@ fn release_bond<'info>(
     ))
 }
 
-/// Checks the ruler is an eligible admin for this market.
+/// Checks the ruler is an eligible admin for this market: not its creator or a
+/// resolver, not the disputer, and not holding its contracts.
 fn check_ruler(
     ruler: Pubkey,
+    disputer: Pubkey,
+    holds_contracts: bool,
     creator: Pubkey,
     resolver: Pubkey,
     fallback: Option<&PredictionFallback>,
 ) -> Result<()> {
     require!(
-        ruler != creator && ruler != resolver && fallback.is_none_or(|f| f.resolver != ruler),
+        ruler != disputer
+            && !holds_contracts
+            && ruler != creator
+            && ruler != resolver
+            && fallback.is_none_or(|f| f.resolver != ruler),
         dispute::IneligibleDisputeRuler
     );
     Ok(())
+}
+
+/// Checks the ruler is not an admin of the market's club, and has not been one
+/// recently.
+fn check_club_ruler(
+    club: Pubkey,
+    ruler: Pubkey,
+    member: &AccountInfo,
+    exit: &AccountInfo,
+    now: i64,
+) -> Result<()> {
+    let expected = |seed: &[u8]| {
+        Pubkey::find_program_address(&[seed, club.as_ref(), ruler.as_ref()], &crate::ID).0
+    };
+    require!(
+        member.key() == expected(CLUB_MEMBER_SEED) && exit.key() == expected(CLUB_ADMIN_EXIT_SEED),
+        dispute::IneligibleDisputeRuler
+    );
+    // An address holding only lamports has no data: it was never written.
+    if !member.data_is_empty() {
+        let member = ClubMember::try_deserialize(&mut &member.try_borrow_data()?[..])?;
+        require!(
+            member.role != ClubRole::Admin,
+            dispute::IneligibleDisputeRuler
+        );
+    }
+    if !exit.data_is_empty() {
+        let exit = ClubAdminExit::try_deserialize(&mut &exit.try_borrow_data()?[..])?;
+        require!(
+            now.saturating_sub(exit.left_at) >= CLUB_ADMIN_EXIT_SECONDS,
+            dispute::IneligibleDisputeRuler
+        );
+    }
+    Ok(())
+}
+
+impl PredictionPosition {
+    fn holds_contracts(&self) -> bool {
+        [self.yes_free, self.yes_locked, self.no_free, self.no_locked]
+            .iter()
+            .any(|&n| n > 0)
+    }
+}
+impl MultiOutcomePosition {
+    fn holds_contracts(&self) -> bool {
+        self.free.iter().chain(self.locked.iter()).any(|&n| n > 0)
+    }
+}
+/// Reads a position that may not exist.
+fn position<T: AccountDeserialize>(account: &AccountInfo) -> Result<Option<T>> {
+    if account.data_is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(T::try_deserialize(
+        &mut &account.try_borrow_data()?[..],
+    )?))
 }
 
 /// The token account a bond goes to: the treasury's when upheld, otherwise
@@ -361,6 +422,12 @@ pub struct RulePredictionDispute<'info> {
     /// CHECK: The admin's membership PDA in the market's club (verified in the
     /// handler); empty or a plain member, never a club admin.
     pub admin_club_member: UncheckedAccount<'info>,
+    /// CHECK: The admin's exit PDA in the market's club (verified in the
+    /// handler); empty, or old enough.
+    pub admin_club_exit: UncheckedAccount<'info>,
+    /// CHECK: The admin's position PDA in this market; empty or without contracts.
+    #[account(seeds = [PREDICTION_POSITION_SEED, market.key().as_ref(), admin.key().as_ref()], bump)]
+    pub admin_position: UncheckedAccount<'info>,
     #[account(mut, seeds = [DISPUTE_BOND_SEED, market.key().as_ref()], bump)]
     pub bond_vault: Box<Account<'info, TokenAccount>>,
     #[account(mut)]
@@ -375,12 +442,13 @@ pub struct RulePredictionDispute<'info> {
 ///
 /// # Inputs
 /// An eligible active admin, the market, its dispute record, the settings, the
-/// club binding and the admin's club membership (for club markets), the bond
+/// club binding and the admin's club membership and exit record (for club
+/// markets), the admin's position, the bond
 /// vault, the bond recipient (treasury when upheld, disputer otherwise) and the
 /// disputer, plus the ruling.
 /// # Errors
 /// No open dispute; the deadline has passed; the admin is the creator, a
-/// resolver or a club admin; an overturn to the same outcome or to Invalid; or
+/// resolver, the disputer, a holder, or a current or recent club admin; an overturn to the same outcome or to Invalid; or
 /// a wrong recipient.
 /// # Returns
 /// `Ok(())` with the market resolved, the bond paid out and, for an overturned
@@ -398,6 +466,9 @@ pub fn handle_rule_prediction_dispute(
     let admin = accounts.admin.key();
     check_ruler(
         admin,
+        record.disputer,
+        position::<PredictionPosition>(&accounts.admin_position)?
+            .is_some_and(|p| p.holds_contracts()),
         market.authority,
         market.resolver,
         market.fallback.as_ref(),
@@ -406,20 +477,13 @@ pub fn handle_rule_prediction_dispute(
     let binding = accounts.club_market.to_account_info();
     if !binding.data_is_empty() {
         let binding = ClubMarket::try_deserialize(&mut &binding.try_borrow_data()?[..])?;
-        let expected = Pubkey::find_program_address(
-            &[CLUB_MEMBER_SEED, binding.club.as_ref(), admin.as_ref()],
-            &crate::ID,
-        )
-        .0;
-        let member = accounts.admin_club_member.to_account_info();
-        require_keys_eq!(member.key(), expected, dispute::IneligibleDisputeRuler);
-        if !member.data_is_empty() {
-            let member = ClubMember::try_deserialize(&mut &member.try_borrow_data()?[..])?;
-            require!(
-                member.role != ClubRole::Admin,
-                dispute::IneligibleDisputeRuler
-            );
-        }
+        check_club_ruler(
+            binding.club,
+            admin,
+            &accounts.admin_club_member,
+            &accounts.admin_club_exit,
+            now,
+        )?;
     }
     let (proposed, _) = market.proposal().ok_or(dispute::NoOpenDispute)?;
     let (outcome, state) = match ruling {
@@ -470,6 +534,9 @@ pub struct RuleMultiOutcomeDispute<'info> {
     pub dispute: Box<Account<'info, MarketDispute>>,
     #[account(seeds = [DISPUTE_CONFIG_SEED], bump = dispute_config.bump)]
     pub dispute_config: Box<Account<'info, DisputeConfig>>,
+    /// CHECK: The admin's position PDA in this market; empty or without contracts.
+    #[account(seeds = [MULTI_OUTCOME_POSITION_SEED, market.key().as_ref(), admin.key().as_ref()], bump)]
+    pub admin_position: UncheckedAccount<'info>,
     #[account(mut, seeds = [DISPUTE_BOND_SEED, market.key().as_ref()], bump)]
     pub bond_vault: Box<Account<'info, TokenAccount>>,
     #[account(mut)]
@@ -496,6 +563,9 @@ pub fn handle_rule_multi_outcome_dispute(
     let admin = accounts.admin.key();
     check_ruler(
         admin,
+        record.disputer,
+        position::<MultiOutcomePosition>(&accounts.admin_position)?
+            .is_some_and(|p| p.holds_contracts()),
         market.authority,
         market.terms.resolver,
         market.terms.fallback.as_ref(),

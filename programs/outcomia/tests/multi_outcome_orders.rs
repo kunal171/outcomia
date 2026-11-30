@@ -2168,6 +2168,10 @@ fn multi_outcome_dispute_is_overturned_by_an_eligible_admin() {
                 market,
                 dispute: record,
                 dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+                admin_position: pda(
+                    MULTI_OUTCOME_POSITION_SEED,
+                    &[market.as_ref(), ruler.as_ref()],
+                ),
                 bond_vault: vault,
                 recipient: wallet_owner,
                 disputer: owner_key,
@@ -2198,6 +2202,46 @@ fn multi_outcome_dispute_is_overturned_by_an_eligible_admin() {
         rule(fallback_key, MultiOutcomeRuling::Invalid),
         Some("IneligibleDisputeRuler"),
     );
+    // The disputer, then an admin holding the market's contracts.
+    let (disputer_record, bump) =
+        Pubkey::find_program_address(&[ADMIN_SEED, owner_key.as_ref()], &outcomia::ID);
+    store(
+        &mut f.svm,
+        disputer_record,
+        &AdminRecord {
+            authority: owner_key,
+            added_by: admin_key,
+            status: AdminStatus::Active,
+            bump,
+        },
+    );
+    f.reject(
+        rule(owner_key, MultiOutcomeRuling::Invalid),
+        Some("IneligibleDisputeRuler"),
+    );
+    let (position, bump) = Pubkey::find_program_address(
+        &[
+            MULTI_OUTCOME_POSITION_SEED,
+            market.as_ref(),
+            taker_key.as_ref(),
+        ],
+        &outcomia::ID,
+    );
+    let mut held = MultiOutcomePosition {
+        market,
+        owner: taker_key,
+        free: [0; MULTI_OUTCOME_CAPACITY],
+        locked: [0; MULTI_OUTCOME_CAPACITY],
+        bump,
+    };
+    held.locked[1] = 1;
+    store(&mut f.svm, position, &held);
+    f.reject(
+        rule(taker_key, MultiOutcomeRuling::Invalid),
+        Some("IneligibleDisputeRuler"),
+    );
+    held.locked[1] = 0;
+    store(&mut f.svm, position, &held);
     f.reject(
         rule(taker_key, MultiOutcomeRuling::Overturn(one)),
         Some("InvalidDisputeRuling"),

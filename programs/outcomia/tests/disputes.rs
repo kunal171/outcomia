@@ -25,6 +25,10 @@ fn bond_pda() -> Pubkey {
     pda(&[DISPUTE_BOND_SEED, market().as_ref()])
 }
 
+fn exit_pda(club: &Pubkey, wallet: &Pubkey) -> Pubkey {
+    pda(&[CLUB_ADMIN_EXIT_SEED, club.as_ref(), wallet.as_ref()])
+}
+
 /// A funded club with one open market, the owner as club admin.
 struct Disputes {
     f: Fixture,
@@ -222,6 +226,8 @@ impl Disputes {
                 dispute_config: pda(&[DISPUTE_CONFIG_SEED]),
                 club_market: pda(&[CLUB_MARKET_SEED, market().as_ref()]),
                 admin_club_member: member_pda(&self.club, admin),
+                admin_club_exit: exit_pda(&self.club, admin),
+                admin_position: pda(&[PREDICTION_POSITION_SEED, market().as_ref(), admin.as_ref()]),
                 bond_vault: bond_pda(),
                 recipient,
                 disputer,
@@ -523,4 +529,228 @@ fn an_unruled_dispute_expires_to_invalid_without_a_penalty() {
     let record = d.record();
     assert_eq!(record.state, DisputeState::Expired);
     assert!(!record.club_penalty_due);
+}
+
+impl Disputes {
+    fn uphold_fails(&mut self, admin: &Keypair, disputer: &Pubkey, error: &str) {
+        let treasury = self.f.token_account(&self.treasury.pubkey(), 0);
+        let ix = self.rule(
+            &admin.pubkey(),
+            PredictionRuling::Uphold,
+            treasury,
+            *disputer,
+        );
+        self.f.fails(admin, ix, error);
+    }
+    fn upholds(&mut self, admin: &Keypair, disputer: &Pubkey) {
+        let treasury = self.f.token_account(&self.treasury.pubkey(), 0);
+        let ix = self.rule(
+            &admin.pubkey(),
+            PredictionRuling::Uphold,
+            treasury,
+            *disputer,
+        );
+        self.f.ok(admin, ix);
+    }
+    /// Corrects the club's counters for `n` more admins stored directly.
+    fn count_admins(&mut self, n: u32) {
+        let mut club: Club = self.f.load(&self.club);
+        club.member_count += n;
+        club.admin_count += n;
+        let mut data = Vec::new();
+        club.try_serialize(&mut data).unwrap();
+        let mut account = self.f.svm.get_account(&self.club).unwrap();
+        account.data[..data.len()].copy_from_slice(&data);
+        self.f.svm.set_account(self.club, account).unwrap();
+    }
+    fn leave(&self, wallet: &Pubkey, exit: bool) -> Instruction {
+        ix(
+            outcomia::accounts::LeaveClub {
+                wallet: *wallet,
+                club: self.club,
+                member: member_pda(&self.club, wallet),
+                admin_exit: exit.then(|| exit_pda(&self.club, wallet)),
+                system_program: system_program::ID,
+            },
+            outcomia::instruction::LeaveClub {},
+        )
+    }
+}
+
+#[test]
+fn the_disputer_and_holders_cannot_rule() {
+    let (mut d, disputer, _) = Disputes::disputed();
+    d.admin_record(&disputer.pubkey());
+    d.uphold_fails(&disputer, &disputer.pubkey(), "IneligibleDisputeRuler");
+    // Also with nothing left in the market: it is still their own dispute.
+    let position = pda(&[
+        PREDICTION_POSITION_SEED,
+        market().as_ref(),
+        disputer.pubkey().as_ref(),
+    ]);
+    d.f.svm.set_account(position, Default::default()).unwrap();
+    d.uphold_fails(&disputer, &disputer.pubkey(), "IneligibleDisputeRuler");
+
+    let (holder, _) = d.holder(1);
+    d.admin_record(&holder.pubkey());
+    d.uphold_fails(&holder, &disputer.pubkey(), "IneligibleDisputeRuler");
+    // Another wallet's empty position cannot be shown instead.
+    let admin = d.admin(false);
+    let treasury = d.f.token_account(&d.treasury.pubkey(), 0);
+    let mut ix = d.rule(
+        &holder.pubkey(),
+        PredictionRuling::Uphold,
+        treasury,
+        disputer.pubkey(),
+    );
+    let own = pda(&[
+        PREDICTION_POSITION_SEED,
+        market().as_ref(),
+        holder.pubkey().as_ref(),
+    ]);
+    let meta = ix.accounts.iter_mut().find(|m| m.pubkey == own).unwrap();
+    meta.pubkey = pda(&[
+        PREDICTION_POSITION_SEED,
+        market().as_ref(),
+        admin.pubkey().as_ref(),
+    ]);
+    d.f.fails(&holder, ix, "ConstraintSeeds");
+    // A position without contracts is no conflict.
+    let (empty, _) = d.holder(0);
+    d.admin_record(&empty.pubkey());
+    d.upholds(&empty, &disputer.pubkey());
+}
+
+#[test]
+fn a_club_admin_cannot_leave_to_rule() {
+    let (mut d, disputer, _) = Disputes::disputed();
+    let admin = d.admin(true);
+    d.count_admins(1);
+    let ix = d.leave(&admin.pubkey(), false);
+    d.f.fails(&admin, ix, "ClubAdminExitMissing");
+    let ix = d.leave(&admin.pubkey(), true);
+    d.f.ok(&admin, ix);
+    let exit: ClubAdminExit = d.f.load(&exit_pda(&d.club, &admin.pubkey()));
+    assert_eq!(
+        (exit.club, exit.wallet, exit.left_at),
+        (d.club, admin.pubkey(), PROPOSED_AT)
+    );
+    d.uphold_fails(&admin, &disputer.pubkey(), "IneligibleDisputeRuler");
+    // Its exit record cannot be left out.
+    let treasury = d.f.token_account(&d.treasury.pubkey(), 0);
+    let mut ix = d.rule(
+        &admin.pubkey(),
+        PredictionRuling::Uphold,
+        treasury,
+        disputer.pubkey(),
+    );
+    let own = exit_pda(&d.club, &admin.pubkey());
+    let meta = ix.accounts.iter_mut().find(|m| m.pubkey == own).unwrap();
+    meta.pubkey = Pubkey::new_unique();
+    d.f.fails(&admin, ix, "IneligibleDisputeRuler");
+}
+
+#[test]
+fn a_removed_or_demoted_club_admin_cannot_rule() {
+    let (mut d, disputer, _) = Disputes::disputed();
+    let owner = d.f.owner.insecure_clone();
+    let (removed, demoted) = (d.admin(true), d.admin(true));
+    d.count_admins(2);
+    let ix1 = ix(
+        outcomia::accounts::RemoveClubMember {
+            admin: owner.pubkey(),
+            club: d.club,
+            admin_member: member_pda(&d.club, &owner.pubkey()),
+            member: member_pda(&d.club, &removed.pubkey()),
+            wallet: removed.pubkey(),
+            admin_exit: Some(exit_pda(&d.club, &removed.pubkey())),
+            system_program: system_program::ID,
+        },
+        outcomia::instruction::RemoveClubMember {},
+    );
+    d.f.ok(&owner, ix1);
+    let demote = |exit: bool| {
+        ix(
+            outcomia::accounts::SetClubMemberRole {
+                owner: owner.pubkey(),
+                club: d.club,
+                member: member_pda(&d.club, &demoted.pubkey()),
+                club_rules: pda(&[CLUB_RULES_CONFIG_SEED]),
+                admin_exit: exit.then(|| exit_pda(&d.club, &demoted.pubkey())),
+                system_program: system_program::ID,
+            },
+            outcomia::instruction::SetClubMemberRole {
+                role: ClubRole::Member,
+            },
+        )
+    };
+    let (without, with) = (demote(false), demote(true));
+    d.f.fails(&owner, without, "ClubAdminExitMissing");
+    d.f.ok(&owner, with);
+    d.uphold_fails(&removed, &disputer.pubkey(), "IneligibleDisputeRuler");
+    d.uphold_fails(&demoted, &disputer.pubkey(), "IneligibleDisputeRuler");
+}
+
+#[test]
+fn a_club_exit_stops_blocking_after_ninety_days() {
+    for (seconds, allowed) in [
+        (CLUB_ADMIN_EXIT_SECONDS - 1, false),
+        (CLUB_ADMIN_EXIT_SECONDS, true),
+    ] {
+        let (mut d, disputer, _) = Disputes::disputed();
+        let admin = d.admin(false);
+        let (address, bump) = Pubkey::find_program_address(
+            &[
+                CLUB_ADMIN_EXIT_SEED,
+                d.club.as_ref(),
+                admin.pubkey().as_ref(),
+            ],
+            &outcomia::ID,
+        );
+        let mut data = Vec::new();
+        ClubAdminExit {
+            club: d.club,
+            wallet: admin.pubkey(),
+            left_at: PROPOSED_AT - seconds,
+            bump,
+        }
+        .try_serialize(&mut data)
+        .unwrap();
+        d.f.store(address, data, outcomia::ID);
+        if allowed {
+            d.upholds(&admin, &disputer.pubkey());
+        } else {
+            d.uphold_fails(&admin, &disputer.pubkey(), "IneligibleDisputeRuler");
+        }
+    }
+}
+
+#[test]
+fn plain_members_leave_without_an_exit_record() {
+    let (mut d, disputer, _) = Disputes::disputed();
+    let member = d.admin(true);
+    d.count_admins(1);
+    let owner = d.f.owner.insecure_clone();
+    let demote = ix(
+        outcomia::accounts::SetClubMemberRole {
+            owner: owner.pubkey(),
+            club: d.club,
+            member: member_pda(&d.club, &member.pubkey()),
+            club_rules: pda(&[CLUB_RULES_CONFIG_SEED]),
+            admin_exit: Some(exit_pda(&d.club, &member.pubkey())),
+            system_program: system_program::ID,
+        },
+        outcomia::instruction::SetClubMemberRole {
+            role: ClubRole::Member,
+        },
+    );
+    d.f.ok(&owner, demote);
+    let before: ClubAdminExit = d.f.load(&exit_pda(&d.club, &member.pubkey()));
+    d.f.set_clock(PROPOSED_AT + 50);
+    let ix = d.leave(&member.pubkey(), false);
+    d.f.ok(&member, ix);
+    // Leaving as a member does not touch the earlier admin exit.
+    let after: ClubAdminExit = d.f.load(&exit_pda(&d.club, &member.pubkey()));
+    assert_eq!((before.left_at, after.left_at), (PROPOSED_AT, PROPOSED_AT));
+    d.uphold_fails(&member, &disputer.pubkey(), "IneligibleDisputeRuler");
 }

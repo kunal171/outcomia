@@ -1,10 +1,10 @@
 //! Club membership errors; append-only codes live in catalog.
 pub use super::OutcomiaError::{
-    AlreadyClubMember, ClubAdminLimitReached, ClubClosed, ClubCounterMismatch,
-    ClubCreatorGrantRequired, ClubDepositAssetMismatch, ClubDepositBelowMinimum,
-    ClubDepositOverflow, ClubDepositRulesNotSet, ClubDepositTooLow, ClubFeeShareTooHigh,
-    ClubFeesNotWithdrawn, ClubHasLiveMarkets, ClubInviteExpired, ClubInviteNotExpired,
-    ClubJoinRequestExpired, ClubJoinRequestNotExpired, ClubKindUnchanged,
+    AlreadyClubMember, ClubAdminExitMissing, ClubAdminLimitReached, ClubClosed,
+    ClubCounterMismatch, ClubCreatorGrantRequired, ClubDepositAssetMismatch,
+    ClubDepositBelowMinimum, ClubDepositOverflow, ClubDepositRulesNotSet, ClubDepositTooLow,
+    ClubFeeShareTooHigh, ClubFeesNotWithdrawn, ClubHasLiveMarkets, ClubInviteExpired,
+    ClubInviteNotExpired, ClubJoinRequestExpired, ClubJoinRequestNotExpired, ClubKindUnchanged,
     ClubMarketCountAlreadySet, ClubMarketCountNotSet, ClubMarketNotFinished, ClubMemberCapReached,
     ClubMembershipRequired, ClubMigrationNotNeeded, ClubNotOpen, ClubNotPublic,
     ClubOwnerLimitReached, ClubOwnerProtected, ClubPriceUpdateRequired, ClubRefundAccountsMissing,

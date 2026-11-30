@@ -8,9 +8,9 @@
 use anchor_lang::prelude::*;
 
 use crate::{
-    constants::{CLUB_MEMBER_SEED, CLUB_RULES_CONFIG_SEED},
+    constants::{CLUB_ADMIN_EXIT_SEED, CLUB_MEMBER_SEED, CLUB_RULES_CONFIG_SEED},
     errors::club,
-    state::{Club, ClubMember, ClubRole, ClubRulesConfig},
+    state::{Club, ClubAdminExit, ClubMember, ClubRole, ClubRulesConfig},
 };
 
 impl Club {
@@ -91,8 +91,33 @@ impl Club {
     }
 }
 
+/// Records that `member`, an admin until now, stops being one.
+///
+/// # Errors
+/// The exit account is missing.
+fn record_exit(
+    member: &ClubMember,
+    exit: &mut Option<Box<Account<ClubAdminExit>>>,
+    bump: Option<u8>,
+) -> Result<()> {
+    if member.role != ClubRole::Admin {
+        return Ok(());
+    }
+    let (Some(exit), Some(bump)) = (exit, bump) else {
+        return err!(club::ClubAdminExitMissing);
+    };
+    exit.set_inner(ClubAdminExit {
+        club: member.club,
+        wallet: member.wallet,
+        left_at: Clock::get()?.unix_timestamp,
+        bump,
+    });
+    Ok(())
+}
+
 #[derive(Accounts)]
 pub struct SetClubMemberRole<'info> {
+    #[account(mut)]
     pub owner: Signer<'info>,
     #[account(mut, has_one = owner @ club::UnauthorizedClubOwner)]
     pub club: Account<'info, Club>,
@@ -102,10 +127,16 @@ pub struct SetClubMemberRole<'info> {
     pub member: Account<'info, ClubMember>,
     #[account(seeds = [CLUB_RULES_CONFIG_SEED], bump = club_rules.bump)]
     pub club_rules: Account<'info, ClubRulesConfig>,
+    /// Required when the wallet stops being an admin; the owner pays its rent.
+    #[account(init_if_needed, payer = owner, space = 8 + ClubAdminExit::INIT_SPACE,
+        seeds = [CLUB_ADMIN_EXIT_SEED, club.key().as_ref(), member.wallet.as_ref()], bump)]
+    pub admin_exit: Option<Box<Account<'info, ClubAdminExit>>>,
+    pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
 pub struct RemoveClubMember<'info> {
+    #[account(mut)]
     pub admin: Signer<'info>,
     #[account(mut)]
     pub club: Account<'info, Club>,
@@ -121,6 +152,11 @@ pub struct RemoveClubMember<'info> {
     /// CHECK: The removed wallet; it only receives the membership rent.
     #[account(mut)]
     pub wallet: UncheckedAccount<'info>,
+    /// Required when the wallet stops being an admin; the admin pays its rent.
+    #[account(init_if_needed, payer = admin, space = 8 + ClubAdminExit::INIT_SPACE,
+        seeds = [CLUB_ADMIN_EXIT_SEED, club.key().as_ref(), wallet.key().as_ref()], bump)]
+    pub admin_exit: Option<Box<Account<'info, ClubAdminExit>>>,
+    pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
@@ -133,6 +169,11 @@ pub struct LeaveClub<'info> {
         seeds = [CLUB_MEMBER_SEED, club.key().as_ref(), wallet.key().as_ref()],
         bump = member.bump)]
     pub member: Account<'info, ClubMember>,
+    /// Required when the wallet stops being an admin; the wallet pays its rent.
+    #[account(init_if_needed, payer = wallet, space = 8 + ClubAdminExit::INIT_SPACE,
+        seeds = [CLUB_ADMIN_EXIT_SEED, club.key().as_ref(), wallet.key().as_ref()], bump)]
+    pub admin_exit: Option<Box<Account<'info, ClubAdminExit>>>,
+    pub system_program: Program<'info, System>,
 }
 
 /// Promotes a member to admin or demotes an admin to member.
@@ -141,11 +182,18 @@ pub struct LeaveClub<'info> {
 /// The club owner, a membership other than the owner's and the target role.
 /// # Errors
 /// Signer is not the owner, the target is the owner, promotion past the admin
-/// limit, or counters are inconsistent.
+/// limit, a demotion without the exit account, or counters are inconsistent.
 /// # Returns
 /// `Ok(())` with the role stored; setting the current role is a no-op.
 pub fn handle_set_club_member_role(ctx: Context<SetClubMemberRole>, role: ClubRole) -> Result<()> {
     let accounts = ctx.accounts;
+    if role != ClubRole::Admin {
+        record_exit(
+            &accounts.member,
+            &mut accounts.admin_exit,
+            ctx.bumps.admin_exit,
+        )?;
+    }
     accounts
         .club
         .set_role(&mut accounts.member, role, &accounts.club_rules)
@@ -165,6 +213,11 @@ pub fn handle_remove_club_member(ctx: Context<RemoveClubMember>) -> Result<()> {
         accounts.member.role == ClubRole::Member || accounts.admin.key() == accounts.club.owner,
         club::UnauthorizedClubOwner
     );
+    record_exit(
+        &accounts.member,
+        &mut accounts.admin_exit,
+        ctx.bumps.admin_exit,
+    )?;
     accounts.club.release(&accounts.member)
 }
 
@@ -178,5 +231,10 @@ pub fn handle_remove_club_member(ctx: Context<RemoveClubMember>) -> Result<()> {
 /// `Ok(())` after the membership closes and its rent returns to the wallet.
 pub fn handle_leave_club(ctx: Context<LeaveClub>) -> Result<()> {
     let accounts = ctx.accounts;
+    record_exit(
+        &accounts.member,
+        &mut accounts.admin_exit,
+        ctx.bumps.admin_exit,
+    )?;
     accounts.club.release(&accounts.member)
 }

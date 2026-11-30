@@ -601,4 +601,7 @@ pub enum OutcomiaError {
 
     #[msg("This wallet is not approved to open clubs; apply through a club creation track")]
     ClubCreatorGrantRequired = 226,
+
+    #[msg("A wallet that stops being a club admin needs its exit record account")]
+    ClubAdminExitMissing = 227,
 }

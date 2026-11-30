@@ -485,6 +485,14 @@ fn set_role(club: &Pubkey, owner: &Pubkey, wallet: &Pubkey, role: ClubRole) -> I
             club: *club,
             member: member_pda(club, wallet),
             club_rules: club_rules_pda(),
+            admin_exit: Some(
+                Pubkey::find_program_address(
+                    &[CLUB_ADMIN_EXIT_SEED, club.as_ref(), wallet.as_ref()],
+                    &outcomia::ID,
+                )
+                .0,
+            ),
+            system_program: system_program::ID,
         },
         outcomia::instruction::SetClubMemberRole { role },
     )
@@ -497,6 +505,14 @@ fn remove(club: &Pubkey, admin: &Pubkey, wallet: &Pubkey) -> Instruction {
             admin_member: member_pda(club, admin),
             member: member_pda(club, wallet),
             wallet: *wallet,
+            admin_exit: Some(
+                Pubkey::find_program_address(
+                    &[CLUB_ADMIN_EXIT_SEED, club.as_ref(), wallet.as_ref()],
+                    &outcomia::ID,
+                )
+                .0,
+            ),
+            system_program: system_program::ID,
         },
         outcomia::instruction::RemoveClubMember {},
     )
@@ -507,6 +523,14 @@ fn leave(club: &Pubkey, wallet: &Pubkey) -> Instruction {
             wallet: *wallet,
             club: *club,
             member: member_pda(club, wallet),
+            admin_exit: Some(
+                Pubkey::find_program_address(
+                    &[CLUB_ADMIN_EXIT_SEED, club.as_ref(), wallet.as_ref()],
+                    &outcomia::ID,
+                )
+                .0,
+            ),
+            system_program: system_program::ID,
         },
         outcomia::instruction::LeaveClub {},
     )

@@ -133,6 +133,12 @@ pub const CLUB_SEED: &[u8] = b"club";
 #[constant]
 pub const CLUB_MEMBER_SEED: &[u8] = b"club_member";
 
+/// When a wallet last stopped being a club admin: ["club_admin_exit", club, wallet].
+#[constant]
+pub const CLUB_ADMIN_EXIT_SEED: &[u8] = b"club_admin_exit";
+/// How long a former club admin may not rule on disputes over its markets.
+pub const CLUB_ADMIN_EXIT_SECONDS: i64 = 90 * 24 * 60 * 60;
+
 /// Pending invitation: ["club_invite", club, wallet].
 #[constant]
 pub const CLUB_INVITE_SEED: &[u8] = b"club_invite";
