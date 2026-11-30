@@ -100,7 +100,21 @@ test("binary dispute instructions name the right accounts and rulings", async ()
 
   const expire = await d.expireDisputeInstruction(p, "binary", mkt, recipient, disputer);
   assert.equal(name(expire), "expirePredictionDispute");
+  assert(account(expire, "dispute_config").equals(derive("dispute_config")));
+  assert(account(rule, "admin_record").equals(derive("admin", admin.toBuffer())));
+  assert(account(rule, "protocol_config").equals(derive("protocol_config")));
+  const late = await d.ruleDisputeInstruction(p, "binary", admin, mkt, "uphold", recipient, disputer, null, false);
+  assert(account(late, "admin_record").equals(programId));
   assert(account(expire, "disputer").equals(disputer));
+});
+
+test("the extension follows the deadline; older disputes have none and refund the bond", () => {
+  const [disputer, treasury] = [key(1), key(2)];
+  const dispute = (extension) => ({ disputer, rulingDeadline: new BN(100), extensionSeconds: new BN(extension) });
+  assert.equal(d.rulingEnd(dispute(50)), 150);
+  assert.equal(d.rulingEnd(dispute(0)), 100);
+  assert(d.expiredBondOwner(dispute(50), treasury).equals(treasury));
+  assert(d.expiredBondOwner(dispute(0), treasury).equals(disputer));
 });
 
 test("multi-outcome dispute instructions use the multi position and outcome ids", async () => {

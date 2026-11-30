@@ -53,7 +53,10 @@ export interface MarketDisputeAccount {
   bondMint: PublicKey;
   bondAmount: BN;
   openedAt: BN;
+  /** End of the first ruling period. */
   rulingDeadline: BN;
+  /** How long the super-admin may rule after it; zero for older disputes. */
+  extensionSeconds: BN;
   ruledBy: PublicKey | null;
   clubPenaltyDue: boolean;
 }
@@ -83,6 +86,15 @@ export async function readOpenDisputes(p: Program) {
     .filter((r) => disputeState(r.account) === "open")
     .sort((a, b) => a.account.rulingDeadline.cmp(b.account.rulingDeadline));
 }
+
+/** First second nobody may rule any more, and anyone may expire the dispute. */
+export const rulingEnd = (d: Pick<MarketDisputeAccount, "rulingDeadline" | "extensionSeconds">) =>
+  d.rulingDeadline.toNumber() + d.extensionSeconds.toNumber();
+/** Who receives the bond when nobody ruled: older disputes were promised a refund. */
+export const expiredBondOwner = (
+  d: Pick<MarketDisputeAccount, "disputer" | "extensionSeconds">,
+  treasury: PublicKey,
+) => (d.extensionSeconds.isZero() ? d.disputer : treasury);
 
 /** The proposal fields the window depends on. */
 export interface ProposedMarket {
@@ -197,7 +209,8 @@ export function openDisputeInstruction(
 }
 
 /** Rules on an open dispute. `recipient` is the treasury's token account when
- * upholding, otherwise the disputer's; `club` is the club of a club market. */
+ * upholding, otherwise the disputer's; `club` is the club of a club market.
+ * Only the super-admin, during the extension, may rule without an admin record. */
 export function ruleDisputeInstruction(
   p: Program,
   family: MarketFamily,
@@ -207,10 +220,12 @@ export function ruleDisputeInstruction(
   recipient: PublicKey,
   disputer: PublicKey,
   club: PublicKey | null,
+  hasAdminRecord = true,
 ): Promise<TransactionInstruction> {
   const common = {
     admin,
-    adminRecord: adminRecordPda(admin),
+    adminRecord: hasAdminRecord ? adminRecordPda(admin) : PROGRAM_ID,
+    protocolConfig: address("protocol_config"),
     market,
     dispute: marketDisputePda(market),
     disputeConfig: disputeConfigPda(),
@@ -241,7 +256,7 @@ export function ruleDisputeInstruction(
     .instruction();
 }
 
-/** Makes the market invalid after the ruling deadline (anyone). */
+/** Makes the market invalid after the extension (anyone). */
 export function expireDisputeInstruction(
   p: Program,
   family: MarketFamily,
@@ -252,6 +267,7 @@ export function expireDisputeInstruction(
   const accounts = {
     market,
     dispute: marketDisputePda(market),
+    disputeConfig: disputeConfigPda(),
     bondVault: disputeBondPda(market),
     recipient,
     disputer,

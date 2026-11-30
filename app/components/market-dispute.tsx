@@ -22,11 +22,13 @@ import {
   canDispute,
   disputeState,
   expireDisputeInstruction,
+  expiredBondOwner,
   openDisputeInstruction,
   readDisputeConfig,
   readMarketDispute,
   ruleDisputeInstruction,
   rulerIssue,
+  rulingEnd,
   windowEnd,
   type BinaryRuling,
   type DisputeConfigAccount,
@@ -139,7 +141,9 @@ export function MarketDispute({
   const state = disputeState(dispute);
   const end = windowEnd(market, dispute);
   const open = canDispute(market.status, market, dispute, now);
-  const deadline = dispute.rulingDeadline.toNumber();
+  const first = dispute.rulingDeadline.toNumber();
+  const deadline = rulingEnd(dispute);
+  // The super-admin alone may rule only once the first period has passed.
   const admin = role === "admin" || role === "super-admin";
   const notEligible =
     wallet && admin
@@ -208,6 +212,14 @@ export function MarketDispute({
           : family === "multi"
             ? Number(ruling)
             : (ruling as BinaryRuling);
+      const records = reader.account as unknown as {
+        adminRecord: { fetchNullable(k: PublicKey): Promise<unknown> };
+      };
+      const record = PublicKey.findProgramAddressSync(
+        [Buffer.from("admin"), signer.toBuffer()],
+        PROGRAM_ID,
+      )[0];
+      const hasRecord = !!(await records.adminRecord.fetchNullable(record));
       before.push(
         await ruleDisputeInstruction(
           p,
@@ -218,14 +230,16 @@ export function MarketDispute({
           recipient,
           dispute.disputer,
           club,
+          hasRecord,
         ),
       );
       return before;
     });
   const expire = () =>
     void send(async (p, signer) => {
+      if (!config) throw new Error("Dispute settings are not set yet.");
       const before: TransactionInstruction[] = [];
-      const recipient = tokenFor(signer, dispute.disputer, before);
+      const recipient = tokenFor(signer, expiredBondOwner(dispute, config.treasury), before);
       before.push(await expireDisputeInstruction(p, family, address, recipient, dispute.disputer));
       return before;
     });
@@ -267,7 +281,7 @@ export function MarketDispute({
           )}
           <p className="club-help">
             {t(
-              "The bond is refunded if an admin overturns the outcome or rules the market invalid, and goes to the treasury if the outcome is upheld. A market can be disputed once.",
+              "The bond is refunded if an admin overturns the outcome or rules the market invalid. It goes to the treasury if the outcome is upheld or nobody rules. A market can be disputed once.",
             )}
           </p>
         </div>
@@ -277,9 +291,18 @@ export function MarketDispute({
         <>
           <p className="club-help">
             {now < deadline
-              ? t("An admin must rule by {value0}; otherwise the market becomes invalid.", {
-                  value0: when(deadline),
-                })
+              ? first === deadline
+                ? t("An admin must rule by {value0}; otherwise the market becomes invalid.", {
+                    value0: when(deadline),
+                  })
+                : now < first
+                  ? t("An admin must rule by {value0}. After that the super admin may rule too, until {value1}.", {
+                      value0: when(first),
+                      value1: when(deadline),
+                    })
+                  : t("No admin ruled in time. An admin or the super admin must rule by {value0}; otherwise the market becomes invalid and the bond is lost.", {
+                      value0: when(deadline),
+                    })
               : t("Nobody ruled by {value0}. Anyone can now make the market invalid.", {
                   value0: when(deadline),
                 })}
