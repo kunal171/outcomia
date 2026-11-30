@@ -4,6 +4,22 @@ Planned work only. Nothing here is built unless it says so. Each item needs its
 own design, tests and UI before it counts as done, and before starting one,
 settle its permissions, backing, lifecycle and recovery rules.
 
+## GameDay
+
+Sports markets on the existing contracts. Only the "coming soon" preview at
+`/gameday` and on the landing page is built; it shows no real matches.
+
+- **Lock before the action:** each market closes before the part of the match it
+  predicts (match result at kickoff, second-half goals at half-time), so a data
+  delay can't be traded on.
+- **First:** match pages with markets that admins create by hand. No contract
+  change.
+- **Before automation:** M4 penalties, closing finished accounts, and an operator
+  role narrower than protocol admin.
+- **Later, needing contract changes:** club GameDay
+  ([#68](https://github.com/kunal171/outcomia/issues/68)) and in-play trading
+  (order delay, pause and resume, order expiry, earlier proposals).
+
 ## Clubs
 
 - **Club rules M4–M6:**
