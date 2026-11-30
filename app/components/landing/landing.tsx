@@ -5,6 +5,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { BrandMark } from "../workspace-brand";
 import { DisplayPreferences } from "../display-preferences";
 import { useI18n } from "../preferences-provider";
+import { StadiumArt } from "../gameday/gameday-art";
 import { useReveal } from "../ui/use-reveal";
 import { APP_HOME } from "../network-workspace";
 
@@ -251,6 +252,7 @@ export function Landing() {
             <a href="#features">{t("Features")}</a>
             <a href="#how">{t("How it works")}</a>
             <a href="#creator-clubs">{t("Creator Clubs")}</a>
+            <a href="#gameday">{t("GameDay")}</a>
           </nav>
           <div className="lp-nav-actions">
             <DisplayPreferences />
@@ -397,6 +399,41 @@ export function Landing() {
             style={{ "--reveal-index": 1 } as CSSProperties}
           >
             <FeeArt />
+          </div>
+        </section>
+
+        <section
+          id="gameday"
+          className="lp-section lp-creator lp-gameday"
+          aria-labelledby="gameday-title"
+        >
+          <div data-reveal>
+            <StadiumArt />
+          </div>
+          <div
+            className="lp-creator-copy"
+            data-reveal
+            style={{ "--reveal-index": 1 } as CSSProperties}
+          >
+            <p className="ui-eyebrow">
+              {t("GameDay")}{" "}
+              <span className="ui-badge ui-badge-accent">
+                {t("Coming soon")}
+              </span>
+            </p>
+            <h2 id="gameday-title" className="lp-h2">
+              {t("Match day, on the order book.")}
+            </h2>
+            <ul className="lp-checks">
+              <li>{t("Markets lock before the action")}</li>
+              <li>{t("Home, draw and away in one book")}</li>
+              <li>{t("Football first. More sports later.")}</li>
+            </ul>
+            <div className="ui-actions gd-actions">
+              <Link className="ui-btn" href="/gameday">
+                {t("See GameDay")}
+              </Link>
+            </div>
           </div>
         </section>
 

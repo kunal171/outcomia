@@ -1,0 +1,885 @@
+/* GameDay preview: stadium hero, match clock and illustrated cards. */
+.gd,
+.gd-stadium {
+  --gd-light: #dfe8ff;
+  --gd-sky-1: #0b1230;
+  --gd-sky-2: #18245c;
+  --gd-grass-far: #12604c;
+  --gd-grass-near: #0c3f38;
+  --gd-chalk: rgb(255 255 255 / 0.55);
+  --gd-loop: 5.2s;
+}
+:root[data-theme="light"] :is(.gd, .gd-stadium) {
+  --gd-sky-1: #16235c;
+  --gd-sky-2: #3655b8;
+  --gd-grass-far: #1f8a66;
+  --gd-grass-near: #14624f;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] :is(.gd, .gd-stadium) {
+    --gd-sky-1: #16235c;
+    --gd-sky-2: #3655b8;
+    --gd-grass-far: #1f8a66;
+    --gd-grass-near: #14624f;
+  }
+}
+.gd-standalone {
+  min-height: 100dvh;
+  padding-bottom: var(--space-9);
+}
+.gd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-9);
+  min-width: 0;
+}
+.gd-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: var(--space-7);
+  padding-top: var(--space-5);
+}
+.gd-hero .ui-eyebrow .ui-badge {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.gd-title {
+  margin: 0;
+  font-size: clamp(38px, 5vw, 68px);
+  font-weight: 620;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.gd-actions {
+  margin-top: var(--space-6);
+}
+
+/* ---------- Stadium ---------- */
+.gd-stadium {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--gd-sky-1), var(--gd-sky-2) 46%);
+  box-shadow: var(--shadow-2);
+}
+.gd-stadium svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.gd-stand {
+  fill: rgb(5 9 28 / 0.62);
+}
+.gd-rail {
+  stroke: rgb(255 255 255 / 0.22);
+  stroke-width: 3;
+}
+.gd-fan {
+  fill: #8fa8ff;
+  opacity: 0.34;
+  animation: gd-wave var(--gd-loop) ease-in-out infinite;
+  animation-delay: calc(var(--i) * 26ms + 2.1s);
+}
+.gd-fan-1 {
+  fill: #6fe3bc;
+}
+.gd-fan-2 {
+  fill: #ff8fab;
+}
+.gd-fan-3 {
+  fill: #f2cb76;
+}
+.gd-fan-4 {
+  fill: #ffffff;
+}
+.gd-beam {
+  fill: url(#gd-beam);
+  transform-origin: 0 44px;
+  mix-blend-mode: screen;
+  animation: gd-sweep 7s ease-in-out infinite alternate;
+}
+.gd-pole {
+  stroke: rgb(255 255 255 / 0.28);
+  stroke-width: 5;
+}
+.gd-lamp-box {
+  fill: #0a1030;
+  stroke: rgb(255 255 255 / 0.35);
+  stroke-width: 1.5;
+}
+.gd-lamp {
+  fill: #fff;
+  filter: drop-shadow(0 0 7px var(--gd-light));
+  animation: gd-lamp 3.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 420ms);
+}
+.gd-stripe {
+  fill: rgb(255 255 255 / 0.045);
+}
+.gd-lines {
+  fill: none;
+  stroke: var(--gd-chalk);
+  stroke-width: 2.5;
+}
+.gd-spot {
+  fill: var(--gd-chalk);
+  stroke: none;
+}
+.gd-net {
+  fill: rgb(255 255 255 / 0.05);
+  stroke: rgb(255 255 255 / 0.32);
+  stroke-width: 1.2;
+}
+.gd-post {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.gd-goal {
+  transform-origin: 360px 126px;
+  animation: gd-net var(--gd-loop) ease-out infinite;
+}
+.gd-trail {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 0.22 1;
+  stroke-dashoffset: 0.22;
+  opacity: 0;
+  animation: gd-trail var(--gd-loop) cubic-bezier(0.3, 0.1, 0.35, 1) infinite;
+}
+.gd-ball {
+  offset-path: path("M150 420C230 250 320 120 418 164");
+  offset-rotate: 0deg;
+  animation: gd-fly var(--gd-loop) cubic-bezier(0.3, 0.1, 0.35, 1) infinite;
+}
+.gd-ball circle {
+  fill: #fff;
+}
+.gd-ball path {
+  fill: none;
+  stroke: #1a2350;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.gd-shadow {
+  fill: rgb(0 0 0 / 0.4);
+  offset-path: path("M150 436Q290 330 410 226");
+  offset-rotate: 0deg;
+  animation: gd-shadow var(--gd-loop) cubic-bezier(0.3, 0.1, 0.35, 1) infinite;
+}
+.gd-spark {
+  stroke: #f2cb76;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+  opacity: 0;
+  animation: gd-spark var(--gd-loop) ease-out infinite;
+}
+.gd-lock {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  display: grid;
+  place-items: center;
+  width: clamp(64px, 17%, 104px);
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 26%;
+  background: rgb(8 13 38 / 0.72);
+  color: #fff;
+  animation: gd-lock var(--gd-loop) ease-out infinite;
+}
+.gd-lock svg {
+  width: 52%;
+}
+.gd-lock rect,
+.gd-window-lock rect {
+  fill: currentColor;
+}
+.gd-shackle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 7;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+}
+.gd-lock .gd-shackle {
+  animation: gd-shackle var(--gd-loop) ease-out infinite;
+}
+.gd-keyhole {
+  stroke: #0a1030;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+/* ---------- Match clock ---------- */
+.gd-section {
+  min-width: 0;
+  scroll-margin-top: var(--space-7);
+}
+.gd-section-head {
+  max-width: 680px;
+  margin-bottom: var(--space-5);
+}
+.gd-clock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: clamp(18px, 3vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgb(var(--accent-rgb) / 0.12), transparent 60%),
+    var(--surface-1);
+}
+.gd-clock-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+.gd-clock-head .ui-btn {
+  min-width: 92px;
+  margin-left: auto;
+}
+.gd-mini {
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 60px;
+  overflow: hidden;
+  border: 2px solid rgb(255 255 255 / 0.5);
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--gd-grass-far), var(--gd-grass-near));
+}
+.gd-mini::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% - 1px);
+  background: rgb(255 255 255 / 0.5);
+}
+.gd-mini i {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  border: 2px solid rgb(255 255 255 / 0.5);
+  border-radius: 50%;
+}
+.gd-mini b {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px rgb(255 255 255 / 0.9);
+}
+.gd-minute {
+  min-width: 0;
+  font-size: clamp(26px, 4vw, 46px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.gd-track {
+  position: relative;
+  height: 44px;
+}
+.gd-track::before,
+.gd-track-fill {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 18px;
+  height: 8px;
+  border-radius: 8px;
+}
+.gd-track::before {
+  right: 0;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.gd-track-fill {
+  width: var(--at);
+  background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.35), var(--accent));
+}
+.gd-track input {
+  position: absolute;
+  inset: 0;
+  width: calc(100% + 24px);
+  margin: 0 -12px;
+  opacity: 0;
+  cursor: grab;
+}
+.gd-track::after {
+  content: "";
+  position: absolute;
+  left: var(--at);
+  top: 10px;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 6px rgb(var(--accent-rgb) / 0.25);
+  pointer-events: none;
+}
+.gd-track:focus-within::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+}
+.gd-mark {
+  position: absolute;
+  top: 12px;
+  width: 4px;
+  height: 20px;
+  margin-left: -2px;
+  border-radius: 4px;
+  background: var(--yes);
+  transition:
+    background 240ms ease,
+    transform 240ms ease;
+}
+.gd-mark.is-locked {
+  background: var(--no);
+  transform: scaleY(1.35);
+}
+.gd-windows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gd-window {
+  --state: var(--yes-rgb);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid rgb(var(--state) / 0.4);
+  border-radius: var(--radius-md);
+  background: rgb(var(--state) / 0.06);
+  transition:
+    border-color 320ms ease,
+    background 320ms ease;
+}
+.gd-window[data-state="locked"] {
+  --state: var(--no-rgb);
+}
+.gd-window[data-state="ended"] {
+  --state: var(--warn-rgb);
+}
+.gd-window-lock {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: rgb(var(--state) / 0.14);
+  color: rgb(var(--state));
+  transition: color 320ms ease;
+}
+.gd-window-lock svg {
+  width: 20px;
+  overflow: visible;
+}
+.gd-window-lock .gd-shackle {
+  transition: transform 320ms cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.gd-window[data-state="open"] .gd-shackle {
+  transform: translateY(-6px) rotate(24deg);
+}
+.gd-window-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.gd-window-text small {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.gd-window-state {
+  color: rgb(var(--state));
+  font-size: var(--text-small);
+  font-weight: 600;
+  text-align: right;
+}
+.gd-window-bar {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 6px;
+  background: rgb(var(--ink-rgb) / 0.07);
+}
+.gd-window-bar i,
+.gd-window-bar b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 6px;
+}
+.gd-window-bar i {
+  background: rgb(var(--state) / 0.55);
+}
+.gd-window-bar b {
+  width: 2px;
+  margin: -3px -1px;
+  background: var(--ink);
+}
+.gd-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+/* ---------- Cards ---------- */
+.gd-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.gd-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.gd-card-stage {
+  background:
+    radial-gradient(circle at 50% 45%, rgb(var(--accent-rgb) / 0.2), transparent 68%),
+    var(--surface-0);
+}
+.gd-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  transition: transform 320ms ease-out;
+}
+.gd-card:hover .gd-art {
+  transform: scale(1.05);
+}
+.gd-card-body {
+  padding: var(--space-5);
+}
+.gd-card h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-h3);
+  font-weight: 600;
+}
+.gd-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.gd-a-panel {
+  fill: var(--surface-2);
+  stroke: var(--line-strong);
+}
+.gd-a-home {
+  fill: rgb(var(--hue-1-rgb));
+}
+.gd-a-mid {
+  fill: rgb(var(--hue-4-rgb));
+}
+.gd-a-away {
+  fill: rgb(var(--hue-5-rgb));
+}
+.gd-a-line {
+  stroke: var(--line-strong);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.gd-a-row {
+  fill: rgb(var(--accent-rgb) / 0.55);
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: gd-row 4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 220ms);
+}
+.gd-a-flow {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 0.12 0.1;
+  animation: gd-flow 5s linear infinite;
+  animation-delay: calc(var(--i) * -600ms);
+}
+.gd-a-flow.gd-a-home {
+  fill: none;
+  stroke: rgb(var(--hue-1-rgb));
+}
+.gd-a-flow.gd-a-mid {
+  fill: none;
+  stroke: rgb(var(--hue-4-rgb));
+}
+.gd-a-flow.gd-a-away {
+  fill: none;
+  stroke: rgb(var(--hue-5-rgb));
+}
+.gd-a-ring {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-dasharray: 3 7;
+}
+.gd-a-orbit {
+  transform-origin: 120px 75px;
+  animation: gd-spin 22s linear infinite;
+}
+.gd-a-shield {
+  fill: rgb(var(--accent-rgb) / 0.28);
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.gd-a-stamp {
+  fill: var(--yes);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gd-stamp 4s ease-out infinite;
+}
+.gd-a-tick {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: gd-tick 4s ease-out infinite;
+}
+.gd-a-tick-ink {
+  stroke: var(--outcome-ink);
+}
+.gd-final {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+.gd-sports {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4);
+}
+.gd-sports span {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface-1);
+  color: var(--muted);
+  animation: gd-bob 4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -700ms);
+}
+.gd-sports .is-first {
+  border-color: transparent;
+  box-shadow: var(--glow);
+  color: var(--accent);
+}
+.gd-sports svg {
+  width: 40px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Sidebar badge and landing section. */
+.sidebar-soon {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 20px;
+  background: rgb(var(--accent-rgb) / 0.16);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.lp-gameday .gd-stadium {
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .gd-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gd-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .gd {
+    gap: var(--space-8);
+  }
+  .gd-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gd-clock-head {
+    gap: var(--space-3);
+  }
+  .gd-clock-head .ui-btn {
+    min-width: 76px;
+    padding-inline: var(--space-3);
+  }
+  .gd-minute {
+    font-size: clamp(17px, 6vw, 26px);
+  }
+  .gd-mini {
+    width: 68px;
+    height: 44px;
+  }
+  .gd-window {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .gd-window-state {
+    grid-column: 2;
+    text-align: left;
+  }
+  .gd-actions .ui-btn {
+    flex: 1;
+  }
+}
+
+/* The ball lands at 42% of the loop; the net, sparks, crowd and lock follow. */
+@keyframes gd-fly {
+  0%,
+  6% {
+    offset-distance: 0%;
+    transform: scale(1.35) rotate(0);
+  }
+  42%,
+  88% {
+    offset-distance: 100%;
+    transform: scale(0.72) rotate(540deg);
+    opacity: 1;
+  }
+  94% {
+    offset-distance: 100%;
+    transform: scale(0.72) rotate(540deg);
+    opacity: 0;
+  }
+  95% {
+    offset-distance: 0%;
+    transform: scale(1.35) rotate(0);
+    opacity: 0;
+  }
+  100% {
+    offset-distance: 0%;
+    transform: scale(1.35) rotate(0);
+    opacity: 1;
+  }
+}
+@keyframes gd-shadow {
+  0%,
+  6% {
+    offset-distance: 0%;
+    opacity: 1;
+  }
+  42% {
+    offset-distance: 100%;
+    opacity: 0.35;
+  }
+  88% {
+    offset-distance: 100%;
+    opacity: 0.35;
+  }
+  94%,
+  95% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  100% {
+    offset-distance: 0%;
+    opacity: 1;
+  }
+}
+@keyframes gd-trail {
+  0%,
+  6% {
+    stroke-dashoffset: 0.22;
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.55;
+  }
+  42% {
+    stroke-dashoffset: -0.8;
+    opacity: 0.5;
+  }
+  52%,
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
+}
+@keyframes gd-net {
+  0%,
+  41% {
+    transform: none;
+  }
+  45% {
+    transform: scale(1.02, 1.05);
+  }
+  49% {
+    transform: scale(0.995, 0.985);
+  }
+  54%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes gd-spark {
+  0%,
+  41% {
+    stroke-dashoffset: 14;
+    opacity: 0;
+  }
+  44% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  56%,
+  100% {
+    stroke-dashoffset: -14;
+    opacity: 0;
+  }
+}
+@keyframes gd-wave {
+  0%,
+  100% {
+    opacity: 0.34;
+    transform: none;
+  }
+  5% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+  14% {
+    opacity: 0.34;
+    transform: none;
+  }
+}
+@keyframes gd-lock {
+  0%,
+  5% {
+    transform: none;
+  }
+  8% {
+    transform: scale(1.14);
+    box-shadow: 0 0 0 10px rgb(255 143 171 / 0.25);
+    background: rgb(120 28 62 / 0.8);
+  }
+  14%,
+  86% {
+    transform: none;
+    background: rgb(96 24 52 / 0.78);
+  }
+  94%,
+  100% {
+    transform: none;
+    background: rgb(8 13 38 / 0.72);
+  }
+}
+@keyframes gd-shackle {
+  0%,
+  4% {
+    transform: translateY(-9px) rotate(26deg);
+  }
+  8%,
+  88% {
+    transform: none;
+  }
+  95%,
+  100% {
+    transform: translateY(-9px) rotate(26deg);
+  }
+}
+@keyframes gd-sweep {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+@keyframes gd-lamp {
+  50% {
+    opacity: 0.72;
+  }
+}
+@keyframes gd-row {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.62);
+  }
+}
+@keyframes gd-flow {
+  to {
+    stroke-dashoffset: -1.1;
+  }
+}
+@keyframes gd-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes gd-stamp {
+  0%,
+  18% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  28%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes gd-tick {
+  0%,
+  26% {
+    stroke-dashoffset: 1;
+  }
+  40%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes gd-bob {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+/* Without motion: the ball is in the net and the padlock is closed. */
+@media (prefers-reduced-motion: reduce) {
+  .gd *,
+  .gd-stadium * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .gd-ball,
+  .gd-shadow {
+    offset-distance: 100%;
+  }
+  .gd-ball {
+    transform: scale(0.72);
+  }
+}
