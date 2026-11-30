@@ -2278,6 +2278,8 @@ fn public_market_dispute_ruled_invalid_pays_the_invalid_payout() {
             mint: f.mint,
             disputer_token: f.wallet_token,
             bond_vault: vault,
+            club_market: pda(CLUB_MARKET_SEED, &[market.as_ref()]),
+            club: None,
             token_program: anchor_spl::token::ID,
             system_program: system_program::ID,
         },
@@ -2329,6 +2331,7 @@ fn public_market_dispute_ruled_invalid_pays_the_invalid_payout() {
             bond_vault: vault,
             recipient: f.wallet_token,
             disputer: owner,
+            club: None,
             token_program: anchor_spl::token::ID,
         },
         outcomia::instruction::RulePredictionDispute {

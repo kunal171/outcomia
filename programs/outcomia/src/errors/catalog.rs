@@ -604,4 +604,7 @@ pub enum OutcomiaError {
 
     #[msg("A wallet that stops being a club admin needs its exit record account")]
     ClubAdminExitMissing = 227,
+
+    #[msg("This club has an open dispute or a penalty that is not collected yet")]
+    ClubDisputeHold = 228,
 }

@@ -76,8 +76,10 @@ pub struct MarketDispute {
     /// How long after the deadline the super-admin may rule too; zero for
     /// disputes opened before extensions existed.
     pub extension_seconds: u64,
+    /// Whether this market counts in its club's `dispute_holds`.
+    pub club_held: bool,
     /// Zeroed space for later dispute data.
-    pub reserved: [u8; 24],
+    pub reserved: [u8; 23],
 }
 
 impl MarketDispute {

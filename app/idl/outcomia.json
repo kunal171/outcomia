@@ -5466,6 +5466,41 @@
           "writable": true
         },
         {
+          "name": "club_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "club",
+          "docs": [
+            "The market's club; required for a club market."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
@@ -12628,6 +12663,41 @@
           }
         },
         {
+          "name": "club_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "club",
+          "docs": [
+            "The market's club; required for a club market."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
@@ -16022,6 +16092,14 @@
           "writable": true
         },
         {
+          "name": "club",
+          "docs": [
+            "The market's club; required for a club market."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
@@ -17115,6 +17193,39 @@
           "relations": [
             "club_market"
           ]
+        },
+        {
+          "name": "dispute",
+          "docs": [
+            "under dispute rules."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
         },
         {
           "name": "settlement",
@@ -21228,6 +21339,11 @@
       "code": 6227,
       "name": "ClubAdminExitMissing",
       "msg": "A wallet that stops being a club admin needs its exit record account"
+    },
+    {
+      "code": 6228,
+      "name": "ClubDisputeHold",
+      "msg": "This club has an open dispute or a penalty that is not collected yet"
     }
   ],
   "types": [
@@ -21521,6 +21637,14 @@
             }
           },
           {
+            "name": "dispute_holds",
+            "docs": [
+              "The club's markets with an open dispute or an uncollected penalty. Its",
+              "deposit cannot leave while there are any."
+            ],
+            "type": "u32"
+          },
+          {
             "name": "reserved",
             "docs": [
               "Zeroed space for later club settings."
@@ -21528,7 +21652,7 @@
             "type": {
               "array": [
                 "u8",
-                79
+                75
               ]
             }
           }
@@ -22631,6 +22755,13 @@
             "type": "u64"
           },
           {
+            "name": "club_held",
+            "docs": [
+              "Whether this market counts in its club's `dispute_holds`."
+            ],
+            "type": "bool"
+          },
+          {
             "name": "reserved",
             "docs": [
               "Zeroed space for later dispute data."
@@ -22638,7 +22769,7 @@
             "type": {
               "array": [
                 "u8",
-                24
+                23
               ]
             }
           }

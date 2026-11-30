@@ -19,7 +19,7 @@ use anchor_spl::token::{
 
 use crate::{
     constants::*,
-    errors::{admin, dispute, multi_outcome as multi_errors},
+    errors::{admin, club, dispute, multi_outcome as multi_errors},
     resolution::{self, DisputeGate, ResolutionMarket},
     state::*,
 };
@@ -118,6 +118,36 @@ pub(crate) fn gate(record: &AccountInfo) -> Result<Option<DisputeGate>> {
     }))
 }
 
+/// Counts or uncounts a club market in its club's `dispute_holds`. Other
+/// markets need no club.
+///
+/// # Errors
+/// The club is missing or is not the market's.
+fn set_club_hold(
+    record: &mut MarketDispute,
+    binding: &AccountInfo,
+    club_account: &mut Option<Box<Account<Club>>>,
+    held: bool,
+) -> Result<()> {
+    if !record.club_market {
+        return Ok(());
+    }
+    let club_account = club_account.as_mut().ok_or(club::InvalidClubMarket)?;
+    let binding = ClubMarket::try_deserialize(&mut &binding.try_borrow_data()?[..])?;
+    require_keys_eq!(binding.club, club_account.key(), club::InvalidClubMarket);
+    if record.club_held != held {
+        let holds = club_account.dispute_holds;
+        club_account.dispute_holds = if held {
+            holds.checked_add(1)
+        } else {
+            holds.checked_sub(1)
+        }
+        .ok_or(club::ClubCounterMismatch)?;
+        record.club_held = held;
+    }
+    Ok(())
+}
+
 // ----- Opening -----
 
 /// Opens a dispute: checks the window and posts the bond.
@@ -196,6 +226,12 @@ pub struct OpenPredictionDispute<'info> {
         seeds = [DISPUTE_BOND_SEED, market.key().as_ref()], bump,
         token::mint = mint, token::authority = dispute)]
     pub bond_vault: Box<Account<'info, TokenAccount>>,
+    /// CHECK: The market's club binding PDA; empty for a public market.
+    #[account(seeds = [CLUB_MARKET_SEED, market.key().as_ref()], bump)]
+    pub club_market: UncheckedAccount<'info>,
+    /// The market's club; required for a club market.
+    #[account(mut)]
+    pub club: Option<Box<Account<'info, Club>>>,
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
@@ -224,6 +260,12 @@ pub fn handle_open_prediction_dispute(ctx: Context<OpenPredictionDispute>) -> Re
         &ctx.accounts.bond_vault,
         &ctx.accounts.token_program,
         holds,
+    )?;
+    set_club_hold(
+        &mut ctx.accounts.dispute,
+        &ctx.accounts.club_market,
+        &mut ctx.accounts.club,
+        true,
     )
 }
 
@@ -466,6 +508,9 @@ pub struct RulePredictionDispute<'info> {
     /// CHECK: The disputer; receives the bond vault's rent.
     #[account(mut, address = dispute.disputer @ dispute::InvalidBondRecipient)]
     pub disputer: UncheckedAccount<'info>,
+    /// The market's club; required for a club market.
+    #[account(mut)]
+    pub club: Option<Box<Account<'info, Club>>>,
     pub token_program: Program<'info, Token>,
 }
 
@@ -555,7 +600,9 @@ pub fn handle_rule_prediction_dispute(
     record.club_penalty_due = record.club_market && state != DisputeState::Upheld;
     record.state = state;
     record.ruled_by = Some(admin);
-    Ok(())
+    // A penalty that is due keeps holding the deposit until it is collected.
+    let held = record.club_penalty_due;
+    set_club_hold(record, &accounts.club_market, &mut accounts.club, held)
 }
 
 #[derive(Accounts)]
@@ -675,6 +722,12 @@ pub struct ExpirePredictionDispute<'info> {
     /// CHECK: The disputer; receives the bond vault's rent.
     #[account(mut, address = dispute.disputer @ dispute::InvalidBondRecipient)]
     pub disputer: UncheckedAccount<'info>,
+    /// CHECK: The market's club binding PDA; empty for a public market.
+    #[account(seeds = [CLUB_MARKET_SEED, market.key().as_ref()], bump)]
+    pub club_market: UncheckedAccount<'info>,
+    /// The market's club; required for a club market.
+    #[account(mut)]
+    pub club: Option<Box<Account<'info, Club>>>,
     pub token_program: Program<'info, Token>,
 }
 
@@ -698,8 +751,14 @@ pub fn handle_expire_prediction_dispute(ctx: Context<ExpirePredictionDispute>) -
     let market = &mut ctx.accounts.market;
     market.set_final_outcome(PredictionResolution::Invalid);
     market.set_status(PredictionStatus::Resolved);
-    ctx.accounts.dispute.state = DisputeState::Expired;
-    Ok(())
+    let accounts = ctx.accounts;
+    accounts.dispute.state = DisputeState::Expired;
+    set_club_hold(
+        &mut accounts.dispute,
+        &accounts.club_market,
+        &mut accounts.club,
+        false,
+    )
 }
 
 #[derive(Accounts)]

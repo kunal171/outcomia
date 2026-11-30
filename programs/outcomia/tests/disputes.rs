@@ -162,6 +162,8 @@ impl Disputes {
                 mint: self.f.mint,
                 disputer_token: token,
                 bond_vault: bond_pda(),
+                club_market: pda(&[CLUB_MARKET_SEED, market().as_ref()]),
+                club: Some(self.club),
                 token_program: anchor_spl::token::ID,
                 system_program: system_program::ID,
             },
@@ -232,6 +234,7 @@ impl Disputes {
                 bond_vault: bond_pda(),
                 recipient,
                 disputer,
+                club: Some(self.club),
                 token_program: anchor_spl::token::ID,
             },
             outcomia::instruction::RulePredictionDispute { ruling },
@@ -246,6 +249,8 @@ impl Disputes {
                 bond_vault: bond_pda(),
                 recipient,
                 disputer,
+                club_market: pda(&[CLUB_MARKET_SEED, market().as_ref()]),
+                club: Some(self.club),
                 token_program: anchor_spl::token::ID,
             },
             outcomia::instruction::ExpirePredictionDispute {},
@@ -884,4 +889,197 @@ fn plain_members_leave_without_an_exit_record() {
     let after: ClubAdminExit = d.f.load(&exit_pda(&d.club, &member.pubkey()));
     assert_eq!((before.left_at, after.left_at), (PROPOSED_AT, PROPOSED_AT));
     d.uphold_fails(&member, &disputer.pubkey(), "IneligibleDisputeRuler");
+}
+
+impl Disputes {
+    fn club(&self) -> Club {
+        self.f.load(&self.club)
+    }
+    fn edit_club(&mut self, edit: impl FnOnce(&mut Club)) {
+        let mut club = self.club();
+        edit(&mut club);
+        let mut data = Vec::new();
+        club.try_serialize(&mut data).unwrap();
+        let mut account = self.f.svm.get_account(&self.club).unwrap();
+        account.data[..data.len()].copy_from_slice(&data);
+        self.f.svm.set_account(self.club, account).unwrap();
+    }
+    fn settle(&self) -> Instruction {
+        let binding = pda(&[CLUB_MARKET_SEED, market().as_ref()]);
+        ix(
+            outcomia::accounts::SettleClubMarket {
+                payer: self.f.owner.pubkey(),
+                club: self.club,
+                club_market: binding,
+                market: market(),
+                dispute: record_pda(),
+                settlement: pda(&[CLUB_MARKET_SETTLED_SEED, binding.as_ref()]),
+                system_program: system_program::ID,
+            },
+            outcomia::instruction::SettleClubMarket {},
+        )
+    }
+    fn close(&mut self) -> Instruction {
+        let owner = self.f.owner.pubkey();
+        let token = self.f.token_account(&owner, 0);
+        ix(
+            outcomia::accounts::CloseClub {
+                owner,
+                club: self.club,
+                owner_record: pda(&[CLUB_OWNER_SEED, owner.as_ref()]),
+                owner_member: member_pda(&self.club, &owner),
+                listing: pda(&[CLUB_LISTING_SEED, self.club.as_ref()]),
+                deposit_vault: Some(pda(&[CLUB_DEPOSIT_VAULT_SEED, self.club.as_ref()])),
+                owner_token: Some(token),
+                token_program: Some(anchor_spl::token::ID),
+            },
+            outcomia::instruction::CloseClub {},
+        )
+    }
+    fn make_private(&mut self) -> Instruction {
+        let owner = self.f.owner.pubkey();
+        let token = self.f.token_account(&owner, 0);
+        ix(
+            outcomia::accounts::SetClubKind {
+                owner,
+                club: self.club,
+                club_rules: pda(&[CLUB_RULES_CONFIG_SEED]),
+                listing: pda(&[CLUB_LISTING_SEED, self.club.as_ref()]),
+                price_update: None,
+                deposit_vault: Some(pda(&[CLUB_DEPOSIT_VAULT_SEED, self.club.as_ref()])),
+                owner_token: Some(token),
+                token_program: Some(anchor_spl::token::ID),
+            },
+            outcomia::instruction::SetClubKind {
+                kind: ClubKind::Private,
+            },
+        )
+    }
+    fn ruled(ruling: PredictionRuling) -> Self {
+        let (mut d, disputer, token) = Disputes::disputed();
+        let admin = d.admin(false);
+        let recipient = match ruling {
+            PredictionRuling::Uphold => d.f.token_account(&d.treasury.pubkey(), 0),
+            _ => token,
+        };
+        let ix = d.rule(&admin.pubkey(), ruling, recipient, disputer.pubkey());
+        d.f.ok(&admin, ix);
+        d
+    }
+}
+
+#[test]
+fn a_club_cannot_settle_or_close_while_a_penalty_is_due() {
+    for ruling in [
+        PredictionRuling::Overturn(PredictionResolution::No),
+        PredictionRuling::Invalid,
+    ] {
+        let mut d = Disputes::ruled(ruling);
+        let owner = d.f.owner.insecure_clone();
+        assert_eq!(d.club().dispute_holds, 1);
+        let ix = d.settle();
+        d.f.fails(&owner, ix, "ClubDisputeHold");
+        // Not even with every market settled some other way.
+        d.edit_club(|c| c.live_markets = 0);
+        let ix = d.close();
+        d.f.fails(&owner, ix, "ClubDisputeHold");
+        assert!(!d.club().closed && d.club().deposit_amount == 100_000_000);
+    }
+}
+
+#[test]
+fn a_penalty_marked_before_holds_existed_still_blocks_settlement() {
+    let mut d = Disputes::ruled(PredictionRuling::Invalid);
+    d.edit_club(|c| c.dispute_holds = 0);
+    let owner = d.f.owner.insecure_clone();
+    let ix = d.settle();
+    d.f.fails(&owner, ix, "ClubDisputeHold");
+}
+
+#[test]
+fn a_club_found_right_settles_and_closes() {
+    let mut d = Disputes::ruled(PredictionRuling::Uphold);
+    assert_eq!(d.club().dispute_holds, 0);
+    let owner = d.f.owner.insecure_clone();
+    let ix = d.settle();
+    d.f.ok(&owner, ix);
+    let ix = d.close();
+    d.f.ok(&owner, ix);
+    assert!(d.club().closed);
+}
+
+#[test]
+fn an_expired_dispute_releases_the_club() {
+    let (mut d, disputer, _) = Disputes::disputed();
+    assert_eq!(d.club().dispute_holds, 1);
+    let treasury = d.f.token_account(&d.treasury.pubkey(), 0);
+    let anyone = d.f.owner.insecure_clone();
+    d.f.set_clock(END);
+    let ix = d.expire(treasury, disputer.pubkey());
+    d.f.ok(&anyone, ix);
+    assert_eq!(d.club().dispute_holds, 0);
+    assert!(!d.record().club_held);
+}
+
+#[test]
+fn the_excess_deposit_stays_while_a_dispute_is_open() {
+    let (mut d, disputer, _) = Disputes::disputed();
+    let owner = d.f.owner.insecure_clone();
+    d.edit_club(|c| c.kind = ClubKind::Public);
+    // More than a private club needs, so switching would refund some.
+    let deposit = 1_000_000_000;
+    d.edit_club(|c| c.deposit_amount = deposit);
+    let ix = d.make_private();
+    d.f.fails(&owner, ix, "ClubDisputeHold");
+    let admin = d.admin(false);
+    d.upholds(&admin, &disputer.pubkey());
+    let vault = pda(&[CLUB_DEPOSIT_VAULT_SEED, d.club.as_ref()]);
+    let mut account = d.f.svm.get_account(&vault).unwrap();
+    account.data[64..72].copy_from_slice(&u64::to_le_bytes(deposit));
+    d.f.svm.set_account(vault, account).unwrap();
+    let ix = d.make_private();
+    d.f.ok(&owner, ix);
+    assert!(d.club().deposit_amount < deposit);
+}
+
+#[test]
+fn a_club_market_dispute_needs_its_own_club() {
+    let mut d = Disputes::new().proposed();
+    let (disputer, token) = d.holder(5);
+    let other = d.f.create_club(2, ClubKind::Private);
+    for club in [None, Some(other)] {
+        let mut ix = d.open(&disputer.pubkey(), token);
+        let own = d.club;
+        let meta = ix.accounts.iter_mut().find(|m| m.pubkey == own).unwrap();
+        meta.pubkey = club.unwrap_or(outcomia::ID);
+        meta.is_writable = club.is_some();
+        d.f.fails(&disputer, ix, "InvalidClubMarket");
+    }
+    let ix = d.open(&disputer.pubkey(), token);
+    d.f.ok(&disputer, ix);
+}
+
+#[test]
+fn a_dispute_opened_before_holds_existed_can_still_be_ruled_on() {
+    for (ruling, holds) in [
+        (PredictionRuling::Uphold, 0),
+        (PredictionRuling::Invalid, 1),
+    ] {
+        let (mut d, disputer, token) = Disputes::disputed();
+        let mut record = d.record();
+        record.club_held = false;
+        let mut data = Vec::new();
+        record.try_serialize(&mut data).unwrap();
+        data.resize(8 + MarketDispute::INIT_SPACE, 0);
+        d.f.store(record_pda(), data, outcomia::ID);
+        d.edit_club(|c| c.dispute_holds = 0);
+        let recipient = match ruling {
+            PredictionRuling::Uphold => d.f.token_account(&d.treasury.pubkey(), 0),
+            _ => token,
+        };
+        let admin = d.admin(false);
+        let ix = d.rule(&admin.pubkey(), ruling, recipient, disputer.pubkey());
+        d.f.ok(&admin, ix);
+        assert_eq!(d.club().dispute_holds, holds);
+    }
 }

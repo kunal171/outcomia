@@ -61,6 +61,7 @@ impl Fixture {
                 club,
                 club_market: club_market_pda(id),
                 market: market_pda(&[id; 32]),
+                dispute: pda(&[MARKET_DISPUTE_SEED, market_pda(&[id; 32]).as_ref()]),
                 settlement: settlement_pda(id),
                 system_program: system_program::ID,
             },
