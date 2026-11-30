@@ -253,6 +253,11 @@ Markets can't receive proposals until these settings exist.
   | Invalid | Binary pays ½ per side; multi-outcome pays 1/N | Refunded |
 
 - **Club penalty:** Overturn or Invalid on a club market sets `club_penalty_due`.
+- **Deposit hold:** a club market with an open dispute, or a penalty that is due,
+  counts in the club's `dispute_holds`. While there are any, the club can't close,
+  and can't become private if that refunds part of the deposit. A market whose
+  penalty is due can't be settled. Uphold and expiry release the hold; until M4
+  collects penalties, a penalty keeps it.
 
 **Expiry** (`expire_*_dispute`, anyone): once the extension passes, the market
 becomes Invalid and the bond goes to the treasury, with no club penalty. Disputes
