@@ -1336,6 +1336,87 @@ select:focus-visible {
 .market-type-filter button[aria-pressed="true"] .market-type-count {
   background: rgb(255 255 255 / 0.22);
 }
+.market-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(140px, 1fr));
+  gap: 12px;
+}
+.market-filter-bar label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.market-filter-bar :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+.market-filter-bar :is(input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.market-filter-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  min-height: 24px;
+  margin: 12px 0 18px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.market-filter-notes p {
+  margin: 0;
+}
+.market-card-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.market-card-result span {
+  color: var(--muted);
+}
+.market-card-result[data-final="true"] strong {
+  color: var(--buy);
+}
+.market-status-badge[data-status="expired"] {
+  color: var(--muted);
+}
+@media (max-width: 900px) {
+  .market-filter-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .market-filter-search {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 560px) {
+  .market-filter-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+  .market-filter-bar label:last-child {
+    grid-column: 1 / -1;
+  }
+  .market-filters .market-type-filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .market-filters .market-type-filter button {
+    flex: none;
+  }
+}
 .market-status-badge {
   text-transform: capitalize;
 }

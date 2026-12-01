@@ -34,6 +34,7 @@ export function loadTypeScript(url) {
     TextDecoder,
     crypto: webcrypto,
     URL,
+    URLSearchParams,
     process: {
       env: {
         NEXT_PUBLIC_OUTCOMIA_PROGRAM_ID:

@@ -12,6 +12,7 @@ accounts or mentions on the landing page. The code and tests stay.
 
 - **Landing page:** the user picks a wallet.
   - **Solana wallet:** opens `/predictions`, plus the spot, wallet and order pages.
+    The market list has status tabs (live, expired, resolved, all), search, type, closing date and sorting; filters stay in the address. Rules: `lib/market-filter.ts`.
   - **Loop or Console:** opens `/canton/markets`, `/positions`, `/orders` and
     `/wallet`. There is no Canton spot.
 - **Workspace:** `NetworkWalletProvider` chooses it from the live wallet connection.

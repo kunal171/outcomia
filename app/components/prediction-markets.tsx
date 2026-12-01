@@ -2,6 +2,16 @@
 import { TokenSymbol } from "./token-symbol";
 import { MarketTraders } from "./social/market-traders";
 import { useIndexerUpdates } from "./use-indexer-updates";
+import { MarketFilters } from "./market-filters";
+import { MarketResult } from "./market-result";
+import {
+  DEFAULT_FILTERS,
+  filterMarkets,
+  readFilters,
+  stageOf,
+  writeFilters,
+  type Filters,
+} from "../lib/market-filter";
 import { PredictionChart } from "./prediction-chart";
 import { SHARED_BALANCES_ENABLED } from "../lib/shared";
 import { useI18n } from "./preferences-provider";
@@ -29,10 +39,9 @@ import { AppHeader } from "./app-header";
 import { Pagination, usePage } from "./pagination";
 import {
   MultiOutcomeCard,
-  matchesMultiQuery,
   useMultiOutcomeMarkets,
 } from "./multi-outcome/markets";
-import { MULTI_OUTCOME_ENABLED } from "../lib/multi-outcome";
+import { statusOf } from "../lib/multi-outcome";
 import { PredictionPositionPanel } from "./prediction-position";
 import { PredictionLifecycle } from "./prediction-lifecycle";
 import { PredictionBook } from "./prediction-book";
@@ -48,9 +57,6 @@ import {
   getOutcomiaReadProgram,
   type MarketMetadataAccount,
 } from "../lib/outcomia";
-
-/** Which market types the predictions list shows. */
-type MarketKind = "all" | "binary" | "multi";
 
 type Record = {
   address: PublicKey;
@@ -72,8 +78,30 @@ export function PredictionMarkets({ address }: { address?: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const [query, setQuery] = useState("");
-  const [kind, setKind] = useState<MarketKind>("all");
+  // The filters live in the address, so Back and shared links keep them.
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    if (address) return;
+    const read = () => setFilters(readFilters(window.location.search));
+    read();
+    window.addEventListener("popstate", read);
+    const timer = setInterval(() => setNow(Date.now() / 1000), 30_000);
+    return () => {
+      window.removeEventListener("popstate", read);
+      clearInterval(timer);
+    };
+  }, [address]);
+  const changeFilters = (next: Filters) => {
+    setFilters(next);
+    const { pathname, search, hash } = window.location;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      pathname + writeFilters(search, next) + hash,
+    );
+  };
+  const { kind } = filters;
   const multi = useMultiOutcomeMarkets(!address);
   /** Set when the requested address is a club market, which has its own page. */
   const [clubHref, setClubHref] = useState<string | null>(null);
@@ -184,45 +212,56 @@ export function PredictionMarkets({ address }: { address?: string }) {
   }, [program, connection, address, refresh]);
 
   const isAdmin = !roleLoading && (role === "admin" || role === "super-admin");
-  const visibleRecords = records.filter(
-    (row) =>
-      address ||
-      (visibleMarket(row.address.toBase58(), row.metadata?.displayName) &&
-        `${row.metadata?.displayName ?? ""} ${row.address.toBase58()}`
-          .toLowerCase()
-          .includes(query.trim().toLowerCase())),
-  );
-  const visibleMulti = multi.rows.filter((row) =>
-    matchesMultiQuery(row, query),
-  );
-  const shownBinary = kind === "multi" ? [] : visibleRecords;
-  const shownMulti = address || kind === "binary" ? [] : visibleMulti;
-  const kinds: [MarketKind, string, number][] = [
-    ["all", "All markets", visibleRecords.length + visibleMulti.length],
-    ["binary", "Binary", visibleRecords.length],
-    ["multi", "Multi-outcome", visibleMulti.length],
+  /** Binary and multi-outcome markets in one list. */
+  const items = [
+    ...records
+      .filter(
+        (row) =>
+          address ||
+          visibleMarket(row.address.toBase58(), row.metadata?.displayName),
+      )
+      .map((binary) => ({
+        kind: "binary" as const,
+        status: predictionStatus(binary.market),
+        close: binary.market.closeTs.toNumber(),
+        name: binary.metadata?.displayName ?? binary.address.toBase58(),
+        text: `${binary.metadata?.displayName ?? ""} ${binary.address.toBase58()}`,
+        // Yes and no are minted in pairs; after a payout one side remains.
+        contracts: Math.max(
+          Number(binary.market.yesSupply.toString()),
+          Number(binary.market.noSupply.toString()),
+        ),
+        binary,
+      })),
+    ...(address ? [] : multi.rows).map((row) => ({
+      kind: "multi" as const,
+      status: statusOf(row.market),
+      close: row.market.terms.closeTs.toNumber(),
+      name: row.name,
+      text: [row.name, row.address, ...row.market.terms.outcomeLabels].join(
+        " ",
+      ),
+      contracts: Math.max(
+        ...row.market.supplies.map((n) => Number(n.toString())),
+      ),
+      multi: row,
+    })),
   ];
+  const result = filterMarkets(items, filters, now);
+  const listed = address
+    ? items.filter(
+        (i) => i.kind === "binary" && i.binary.address.toBase58() === address,
+      )
+    : result.list;
   const listLoading =
     (kind !== "multi" && loading && records.length === 0) ||
     (kind !== "binary" && multi.loading && multi.rows.length === 0);
-  /** Binary and multi-outcome markets in one list, soonest close first. */
-  const listed = [
-    ...shownBinary
-      .filter((row) => !address || row.address.toBase58() === address)
-      .map((binary) => ({
-        close: binary.market.closeTs.toNumber(),
-        binary,
-        multi: null,
-      })),
-    ...shownMulti.map((multi) => ({
-      close: multi.market.terms.closeTs.toNumber(),
-      binary: null as never,
-      multi,
-    })),
-  ].sort((a, b) => a.close - b.close);
-  const paged = usePage(listed, `${query}|${kind}`);
+  const paged = usePage(listed, JSON.stringify(filters));
   const renderBinary = ({ address: key, market, metadata }: Record) => {
     const status = predictionStatus(market);
+    const ended =
+      status === "open" &&
+      stageOf({ status, close: market.closeTs.toNumber() }, now) === "expired";
     const decimals = market.payoutPerContract.toString().length - 1;
     const fields = [
       ["Collateral mint", market.collateralMint.toBase58()],
@@ -404,15 +443,19 @@ export function PredictionMarkets({ address }: { address?: string }) {
               <span className="ui-badge market-kind-binary">{t("Binary")}</span>
               <span
                 className="ui-badge market-status-badge"
-                data-status={status}
+                data-status={ended ? "expired" : status}
               >
-                {t(status ?? "")}
+                {t(ended ? "Expired" : status)}
               </span>
             </div>
             <strong>{metadata?.displayName ?? key.toBase58()}</strong>
           </div>
         </div>
         <p className="market-address-caption">{key.toBase58()}</p>
+        <MarketResult
+          final={market.finalOutcome}
+          proposed={market.proposal?.outcome}
+        />
         <p className="market-card-terms">
           {t("Trading closes {value0}.", {
             value0: predictionTime(market.closeTs),
@@ -479,17 +522,6 @@ export function PredictionMarkets({ address }: { address?: string }) {
           </div>
         )}
         {!address && (
-          <label className="prediction-search">
-            {t("Find a market")}
-            <input
-              type="search"
-              placeholder={t("Search questions or market addresses")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
-        )}
-        {!address && (
           <div className="prediction-help-row">
             <PredictionGuide />
           </div>
@@ -514,24 +546,13 @@ export function PredictionMarkets({ address }: { address?: string }) {
             </div>
           </div>
         )}
-        {!address && MULTI_OUTCOME_ENABLED && (
-          <div
-            className="market-type-filter"
-            role="group"
-            aria-label={t("Market type")}
-          >
-            {kinds.map(([value, label, count]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={kind === value}
-                onClick={() => setKind(value)}
-              >
-                {t(label)}
-                <span className="market-type-count">{count}</span>
-              </button>
-            ))}
-          </div>
+        {!address && (
+          <MarketFilters
+            filters={filters}
+            stages={result.stages}
+            kinds={result.kinds}
+            onChange={changeFilters}
+          />
         )}
         {listLoading && (
           <div className="access-card">{t("Loading prediction markets…")}</div>
@@ -546,31 +567,27 @@ export function PredictionMarkets({ address }: { address?: string }) {
             {multi.error}
           </div>
         )}
-        {!loading &&
-          !error &&
-          !clubHref &&
-          records.length === 0 &&
-          (address || kind === "binary") && (
-            <div className="access-card">
-              {t("No prediction markets exist on this network yet.")}
-            </div>
-          )}
-        {!address &&
-          !listLoading &&
-          !error &&
-          shownBinary.length + shownMulti.length === 0 &&
-          (query.trim() !== "" || kind !== "binary") && (
-            <div className="access-card">
-              {t("No markets match your search.")}
-            </div>
-          )}
+        {!loading && !error && !clubHref && records.length === 0 && address && (
+          <div className="access-card">
+            {t("No prediction markets exist on this network yet.")}
+          </div>
+        )}
+        {!address && !listLoading && !error && listed.length === 0 && (
+          <div className="access-card">
+            {t("No markets match these filters.")}
+          </div>
+        )}
         <section
           className={address ? "prediction-detail-grid" : "markets-grid"}
           aria-live="polite"
         >
           {paged.slice.map((item) =>
-            item.multi ? (
-              <MultiOutcomeCard key={item.multi.address} row={item.multi} />
+            item.kind === "multi" ? (
+              <MultiOutcomeCard
+                key={item.multi.address}
+                row={item.multi}
+                now={now}
+              />
             ) : (
               renderBinary(item.binary)
             ),
