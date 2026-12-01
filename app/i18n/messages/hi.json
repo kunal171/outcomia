@@ -317,7 +317,6 @@
   "Initialize protocol governance": "प्रोटोकॉल गवर्नेंस शुरू करें",
   "Initialize your market balance below before placing an order.": "ऑर्डर से पहले नीचे बाज़ार बैलेंस बनाएँ।",
   "Initialize your position to create your market ledger. You pay SOL account rent; no collateral is deposited.": "बाज़ार खाता बनाने के लिए पोज़िशन शुरू करें। SOL खाता किराया लगेगा; गारंटी जमा नहीं होगी।",
-  "Initialize {value0} balance once": "{value0} बैलेंस एक बार बनाएँ",
   "Initializing…": "शुरू कर रहे हैं…",
   "Inspect draft →": "ड्राफ्ट देखें →",
   "Install a compatible Solana wallet to continue.": "आगे बढ़ने के लिए संगत Solana वॉलेट इंस्टॉल करें।",
@@ -1251,7 +1250,6 @@
   "Review in wallet": "वॉलेट में समीक्षा करें",
   "Available collateral": "उपलब्ध कोलैटरल",
   "Account not initialized": "खाता आरंभ नहीं हुआ",
-  "Initialize trading accounts": "ट्रेडिंग खाते आरंभ करें",
   "Buy via other outcomes: {price} × {quantity}": "अन्य परिणामों से खरीदें: {price} × {quantity}",
   "Sell via other outcomes: {price} × {quantity}": "अन्य परिणामों से बेचें: {price} × {quantity}",
   "Buy {quantity} at {price}": "{price} पर {quantity} खरीदें",
@@ -1867,5 +1865,11 @@
   "Shoot left": "बाएँ मारें",
   "Shoot centre": "बीच में मारें",
   "Shoot right": "दाएँ मारें",
-  "Goals {value0} of {value1}": "गोल {value1} में से {value0}"
+  "Goals {value0} of {value1}": "गोल {value1} में से {value0}",
+  "Set up your trading account": "अपना ट्रेडिंग खाता सेट करें",
+  "{value0} balance, shared by all {value0} markets": "{value0} बैलेंस, सभी {value0} बाज़ारों के लिए साझा",
+  "Your position in this market": "इस बाज़ार में आपकी पोज़िशन",
+  "One transaction. No tokens are moved.": "एक ही लेनदेन। कोई टोकन नहीं हटाया जाता।",
+  "Account rent: {value0} SOL": "खाता किराया: {value0} SOL",
+  "Initialize trading account": "ट्रेडिंग खाता शुरू करें"
 }

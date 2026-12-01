@@ -587,3 +587,38 @@ textarea.ui-input {
     gap: var(--space-1);
   }
 }
+
+/* ---------- Trading account setup ---------- */
+/* Doubled class: outranks the page styles for nested sections and buttons. */
+.trading-setup.trading-setup {
+  display: flex;
+  padding: var(--space-5);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.trading-setup > div {
+  flex: 1 1 260px;
+}
+.trading-setup h3,
+.trading-setup p,
+.trading-setup ul {
+  margin: 0;
+}
+.trading-setup ul {
+  padding: var(--space-2) 0 var(--space-2) var(--space-4);
+}
+.trading-setup div > p {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.trading-setup > [role="alert"] {
+  flex-basis: 100%;
+}
+.trading-setup.trading-setup .ui-btn-primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+}

@@ -46,6 +46,7 @@ import { SharedAssetFunds } from "./shared-wallet";
 import { SpotTradeWorkspace } from "./spot-trade-workspace";
 import { PredictionTradeWorkspace } from "./prediction/trade-workspace";
 import { SharedOpenOrders } from "./shared-open-orders";
+import { TradingSetup } from "./trading-setup";
 import { useProtocolRole } from "./protocol-role-provider";
 interface Props {
   /** Spot keeps its existing combined view; predictions split trading from order management. */
@@ -359,6 +360,31 @@ function Market(props: Props) {
       </details>
     ) : null;
 
+  const setup = props.tradingOpen && (
+    <TradingSetup
+      mints={
+        props.kind === "spot"
+          ? [props.baseMint!, props.quoteMint]
+          : [props.quoteMint]
+      }
+      symbols={
+        props.kind === "spot"
+          ? [props.baseSymbol ?? "", props.quoteSymbol]
+          : [props.quoteSymbol]
+      }
+      position={
+        props.kind === "prediction"
+          ? { kind: props.club ? "club" : "binary", market: props.market }
+          : undefined
+      }
+      refreshKey={`${revision}:${props.refreshKey ?? 0}`}
+      onChanged={() => {
+        setRevision((v) => v + 1);
+        props.onChanged?.();
+      }}
+    />
+  );
+
   // Each view owns its markup; all signing and refreshed queue reads stay above.
   if (props.view === "orders")
     return (
@@ -406,52 +432,55 @@ function Market(props: Props) {
     );
   if (props.kind === "prediction")
     return (
-      <PredictionTradeWorkspace
-        snapshot={snapshot}
-        loaded={loaded}
-        failed={!!issue}
-        pending={pending}
-        disabled={!!props.entryDisabled || !props.tradingOpen}
-        connected={!!wallet}
-        symbol={props.quoteSymbol}
-        decimals={props.quoteDecimals}
-        outcome={outcome === "no" ? "no" : "yes"}
-        side={side}
-        price={price}
-        quantity={quantity}
-        onOutcome={setOutcome}
-        onSide={setSide}
-        onPrice={setPrice}
-        onQuantity={setQuantity}
-        onSubmit={() => void transact("trade")}
-        onInitialize={
-          canSetup && props.tradingOpen
-            ? () => void transact("initialize")
-            : undefined
-        }
-        feedback={feedback}
-        funding={
-          <details
-            className="prediction-funding"
-            onToggle={(event) =>
-              event.currentTarget.open && setFundingOpen(true)
-            }
-          >
-            <summary>
-              {t("Funds · {value0}", { value0: props.quoteSymbol })}
-            </summary>
-            {fundingOpen && (
-              <SharedAssetFunds
-                key={`quote:${revision}`}
-                mint={props.quoteMint}
-                decimals={props.quoteDecimals}
-                symbol={props.quoteSymbol}
-                onChanged={() => setRevision((v) => v + 1)}
-              />
-            )}
-          </details>
-        }
-      />
+      <>
+        {setup}
+        <PredictionTradeWorkspace
+          snapshot={snapshot}
+          loaded={loaded}
+          failed={!!issue}
+          pending={pending}
+          disabled={!!props.entryDisabled || !props.tradingOpen}
+          connected={!!wallet}
+          symbol={props.quoteSymbol}
+          decimals={props.quoteDecimals}
+          outcome={outcome === "no" ? "no" : "yes"}
+          side={side}
+          price={price}
+          quantity={quantity}
+          onOutcome={setOutcome}
+          onSide={setSide}
+          onPrice={setPrice}
+          onQuantity={setQuantity}
+          onSubmit={() => void transact("trade")}
+          onInitialize={
+            canSetup && props.tradingOpen
+              ? () => void transact("initialize")
+              : undefined
+          }
+          feedback={feedback}
+          funding={
+            <details
+              className="prediction-funding"
+              onToggle={(event) =>
+                event.currentTarget.open && setFundingOpen(true)
+              }
+            >
+              <summary>
+                {t("Funds · {value0}", { value0: props.quoteSymbol })}
+              </summary>
+              {fundingOpen && (
+                <SharedAssetFunds
+                  key={`quote:${revision}`}
+                  mint={props.quoteMint}
+                  decimals={props.quoteDecimals}
+                  symbol={props.quoteSymbol}
+                  onChanged={() => setRevision((v) => v + 1)}
+                />
+              )}
+            </details>
+          }
+        />
+      </>
     );
 
   const bid = snapshot?.book.bestPrices[0],
@@ -469,6 +498,7 @@ function Market(props: Props) {
           {t("Refresh")}
         </button>
       </div>
+      {setup}
       {!props.tradingOpen && (
         <p role="status">
           {t(

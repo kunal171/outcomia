@@ -9,6 +9,8 @@ import {
   SHARED_BALANCES_ENABLED,
 } from "../lib/shared";
 import { SharedFundsPanel } from "./shared-funds-panel";
+import { TradingSetup } from "./trading-setup";
+import { walletSetupAssets } from "../lib/trading-setup";
 
 import { useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
@@ -105,6 +107,7 @@ export function WalletWorkspace() {
   }, [connection, owner, revision]);
   const data = snapshot?.owner.toBase58() === owner ? snapshot : null;
   const assets = useMemo(() => (data ? walletAssetRows(data) : []), [data]);
+  const setupAssets = walletSetupAssets(assets);
   const visibleAssets = assets.filter((row) => {
     if (
       query &&
@@ -237,6 +240,12 @@ export function WalletWorkspace() {
                     <summary>
                       {t("Move funds between your wallet and Outcomia")}
                     </summary>
+                    <TradingSetup
+                      mints={setupAssets.map((asset) => asset.mint)}
+                      symbols={setupAssets.map((asset) => asset.symbol)}
+                      refreshKey={revision}
+                      onChanged={() => setRevision((v) => v + 1)}
+                    />
                     <SharedFundsPanel
                       assets={assets}
                       onChanged={() => setRevision((v) => v + 1)}

@@ -97,7 +97,7 @@ export function useSharedFunds({
       dead = true;
     };
   }, [program, wallet.publicKey, mint, revision]);
-  async function act(withdraw: boolean, initializeOnly = false) {
+  async function act(withdraw: boolean) {
     setPending(true);
     setIssue(null);
     setSignature(null);
@@ -116,12 +116,6 @@ export function useSharedFunds({
             })
             .instruction(),
         );
-      if (initializeOnly) {
-        setSignature(await (p.provider as AnchorProvider).sendAndConfirm(tx));
-        setRevision((v) => v + 1);
-        onChanged?.();
-        return;
-      }
       const atoms = parseTokenAmount(amount, decimals, "Amount");
       if (atoms.lten(0)) throw new Error("Enter a positive amount");
       if (withdraw && (!balance || atoms.gt(balance.free)))
@@ -251,15 +245,6 @@ function Funds({
         })}
       </p>
 
-      {loaded && !balance && (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => void act(false, true)}
-        >
-          {t("Initialize {value0} balance once", { value0: symbol })}
-        </button>
-      )}
       <label>
         {t("Amount ({value0})", { value0: symbol })}
         <input
