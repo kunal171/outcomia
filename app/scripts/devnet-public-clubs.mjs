@@ -11,7 +11,7 @@
  *   - "Outcomia Founders": private (invite-only, no listing).
  * Members are the four demo-market makers, which already hold
  * outcomia-tUSDC shared balances. Steps are recorded in
- * docs/devnet/public-clubs-result.json and skipped on a rerun, so an
+ * target/devnet/public-clubs-result.json and skipped on a rerun, so an
  * interrupted run resumes without repeating anything. Expired-request
  * cleanup needs the 7-day TTL to pass, so it is covered by the LiteSVM
  * tests rather than here. */
@@ -35,8 +35,8 @@ const {
 } = require("@solana/web3.js");
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const rulesDir = path.join(root, "docs/devnet/public-clubs");
-const reportFile = path.join(root, "docs/devnet/public-clubs-result.json");
+const rulesDir = path.join(root, "devnet/rules/public-clubs");
+const reportFile = path.join(root, "target/devnet/public-clubs-result.json");
 const makersFile = path.join(
   root,
   "target/deploy-history/2026-11-23-demo-markets/wallets.json",
@@ -178,6 +178,7 @@ async function seed() {
       };
   report.rulesRef = ref;
   const save = () =>
+    fs.mkdirSync(path.dirname(reportFile), { recursive: true });
     fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
   const done = (label) => report.steps.some((s) => s.label === label);
   async function send(label, ixs, signers) {
@@ -383,7 +384,7 @@ async function seed() {
     id: crypto.randomBytes(32).toString("hex"),
   });
   const bytes = fs.readFileSync(path.join(rulesDir, `${MARKET.slug}.json`));
-  const uri = `https://raw.githubusercontent.com/kunal171/outcomia/${ref}/docs/devnet/public-clubs/${MARKET.slug}.json`;
+  const uri = `https://raw.githubusercontent.com/kunal171/outcomia/${ref}/devnet/rules/public-clubs/${MARKET.slug}.json`;
   const remote = Buffer.from(await (await fetch(uri)).arrayBuffer());
   assert.ok(remote.equals(bytes), "published rules differ from the local file");
   const parsed = await pr.parsePredictionRules(

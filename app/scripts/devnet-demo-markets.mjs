@@ -8,7 +8,7 @@
  * Collateral is a valueless devnet test USDC (6 decimals) minted by the CLI
  * wallet (super-admin), which is also creator and resolver. Maker and taker
  * wallets are generated and funded from the CLI wallet; their keys stay under
- * ignored target/. Rules documents live in docs/devnet/demo-markets and are
+ * ignored target/. Rules documents live in devnet/rules/demo-markets and are
  * referenced by commit, so the on-chain rules hash is publicly verifiable.
  * Re-running resumes from the recorded steps.
  */
@@ -34,8 +34,8 @@ const {
 const spl = require("@solana/spl-token");
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const rulesDir = path.join(root, "docs/devnet/demo-markets");
-const reportFile = path.join(root, "docs/devnet/demo-markets-result.json");
+const rulesDir = path.join(root, "devnet/rules/demo-markets");
+const reportFile = path.join(root, "target/devnet/demo-markets-result.json");
 const privateDir = path.join(
   root,
   "target/deploy-history/2026-11-23-demo-markets",
@@ -654,6 +654,7 @@ async function seed() {
       };
   report.rulesRef = ref;
   const save = () =>
+    fs.mkdirSync(path.dirname(reportFile), { recursive: true });
     fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
   const done = (label) => report.steps.some((s) => s.label === label);
   async function send(label, ixs, signers) {
@@ -772,7 +773,7 @@ async function seed() {
 
   const rulesFor = async (d) => {
     const bytes = fs.readFileSync(path.join(rulesDir, `${d.slug}.json`));
-    const uri = `https://raw.githubusercontent.com/kunal171/outcomia/${ref}/docs/devnet/demo-markets/${d.slug}.json`;
+    const uri = `https://raw.githubusercontent.com/kunal171/outcomia/${ref}/devnet/rules/demo-markets/${d.slug}.json`;
     const remote = Buffer.from(await (await fetch(uri)).arrayBuffer());
     assert.ok(
       remote.equals(bytes),

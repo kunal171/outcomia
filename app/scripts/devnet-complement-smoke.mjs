@@ -40,7 +40,7 @@ const {
 const spl = require("@solana/spl-token");
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const reportFile = path.join(root, "docs/devnet/complement-smoke-result.json");
+const reportFile = path.join(root, "target/devnet/complement-smoke-result.json");
 const privateDir = path.join(
   root,
   "target/deploy-history/2026-11-21-complementary-matching",
@@ -112,6 +112,7 @@ const report = resuming
     }
   : { program: idl.address, startedAt: new Date().toISOString(), steps: [] };
 const save = () =>
+  fs.mkdirSync(path.dirname(reportFile), { recursive: true });
   fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
 const done = (label) => report.steps.some((s) => s.label === label);
 async function send(label, tx, signers) {

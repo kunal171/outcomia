@@ -3,7 +3,7 @@
  *   EVIDENCE_REF=<pushed commit> node scripts/devnet-propose.mjs propose [--send]
  *   node scripts/devnet-propose.mjs finalize [--send]
  * Without --send every transaction is only simulated. Evidence files live in
- * docs/devnet/evidence and name the market, the outcome and its sources. */
+ * devnet/evidence and name the market, the outcome and its sources. */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -26,7 +26,7 @@ const o = loadTypeScript(new URL("../lib/outcomia.ts", import.meta.url));
 const clubs = loadTypeScript(new URL("../lib/clubs.ts", import.meta.url));
 const disputes = loadTypeScript(new URL("../lib/disputes.ts", import.meta.url));
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const dir = path.join(root, "docs/devnet/evidence");
+const dir = path.join(root, "devnet/evidence");
 const [mode, flag] = process.argv.slice(2);
 assert.ok(["propose", "finalize"].includes(mode), "propose or finalize");
 const load = (f, i) => {
@@ -67,7 +67,7 @@ for (const file of fs
       console.log(`skip ${file}: already proposed`);
       continue;
     }
-    const uri = `https://raw.githubusercontent.com/kunal171/outcomia/${process.env.EVIDENCE_REF}/docs/devnet/evidence/${file}`;
+    const uri = `https://raw.githubusercontent.com/kunal171/outcomia/${process.env.EVIDENCE_REF}/devnet/evidence/${file}`;
     const remote = Buffer.from(await (await fetch(uri)).arrayBuffer());
     assert.ok(remote.equals(bytes), `${file}: published evidence differs`);
     const hash = [...crypto.createHash("sha256").update(bytes).digest()];
