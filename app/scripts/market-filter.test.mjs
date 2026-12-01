@@ -1,0 +1,103 @@
+// Market list tabs, search, date range and sorting.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadTypeScript } from "./support/typescript.mjs";
+const m = loadTypeScript(new URL("../lib/market-filter.ts", import.meta.url));
+const NOW = 1_000_000_000;
+const DAY = 86_400;
+const item = (name, days, status = "open", contracts = 0, kind = "binary") => ({
+  name,
+  status,
+  contracts,
+  kind,
+  close: NOW + days * DAY,
+  text: `${name} ${kind === "multi" ? "Draw" : ""} Addr${name}`,
+});
+const all = [
+  item("Beta", 5, "open", 10),
+  item("alpha 10", 0.5, "open", 99, "multi"),
+  item("alpha 2", 20, "open", 50),
+  item("Old open", -1),
+  item("Proposed early", 3, "proposed"),
+  item("Older", -10, "frozen", 1, "multi"),
+  item("Done", -2, "resolved", 5),
+  item("Draft", 4, "draft"),
+];
+const names = (over = {}) =>
+  [...m.filterMarkets(all, { ...m.DEFAULT_FILTERS, ...over }, NOW).list].map(
+    (i) => i.name,
+  );
+
+test("a market is expired once trading is over without a final outcome", () => {
+  const stage = (status, days) =>
+    m.stageOf({ status, close: NOW + days * DAY }, NOW);
+  assert.equal(stage("open", 1), "live");
+  assert.equal(stage("open", 0), "expired");
+  assert.equal(stage("frozen", 1), "expired");
+  assert.equal(stage("proposed", 1), "expired");
+  assert.equal(stage("draft", 1), "draft");
+  assert.equal(stage("draft", -1), "expired");
+  assert.equal(stage("resolved", 1), "resolved");
+});
+test("tabs and orders", () => {
+  assert.deepEqual(names(), ["alpha 10", "Beta", "alpha 2"]);
+  assert.deepEqual(names({ stage: "expired" }), [
+    "Proposed early",
+    "Old open",
+    "Older",
+  ]);
+  assert.deepEqual(names({ stage: "resolved" }), ["Done"]);
+  assert.equal(names({ stage: "all" }).length, all.length);
+  assert.deepEqual(names({ stage: "all" }).slice(-3), [
+    "Old open",
+    "Done",
+    "Older",
+  ]);
+  assert.deepEqual(names({ sort: "latest" }), ["alpha 2", "Beta", "alpha 10"]);
+  assert.deepEqual(names({ sort: "popular" }), ["alpha 10", "alpha 2", "Beta"]);
+  assert.deepEqual(names({ sort: "name" }), ["alpha 2", "alpha 10", "Beta"]);
+  assert.deepEqual(names({ sort: "name-desc" }), [
+    "Beta",
+    "alpha 10",
+    "alpha 2",
+  ]);
+});
+test("search, type and date range combine", () => {
+  assert.deepEqual(names({ query: "  ALPHA 2 " }), ["alpha 2"]);
+  assert.deepEqual(names({ query: "draw alpha" }), ["alpha 10"]);
+  assert.deepEqual(names({ query: "nothing" }), []);
+  assert.deepEqual(names({ kind: "binary" }), ["Beta", "alpha 2"]);
+  assert.deepEqual(names({ range: "1" }), ["alpha 10"]);
+  assert.deepEqual(names({ range: "7" }), ["alpha 10", "Beta"]);
+  assert.deepEqual(names({ stage: "expired", range: "7" }), [
+    "Proposed early",
+    "Old open",
+  ]);
+});
+test("tab counts are what each tab would show", () => {
+  const f = { ...m.DEFAULT_FILTERS, kind: "multi" };
+  const r = m.filterMarkets(all, f, NOW);
+  for (const [stage, n] of r.stages)
+    assert.equal(names({ ...f, stage }).length, n, stage);
+  for (const [kind, n] of r.kinds)
+    assert.equal(names({ ...f, kind }).length, n, kind);
+  assert.equal(all[0].name, "Beta"); // input order untouched
+});
+test("filters survive the address; bad values fall back", () => {
+  const f = {
+    stage: "expired",
+    kind: "multi",
+    sort: "popular",
+    range: "7",
+    query: "btc & eth",
+  };
+  const search = m.writeFilters("?market=1", f);
+  assert.ok(search.includes("market=1"));
+  assert.deepEqual({ ...m.readFilters(search) }, f);
+  assert.equal(m.writeFilters(search, m.DEFAULT_FILTERS), "?market=1");
+  assert.deepEqual(
+    { ...m.readFilters("?status=x&sort=__proto__&days=9&type=") },
+    { ...m.DEFAULT_FILTERS },
+  );
+  assert.equal(m.writeFilters("", m.DEFAULT_FILTERS), "");
+});

@@ -18,6 +18,7 @@ import {
   type MultiMarket,
 } from "../../lib/multi-outcome";
 import { visibleMarket } from "../../lib/market-visibility";
+import { MarketResult } from "../market-result";
 import { useI18n } from "../preferences-provider";
 import "./multi-outcome.css";
 
@@ -92,9 +93,20 @@ export type MultiOutcomeRow = ReturnType<
 
 /** A multi-outcome market in a list, tagged so it reads apart from binary
  * markets wherever both appear. */
-export function MultiOutcomeCard({ row }: { row: MultiOutcomeRow }) {
+export function MultiOutcomeCard({
+  row,
+  now,
+}: {
+  row: MultiOutcomeRow;
+  /** Unix seconds; when given, an open market past its close reads expired. */
+  now?: number;
+}) {
   const { t } = useI18n();
   const labels = row.market.terms.outcomeLabels;
+  const ended =
+    now !== undefined &&
+    statusOf(row.market) === "open" &&
+    now >= row.market.terms.closeTs.toNumber();
   return (
     <Link
       className="ui-card multi-market-card"
@@ -104,12 +116,17 @@ export function MultiOutcomeCard({ row }: { row: MultiOutcomeRow }) {
         <span className="ui-badge market-kind-multi">{t("Multi-outcome")}</span>
         <span
           className="ui-badge market-status-badge"
-          data-status={statusOf(row.market)}
+          data-status={ended ? "expired" : statusOf(row.market)}
         >
-          {t(statusLabel(row.market))}
+          {t(ended ? "Expired" : statusLabel(row.market))}
         </span>
       </div>
       <h3>{row.name}</h3>
+      <MarketResult
+        final={row.market.finalOutcome}
+        proposed={row.market.proposal?.outcome}
+        labels={labels}
+      />
       <ul className="multi-market-outcomes" aria-label={t("Outcomes")}>
         {labels.map((label) => (
           <li key={label}>{label}</li>
@@ -187,17 +204,5 @@ export function MultiOutcomeMarkets() {
         />
       </main>
     </div>
-  );
-}
-
-/** Whether a multi-outcome market matches the predictions-page search:
- * by name, address or any outcome label. */
-export function matchesMultiQuery(row: MultiOutcomeRow, query: string) {
-  const needle = query.trim().toLowerCase();
-  return (
-    !needle ||
-    row.name.toLowerCase().includes(needle) ||
-    row.address.toLowerCase().includes(needle) ||
-    row.market.terms.outcomeLabels.some((l) => l.toLowerCase().includes(needle))
   );
 }
