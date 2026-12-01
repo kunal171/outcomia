@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "question": "What will the first published change in US nonfarm payrolls for November 2026 be?",
+  "description": "October 2026 was first published as +165,000. Release: 4 December 2026, 13:30 UTC.",
+  "resolutionSource": "BLS Employment Situation release for November 2026 at bls.gov (first published value).",
+  "resolutionRules": {
+    "outcomes": [
+      {
+        "label": "Below 100k",
+        "criteria": "Less than +100,000, including any loss."
+      },
+      {
+        "label": "100k-149k",
+        "criteria": "From +100,000 up to and including +149,000."
+      },
+      {
+        "label": "150k-199k",
+        "criteria": "From +150,000 up to and including +199,000."
+      },
+      {
+        "label": "200k or more",
+        "criteria": "+200,000 or more."
+      }
+    ],
+    "invalidRefund": "Each outcome contract refunds an equal share of one collateral token on Invalid; contract quantities must use the configured exact refund lot.",
+    "invalidCriteria": "Resolve Invalid if BLS publishes no payroll change for November 2026 within seven days of 4 December 2026.",
+    "evidenceRequirements": "Provide the source URL, observation time in UTC, and a copy or reference to the published result.",
+    "conflictingEvidencePolicy": "Use the named source as authoritative. Document any revisions and apply the same cutoff to both outcomes. If teams or clubs are level, use the official tiebreakers of the named source; if still level, resolve to the first tied outcome in market order."
+  },
+  "closeTimestamp": 1796390100,
+  "earliestResolutionTimestamp": 1796392800,
+  "primaryResolver": "BX6RJHGbi7msj7t1ECCX6T1ZvvetHDK6UkjzAhPfWngq",
+  "fallback": {
+    "resolver": "3V3LA5R2YW8oVtfMEnQsDCTgQTUkz4N3JDFKEsoFFx9d",
+    "availableTimestamp": 1796479200,
+    "proposalDeadlineTimestamp": 1797084000,
+    "activation": "No primary proposal exists at the activation time",
+    "procedure": "The fallback resolver applies the same criteria and evidence requirements.",
+    "noProposalOutcome": "Invalid after the proposal deadline"
+  },
+  "resolutionDelaySeconds": 3600
+}

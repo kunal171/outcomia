@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "question": "Will the first published US unemployment rate for November 2026 be 4.2% or higher?",
+  "description": "The October 2026 rate was 4.1%. Release: 4 December 2026, 13:30 UTC.",
+  "resolutionSource": "BLS Employment Situation release for November 2026 at bls.gov (seasonally adjusted U-3, first published value).",
+  "resolutionRules": {
+    "yesCriteria": "Resolve YES if the first published rate is 4.2% or higher.",
+    "noCriteria": "Resolve NO if the first published rate is 4.1% or lower.",
+    "invalidCriteria": "Resolve Invalid if BLS publishes no rate for November 2026 within seven days of 4 December 2026.",
+    "evidenceRequirements": "Provide the source URL, observation time in UTC, and a copy or reference to the published result.",
+    "conflictingEvidencePolicy": "Use the named source as authoritative. Document any revisions and apply the same cutoff to both outcomes."
+  },
+  "closeTimestamp": 1796390100,
+  "earliestResolutionTimestamp": 1796392800,
+  "primaryResolver": "BX6RJHGbi7msj7t1ECCX6T1ZvvetHDK6UkjzAhPfWngq",
+  "fallback": {
+    "resolver": "3V3LA5R2YW8oVtfMEnQsDCTgQTUkz4N3JDFKEsoFFx9d",
+    "availableTimestamp": 1796479200,
+    "proposalDeadlineTimestamp": 1797084000,
+    "activation": "No primary proposal exists at the activation time",
+    "procedure": "The fallback resolver applies the same criteria and evidence requirements.",
+    "noProposalOutcome": "Invalid after the proposal deadline"
+  },
+  "resolutionDelaySeconds": 3600
+}

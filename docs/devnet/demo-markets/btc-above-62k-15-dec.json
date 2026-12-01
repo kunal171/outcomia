@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "question": "Will Bitcoin's CoinGecko daily close for 15 December 2026 (00:00 UTC on 16 December) be above $62,000?",
+  "description": "BTC traded near $60,560 on 1 December 2026.",
+  "resolutionSource": "CoinGecko daily USD price page for the asset (coingecko.com), cross-checked with Coinbase and Kraken spot prices.",
+  "resolutionRules": {
+    "yesCriteria": "Resolve YES if the daily close is above $62,000.00.",
+    "noCriteria": "Resolve NO if the daily close is $62,000.00 or lower.",
+    "invalidCriteria": "Resolve Invalid if the event is cancelled or the outcome cannot be established using these rules.",
+    "evidenceRequirements": "Provide the source URL, observation time in UTC, and a copy or reference to the published result.",
+    "conflictingEvidencePolicy": "Use the named source as authoritative. Document any revisions and apply the same cutoff to both outcomes."
+  },
+  "closeTimestamp": 1797372000,
+  "earliestResolutionTimestamp": 1797382800,
+  "primaryResolver": "BX6RJHGbi7msj7t1ECCX6T1ZvvetHDK6UkjzAhPfWngq",
+  "fallback": {
+    "resolver": "3V3LA5R2YW8oVtfMEnQsDCTgQTUkz4N3JDFKEsoFFx9d",
+    "availableTimestamp": 1797469200,
+    "proposalDeadlineTimestamp": 1798074000,
+    "activation": "No primary proposal exists at the activation time",
+    "procedure": "The fallback resolver applies the same criteria and evidence requirements.",
+    "noProposalOutcome": "Invalid after the proposal deadline"
+  },
+  "resolutionDelaySeconds": 3600
+}

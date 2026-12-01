@@ -70,6 +70,18 @@ const price = (p) => Math.round(p * 100) * TICK;
 // ---------------------------------------------------------------------------
 const CRYPTO =
   "CoinGecko daily USD price page for the asset (coingecko.com), cross-checked with Coinbase and Kraken spot prices.";
+const MOVED_MATCH =
+  "If the match is moved or postponed, its result still counts when it is completed by 13 December 2026. Resolve Invalid if it is not completed by then, if it is abandoned, or if it kicks off before trading closes.";
+// Only this slate is written and seeded; earlier slates are already on chain.
+const SLATE = "December";
+// The program requires a fallback that ends: the second active admin, from one
+// day after the earliest resolution, for seven days.
+const FALLBACK = "3V3LA5R2YW8oVtfMEnQsDCTgQTUkz4N3JDFKEsoFFx9d";
+const DAY = 86_400_000;
+const after = (iso, days) =>
+  new Date(Date.parse(iso) + days * DAY).toISOString();
+const rand = (a, b) => a + Math.random() * (b - a);
+const rest = (a, b) => new Promise((r) => setTimeout(r, rand(a, b) * 1000));
 const binary = [
   {
     slug: "btc-80k-before-christmas",
@@ -195,8 +207,85 @@ const binary = [
     resolve: "2026-12-06T17:00:00Z",
     p: 0.24,
   },
+  // December slate (added 1 December 2026): bounded fallback required.
+  {
+    slug: "arsenal-beat-spurs-6-dec",
+    dated: "December",
+    name: "Arsenal to beat Spurs on 6 December?",
+    question:
+      "Will Arsenal beat Tottenham Hotspur in the Premier League match scheduled for 6 December 2026 at 16:30 UTC?",
+    description:
+      "Tottenham Hotspur v Arsenal. Arsenal drew 2-2 with Manchester City on 29 November.",
+    source: "Official Premier League match result at premierleague.com.",
+    yes: "Resolve YES if Arsenal win in regulation time (including stoppage time).",
+    no: "Resolve NO if the match ends in a draw or a Tottenham win.",
+    invalid: MOVED_MATCH,
+    close: "2026-12-06T16:15:00Z",
+    resolve: "2026-12-06T19:30:00Z",
+    p: 0.55,
+  },
+  {
+    slug: "chelsea-beat-liverpool-5-dec",
+    dated: "December",
+    name: "Chelsea to beat Liverpool on 5 December?",
+    question:
+      "Will Chelsea beat Liverpool in the Premier League match scheduled for 5 December 2026 at 12:30 UTC?",
+    description: "Chelsea v Liverpool at Stamford Bridge.",
+    source: "Official Premier League match result at premierleague.com.",
+    yes: "Resolve YES if Chelsea win in regulation time (including stoppage time).",
+    no: "Resolve NO if the match ends in a draw or a Liverpool win.",
+    invalid: MOVED_MATCH,
+    close: "2026-12-05T12:15:00Z",
+    resolve: "2026-12-05T15:30:00Z",
+    p: 0.39,
+  },
+  {
+    slug: "us-unemployment-november-2026",
+    dated: "December",
+    name: "US unemployment at 4.2% or more in November?",
+    question:
+      "Will the first published US unemployment rate for November 2026 be 4.2% or higher?",
+    description:
+      "The October 2026 rate was 4.1%. Release: 4 December 2026, 13:30 UTC.",
+    source:
+      "BLS Employment Situation release for November 2026 at bls.gov (seasonally adjusted U-3, first published value).",
+    yes: "Resolve YES if the first published rate is 4.2% or higher.",
+    no: "Resolve NO if the first published rate is 4.1% or lower.",
+    invalid:
+      "Resolve Invalid if BLS publishes no rate for November 2026 within seven days of 4 December 2026.",
+    close: "2026-12-04T13:15:00Z",
+    resolve: "2026-12-04T14:00:00Z",
+    p: 0.38,
+  },
+  {
+    slug: "btc-above-62k-15-dec",
+    dated: "December",
+    name: "Bitcoin above $62k on 15 December?",
+    question:
+      "Will Bitcoin's CoinGecko daily close for 15 December 2026 (00:00 UTC on 16 December) be above $62,000?",
+    description: "BTC traded near $60,560 on 1 December 2026.",
+    source: CRYPTO,
+    yes: "Resolve YES if the daily close is above $62,000.00.",
+    no: "Resolve NO if the daily close is $62,000.00 or lower.",
+    close: "2026-12-15T22:00:00Z",
+    resolve: "2026-12-16T01:00:00Z",
+    p: 0.4,
+  },
+  {
+    slug: "eth-above-1800-20-dec",
+    dated: "December",
+    name: "Ethereum above $1,800 on 20 December?",
+    question:
+      "Will Ethereum's CoinGecko daily close for 20 December 2026 (00:00 UTC on 21 December) be above $1,800?",
+    description: "ETH traded near $1,699 on 1 December 2026.",
+    source: CRYPTO,
+    yes: "Resolve YES if the daily close is above $1,800.00.",
+    no: "Resolve NO if the daily close is $1,800.00 or lower.",
+    close: "2026-12-20T22:00:00Z",
+    resolve: "2026-12-21T01:00:00Z",
+    p: 0.31,
+  },
 ];
-
 const multi = [
   {
     slug: "btc-price-end-2026",
@@ -392,6 +481,65 @@ const multi = [
     resolve: "2026-11-28T21:00:00Z",
     p: [0.25, 0.28, 0.24, 0.23],
   },
+  // December slate (added 1 December 2026).
+  {
+    slug: "spurs-arsenal-result",
+    dated: "December",
+    name: "Spurs vs Arsenal result, 6 December",
+    question:
+      "What will be the result of the Tottenham Hotspur v Arsenal Premier League match scheduled for 6 December 2026 at 16:30 UTC?",
+    description: "North London derby at the Tottenham Hotspur Stadium.",
+    source: "Official Premier League match result at premierleague.com.",
+    invalid: MOVED_MATCH,
+    outcomes: [
+      ["Spurs win", "Tottenham win in regulation time."],
+      ["Draw", "The match ends level in regulation time."],
+      ["Arsenal win", "Arsenal win in regulation time."],
+    ],
+    close: "2026-12-06T16:15:00Z",
+    resolve: "2026-12-06T19:30:00Z",
+    p: [0.21, 0.24, 0.55],
+  },
+  {
+    slug: "us-payrolls-november-2026",
+    dated: "December",
+    name: "US payrolls in November 2026",
+    question:
+      "What will the first published change in US nonfarm payrolls for November 2026 be?",
+    description:
+      "October 2026 was first published as +165,000. Release: 4 December 2026, 13:30 UTC.",
+    source:
+      "BLS Employment Situation release for November 2026 at bls.gov (first published value).",
+    invalid:
+      "Resolve Invalid if BLS publishes no payroll change for November 2026 within seven days of 4 December 2026.",
+    outcomes: [
+      ["Below 100k", "Less than +100,000, including any loss."],
+      ["100k-149k", "From +100,000 up to and including +149,000."],
+      ["150k-199k", "From +150,000 up to and including +199,000."],
+      ["200k or more", "+200,000 or more."],
+    ],
+    close: "2026-12-04T13:15:00Z",
+    resolve: "2026-12-04T14:00:00Z",
+    p: [0.24, 0.3, 0.29, 0.17],
+  },
+  {
+    slug: "sol-price-20-dec",
+    dated: "December",
+    name: "Solana price on 20 December 2026",
+    question:
+      "Which range will Solana's CoinGecko daily close for 20 December 2026 (00:00 UTC on 21 December) fall in?",
+    description: "SOL traded near $73 on 1 December 2026.",
+    source: CRYPTO,
+    outcomes: [
+      ["Below $65", "Daily close below $65.00."],
+      ["$65-$75", "Daily close from $65.00 up to and including $75.00."],
+      ["$75-$85", "Daily close above $75.00 up to and including $85.00."],
+      ["Above $85", "Daily close above $85.00."],
+    ],
+    close: "2026-12-20T22:00:00Z",
+    resolve: "2026-12-21T01:00:00Z",
+    p: [0.18, 0.42, 0.29, 0.11],
+  },
 ];
 // Ties at the top of an outcome-based market resolve to the outcome listed first.
 const TIE_RULE =
@@ -427,7 +575,12 @@ function rulesDocument(d, outcomes) {
     closeTime: d.close,
     earliestResolutionTime: d.resolve,
     resolutionDelaySeconds: "3600",
+    fallbackEnabled: true,
+    fallbackResolver: FALLBACK,
+    fallbackAvailableTime: after(d.resolve, 1),
+    fallbackDeadlineTime: after(d.resolve, 8),
   };
+  if (d.invalid) draft.invalidCriteria = d.invalid;
   if (!outcomes) {
     draft.yesCriteria = d.yes;
     draft.noCriteria = d.no;
@@ -443,9 +596,9 @@ function rulesDocument(d, outcomes) {
 
 function writeRules() {
   fs.mkdirSync(rulesDir, { recursive: true });
-  for (const d of binary)
+  for (const d of binary.filter((d) => d.dated === SLATE))
     fs.writeFileSync(path.join(rulesDir, `${d.slug}.json`), rulesDocument(d));
-  for (const d of multi)
+  for (const d of multi.filter((d) => d.dated === SLATE))
     fs.writeFileSync(
       path.join(rulesDir, `${d.slug}.json`),
       rulesDocument(
@@ -453,9 +606,7 @@ function writeRules() {
         d.outcomes.map(([label, criteria]) => ({ label, criteria })),
       ),
     );
-  console.log(
-    `wrote ${binary.length + multi.length} rules documents to ${rulesDir}`,
-  );
+  console.log(`wrote ${SLATE} rules to ${rulesDir}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -644,7 +795,7 @@ async function seed() {
   });
 
   // ---- Binary markets ------------------------------------------------------
-  for (const d of binary) {
+  for (const d of binary.filter((d) => d.dated === SLATE)) {
     const rec = (report.markets[d.slug] ??= {
       kind: "binary",
       name: d.name,
@@ -665,7 +816,11 @@ async function seed() {
               [...id],
               {
                 resolver: parsed.resolver,
-                fallback: null,
+                fallback: {
+                  resolver: new PublicKey(FALLBACK),
+                  availableTs: new BN(Date.parse(after(d.resolve, 1)) / 1000),
+                  deadlineTs: new BN(Date.parse(after(d.resolve, 8)) / 1000),
+                },
                 closeTs: parsed.closeTs,
                 earliestResolutionTs: parsed.earliestResolutionTs,
                 resolutionDelaySeconds: parsed.resolutionDelaySeconds,
@@ -676,7 +831,7 @@ async function seed() {
                 rulesHash: parsed.rulesHash,
               },
               d.name,
-              "USDC",
+              "outcomia-tUSDC",
             )
             .accountsPartial({
               authority: admin.publicKey,
@@ -732,6 +887,7 @@ async function seed() {
       );
     const trade = async (label, kp, outcome, side, px, qty, complement) => {
       if (done(label)) return console.log(`skip ${label}`);
+      await rest(25, 210);
       const snap = await sh.readSharedBook(P, market);
       const plan = await sh.buildSharedTrade(
         programFor(kp),
@@ -784,7 +940,7 @@ async function seed() {
   }
 
   // ---- Multi-outcome markets ------------------------------------------------
-  for (const d of multi) {
+  for (const d of multi.filter((d) => d.dated === SLATE)) {
     const rec = (report.markets[d.slug] ??= { kind: "multi", name: d.name });
     let market = rec.address ? new PublicKey(rec.address) : null;
     const n = d.outcomes.length;
@@ -798,7 +954,11 @@ async function seed() {
         usd,
         {
           resolver: parsed.resolver,
-          fallback: null,
+          fallback: {
+            resolver: new PublicKey(FALLBACK),
+            availableTs: new BN(Date.parse(after(d.resolve, 1)) / 1000),
+            deadlineTs: new BN(Date.parse(after(d.resolve, 8)) / 1000),
+          },
           outcomeLabels: d.outcomes.map(([l]) => l),
           questionHash: parsed.questionHash,
           rulesHash: parsed.rulesHash,
@@ -861,6 +1021,7 @@ async function seed() {
       );
     const trade = async (label, kp, outcome, side, px, qty, complement) => {
       if (done(label)) return console.log(`skip ${label}`);
+      await rest(25, 210);
       const mk = await m.multiAccounts(P).multiOutcomeMarket.fetch(market);
       const b = await m.readMultiBook(P, market);
       const plan = await m.buildMultiTrade(

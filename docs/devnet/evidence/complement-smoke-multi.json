@@ -1,0 +1,7 @@
+{
+  "market": "FN3grpJFuVNezLkd76iEBsMv54tnLeM3vsAhTL2rfmKX",
+  "kind": "multi",
+  "outcome": "invalid",
+  "reason": "Technical test market. Its rules document is a design note and sets no outcome criteria, so no outcome can be established.",
+  "observedAt": "2026-12-01"
+}

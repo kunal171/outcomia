@@ -7,6 +7,9 @@
 //   2. a maker bids at the new price,
 //   3. the seller sells into that bid.
 // Wallets are the demo makers/taker from the git-ignored demo-markets folder.
+// Gaps are random: mostly minutes, sometimes a short burst or a quiet stretch,
+// slower at night. The bid rests for a random time before the sale. Markets are
+// reloaded every round, so new ones join and closed ones drop out.
 // Usage: SOLANA_RPC_URL=… MINUTES=180 node scripts/devnet-market-activity.mjs
 import fs from "node:fs";
 import path from "node:path";
@@ -29,12 +32,13 @@ const o = loadTypeScript(new URL("../lib/outcomia.ts", import.meta.url));
 const pr = loadTypeScript(new URL("../lib/prediction.ts", import.meta.url));
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const report = JSON.parse(
-  fs.readFileSync(
-    path.join(root, "docs/devnet/demo-markets-result.json"),
-    "utf8",
-  ),
-);
+const readReport = () =>
+  JSON.parse(
+    fs.readFileSync(
+      path.join(root, "docs/devnet/demo-markets-result.json"),
+      "utf8",
+    ),
+  );
 const secrets = JSON.parse(
   fs.readFileSync(
     path.join(
@@ -62,8 +66,9 @@ const programFor = (kp) =>
 const P = programFor(m1);
 const TICK = 10_000; // 0.01 of a 6-decimal token
 const price = (p) => new BN(Math.round(p * 100) * TICK);
-const deadline = Date.now() + Number(process.env.MINUTES ?? 180) * 60_000;
-const pauseMs = Number(process.env.PAUSE_MS ?? 4000);
+const deadline = process.env.UNTIL
+  ? Date.parse(process.env.UNTIL)
+  : Date.now() + Number(process.env.MINUTES ?? 180) * 60_000;
 const feeBps = (
   await P.account.protocolConfig.fetch(o.deriveProtocolConfigPda())
 ).takerFeeBps;
@@ -76,6 +81,17 @@ function walk(p, anchor) {
   const jump = Math.random() < 0.06 ? gauss() * 0.05 : 0;
   const next = p + (anchor - p) * 0.08 + gauss() * 0.012 + jump;
   return Math.min(0.98, Math.max(0.02, Math.round(next * 100) / 100));
+}
+const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
+/** Seconds to the next trade: log-normal around five minutes. */
+function gap() {
+  const roll = Math.random();
+  let s = Math.exp(Math.log(290) + gauss() * 0.75);
+  if (roll < 0.12)
+    s = 25 + Math.random() * 60; // burst
+  else if (roll < 0.17) s = 1500 + Math.random() * 2400; // quiet stretch
+  if (new Date().getHours() < 7) s *= 2;
+  return Math.min(4200, Math.max(20, s));
 }
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -102,41 +118,67 @@ async function send(ixsOrTx, signers) {
 
 // Market state: current price per outcome and the anchor it reverts to.
 const markets = [];
-for (const [slug, rec] of Object.entries(report.markets)) {
-  const key = new PublicKey(rec.address);
-  if (rec.kind === "binary") {
-    const snap = await sh.readSharedBook(P, key);
-    if (!snap) continue;
-    const bid = snap.book.bestPrices[0];
-    const p = bid ? Math.min(0.97, bid.toNumber() / 1e6 + 0.02) : 0.5;
-    const market = await P.account.predictionMarket.fetch(key);
-    markets.push({
-      slug,
-      kind: "binary",
-      key,
-      market,
-      prices: [p],
-      anchors: [p],
-    });
-  } else {
-    const mk = await m.multiAccounts(P).multiOutcomeMarket.fetch(key);
-    const b = await m.readMultiBook(P, key);
-    const n = mk.terms.outcomeLabels.length;
-    const prices = Array.from({ length: n }, (_, i) => {
-      const head = b.book.heads[m.slot(i, "bid")];
-      return head ? Math.min(0.95, head.price.toNumber() / 1e6 + 0.02) : 1 / n;
-    });
-    markets.push({
-      slug,
-      kind: "multi",
-      key,
-      mk,
-      n,
-      prices,
-      anchors: [...prices],
-    });
+const closed = new Set();
+async function loadMarkets() {
+  const now = Date.now() / 1000;
+  for (let i = markets.length; i--;)
+    if (markets[i].closes < now + 600) markets.splice(i, 1);
+  const seeded = readReport();
+  for (const [slug, rec] of Object.entries(seeded.markets)) {
+    if (!rec.address || closed.has(slug)) continue;
+    if (markets.some((t) => t.slug === slug)) continue;
+    // A market joins once its first seeded trade is recorded.
+    if (!seeded.steps.some((x) => x.label.startsWith(`${slug}: taker buys`)))
+      continue;
+    await sleep(4); // the public RPC limits reads
+    const key = new PublicKey(rec.address);
+    if (rec.kind === "binary") {
+      const snap = await sh.readSharedBook(P, key);
+      if (!snap) continue;
+      const bid = snap.book.bestPrices[0];
+      const p = bid ? Math.min(0.97, bid.toNumber() / 1e6 + 0.02) : 0.5;
+      const market = await P.account.predictionMarket.fetch(key);
+      if (!("open" in market.status) || market.closeTs.toNumber() < now + 600) {
+        closed.add(slug);
+        continue;
+      }
+      markets.push({
+        slug,
+        closes: market.closeTs.toNumber(),
+        kind: "binary",
+        key,
+        market,
+        prices: [p],
+        anchors: [p],
+      });
+    } else {
+      const mk = await m.multiAccounts(P).multiOutcomeMarket.fetch(key);
+      if (!("open" in mk.status) || mk.terms.closeTs.toNumber() < now + 600) {
+        closed.add(slug);
+        continue;
+      }
+      const b = await m.readMultiBook(P, key);
+      const n = mk.terms.outcomeLabels.length;
+      const prices = Array.from({ length: n }, (_, i) => {
+        const head = b.book.heads[m.slot(i, "bid")];
+        return head
+          ? Math.min(0.95, head.price.toNumber() / 1e6 + 0.02)
+          : 1 / n;
+      });
+      markets.push({
+        slug,
+        closes: mk.terms.closeTs.toNumber(),
+        kind: "multi",
+        key,
+        mk,
+        n,
+        prices,
+        anchors: [...prices],
+      });
+    }
   }
 }
+await loadMarkets();
 console.log(
   `markets: ${markets.length}, until ${new Date(deadline).toISOString()}`,
 );
@@ -204,6 +246,7 @@ async function binaryTrade(t) {
     [buyer, "bid"],
     [from, "ask"],
   ]) {
+    if (side === "ask") await sleep(15 + Math.random() ** 2 * 200);
     const snap = await sh.readSharedBook(P, t.key);
     const plan = await sh.buildSharedTrade(
       programFor(kp),
@@ -257,6 +300,7 @@ async function multiTrade(t) {
     [buyer, "bid"],
     [from, "ask"],
   ]) {
+    if (side === "ask") await sleep(15 + Math.random() ** 2 * 200);
     const mk = await m.multiAccounts(P).multiOutcomeMarket.fetch(t.key);
     const b = await m.readMultiBook(P, t.key);
     const plan = await m.buildMultiTrade(
@@ -281,13 +325,21 @@ async function multiTrade(t) {
   return `${t.mk.terms.outcomeLabels[i]} ${p.toFixed(2)} x${qty}`;
 }
 
-let round = 0,
+let last = "",
   ok = 0,
   failed = 0,
   streak = 0;
 while (Date.now() < deadline) {
-  const t = markets[round++ % markets.length];
+  let t;
   try {
+    await loadMarkets();
+    if (!markets.length) throw new Error("no open market");
+    // Markets closing sooner trade more often; never the same one twice in a row.
+    const rest = markets
+      .filter((x) => x.slug !== last)
+      .sort((a, b) => a.closes - b.closes);
+    t = rest[Math.floor(Math.random() ** 1.4 * rest.length)] ?? markets[0];
+    last = t.slug;
     const what =
       t.kind === "binary" ? await binaryTrade(t) : await multiTrade(t);
     ok++;
@@ -296,7 +348,7 @@ while (Date.now() < deadline) {
   } catch (cause) {
     failed++;
     console.log(
-      `${new Date().toISOString()} fail ${t.slug}: ${String(
+      `${new Date().toISOString()} fail ${t?.slug}: ${String(
         cause?.message ?? cause,
       )
         .split("\n")[0]
@@ -311,7 +363,7 @@ while (Date.now() < deadline) {
       streak = 0;
     }
   }
-  await new Promise((r) => setTimeout(r, pauseMs));
+  await sleep(Math.min(gap(), Math.max(0, (deadline - Date.now()) / 1000)));
 }
 console.log(`done: ${ok} trades, ${failed} failures`);
 process.exit(0);
