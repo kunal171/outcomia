@@ -1,0 +1,15 @@
+{
+  "market": "2ydKB7tZVFin6xydYivPevun998vK7NY6vj548qDCN98",
+  "kind": "multi",
+  "outcome": "Draw",
+  "result": "Arsenal 2-2 Manchester City. Goals: Haaland 34, Havertz 40, Fernandez 48, Timber 83.",
+  "playedAt": "2026-11-29T16:30:00Z",
+  "sources": [
+    "https://www.espn.co.uk/football/report/_/gameId/401878753",
+    "https://www.skysports.com/football/arsenal-vs-manchester-city/live/559554",
+    "https://theanalyst.com/articles/arsenal-vs-manchester-city-stats-premier-league-11-2026"
+  ],
+  "observedAt": "2026-12-01",
+  "dateNote": "The rules say 28 November. The match was moved to 29 November 16:30 GMT in the Premier League's notice of 21 September 2026 (https://www.premierleague.com/en/news/4725574), before this market was created. It is this season's only Arsenal home league match against Manchester City, it was not cancelled, and trading closed on 28 November at 12:00 UTC, before kick-off.",
+  "sourceNote": "The named source's result page could not be read automatically. The sources listed agree on the score and can be checked against premierleague.com during the dispute window."
+}

@@ -1,0 +1,7 @@
+{
+  "market": "ECxeTETJuskYCPszPsK7LrNo3J5KZ7F3BwSvTQbspus1",
+  "kind": "binary",
+  "outcome": "invalid",
+  "reason": "Technical test market. Its rules document is a design note and sets no outcome criteria, so no outcome can be established.",
+  "observedAt": "2026-12-01"
+}
