@@ -66,7 +66,9 @@ const programFor = (kp) =>
 const P = programFor(m1);
 const TICK = 10_000; // 0.01 of a 6-decimal token
 const price = (p) => new BN(Math.round(p * 100) * TICK);
-const deadline = Date.now() + Number(process.env.MINUTES ?? 180) * 60_000;
+const deadline = process.env.UNTIL
+  ? Date.parse(process.env.UNTIL)
+  : Date.now() + Number(process.env.MINUTES ?? 180) * 60_000;
 const feeBps = (
   await P.account.protocolConfig.fetch(o.deriveProtocolConfigPda())
 ).takerFeeBps;
@@ -116,16 +118,19 @@ async function send(ixsOrTx, signers) {
 
 // Market state: current price per outcome and the anchor it reverts to.
 const markets = [];
+const closed = new Set();
 async function loadMarkets() {
   const now = Date.now() / 1000;
   for (let i = markets.length; i--;)
     if (markets[i].closes < now + 600) markets.splice(i, 1);
   const seeded = readReport();
   for (const [slug, rec] of Object.entries(seeded.markets)) {
-    if (!rec.address || markets.some((t) => t.slug === slug)) continue;
+    if (!rec.address || closed.has(slug)) continue;
+    if (markets.some((t) => t.slug === slug)) continue;
     // A market joins once its first seeded trade is recorded.
     if (!seeded.steps.some((x) => x.label.startsWith(`${slug}: taker buys`)))
       continue;
+    await sleep(4); // the public RPC limits reads
     const key = new PublicKey(rec.address);
     if (rec.kind === "binary") {
       const snap = await sh.readSharedBook(P, key);
@@ -133,8 +138,10 @@ async function loadMarkets() {
       const bid = snap.book.bestPrices[0];
       const p = bid ? Math.min(0.97, bid.toNumber() / 1e6 + 0.02) : 0.5;
       const market = await P.account.predictionMarket.fetch(key);
-      if (!("open" in market.status) || market.closeTs.toNumber() < now + 600)
+      if (!("open" in market.status) || market.closeTs.toNumber() < now + 600) {
+        closed.add(slug);
         continue;
+      }
       markets.push({
         slug,
         closes: market.closeTs.toNumber(),
@@ -146,8 +153,10 @@ async function loadMarkets() {
       });
     } else {
       const mk = await m.multiAccounts(P).multiOutcomeMarket.fetch(key);
-      if (!("open" in mk.status) || mk.terms.closeTs.toNumber() < now + 600)
+      if (!("open" in mk.status) || mk.terms.closeTs.toNumber() < now + 600) {
+        closed.add(slug);
         continue;
+      }
       const b = await m.readMultiBook(P, key);
       const n = mk.terms.outcomeLabels.length;
       const prices = Array.from({ length: n }, (_, i) => {
