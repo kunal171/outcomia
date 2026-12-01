@@ -317,7 +317,6 @@
   "Initialize protocol governance": "Inicializar governança",
   "Initialize your market balance below before placing an order.": "Inicialize seu saldo de mercado antes de enviar uma ordem.",
   "Initialize your position to create your market ledger. You pay SOL account rent; no collateral is deposited.": "Inicialize sua posição para criar o registro do mercado. Você paga o aluguel da conta em SOL; nenhuma garantia é depositada.",
-  "Initialize {value0} balance once": "Inicializar saldo de {value0} uma vez",
   "Initializing…": "Inicializando…",
   "Inspect draft →": "Ver rascunho →",
   "Install a compatible Solana wallet to continue.": "Instale uma carteira Solana compatível para continuar.",
@@ -1251,7 +1250,6 @@
   "Review in wallet": "Revisar na carteira",
   "Available collateral": "Colateral disponível",
   "Account not initialized": "Conta não inicializada",
-  "Initialize trading accounts": "Inicializar contas de negociação",
   "Buy via other outcomes: {price} × {quantity}": "Comprar via outros resultados: {price} × {quantity}",
   "Sell via other outcomes: {price} × {quantity}": "Vender via outros resultados: {price} × {quantity}",
   "Buy {quantity} at {price}": "Comprar {quantity} a {price}",
@@ -1867,5 +1865,11 @@
   "Shoot left": "Chutar à esquerda",
   "Shoot centre": "Chutar no centro",
   "Shoot right": "Chutar à direita",
-  "Goals {value0} of {value1}": "Gols {value0} de {value1}"
+  "Goals {value0} of {value1}": "Gols {value0} de {value1}",
+  "Set up your trading account": "Configure sua conta de negociação",
+  "{value0} balance, shared by all {value0} markets": "Saldo de {value0}, compartilhado por todos os mercados de {value0}",
+  "Your position in this market": "Sua posição neste mercado",
+  "One transaction. No tokens are moved.": "Uma única transação. Nenhum token é movido.",
+  "Account rent: {value0} SOL": "Aluguel das contas: {value0} SOL",
+  "Initialize trading account": "Inicializar conta de negociação"
 }

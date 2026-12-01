@@ -17,7 +17,7 @@ Checks:
 ```bash
 npm run typecheck
 npm run build
-for t in prediction shared wallet clubs spot rpc-proxy canton multi-outcome indexer i18n theme; do npm run test:$t; done
+for t in prediction shared wallet clubs spot rpc-proxy canton multi-outcome indexer i18n theme setup; do npm run test:$t; done
 ```
 
 Unit tests never send transactions. The `scripts/devnet-*.mjs` smoke scripts and

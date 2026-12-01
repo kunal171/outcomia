@@ -35,6 +35,7 @@ import { useMarketClock } from "./use-clock";
 import type { MultiSession } from "./use-market";
 import { useI18n } from "../preferences-provider";
 import { TokenSymbol } from "../token-symbol";
+import { TradingSetup } from "../trading-setup";
 export function MultiTrading({ session: s }: { session: MultiSession }) {
   const [outcome, setOutcome] = useState(0),
     [side, setSide] = useState<Side>("bid"),
@@ -433,43 +434,14 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
           </Link>
         </div>
       </div>
-      {(!d.position || !d.cash) && (
-        <button
-          disabled={!ready}
-          onClick={() =>
-            void s.send(async () => {
-              if (!s.signed || !s.wallet) throw new Error("Connect a wallet.");
-              const owner = s.wallet.publicKey,
-                tx = new Transaction();
-              if (!d.cash)
-                tx.add(
-                  await s.signed.methods
-                    .initializeAssetBalance()
-                    .accountsStrict({
-                      ...assetCustody(owner, d.market.collateralMint),
-                      tokenProgram: TOKEN_PROGRAM_ID,
-                      systemProgram: SystemProgram.programId,
-                    })
-                    .instruction(),
-                );
-              if (!d.position)
-                tx.add(
-                  await s.signed.methods
-                    .initializeMultiOutcomePosition()
-                    .accountsStrict({
-                      owner,
-                      market: d.key,
-                      position: multiPositionPda(d.key, owner),
-                      systemProgram: SystemProgram.programId,
-                    })
-                    .instruction(),
-                );
-              return tx;
-            })
-          }
-        >
-          {t("Initialize trading accounts")}
-        </button>
+      {"open" in d.market.status && (
+        <TradingSetup
+          mints={[d.market.collateralMint]}
+          symbols={[d.metadata?.quoteSymbol ?? "collateral"]}
+          position={{ kind: "multi", market: d.key }}
+          refreshKey={d}
+          onChanged={() => void s.refresh()}
+        />
       )}
       <h3 className="multi-orders-title">{t("Your open orders")}</h3>
       {rows
