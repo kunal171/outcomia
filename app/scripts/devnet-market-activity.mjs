@@ -334,8 +334,10 @@ while (Date.now() < deadline) {
   try {
     await loadMarkets();
     if (!markets.length) throw new Error("no open market");
-    // Busier markets trade more often; never the same one twice in a row.
-    const rest = markets.filter((x) => x.slug !== last);
+    // Markets closing sooner trade more often; never the same one twice in a row.
+    const rest = markets
+      .filter((x) => x.slug !== last)
+      .sort((a, b) => a.closes - b.closes);
     t = rest[Math.floor(Math.random() ** 1.4 * rest.length)] ?? markets[0];
     last = t.slug;
     const what =

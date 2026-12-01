@@ -1,7 +1,7 @@
 {
   "program": "AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL",
   "startedAt": "2026-11-23T07:59:09.154Z",
-  "rulesRef": "e7fe6909f8699a12c0ecc5bf34abc471c894fa15",
+  "rulesRef": "2e5ebd9e9285da4ae784620578ca4eb4795349ba",
   "markets": {
     "btc-80k-before-christmas": {
       "kind": "binary",
@@ -111,6 +111,54 @@
       "name": "Arsenal vs Man City total goals",
       "address": "5R9pCpjknXGxcwbDjXLwsaYGMNwZdwytud71pep6u8Xe",
       "rulesRef": "e7fe6909f8699a12c0ecc5bf34abc471c894fa15"
+    },
+    "arsenal-beat-spurs-6-dec": {
+      "kind": "binary",
+      "name": "Arsenal to beat Spurs on 6 December?",
+      "id": "2a6407b95f1322c5b310ecdefdf5552c7ee1e724c7176bf01973af0ce04f3cb3",
+      "address": "5kF4a1oYUFoFcH5BoarfSMwrUPGy6y1TXTPuTFJBRbvM"
+    },
+    "chelsea-beat-liverpool-5-dec": {
+      "kind": "binary",
+      "name": "Chelsea to beat Liverpool on 5 December?",
+      "id": "782b4eeceefa331be5d1d4918e8bb0c26e7781a91ba4da23a6241ec51948fa5f",
+      "address": "FPtKr8aXNyKoWbUXndxPt9bmXzF8Jc9oRw1T8tXBpDUT"
+    },
+    "us-unemployment-november-2026": {
+      "kind": "binary",
+      "name": "US unemployment at 4.2% or more in November?",
+      "id": "116612a76d3272057a342426b0bb78752a7ce973eb9af3817055eb4f3b2bb416",
+      "address": "EAEiWGTXfPhcBeKq146vTmgRAK36EUB3EQ9VAEMRkSRJ"
+    },
+    "btc-above-62k-15-dec": {
+      "kind": "binary",
+      "name": "Bitcoin above $62k on 15 December?",
+      "id": "19ce8f00b55ba3ef4bdccceacb5997678b67aacb84e301836b538759930b1e85",
+      "address": "3hQoGXyREqZfCXP7qGkTjDFjCcjJvVXPukzD2Ft6B4sM"
+    },
+    "eth-above-1800-20-dec": {
+      "kind": "binary",
+      "name": "Ethereum above $1,800 on 20 December?",
+      "id": "2a80f274059086b1578b8a1a7e13730b0c3e645c24403a6e5bbc3f67b547c75e",
+      "address": "5YG6dywkSQjv48hQ6VKjk4cghiRpszVsMgFCoE7QMEfM"
+    },
+    "spurs-arsenal-result": {
+      "kind": "multi",
+      "name": "Spurs vs Arsenal result, 6 December",
+      "address": "DyeNdYsk61hzJiiyw9MSTvJQ3QSsoZmusam4YZAHNa2Y",
+      "rulesRef": "2e5ebd9e9285da4ae784620578ca4eb4795349ba"
+    },
+    "us-payrolls-november-2026": {
+      "kind": "multi",
+      "name": "US payrolls in November 2026",
+      "address": "AGj7GMKunGu7JauTajBR16idcxH7RS24LNRsxUgw59GE",
+      "rulesRef": "2e5ebd9e9285da4ae784620578ca4eb4795349ba"
+    },
+    "sol-price-20-dec": {
+      "kind": "multi",
+      "name": "Solana price on 20 December 2026",
+      "address": "HALQsoXX8PjnE17hPrvkBgcf7mEh1X1Gz4kh1ZrhFX3n",
+      "rulesRef": "2e5ebd9e9285da4ae784620578ca4eb4795349ba"
     }
   },
   "steps": [
@@ -1278,6 +1326,470 @@
     {
       "label": "arsenal-city-total-goals: taker buys 2 goals 0.35",
       "signature": "3nr3TyZcttBDkwvtAWg2sTL9wvwjsJrMWkubCTS5EjBuVAg92nc8v4fLUgGRwKNJfYcv2HpmHRoECCDo3HFw2KdB"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: create",
+      "signature": "4wQKD14rVGDu6SA2W4vVg8HU53DQLKchG6MoBRyxSfixsUe6FsEVePUaQcU49EjKLq4jdGu2ePx9ELCjkPnxNKMR"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: open with shared book",
+      "signature": "gzN3vgEjExy1QkUeUMqmYCpKyYm9ZKXrNf3waFWu5JqxNkC1LPRe5L2sY6pVZb3RcEr9Rtd8vNfiwEmeMLjrFZf"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: position 0",
+      "signature": "57FTZp7pE2LSfHL2t6CGyq3Fyk56o32qt4REBTYN4Nbh66BqtNAq19ESz7uCD2hPgcdLk6qDAjpC6Dxe97m3iMjp"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: position 1",
+      "signature": "39jUueMyEwUH2gRehi1NSe4PLBMA6HSLbghcpBJ72ycqtwetKuNajTpqeDNnjp5JjxpFPmEp6BarMtJMMKPtd8qS"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: position 2",
+      "signature": "2NPxVyevG2qoM8djy1czpVn4PanGcwUw9MbpctZZGtxyU1L6prpCCzKu3ie7GQ7GkqhxE6KCK8KoozJtpDRVmjTM"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: position 3",
+      "signature": "Lp77hx3aGy7J4DMpFfion3nXkQDgtLdNYqm5rak4g5ZD74tjRz1XwyNfcMP1UdtrxkPDsyZ6oC8E1XJswjhRxUo"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: position 4",
+      "signature": "4xfY6s6BMTCvpMa95C13mb7tHrkWh5BfmuDAmoFXdrZSQZbD5RWUFMS6EziH3ktypF7CC4F4k99FJWFmyEUcpgJB"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: bid YES 0.53 x120",
+      "signature": "59swMGT2MSq8jHgDHCbFLsuiP4f24LvqRBmAHpfk8gsnFDPHk6oS4rbMo2ap4S5uG7yyJGBTRXcXiouXCgrn5oUX"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: bid YES 0.51 x260",
+      "signature": "5XGe5SwNbJxr78oHKXciTcvRR64Nfazfaztk8rS3Whgrm8BCSvWCpCQqYpqSjXptXiN9K3ysqbpP3Mc9FsGDf96t"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: bid YES 0.48 x400",
+      "signature": "4X2FaHW1Sft8PbjXvPFANrmCUUQnZsTBDqH98nNatybDhz4Xuv8mCNZUKy1q7t51gW3yJ2GD2kcRz3e2hpphBbEQ"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: bid NO 0.43 x140",
+      "signature": "W3r6u2LojW3DJsqUWiUKmQtuUaVMxx8uL4zEWGJq6Vf8eSegHSd7atKSVoEhwN1YXpp6N3MJqv5ZC5SPXYYrmds"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: bid NO 0.41 x240",
+      "signature": "5d7oXd7t2E6xb7UrfN1BGjaxnbXoDVjq4A36PJhVoLLRyG79yYD39c2MrYxCS6e5uU5VBmaZy2rcgvtwYbjmEY8C"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: bid NO 0.38 x380",
+      "signature": "5Jm3hjGQf6WwggxXLPHLdurQcBgWfLiD6mAjrP8LJgKrSDoCUiJzfJTw1AnJ5cr5GGQrphSByy7JV1NcS3fZQAQr"
+    },
+    {
+      "label": "arsenal-beat-spurs-6-dec: taker buys YES 0.57 x25",
+      "signature": "2veigDVoXmBLHQriEKTdig7fFfu21eyscycUGyFPy2PZTe5x1KFCr6gBcf6EZjst7NsP2JXmcyeUyjgT3USsNxoY"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: create",
+      "signature": "5uG5TnVgRK1tJkdbqum1Hsw4XN8Ur3RePXrQigmgrQn5kdJz34ngWnrKsuJJqiZyTkQqSBqfUHMWjuS8Wq5f1fFX"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: open with shared book",
+      "signature": "wCq1UEN3SVA6tTkfQaDG37GFggMvAna2w5Zvgn7LzssQm8JYzHirH7TZhjWB2bcxJqCj6UeJHrFqJkxDCdAqiE4"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: position 0",
+      "signature": "32i3gT6AMrGVjiXwqGEdXSyfNTHaY2DdaCTMWvT6KLsD66EZod2Jkd9syLCoKdHkEi2a6b7kZaNHn87GZuo9L7Np"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: position 1",
+      "signature": "5k73pms9pPtKdCnMvyJvg6jeZbbSUz62HS2ocWgwByhMkuCVDpfikXU8aowQYoMdruUkCTWSpjDXTCJDasjmTs5F"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: position 2",
+      "signature": "3zwW8evCqkTBtyd4bLJZdfSH4q7VF71peEMRr6BKwU2UuZNe3W8Y7byy2G8F3vYjQJ81DsVbNin2E7ZsBpEmnmmy"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: position 3",
+      "signature": "oTXrRk2xe5nNHtr6q4rxe5YHLxUZspVUddpcuktx79tkGW5kDLUgT8TiHYc1EqVhkqwDi47B8ZAGZuxtZEyDDwS"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: position 4",
+      "signature": "5t2tC9Z1f2K1mMhtuDzseUTmuRq6cdz9C37rucpBBb4R9XdBdW9M9rFsirERg6aBiE7p5dWubHKDCaE7ELHP8SyU"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: bid YES 0.37 x120",
+      "signature": "5iZv18nswy6KnVrresubE1CNVbtrjJJzUjDUYtTgbt3fnhT1mpCrePspFPjcJTef4uh7xyzapahtBtAmmavgyK9Z"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: bid YES 0.35 x260",
+      "signature": "33ezmpVsMKJdM9Zx4YG6cA8Nr67Ebdt7yaWHRAHm3Lcxiy44C8C6fYUws3XPXQ1ubeMAhitaddkFUAFnScFM3PBT"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: bid YES 0.32 x400",
+      "signature": "SZ5W91eiPiJVHSM5DKEA9TvES1o4wqMLCcy4xKJdo3opXSMQSgHghVg7nrZRtwHvdx3ZNZgXpqhGkguSjJT7M5Y"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: bid NO 0.59 x140",
+      "signature": "2RSS3cavtfYGc49toYM5hXuxdgcVVkbLNzgkuGz96gDCYPn2EoBfXhce7TqheVWp2XpAKNU8QdoTSrYv7haDg7bC"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: bid NO 0.57 x240",
+      "signature": "5Fne5X4Ehixr34Ef97VayYjugBnFMSeprXmxAhmZUfXXKJJvmPwFvhcUHxUdkwtwKzbpuzkdZkWFammxFLcA3Fsx"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: bid NO 0.54 x380",
+      "signature": "4bwE7eWTnVgLkGwuMCqBWvLubQmqsySfKgkKeiAGqRqPzuedbzfArdT9iWAwsUxzN6yEnAjVpf4EkNHxEzTgjoVt"
+    },
+    {
+      "label": "chelsea-beat-liverpool-5-dec: taker buys YES 0.41 x25",
+      "signature": "DRt6MeWkiwyKdmRqTXzJnA66EU3nPYyqBeo3hekkHUMJvwnewKqtBdrbeipihYXomSr9q7nm4KZYaWfNjrnq2up"
+    },
+    {
+      "label": "us-unemployment-november-2026: create",
+      "signature": "QbSj1PNjQywhjXJugmP6gr6SRcqFGPTGz9RrzjEwgw9jAPZjHmUzMj5ZhUr2meDrUPY785TALW9UJX2k3W8Nu9E"
+    },
+    {
+      "label": "us-unemployment-november-2026: open with shared book",
+      "signature": "3Qp4BS11eUNUvpMni4RYVJAcg1qKowrpwFtvQhontFW144X74pumgunJNRq5UwzynpFnPU4xPWuq27VASVSp51QV"
+    },
+    {
+      "label": "us-unemployment-november-2026: position 0",
+      "signature": "3mW8dx74C7HnhjhP5T58GKj6bkmwFaeGcKkk6yjWga7bGeAr9SEsPCi6EwcPuHUnFHvBYJN6bQFy6Bgv1RdR4Bvg"
+    },
+    {
+      "label": "us-unemployment-november-2026: position 1",
+      "signature": "51VqUerd4htEFWoTrtrejvhQL6wVZvMrjxpMKMGg2k8JzAyv5rbgoXkn9o56SVTuTfPq1bSzmFXWajf4sC5K2qyN"
+    },
+    {
+      "label": "us-unemployment-november-2026: position 2",
+      "signature": "3HkXBXumKh1ykxAUf24m8YThWqYTeMFxgfKppvCvaDoney3LJummjExZUQ3xN7ABPDeGUa4FUY7jwfNRdFBTZBUa"
+    },
+    {
+      "label": "us-unemployment-november-2026: position 3",
+      "signature": "67W5kBrUCDSmo7dJccDyGCb67gCDorpr9d8bASGhU6aJ43NEZgy7XPMnJ46EdUFK13i3JdWWiJAqkUpKjjk7SkiD"
+    },
+    {
+      "label": "us-unemployment-november-2026: position 4",
+      "signature": "3ZVTF4nVbQ85v9y3oemqcTRGNTZ9ZZB6MutvauXgSdLUhczCo6BDjxaJvZj7Rw89wcpVAiGpmPSap488CUu4CQzt"
+    },
+    {
+      "label": "us-unemployment-november-2026: bid YES 0.36 x120",
+      "signature": "53hgeBwRUw4u1vdF8Fb1qJkEyZ6DKz5uu7DtMCod7irzzYr9V2bLcF4NW5GxKY83JV3QnH9xPnBd3TMimSKS4eQL"
+    },
+    {
+      "label": "us-unemployment-november-2026: bid YES 0.34 x260",
+      "signature": "5RgrzmcVeMaP2CMy3WoUsSXKDx5gPrxcqNV6hucxDaaETQ42mzkbspGWZBjNqLSavmjrxM8V2KVB3B6wR2HtXEzp"
+    },
+    {
+      "label": "us-unemployment-november-2026: bid YES 0.31 x400",
+      "signature": "4N9QmvX2vGzC76Whtz2zTLtaiePaVpF7gnNduXij62mbGtABcDWxAeUa1TbEFUhyk4p7pvKdB2ZA2zdDGdB1oU2C"
+    },
+    {
+      "label": "us-unemployment-november-2026: bid NO 0.60 x140",
+      "signature": "UkWJRKpHomyck5whfL3LjpKzd3BDBdcAYkDP5jiFtgDSqLzecB5FFS6mfh67Tu8g6RVLuaMDB5hvMYq5yRdhD9F"
+    },
+    {
+      "label": "us-unemployment-november-2026: bid NO 0.58 x240",
+      "signature": "486Ey7rYkFGydx9HUHcmRT4nV7rjcAzTbxGWw1BP1gwunmkGTCmtnmrc5N8pgvA7starpKY4x6j3Gb8j7kt389v7"
+    },
+    {
+      "label": "us-unemployment-november-2026: bid NO 0.55 x380",
+      "signature": "4yTECcpTMjABAw6CMKCp4dBEzZmSCmPfD9xzF8V1eamxZ9A3qWi21xEmEgiXTZWRSxDUzkw8E76ucwncMHyaKKRt"
+    },
+    {
+      "label": "us-unemployment-november-2026: taker buys YES 0.40 x25",
+      "signature": "5AWNWmZBFmT4c6oeXBY72CWtsfs6xUQaZZE1dL7GV2qLHdXBMGX8H39jRtGoAVBiHnDyATmMdtCpMJgK6dvGm18A"
+    },
+    {
+      "label": "btc-above-62k-15-dec: create",
+      "signature": "3hbeRhuQEz8gLUCzmVBH4TtNqD61vX85kRn8tavj5bZTjGwAoQA3Z9QSXfPGK5HvtASkPtDp2L8LoV4C2Rowd7TD"
+    },
+    {
+      "label": "btc-above-62k-15-dec: open with shared book",
+      "signature": "3S3GXEg2UopsFLoJw3hsmvB4GxJa9FRCPRK7Ly47LY1qWDuuvaDfZaAiFLSBKXeZ8Avk7S13by9mBza4ywezHj7T"
+    },
+    {
+      "label": "btc-above-62k-15-dec: position 0",
+      "signature": "5FAwTpzcdUnwcPxQwgR4cDMSz6fj4f4tRWwEtkyEu8SZbnetxMfrJgwvQBPfwdug2pQgnbH3fAZGB3FNdAYsLV77"
+    },
+    {
+      "label": "btc-above-62k-15-dec: position 1",
+      "signature": "3jZ77E8vmQcUwYuK1QwiaebvxApXsuTukFPsxe4yMuazbjDR8UKiHnXH2y2ehVZ2uJnNL8gA2ToLR7DJrbEZrsUU"
+    },
+    {
+      "label": "btc-above-62k-15-dec: position 2",
+      "signature": "2A2Y9EwRigMtGSWJXVgEyM42q8RkgaK3oTqWsoo4Topycxpxi7hrL7F1wmFdL42RzYcaHoL6U44Ssw6X4sCGE6xA"
+    },
+    {
+      "label": "btc-above-62k-15-dec: position 3",
+      "signature": "5j1r6VQvr4xYTyTyks9YHg5U8KMkFRb7BQVUPnuV2x8mbC7ZK3dGaR8m1vr72EpzNvckTYRmYJs3MtWxjqanuZut"
+    },
+    {
+      "label": "btc-above-62k-15-dec: position 4",
+      "signature": "2RVSsbK2VEVHQsa2kYk84gZ6619c3koiWd6BSX1Y1sSGwKpEXsiNRTKkAAXhh9ceqFbTbr4erFiHuc6KfUXBMvnV"
+    },
+    {
+      "label": "btc-above-62k-15-dec: bid YES 0.38 x120",
+      "signature": "2qvbZwxkGTCXnLfAXVZRcTePCpSBS1JBTdwh3nh4uGXEbg5JNfQyf1XjUJ6d4XeV5JKT7grz7TDc1UjW62cAibH9"
+    },
+    {
+      "label": "btc-above-62k-15-dec: bid YES 0.36 x260",
+      "signature": "XHCEGuMcVsVt5JXF9UppQ3mVJ2mUPf5NJBEUNewSqRXAcgFAXwDhxhUv1EV5Jg9jW8Hb1CxoifwsdVzYHcKEYcr"
+    },
+    {
+      "label": "btc-above-62k-15-dec: bid YES 0.33 x400",
+      "signature": "vYDxTg38mFC8ACrm5z2N9utBkvfrgvbPmYH8wAVPtAUQPueSE6p5KBUmi39zNT2LBLf43yDm2Xvtzse4w2ior4P"
+    },
+    {
+      "label": "btc-above-62k-15-dec: bid NO 0.58 x140",
+      "signature": "ky1i2CgZRvZEGzs48nnDzyUbyNwmGRW5T9ukRkm7ftc7MKnM6k8dSpMQB9CeEfi7Q8UynTfjqtFjsytYMhywEbP"
+    },
+    {
+      "label": "btc-above-62k-15-dec: bid NO 0.56 x240",
+      "signature": "24USRp4EYKjXMVe1w3Z96kzA4LTNiYeDymA9EiBXCv2LD7RyG7VoBzooYxbQk7zSNUufZFSoZHnGRMEsHQ4cYbW2"
+    },
+    {
+      "label": "btc-above-62k-15-dec: bid NO 0.53 x380",
+      "signature": "SZEdNnAJipekDgQjrNNwzy8CBiY6TFcmWzUF3zg4t27A84C7LJLFjNLMn5EG9cqGtKamkkBRMktEBWdFhRWvU5x"
+    },
+    {
+      "label": "btc-above-62k-15-dec: taker buys YES 0.42 x25",
+      "signature": "KEXwa1xfwaMayQzSn4fzxnXyb3midsrmt7yan9WjjA8r67UfcMNK8Eu8B1hP68w8f2XFAXFkLuUi1qsXjzaGeKu"
+    },
+    {
+      "label": "eth-above-1800-20-dec: create",
+      "signature": "VsG5LELc1njA5cKh9JD2Doq82NjNSd3hR31Yzpx8S43ndCPEkNjfVTpjJhyPnkAER8LZkrVu1iDnfHUED55vSzH"
+    },
+    {
+      "label": "eth-above-1800-20-dec: open with shared book",
+      "signature": "5FC14jawxXFvQTfskxQTjWMqzZGsLtvn7abfoNJCmhJhGGMXGMPjKrEcvReaPNxsJZGJFzaYHovghwpTqe85RaDL"
+    },
+    {
+      "label": "eth-above-1800-20-dec: position 0",
+      "signature": "3YYUWtDBE7Z6yVdkPkdHq6oC6ZWYqLAxfkfpN1qEQp4Hody8pDcNSudbNZVmsM4kg1Y3uxFTyqCP6M1XFdtAWrrE"
+    },
+    {
+      "label": "eth-above-1800-20-dec: position 1",
+      "signature": "4xUVxotDJ2cTxVUFzJEd6cnq6jewakdVo2pytdTAt1Nb195brC1RoDxTktbt3LrCwuNCjafVrNEwqTUMxqKU6x1L"
+    },
+    {
+      "label": "eth-above-1800-20-dec: position 2",
+      "signature": "2WaVe2rPUcJAHME2qLKoxNTPfjkuRsKpcbdAaD4ujQ4S4D84Buob2CpfdAcbtwXFBG7f2cfwmfvr63U9HGZe5NBY"
+    },
+    {
+      "label": "eth-above-1800-20-dec: position 3",
+      "signature": "2qesZ9Lpb1UNFS8xmSMM7g7LmwuwsR5qss4jVxTZbUFuC5eCLyoLY5DWHGsgaBDTNb7MUe5KCZqC2KEynNSkzs5U"
+    },
+    {
+      "label": "eth-above-1800-20-dec: position 4",
+      "signature": "2tSLLXjTyCnZ4bTSuaB7EGXVUK8yoLNCaAkqBG6Vkz7YccEisLyQBZhrM3FCcsMxENZJ45Ss5HaG3Mxkfyt3jcen"
+    },
+    {
+      "label": "eth-above-1800-20-dec: bid YES 0.29 x120",
+      "signature": "5KQWvVHBs8K2VAFUN9wuA1iKRCbT2pkE1a1t7ywcQwRrFeuuRZ5iP33aDe7PeC8uDkV5ao5eJa3pep3hrzxdXhrw"
+    },
+    {
+      "label": "eth-above-1800-20-dec: bid YES 0.27 x260",
+      "signature": "22kzSyFeG2RpkV6AsQjBohHYu9vaQWerTAHnLppWkFtzsy9cBH84tterQVdouVvKVUie5NYTEZFku8mqHHvWerVG"
+    },
+    {
+      "label": "eth-above-1800-20-dec: bid YES 0.24 x400",
+      "signature": "RRW82X5ahLqoeQvPduBMteSzTs8V9yhw1pgszEq3dcurQTwNQ18djy1GSkEtdVLMuLTWk6TKdHHYNia2UANASc4"
+    },
+    {
+      "label": "eth-above-1800-20-dec: bid NO 0.67 x140",
+      "signature": "4fiqwu6airxCPAcPuY7yUTpuYgpcw8QPJywHjULvHSJmtxn553wXaF6h8mA3p7ueXxUrJKfLHxt25BX5KFiQhVQR"
+    },
+    {
+      "label": "eth-above-1800-20-dec: bid NO 0.65 x240",
+      "signature": "5zVSatpKFEMjRxXBg78mUJi3HxMrs5KzWGaDQWjHSbA8m4ArjuYNMzkg5Xd99XT15A9NiS8FtkCWjb2BbysxNGTJ"
+    },
+    {
+      "label": "eth-above-1800-20-dec: bid NO 0.62 x380",
+      "signature": "5zGpcnyms3nAsRQNeycAwtyUP1MacD9xQkbtcAu6jNsrAjGmtCwMCzEd7F7xcUnB2D9RiVVtJcsqYRjwoBsDmK1V"
+    },
+    {
+      "label": "eth-above-1800-20-dec: taker buys YES 0.33 x25",
+      "signature": "579VLwwpYYhBKWE87R4D9DHYiQieisMHuBTMTu3fzZXjVUywCQtim91kiJSUh3NHmi1i4ZXB2viehrnrHN1h4hF8"
+    },
+    {
+      "label": "spurs-arsenal-result: create",
+      "signature": "5mDgudJzZuccPpq9i8gheEVAg3vLhDRd4Hvkfh4B9EugyAAmp63GBMKYmUwXuHK3SXxkApDdcAzr7rq96cEBLRSD"
+    },
+    {
+      "label": "spurs-arsenal-result: open with book",
+      "signature": "4R9ybWUVUm1kbSjdFQJnnNAGFB1aFQzen75F8EFFUKjXqyHERvuVH8dJUwmG5P9PStj8uCGYqzRUugujj5ERJwmt"
+    },
+    {
+      "label": "spurs-arsenal-result: position 0",
+      "signature": "K18fAcYrUdnJnsxk2bef3vRCXpxci7RKAMYFnqEgzue73VsMfXiK9fyC4ahpq93Q6tdtcJuEcPKaByVrH5yMMCV"
+    },
+    {
+      "label": "spurs-arsenal-result: position 1",
+      "signature": "589fmJR4qVGtiNwW5NxmHExX79ZLvcdxktV7WSHgHUkLeHzcAHJcod2FGvrgk8KQ6HKEZPoHNAfo2YNvdLzqt7pp"
+    },
+    {
+      "label": "spurs-arsenal-result: position 2",
+      "signature": "dKGkGtPgyvNGhcbbkJebGgPGJZnA8iczaDYpkkNCgtKvt7MCDjjCGGPXLYbF5tsLBmwMhHceNvvmEEXsZXMZRfC"
+    },
+    {
+      "label": "spurs-arsenal-result: position 3",
+      "signature": "3Q8JRwANe2Ntn81xd1bDgtqMD79DnGjjETixbWRGyth1ptg5HwvebLXuk1LpTqhiJ9VzgLuZRxbQZkyFiWb5RHyX"
+    },
+    {
+      "label": "spurs-arsenal-result: position 4",
+      "signature": "18JhmRuAbDprcnfGVNtJUZRc1ksyAeZdNRYqpxafBU67jX5VACPy8fW1nzM8p16dUp9389UHgY8vAg31Kr9jbvL"
+    },
+    {
+      "label": "spurs-arsenal-result: bid Spurs win 0.19",
+      "signature": "2hVVK7RdHCsZVbsyhbd7NZscYTTtuPACzwCD9Ww7gHwxSd6fyWN78VnKGcXpK13ZJP874QNDXLehM9bCrLjaJgs5"
+    },
+    {
+      "label": "spurs-arsenal-result: bid Spurs win 0.16",
+      "signature": "3pth1rKcPsqu8mzQ4Cmg7F5p241RwfpCP79Cyzin15fszLo9WQrrJzBwRDNtabhHNv7G2rSBrqvWCxKfQqmt8uGD"
+    },
+    {
+      "label": "spurs-arsenal-result: bid Draw 0.22",
+      "signature": "2AnFcPmEamYbZHMQi6c4k4ub1Qg53io8asKjYKLn613rCCxdFKeh81T66kGNsZn8YDVQW3DKiWK75axVLSA7BKms"
+    },
+    {
+      "label": "spurs-arsenal-result: bid Draw 0.19",
+      "signature": "5B9LixUVy1XnXSXFyfHSmsDenFRBAvEBoFomXxsHdiKD967R1VeUSoYoaB52AioUZLjFyRW8UCKrtzHYkZFvyq9o"
+    },
+    {
+      "label": "spurs-arsenal-result: bid Arsenal win 0.53",
+      "signature": "4Kwx5eMsLUYcmsmiBjEgTJSikFN2rtBKxeoUcWx5pVoV67PTKjJRYGwdPLpzYuLghkcTEQq5yyWUhF4vB6KnSQaY"
+    },
+    {
+      "label": "spurs-arsenal-result: bid Arsenal win 0.50",
+      "signature": "sqPjqhTTmtvVi6FuAZfqsq5a3L2v5njiyhik4sqGwDxxsahBJ7kj8UbUEtVJDvPKu22RcNUso8b2dVqMwu1Twe3"
+    },
+    {
+      "label": "spurs-arsenal-result: taker buys Arsenal win 0.60",
+      "signature": "5CUMYZKAFmwtvZTbeAmQ7iBbeFQxY8jw6Xfx9KY6HobVMBmgxrzdvvhws288D68xBu81NWv2KRknxuSj7i2QDNpw"
+    },
+    {
+      "label": "us-payrolls-november-2026: create",
+      "signature": "2kub4KoEWhvwkDrFh3Af4D3SJoqQVUmR2xZifVtXW3Hn7YQhgHTfTehi4FNNCVgXEgZ7tZoZv8YggpcnyLQVZXqF"
+    },
+    {
+      "label": "us-payrolls-november-2026: open with book",
+      "signature": "WLS2AP6dkgF6wyuNyWZCpURVQyT5TPS125hMckswh4n3MPAoZPxYAQ3Beyaoysecqba5qGdBruteSLiLwBs2rCW"
+    },
+    {
+      "label": "us-payrolls-november-2026: position 0",
+      "signature": "3BWbqQpUvV3kE9MiJ5VCpctW7UQ6qDZkhQwu2jQPmwGre5eYoXwugFMoqrM5sgsNLjAq8cktgKH6WCztnVrZ6d1L"
+    },
+    {
+      "label": "us-payrolls-november-2026: position 1",
+      "signature": "5ab6RsFucPH65CwU6FKaKCqHayE6DYugs68LDKtAXjiGhei5ieVobrouMPZFQVJVDcBPqynijt1cCRMZtg8P3j8v"
+    },
+    {
+      "label": "us-payrolls-november-2026: position 2",
+      "signature": "5dhAa6XPMbcmLed87vCS2uxxQw21sB8ajYxqmAVsXLzNEbCqkZKswWuieZE1js2hfSENB89NuoUENe6Hxd5S263g"
+    },
+    {
+      "label": "us-payrolls-november-2026: position 3",
+      "signature": "5QdiFVASGm85xDHA2DGUJgtXLEYMtriCLp7XpATnSExCwtZpb6M3PByRbndcKLqJ9mPuHfVpmYacijoesHT4dRac"
+    },
+    {
+      "label": "us-payrolls-november-2026: position 4",
+      "signature": "Jhtg16Z9ArndP31mSYJYYtHwQJ2eYHyhHsqxBiq1jwFf2nWJuWeed3m6fFXF6ZfhMfTaGDPd5jhfJb9fQ5wmLSt"
+    },
+    {
+      "label": "us-payrolls-november-2026: bid Below 100k 0.22",
+      "signature": "3RGM9jAcvBtS7521jFH4gfUz69N1DyGGuhis3SovdoUsqKhJbBL8gi8rRkng4C6szeVDNSMWMsnAu1eGzWRYt7iw"
+    },
+    {
+      "label": "us-payrolls-november-2026: bid Below 100k 0.19",
+      "signature": "5ctMbNNwdccFGnAaM7MgFN1PvMuaoJ2kCdDT6YJCsDdoog32xRX9TmwUq6BLErGCgyakhvUgFUjTZG3V9vz8NbMf"
+    },
+    {
+      "label": "us-payrolls-november-2026: bid 100k-149k 0.28",
+      "signature": "5kD9TvVdFGMHoSwsgM8FR6K9YGEwySf7oVZ64uMd6PTLpFB9iqo3maESheUrwVDL5i2pYAfKDCzFwPXnAae5vDXX"
+    },
+    {
+      "label": "us-payrolls-november-2026: bid 100k-149k 0.25",
+      "signature": "2BiPcvAuRVUuRRgYmuej4Ld3g1Cu1UdoKFUhHJktm6aN1CJGb9jXyRCzdEJWRZxAeG8UqbSFmncyWfrufaZgphnm"
+    },
+    {
+      "label": "us-payrolls-november-2026: bid 150k-199k 0.27",
+      "signature": "4tSMsZqJYc79ALFUYaTz6YAJjGmbKBzFYSa1cPauLUz2DUdqTGYTtBB4HwwMhemngRQkZjvNQZAt8sh1wLfpTt6y"
+    },
+    {
+      "label": "us-payrolls-november-2026: bid 150k-199k 0.24",
+      "signature": "53voWcnMDWW4fjgvi7CbynJM5ReEngbuheBmz34j69vN8shw9YbNuoAG4LoxaKBhUK7prZrcZSuycofPAX5xzaj9"
+    },
+    {
+      "label": "us-payrolls-november-2026: bid 200k or more 0.15",
+      "signature": "4aegwWAkNkxHce4Vhe77SYW8vwbpGwrvvaRYQcxrR11WuMsKk1Gpa2NUuH2wqUQaMDKobvt6cdw3reWL7Es859BD"
+    },
+    {
+      "label": "us-payrolls-november-2026: bid 200k or more 0.12",
+      "signature": "3VKf88jw9yj6T7bovAWdDY8qwQPDoeNvemJA8TJWJKwDG15pcrD8j9CgnBadK3UN9GrbdLoKoHJvtS4zktMmZoTe"
+    },
+    {
+      "label": "us-payrolls-november-2026: taker buys 100k-149k 0.37",
+      "signature": "5mbo2MLrTme4rtkqcc15W7Qy1SG7ZFDx39GJxDJAvWHe9t8xv8XZR7krNzCFRnRN21vLfpHeVht3YPCAFq16qMwn"
+    },
+    {
+      "label": "sol-price-20-dec: create",
+      "signature": "3oJqhg3QQ1xSyZ51DJ82WB6kX1geaDWHBnP2bDe9cNcc1s3PZKm43psmWwQFAG57X1H3QWq7y7Hu6jnA5xe8XkTH"
+    },
+    {
+      "label": "sol-price-20-dec: open with book",
+      "signature": "5X8zWRNuNBt925EzDPfitN9jRRf9pKrU9YSptBNbyd6vkrRVnwVAAfeLjpcf2GQ38AwCjHkSuXP9ebRmBfbnGaVf"
+    },
+    {
+      "label": "sol-price-20-dec: position 0",
+      "signature": "2U3GGXCRM6sNuvk5Nf5oGkidrCVkLAppcb3YBwGQ3TunJsCJZApsXJCGdzCqo66RaHJ6hBjDvyZsLZAsBzNK411F"
+    },
+    {
+      "label": "sol-price-20-dec: position 1",
+      "signature": "4qM7bL5YPwTgNb1PqCMuNqcqUxVdmRmeq1GzDKtB3843amcVwUy64dm5Tf93Us8rFgm7bVxkA26YXrXTt9HpXAjT"
+    },
+    {
+      "label": "sol-price-20-dec: position 2",
+      "signature": "5tXAsWcTyMssyxkDhJCWT7pYKZyTS41GiyfUFxUhebvnNM1CV7yeaLdSc3m7YY5ucTMxNmP44et9dQQa3nuQaRBH"
+    },
+    {
+      "label": "sol-price-20-dec: position 3",
+      "signature": "2cXrMyZ1moeq8LkPe2ypbS7PNNZsX6fecdknVbHxAWHwas3S78h9MWGHJzyLGXkqW5WLVZpc2zF7tA1He8UA9NrD"
+    },
+    {
+      "label": "sol-price-20-dec: position 4",
+      "signature": "5mUFbVxeJAG5WqShuq7iTFVxFu6D3fBYAzuW4HU7dsxrT2Dtm6NKxdqzm4qG1ELsu2ou8BR8fNJckAJUn616GnG"
+    },
+    {
+      "label": "sol-price-20-dec: bid Below $65 0.16",
+      "signature": "2RfYTxfE877dn5zbpci7pGwC6pmdY1YjJKGAonifZ55DVXPpbPudphxr8UWX6xniM2gHXUoD2696nq1KooXaozsx"
+    },
+    {
+      "label": "sol-price-20-dec: bid Below $65 0.13",
+      "signature": "3jNUgXiEQ1CTHwvoMXHMD4uTuAhazaWdFS3nVpWdhoY8HpYXgvtFVMrwRLkznst3PBNz3RjoJ35FCxzWABYTFEqZ"
+    },
+    {
+      "label": "sol-price-20-dec: bid $65-$75 0.40",
+      "signature": "hPcSsG1STVvUHRYtuC49mQMpqpZvVfyAqPfQcoEubmn6tYbJjWyYTizcHmEKvw2DBU2jEPUrbQCQByfPc6rb6cc"
+    },
+    {
+      "label": "sol-price-20-dec: bid $65-$75 0.37",
+      "signature": "3xgLrH6Q354TK6rvsD777RXt4DFdvjuvDp1kh7JzCZjtZeB5QkgvJuqKUvg6erKWEYVb2UxPxf5FEaQEKAG3FPE8"
+    },
+    {
+      "label": "sol-price-20-dec: bid $75-$85 0.27",
+      "signature": "66wkxk2R149L44Z8XsM72MZT91TrbtxFCqyHqrd5L86ocH4AF4YSjZJHT9rxhAtK7wZC9u4N2BsKxUtRKzhHXWv8"
+    },
+    {
+      "label": "sol-price-20-dec: bid $75-$85 0.24",
+      "signature": "BskpMqwTLg6ENLHc325vZK6L5pm8wcyeik3AiAaYJxCcB5FVHTysJycC42UVs2ZxdtXc6SJXaQCBXokV2MuDuNQ"
+    },
+    {
+      "label": "sol-price-20-dec: bid Above $85 0.09",
+      "signature": "2vFyy19GngujmgkGznfYHYtf1SMyHmqNPcZEiS5frZ833zd3WbVtbKqvKSvwPf59Ze4f3CHmmUz3pHJkSAAvhtDy"
+    },
+    {
+      "label": "sol-price-20-dec: bid Above $85 0.06",
+      "signature": "2zYnYJVK9HYG5JCT3NDJtd15nGwYZsgTLVqQnXcuuZBASAjmQj8mvgKZcyo5JG6zAXkmCX35Z8VTYLqDDdFGBXem"
+    },
+    {
+      "label": "sol-price-20-dec: taker buys $65-$75 0.49",
+      "signature": "2ec4ZpZmKFnY4MrK7VydAzUbtD3rBATe4P3qSJhA1V8CKCYLsznztqNJetz9CZHmiDJ94DJjmSVEiULmgSYMkUr3"
     }
   ],
   "wallets": {
@@ -1290,5 +1802,5 @@
     "taker": "DLYeY9ZekX5DkKPfa1gvxWir6Dmogrp9tm9KtGfpCLvD"
   },
   "collateralMint": "FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd",
-  "finishedAt": "2026-11-23T12:06:51.203Z"
+  "finishedAt": "2026-12-01T09:55:53.072Z"
 }
