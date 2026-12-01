@@ -8,7 +8,7 @@
  * (super-admin, creator and resolver) is the only maker: it deposits what it
  * holds and rests one-lot YES and NO bids below fair value in every market.
  * More liquidity can be added after topping the wallet up at
- * faucet.circle.com. Rules live in docs/devnet/circle-markets and are pinned
+ * faucet.circle.com. Rules live in devnet/rules/circle-markets and are pinned
  * by commit. Re-running resumes from the recorded steps.
  */
 import fs from "node:fs";
@@ -33,8 +33,8 @@ const {
 const spl = require("@solana/spl-token");
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const rulesDir = path.join(root, "docs/devnet/circle-markets");
-const reportFile = path.join(root, "docs/devnet/circle-markets-result.json");
+const rulesDir = path.join(root, "devnet/rules/circle-markets");
+const reportFile = path.join(root, "target/devnet/circle-markets-result.json");
 const USDC = new PublicKey("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
 
 const m = loadTypeScript(new URL("../lib/multi-outcome.ts", import.meta.url));
@@ -291,6 +291,7 @@ async function seed() {
       };
   report.rulesRef = ref;
   const save = () =>
+    fs.mkdirSync(path.dirname(reportFile), { recursive: true });
     fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
   const done = (label) => report.steps.some((s) => s.label === label);
   async function send(label, ixs) {
@@ -363,7 +364,7 @@ async function seed() {
 
   const rulesFor = async (d) => {
     const bytes = fs.readFileSync(path.join(rulesDir, `${d.slug}.json`));
-    const uri = `https://raw.githubusercontent.com/kunal171/outcomia/${ref}/docs/devnet/circle-markets/${d.slug}.json`;
+    const uri = `https://raw.githubusercontent.com/kunal171/outcomia/${ref}/devnet/rules/circle-markets/${d.slug}.json`;
     const remote = Buffer.from(await (await fetch(uri)).arrayBuffer());
     assert.ok(
       remote.equals(bytes),

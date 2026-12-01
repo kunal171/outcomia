@@ -35,7 +35,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const readReport = () =>
   JSON.parse(
     fs.readFileSync(
-      path.join(root, "docs/devnet/demo-markets-result.json"),
+      path.join(root, "target/devnet/demo-markets-result.json"),
       "utf8",
     ),
   );

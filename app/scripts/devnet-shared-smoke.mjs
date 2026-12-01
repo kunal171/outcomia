@@ -34,9 +34,9 @@ const checkpoint = path.join(directory, "smoke-checkpoint.json"),
   keysFile = path.join(directory, "smoke-keys.json");
 const publicEvidence = path.join(
   root,
-  "docs/devnet/shared-smoke-evidence.json",
+  "devnet/evidence/shared-smoke-evidence.json",
 );
-const completion = path.join(root, "docs/devnet/shared-smoke-result.json");
+const completion = path.join(root, "target/devnet/shared-smoke-result.json");
 const stage = process.argv[2];
 if (!["prepare", "resolve", "snapshot", "activate"].includes(stage))
   throw new Error("Use prepare, resolve, snapshot or activate");
@@ -183,7 +183,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function main() {
   if (["prepare", "resolve"].includes(stage) && state.completed) {
     console.log(
-      "This checkpoint already completed successfully. See docs/devnet/shared-smoke-result.json.",
+      "This checkpoint already completed successfully. See target/devnet/shared-smoke-result.json.",
     );
     return;
   }
@@ -269,8 +269,9 @@ async function main() {
           hash(current[n].data).toString("hex") === baseline[n].sha256,
         "Original market and user data remain unchanged",
       );
+    fs.mkdirSync(path.join(root, "target/devnet"), { recursive: true });
     fs.writeFileSync(
-      path.join(root, "docs/devnet/shared-live-markets.json"),
+      path.join(root, "target/devnet/shared-live-markets.json"),
       JSON.stringify(
         {
           program: id.toBase58(),
@@ -570,9 +571,9 @@ async function main() {
       save();
     }
     const rules = fs.readFileSync(
-      path.join(root, "docs/devnet/shared-smoke-rules.json"),
+      path.join(root, "devnet/rules/shared-smoke-rules.json"),
     );
-    state.rulesUri = `https://raw.githubusercontent.com/kunal171/outcomia/${state.sourceCommit}/docs/devnet/shared-smoke-rules.json`;
+    state.rulesUri = `https://raw.githubusercontent.com/kunal171/outcomia/${state.sourceCommit}/devnet/rules/shared-smoke-rules.json`;
     save();
     await send("initialize_prediction", a, [
       await a.methods
@@ -722,7 +723,7 @@ async function main() {
       "Set SMOKE_EVIDENCE_COMMIT to the published evidence commit",
     );
   const evidence = fs.readFileSync(publicEvidence),
-    evidenceUri = `https://raw.githubusercontent.com/kunal171/outcomia/${evidenceCommit}/docs/devnet/shared-smoke-evidence.json`;
+    evidenceUri = `https://raw.githubusercontent.com/kunal171/outcomia/${evidenceCommit}/devnet/evidence/shared-smoke-evidence.json`;
   const remote = Buffer.from(await (await fetch(evidenceUri)).arrayBuffer());
   assert(
     hash(remote).equals(hash(evidence)),
@@ -949,6 +950,7 @@ async function main() {
     result:
       "PASS: shared custody, trading, resolution, redemption and cleanup verified on devnet.",
   };
+  fs.mkdirSync(path.dirname(completion), { recursive: true });
   fs.writeFileSync(completion, JSON.stringify(report, null, 2) + "\n");
   state.completed = true;
   save();

@@ -49,8 +49,8 @@ const {
 } = require("@solana/spl-token");
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const rulesFile = path.join(root, "docs/devnet/release-smoke-rules.json");
-const reportFile = path.join(root, "docs/devnet/release-smoke-result.json");
+const rulesFile = path.join(root, "devnet/rules/release-smoke-rules.json");
+const reportFile = path.join(root, "devnet/evidence/release-smoke-result.json");
 const privateDir = path.join(
   root,
   "target/deploy-history/2026-11-21-release-hardening",
@@ -81,7 +81,7 @@ if (stage === "rules") {
     purpose:
       "A technical deployment check with a newly created valueless token, not a public market.",
     resolutionSource:
-      "docs/devnet/release-smoke-result.json in this repository, written by the smoke runner.",
+      "devnet/evidence/release-smoke-result.json in this repository, written by the smoke runner.",
     resolutionRules: {
       outcomes: [
         {

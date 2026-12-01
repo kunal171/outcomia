@@ -180,7 +180,7 @@ network's rules (`components/resolution-policy.tsx`, with the text in
   - **Faucet:** Redis faucet keys keep their old namespace, so quotas don't reset.
   - **Database:** old Compose setups add `-f services/indexer/compose.legacy.yaml`
     to reuse the old database and volume.
-- **Evidence:** recorded evidence (`docs/devnet/*.json`, Arweave documents) keeps
+- **Evidence:** recorded evidence (`devnet/`, Arweave documents) keeps
   its original names.
 - **Keypair:** `target/deploy/outcomia-keypair.json` must match the existing
   program ID. Never generate a new one.
