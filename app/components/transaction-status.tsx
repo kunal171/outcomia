@@ -11,6 +11,7 @@ import {
   type TransactionStage,
 } from "../lib/transactions/status";
 import { useI18n } from "./preferences-provider";
+import { TxMascot } from "./tx-mascots";
 
 const STEPS: { stage: TransactionStage; label: string }[] = [
   { stage: "checking", label: "Checking" },
@@ -18,6 +19,14 @@ const STEPS: { stage: TransactionStage; label: string }[] = [
   { stage: "sending", label: "Sending" },
   { stage: "confirmed", label: "Confirmed" },
 ];
+/** What the mascot says at each stage. */
+const SAYINGS: Record<TransactionStage, string> = {
+  checking: "Checking everything before your wallet opens…",
+  signing: "Your turn: approve it in your wallet.",
+  sending: "Sending it to Solana…",
+  confirmed: "Done! It's on chain.",
+  failed: "Oops, that didn't go through.",
+};
 const ORDER: Record<TransactionStage, number> = {
   checking: 0,
   signing: 1,
@@ -57,10 +66,11 @@ export function TransactionStatusPanel() {
       aria-live="polite"
     >
       <div className="txs-head">
-        <span className="txs-icon" aria-hidden="true">
-          {failed ? "!" : tx.stage === "confirmed" ? "✓" : ""}
-        </span>
-        <strong>{title}</strong>
+        <TxMascot index={tx.mascot} stage={tx.stage} />
+        <div className="txs-title">
+          <strong>{title}</strong>
+          <span className="txs-say">{t(SAYINGS[tx.stage])}</span>
+        </div>
         {(failed || tx.stage === "confirmed") && (
           <button
             type="button"

@@ -2137,5 +2137,10 @@
   "Play again": "Rejouer",
   "While you wait: test your aim": "En attendant : testez votre visée",
   "Hit the targets before they fade. Hits in a row build a combo worth more points; a miss resets it. You have 20 seconds.": "Touchez les cibles avant qu’elles disparaissent. Les touches d’affilée forment un combo qui rapporte plus ; un raté le remet à zéro. Vous avez 20 secondes.",
-  "Best this visit: {value0}": "Meilleur score de cette visite : {value0}"
+  "Best this visit: {value0}": "Meilleur score de cette visite : {value0}",
+  "Checking everything before your wallet opens…": "On vérifie tout avant l’ouverture de votre portefeuille…",
+  "Your turn: approve it in your wallet.": "À vous : approuvez dans votre portefeuille.",
+  "Sending it to Solana…": "Envoi vers Solana…",
+  "Done! It's on chain.": "C’est fait ! C’est sur la chaîne.",
+  "Oops, that didn't go through.": "Oups, ça n’est pas passé."
 }
