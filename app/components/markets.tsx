@@ -1,4 +1,5 @@
 "use client";
+import { Pagination, usePage } from "./pagination";
 import { useIndexerUpdates } from "./use-indexer-updates";
 import { visibleMarket } from "../lib/market-visibility";
 import { useI18n } from "./preferences-provider";
@@ -148,6 +149,7 @@ export function Markets() {
     (market) => decodeMarketStatus(market.status) === "active",
   ).length;
 
+  const marketPage = usePage(markets, "", 12);
   return (
     <div className="app-shell">
       <AppHeader />
@@ -199,8 +201,8 @@ export function Markets() {
           </p>
         )}
 
-        <section className="markets-grid" aria-live="polite">
-          {markets.map((market) => {
+        <section className="markets-grid" id="markets-list" aria-live="polite">
+          {marketPage.slice.map((market) => {
             const status = decodeMarketStatus(market.status);
             const shared = sharedBooks.get(market.address.toBase58());
             const bid = SHARED_BALANCES_ENABLED
@@ -330,6 +332,14 @@ export function Markets() {
             );
           })}
         </section>
+        <Pagination
+          page={marketPage.page}
+          pages={marketPage.pages}
+          total={marketPage.total}
+          size={marketPage.size}
+          onPage={marketPage.setPage}
+          targetId="markets-list"
+        />
 
         {error && (
           <div className="transaction-message transaction-error">

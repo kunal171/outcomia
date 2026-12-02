@@ -16,6 +16,7 @@ import {
   type TraderBoard,
 } from "../../lib/graphql/social";
 import { formatAtoms, TraderName, tokenLabel, useQuietData } from "./social-ui";
+import { paginate, Pagination } from "../pagination";
 
 type Board =
   | "traders"
@@ -56,6 +57,10 @@ export function marketHref(kind: string | null | undefined, market: string) {
       ? `/markets/${market}`
       : `/predictions/${market}`;
 }
+
+/** Rows per page on boards the indexer pages for us. */
+const TRADER_PAGE = 25;
+const TRADER_PAGED: Board[] = ["traders", "profit", "forecasters"];
 
 export function LeaderboardPage() {
   const { t } = useI18n();
@@ -230,12 +235,23 @@ function BoardTable({
       : board === "forecasters"
         ? "ACCURACY"
         : traderView;
+  // Trader boards page on the server; the others rank their top 50 and page
+  // locally. One extra row tells whether a next server page exists.
+  const serverPaged = TRADER_PAGED.includes(board);
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [board, kind, period, token.mint]);
   const rows = useQuietData<unknown[]>(() => {
     switch (board) {
       case "traders":
       case "profit":
       case "forecasters":
-        return getTraderLeaderboard(kind, period, token.mint, 50);
+        return getTraderLeaderboard(
+          kind,
+          period,
+          token.mint,
+          TRADER_PAGE + 1,
+          (page - 1) * TRADER_PAGE,
+        );
       case "calls":
         return getBestCalls(token.mint, 50);
       case "markets":
@@ -245,7 +261,39 @@ function BoardTable({
       default:
         return getCreatorLeaderboard(period, token.mint, 50);
     }
-  }, [board, kind, period, token.mint]);
+  }, [board, kind, period, token.mint, serverPaged ? page : 0]);
+  const local = paginate(rows.data ?? [], serverPaged ? 1 : page);
+  const pager = serverPaged ? (
+    <nav className="pagination" aria-label={t("Pagination")}>
+      <p className="pagination-range">{t("Page {value0}", { value0: page })}</p>
+      <div className="pagination-pages">
+        <button
+          type="button"
+          className="ui-btn"
+          disabled={page === 1}
+          onClick={() => setPage(page - 1)}
+        >
+          {t("← Previous")}
+        </button>
+        <button
+          type="button"
+          className="ui-btn"
+          disabled={(rows.data?.length ?? 0) <= TRADER_PAGE}
+          onClick={() => setPage(page + 1)}
+        >
+          {t("Next →")}
+        </button>
+      </div>
+    </nav>
+  ) : (
+    <Pagination
+      page={local.page}
+      pages={local.pages}
+      total={local.total}
+      onPage={setPage}
+      targetId="lb-table"
+    />
+  );
   if (rows.error && !rows.data)
     return (
       <p role="alert">
@@ -253,7 +301,7 @@ function BoardTable({
       </p>
     );
   if (!rows.data) return <p role="status">{t("Loading…")}</p>;
-  if (rows.data.length === 0)
+  if (rows.data.length === 0 && page === 1)
     return (
       <p className="lb-empty">
         {ALL_TIME.includes(board)
@@ -280,9 +328,11 @@ function BoardTable({
   const unit = <small> {symbol}</small>;
 
   if (board === "traders" || board === "profit" || board === "forecasters") {
-    const data = rows.data as Awaited<ReturnType<typeof getTraderLeaderboard>>;
+    const data = (
+      rows.data as Awaited<ReturnType<typeof getTraderLeaderboard>>
+    ).slice(0, TRADER_PAGE);
     return (
-      <div className="lb-table-wrap">
+      <div className="lb-table-wrap" id="lb-table">
         <table className="lb-table">
           {board === "profit"
             ? head(["#", "Trader", "Profit", "Return", "Won – lost"])
@@ -374,13 +424,14 @@ function BoardTable({
             })}
           </tbody>
         </table>
+        {pager}
       </div>
     );
   }
   if (board === "calls") {
-    const data = rows.data as Awaited<ReturnType<typeof getBestCalls>>;
+    const data = local.slice as Awaited<ReturnType<typeof getBestCalls>>;
     return (
-      <div className="lb-table-wrap">
+      <div className="lb-table-wrap" id="lb-table">
         <table className="lb-table">
           {head([
             "#",
@@ -423,13 +474,16 @@ function BoardTable({
             ))}
           </tbody>
         </table>
+        {pager}
       </div>
     );
   }
   if (board === "markets") {
-    const data = rows.data as Awaited<ReturnType<typeof getMarketLeaderboard>>;
+    const data = local.slice as Awaited<
+      ReturnType<typeof getMarketLeaderboard>
+    >;
     return (
-      <div className="lb-table-wrap">
+      <div className="lb-table-wrap" id="lb-table">
         <table className="lb-table">
           {head(["#", "Market", "Volume", "Trades", "Traders"])}
           <tbody>
@@ -461,13 +515,14 @@ function BoardTable({
             ))}
           </tbody>
         </table>
+        {pager}
       </div>
     );
   }
   if (board === "clubs") {
-    const data = rows.data as Awaited<ReturnType<typeof getClubLeaderboard>>;
+    const data = local.slice as Awaited<ReturnType<typeof getClubLeaderboard>>;
     return (
-      <div className="lb-table-wrap">
+      <div className="lb-table-wrap" id="lb-table">
         <table className="lb-table">
           {head(["#", "Club", "Volume", "Markets", "Members"])}
           <tbody>
@@ -489,12 +544,13 @@ function BoardTable({
             ))}
           </tbody>
         </table>
+        {pager}
       </div>
     );
   }
-  const data = rows.data as Awaited<ReturnType<typeof getCreatorLeaderboard>>;
+  const data = local.slice as Awaited<ReturnType<typeof getCreatorLeaderboard>>;
   return (
-    <div className="lb-table-wrap">
+    <div className="lb-table-wrap" id="lb-table">
       <table className="lb-table">
         {head(["#", "Creator", "Volume drawn", "Markets", "Traders"])}
         <tbody>
@@ -514,6 +570,7 @@ function BoardTable({
           ))}
         </tbody>
       </table>
+      {pager}
     </div>
   );
 }

@@ -2122,5 +2122,6 @@
   "Closing": "Closing",
   "Sort": "Sort",
   "Closes in {value0}": "Closes in {value0}",
-  "No offers yet. Be the first to call it.": "No offers yet. Be the first to call it."
+  "No offers yet. Be the first to call it.": "No offers yet. Be the first to call it.",
+  "Page {value0}": "Page {value0}"
 }

@@ -1,6 +1,7 @@
 "use client";
 /** Completed trades. An order that fills at once never rests in a book, so it
  * leaves no order account and shows only here. */
+import { Pagination, usePage } from "./pagination";
 import Link from "next/link";
 import { useI18n } from "./preferences-provider";
 import { INDEXER_ENABLED } from "../lib/graphql/client";
@@ -20,8 +21,9 @@ export function TradeHistory({ wallet }: { wallet: string }) {
     () => getTraderStats(wallet),
     ["trade-history", wallet],
   );
-  if (!INDEXER_ENABLED) return null;
   const trades = data ? tradesFromFills(data.recentTrades) : [];
+  const tradePage = usePage(trades, "");
+  if (!INDEXER_ENABLED) return null;
   const decimals = new Map(data?.perMint.map((m) => [m.mint, m.decimals]));
   return (
     <section className="orders-ledger multi-orders-ledger" id="trades">
@@ -40,7 +42,7 @@ export function TradeHistory({ wallet }: { wallet: string }) {
         <p className="orders-empty">{t("No trades yet.")}</p>
       )}
       {trades.length > 0 && (
-        <div className="orders-table-scroll">
+        <div className="orders-table-scroll" id="trade-history-list">
           <table className="orders-table">
             <caption className="sr-only">{t("Trade history")}</caption>
             <thead>
@@ -60,7 +62,7 @@ export function TradeHistory({ wallet }: { wallet: string }) {
               </tr>
             </thead>
             <tbody>
-              {trades.map((trade, i) => {
+              {tradePage.slice.map((trade, i) => {
                 const unit = trade.mint ? decimals.get(trade.mint) : null;
                 return (
                   <tr key={i}>
@@ -118,6 +120,14 @@ export function TradeHistory({ wallet }: { wallet: string }) {
           </table>
         </div>
       )}
+      <Pagination
+        page={tradePage.page}
+        pages={tradePage.pages}
+        total={tradePage.total}
+        size={tradePage.size}
+        onPage={tradePage.setPage}
+        targetId="trade-history-list"
+      />
     </section>
   );
 }

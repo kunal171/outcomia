@@ -1,4 +1,5 @@
 "use client";
+import { Pagination, usePage } from "./pagination";
 import { useIndexerUpdates } from "./use-indexer-updates";
 import { MultiWalletActivity } from "./multi-outcome/wallet-activity";
 import { accountInfos } from "../lib/indexed-accounts";
@@ -261,6 +262,7 @@ function LegacyOrders() {
     }
   };
 
+  const orderPage = usePage(orders, "");
   return (
     <div className="orders-legacy-content">
       {wallet && (
@@ -283,8 +285,8 @@ function LegacyOrders() {
             <p>{t("No orders found for this wallet.")}</p>
           )}
 
-          <div className="orders-list">
-            {orders.map((order) => {
+          <div className="orders-list" id="legacy-orders-list">
+            {orderPage.slice.map((order) => {
               const status = decodeOrderStatus(order.status);
               const side = decodeOrderSide(order.side);
               const address = order.address.toBase58();
@@ -387,6 +389,13 @@ function LegacyOrders() {
               );
             })}
           </div>
+          <Pagination
+            page={orderPage.page}
+            pages={orderPage.pages}
+            total={orderPage.total}
+            onPage={orderPage.setPage}
+            targetId="legacy-orders-list"
+          />
         </section>
       )}
 

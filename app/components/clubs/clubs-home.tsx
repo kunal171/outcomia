@@ -1,6 +1,7 @@
 "use client";
 /** A wallet's clubs, its invitations and club creation, which needs a club
  * creator grant from an Outcomia admin. */
+import { Pagination, usePage } from "../pagination";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -162,6 +163,9 @@ export function ClubsHome() {
     if (done && created) router.push(`/clubs/${created}`);
   }
 
+  const listingPage = usePage(listings ?? [], "", 12);
+  const myClubPage = usePage(data?.clubs ?? [], "");
+  const invitePage = usePage(data?.invites ?? [], "");
   const now = Math.floor(Date.now() / 1000);
   return (
     <div className="app-shell">
@@ -197,8 +201,8 @@ export function ClubsHome() {
             {listings?.length === 0 && (
               <div className="ui-empty">{t("No public clubs yet.")}</div>
             )}
-            <div className="ui-grid">
-              {listings?.map(({ address, club, listing }) => {
+            <div id="public-clubs" className="ui-grid">
+              {listingPage.slice.map(({ address, club, listing }) => {
                 const key = address.toBase58();
                 const member = data?.clubs.some((c) =>
                   c.address.equals(address),
@@ -295,6 +299,14 @@ export function ClubsHome() {
                 );
               })}
             </div>
+            <Pagination
+              page={listingPage.page}
+              pages={listingPage.pages}
+              total={listingPage.total}
+              size={listingPage.size}
+              onPage={listingPage.setPage}
+              targetId="public-clubs"
+            />
           </section>
         )}
         {CLUBS_ENABLED && !wallet && (
@@ -330,8 +342,9 @@ export function ClubsHome() {
                   </p>
                 )}
                 {data && data.clubs.length > 0 && (
-                  <ul className="ui-list">
-                    {data.clubs.map(({ address, club, member }) => {
+                  <>
+                  <ul id="my-clubs" className="ui-list">
+                    {myClubPage.slice.map(({ address, club, member }) => {
                       const r = clubRole(club, member);
                       return (
                         <li key={address.toBase58()}>
@@ -366,6 +379,14 @@ export function ClubsHome() {
                       );
                     })}
                   </ul>
+                  <Pagination
+                    page={myClubPage.page}
+                    pages={myClubPage.pages}
+                    total={myClubPage.total}
+                    onPage={myClubPage.setPage}
+                    targetId="my-clubs"
+                  />
+                  </>
                 )}
               </section>
               <section className="ui-card">
@@ -381,8 +402,9 @@ export function ClubsHome() {
                   <p className="club-muted">{t("No pending invitations.")}</p>
                 )}
                 {data && data.invites.length > 0 && (
-                  <ul className="ui-list">
-                    {data.invites.map(({ address, invite, club }) => {
+                  <>
+                  <ul id="club-invites" className="ui-list">
+                    {invitePage.slice.map(({ address, invite, club }) => {
                       const expired = inviteExpired(invite, now);
                       return (
                         <li className="ui-row" key={address.toBase58()}>
@@ -441,6 +463,14 @@ export function ClubsHome() {
                       );
                     })}
                   </ul>
+                  <Pagination
+                    page={invitePage.page}
+                    pages={invitePage.pages}
+                    total={invitePage.total}
+                    onPage={invitePage.setPage}
+                    targetId="club-invites"
+                  />
+                  </>
                 )}
               </section>
             </div>

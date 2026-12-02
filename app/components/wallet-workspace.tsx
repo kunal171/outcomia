@@ -1,4 +1,5 @@
 "use client";
+import { Pagination, usePage } from "./pagination";
 import { useIndexerUpdates } from "./use-indexer-updates";
 import { MultiWalletActivity } from "./multi-outcome/wallet-activity";
 import { useI18n } from "./preferences-provider";
@@ -151,6 +152,8 @@ export function WalletWorkspace() {
       setCopyError(true);
     }
   }
+  const spotPage = usePage(data?.spot.data ?? [], "", 12);
+  const predictionPage = usePage(data?.predictions.data ?? [], "", 12);
   return (
     <div className="app-shell">
       <AppHeader />
@@ -460,91 +463,107 @@ export function WalletWorkspace() {
               ) : data.spot.data?.length === 0 ? (
                 <p className="wallet-empty">{t("No spot deposits yet.")}</p>
               ) : (
-                <div className="wallet-market-grid">
-                  {data.spot.data?.map((item) => {
-                    const { balance, market, metadata } = item;
-                    const labels = market
-                      ? marketLabels(market, metadata)
-                      : null;
-                    return (
-                      <article
-                        className="admin-card wallet-market-card"
-                        key={item.address.toBase58()}
-                      >
-                        <span className="card-label">{t("Spot")}</span>
-                        <h3>{labels?.name ?? short(balance.market)}</h3>
-                        <a
-                          className="wallet-market-address"
-                          href={accountExplorerUrl(balance.market)}
-                          target="_blank"
-                          rel="noreferrer"
+                <>
+                  <div id="wallet-spot" className="wallet-market-grid">
+                    {spotPage.slice.map((item) => {
+                      const { balance, market, metadata } = item;
+                      const labels = market
+                        ? marketLabels(market, metadata)
+                        : null;
+                      return (
+                        <article
+                          className="admin-card wallet-market-card"
+                          key={item.address.toBase58()}
                         >
-                          {`${short(balance.market)} ↗`}
-                        </a>
-                        {market && labels ? (
-                          <dl className="wallet-market-numbers">
-                            {[
-                              [
-                                `${labels.base} available`,
-                                value(balance.baseFree, market.baseDecimals),
-                              ],
-                              [
-                                `${labels.base} in orders`,
-                                value(balance.baseLocked, market.baseDecimals),
-                              ],
-                              [
-                                `${labels.quote} available`,
-                                value(balance.quoteFree, market.quoteDecimals),
-                              ],
-                              [
-                                `${labels.quote} in orders`,
-                                value(
-                                  balance.quoteLocked,
-                                  market.quoteDecimals,
-                                ),
-                              ],
-                            ].map(([label, amount], index) => (
-                              <div key={`${index}-${label}`}>
-                                <dt>{t(label ?? "")}</dt>
-                                <dd>{amount}</dd>
-                              </div>
-                            ))}
-                          </dl>
-                        ) : (
-                          <p className="wallet-incomplete">{item.issue}</p>
-                        )}
-                        <div className="market-card-actions wallet-card-actions">
-                          {market && labels && (
-                            <>
-                              <LegacyBalanceTransfer
-                                market={balance.market}
-                                mint={market.baseMint}
-                                amount={balance.baseFree}
-                                symbol={labels.base}
-                                kind="spot"
-                                onChanged={() => setRevision((v) => v + 1)}
-                              />
-                              <LegacyBalanceTransfer
-                                market={balance.market}
-                                mint={market.quoteMint}
-                                amount={balance.quoteFree}
-                                symbol={labels.quote}
-                                kind="spot"
-                                onChanged={() => setRevision((v) => v + 1)}
-                              />
-                            </>
-                          )}
-                          <Link
-                            className="market-open-link"
-                            href={`/markets/${balance.market.toBase58()}#balances`}
+                          <span className="card-label">{t("Spot")}</span>
+                          <h3>{labels?.name ?? short(balance.market)}</h3>
+                          <a
+                            className="wallet-market-address"
+                            href={accountExplorerUrl(balance.market)}
+                            target="_blank"
+                            rel="noreferrer"
                           >
-                            {t("Deposit / withdraw →")}
-                          </Link>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
+                            {`${short(balance.market)} ↗`}
+                          </a>
+                          {market && labels ? (
+                            <dl className="wallet-market-numbers">
+                              {[
+                                [
+                                  `${labels.base} available`,
+                                  value(balance.baseFree, market.baseDecimals),
+                                ],
+                                [
+                                  `${labels.base} in orders`,
+                                  value(
+                                    balance.baseLocked,
+                                    market.baseDecimals,
+                                  ),
+                                ],
+                                [
+                                  `${labels.quote} available`,
+                                  value(
+                                    balance.quoteFree,
+                                    market.quoteDecimals,
+                                  ),
+                                ],
+                                [
+                                  `${labels.quote} in orders`,
+                                  value(
+                                    balance.quoteLocked,
+                                    market.quoteDecimals,
+                                  ),
+                                ],
+                              ].map(([label, amount], index) => (
+                                <div key={`${index}-${label}`}>
+                                  <dt>{t(label ?? "")}</dt>
+                                  <dd>{amount}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          ) : (
+                            <p className="wallet-incomplete">{item.issue}</p>
+                          )}
+                          <div className="market-card-actions wallet-card-actions">
+                            {market && labels && (
+                              <>
+                                <LegacyBalanceTransfer
+                                  market={balance.market}
+                                  mint={market.baseMint}
+                                  amount={balance.baseFree}
+                                  symbol={labels.base}
+                                  kind="spot"
+                                  onChanged={() => setRevision((v) => v + 1)}
+                                />
+                                <LegacyBalanceTransfer
+                                  market={balance.market}
+                                  mint={market.quoteMint}
+                                  amount={balance.quoteFree}
+                                  symbol={labels.quote}
+                                  kind="spot"
+                                  onChanged={() => setRevision((v) => v + 1)}
+                                />
+                              </>
+                            )}
+                            <Link
+                              className="market-open-link"
+                              href={`/markets/${balance.market.toBase58()}#balances`}
+                            >
+                              {t("Deposit / withdraw →")}
+                            </Link>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                  <Pagination
+                    page={spotPage.page}
+                    pages={spotPage.pages}
+                    total={spotPage.total}
+                    size={spotPage.size}
+                    onPage={spotPage.setPage}
+                    targetId="wallet-spot"
+                  />
+                </>
               )}
             </section>
             <section
@@ -586,94 +605,106 @@ export function WalletWorkspace() {
                   {t("No prediction positions yet.")}
                 </p>
               ) : (
-                <div className="wallet-market-grid">
-                  {data.predictions.data?.map((item) => {
-                    const { balance, market, metadata } = item;
-                    const symbol = metadata?.quoteSymbol ?? "Collateral";
-                    const decimals = market
-                      ? market.payoutPerContract.toString().length - 1
-                      : null;
-                    return (
-                      <article
-                        className="admin-card wallet-market-card"
-                        key={item.address.toBase58()}
-                      >
-                        <span className="card-label">{t("Prediction")}</span>
-                        <h3>
-                          {metadata?.displayName ?? short(balance.market)}
-                        </h3>
-                        <a
-                          className="wallet-market-address"
-                          href={accountExplorerUrl(balance.market)}
-                          target="_blank"
-                          rel="noreferrer"
+                <>
+                  <div id="wallet-predictions" className="wallet-market-grid">
+                    {predictionPage.slice.map((item) => {
+                      const { balance, market, metadata } = item;
+                      const symbol = metadata?.quoteSymbol ?? "Collateral";
+                      const decimals = market
+                        ? market.payoutPerContract.toString().length - 1
+                        : null;
+                      return (
+                        <article
+                          className="admin-card wallet-market-card"
+                          key={item.address.toBase58()}
                         >
-                          {`${short(balance.market)} ↗`}
-                        </a>
-                        {decimals !== null ? (
-                          <dl className="wallet-market-numbers">
-                            <div>
-                              <dt>
-                                {t("{value0} available", { value0: symbol })}
-                              </dt>
-                              <dd>{value(balance.collateralFree, decimals)}</dd>
-                            </div>
-                            <div>
-                              <dt>
-                                {t("{value0} in orders", { value0: symbol })}
-                              </dt>
-                              <dd>
-                                {value(balance.collateralLocked, decimals)}
-                              </dd>
-                            </div>
-                            <div className="wallet-yes">
-                              <dt>{t("YES contracts")}</dt>
-                              <dd>
-                                {value(balance.yesFree, 0)}{" "}
-                                <small>
-                                  {t("free · {value0} in orders", {
-                                    value0: value(balance.yesLocked, 0),
-                                  })}
-                                </small>
-                              </dd>
-                            </div>
-                            <div className="wallet-no">
-                              <dt>{t("NO contracts")}</dt>
-                              <dd>
-                                {value(balance.noFree, 0)}{" "}
-                                <small>
-                                  {t("free · {value0} in orders", {
-                                    value0: value(balance.noLocked, 0),
-                                  })}
-                                </small>
-                              </dd>
-                            </div>
-                          </dl>
-                        ) : (
-                          <p className="wallet-incomplete">{item.issue}</p>
-                        )}
-                        <div className="market-card-actions wallet-card-actions">
-                          {market && (
-                            <LegacyBalanceTransfer
-                              market={balance.market}
-                              mint={market.collateralMint}
-                              amount={balance.collateralFree}
-                              symbol={symbol}
-                              kind="prediction"
-                              onChanged={() => setRevision((v) => v + 1)}
-                            />
-                          )}
-                          <Link
-                            className="market-open-link"
-                            href={`/predictions/${balance.market.toBase58()}#position`}
+                          <span className="card-label">{t("Prediction")}</span>
+                          <h3>
+                            {metadata?.displayName ?? short(balance.market)}
+                          </h3>
+                          <a
+                            className="wallet-market-address"
+                            href={accountExplorerUrl(balance.market)}
+                            target="_blank"
+                            rel="noreferrer"
                           >
-                            {t("Manage position →")}
-                          </Link>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
+                            {`${short(balance.market)} ↗`}
+                          </a>
+                          {decimals !== null ? (
+                            <dl className="wallet-market-numbers">
+                              <div>
+                                <dt>
+                                  {t("{value0} available", { value0: symbol })}
+                                </dt>
+                                <dd>
+                                  {value(balance.collateralFree, decimals)}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>
+                                  {t("{value0} in orders", { value0: symbol })}
+                                </dt>
+                                <dd>
+                                  {value(balance.collateralLocked, decimals)}
+                                </dd>
+                              </div>
+                              <div className="wallet-yes">
+                                <dt>{t("YES contracts")}</dt>
+                                <dd>
+                                  {value(balance.yesFree, 0)}{" "}
+                                  <small>
+                                    {t("free · {value0} in orders", {
+                                      value0: value(balance.yesLocked, 0),
+                                    })}
+                                  </small>
+                                </dd>
+                              </div>
+                              <div className="wallet-no">
+                                <dt>{t("NO contracts")}</dt>
+                                <dd>
+                                  {value(balance.noFree, 0)}{" "}
+                                  <small>
+                                    {t("free · {value0} in orders", {
+                                      value0: value(balance.noLocked, 0),
+                                    })}
+                                  </small>
+                                </dd>
+                              </div>
+                            </dl>
+                          ) : (
+                            <p className="wallet-incomplete">{item.issue}</p>
+                          )}
+                          <div className="market-card-actions wallet-card-actions">
+                            {market && (
+                              <LegacyBalanceTransfer
+                                market={balance.market}
+                                mint={market.collateralMint}
+                                amount={balance.collateralFree}
+                                symbol={symbol}
+                                kind="prediction"
+                                onChanged={() => setRevision((v) => v + 1)}
+                              />
+                            )}
+                            <Link
+                              className="market-open-link"
+                              href={`/predictions/${balance.market.toBase58()}#position`}
+                            >
+                              {t("Manage position →")}
+                            </Link>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                  <Pagination
+                    page={predictionPage.page}
+                    pages={predictionPage.pages}
+                    total={predictionPage.total}
+                    size={predictionPage.size}
+                    onPage={predictionPage.setPage}
+                    targetId="wallet-predictions"
+                  />
+                </>
               )}
             </section>
             <MultiWalletActivity mode="positions" />

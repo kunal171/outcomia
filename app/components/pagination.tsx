@@ -5,21 +5,26 @@ import { useI18n } from "./preferences-provider";
 /** Markets shown per page on market lists. */
 export const PAGE_SIZE = 10;
 
-/** Page state for a list: returns the visible slice and resets to the first
- * page whenever `resetKey` (e.g. search text or filter) changes.
- * Example: 29 items → pages of 10, 10, 9. */
-export function usePage<T>(items: T[], resetKey: string) {
-  const [page, setPage] = useState(1);
-  useEffect(() => setPage(1), [resetKey]);
-  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-  const current = Math.min(page, pages);
+/** One page of `items`, clamping `page` to the pages that exist. */
+export function paginate<T>(items: T[], page: number, size = PAGE_SIZE) {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const current = Math.min(Math.max(1, page), pages);
   return {
     page: current,
     pages,
     total: items.length,
-    slice: items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE),
-    setPage,
+    size,
+    slice: items.slice((current - 1) * size, current * size),
   };
+}
+
+/** Page state for a list: returns the visible slice and resets to the first
+ * page whenever `resetKey` (e.g. search text or filter) changes.
+ * Example: 29 items → pages of 10, 10, 9. */
+export function usePage<T>(items: T[], resetKey: string, size = PAGE_SIZE) {
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [resetKey]);
+  return { ...paginate(items, page, size), setPage };
 }
 
 /** Page numbers to show: first, last, and neighbours of the current page,
@@ -42,11 +47,14 @@ export function Pagination({
   total,
   onPage,
   targetId,
+  size = PAGE_SIZE,
 }: {
   page: number;
   pages: number;
   total: number;
   onPage: (page: number) => void;
+  /** Items per page, when not the default. */
+  size?: number;
   /** Element scrolled into view after a page change (the list's top). */
   targetId: string;
 }) {
@@ -62,8 +70,8 @@ export function Pagination({
     <nav className="pagination" aria-label={t("Pagination")}>
       <p className="pagination-range">
         {t("{from}–{to} of {total}", {
-          from: String((page - 1) * PAGE_SIZE + 1),
-          to: String(Math.min(page * PAGE_SIZE, total)),
+          from: String((page - 1) * size + 1),
+          to: String(Math.min(page * size, total)),
           total: String(total),
         })}
       </p>

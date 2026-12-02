@@ -3,6 +3,7 @@
  * binary sections next to them. Only markets where the wallet holds contracts
  * (positions) or has orders in the selected view (orders) are listed, so empty
  * positions and finished test markets do not clutter either page. */
+import { paginate, Pagination } from "../pagination";
 import { useIndexerUpdates } from "../use-indexer-updates";
 import { useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
@@ -70,6 +71,9 @@ export function MultiWalletActivity({
       active = false;
     };
   }, [p, identity, mode, revision, wallet]);
+  // Page state sits above the early returns so hooks keep their order.
+  const [orderPageNo, setOrderPageNo] = useState(1);
+  useEffect(() => setOrderPageNo(1), [filter]);
   if (!MULTI_OUTCOME_ENABLED || !wallet) return null;
   const rows = result?.identity === identity ? result.rows : [];
   const refresh = (
@@ -151,6 +155,10 @@ export function MultiWalletActivity({
       return filter === "all" || (filter === "open" ? open : !open);
     })
     .sort((a, b) => b.order.account.orderId.cmp(a.order.account.orderId));
+  const orderPage = {
+    ...paginate(orders, orderPageNo),
+    setPage: setOrderPageNo,
+  };
   return (
     <section
       className="orders-ledger multi-orders-ledger"
@@ -197,7 +205,7 @@ export function MultiWalletActivity({
               )}
         </p>
       ) : (
-        <div className="orders-table-scroll">
+        <div className="orders-table-scroll" id="multi-orders-list">
           <table className="orders-table">
             <caption className="sr-only">{t("Multi-outcome orders")}</caption>
             <thead>
@@ -217,7 +225,7 @@ export function MultiWalletActivity({
               </tr>
             </thead>
             <tbody>
-              {orders.map(({ market: r, order: o }) => {
+              {orderPage.slice.map(({ market: r, order: o }) => {
                 const side = sideOf(o.account) === "bid" ? "Buy" : "Sell";
                 const status = (Object.keys(o.account.status)[0] ??
                   "open") as keyof typeof STATUS;
@@ -266,6 +274,14 @@ export function MultiWalletActivity({
           </table>
         </div>
       )}
+      <Pagination
+        page={orderPage.page}
+        pages={orderPage.pages}
+        total={orderPage.total}
+        size={orderPage.size}
+        onPage={orderPage.setPage}
+        targetId="multi-orders-list"
+      />
     </section>
   );
 }

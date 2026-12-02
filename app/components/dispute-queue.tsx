@@ -2,6 +2,7 @@
 /** Admin queue of disputes waiting for a ruling, soonest deadline first
  * (docs/clubs.md, Disputes). Rulings happen on each market's page,
  * where eligibility is checked. */
+import { Pagination, usePage } from "./pagination";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useConnection } from "@solana/wallet-adapter-react";
@@ -73,6 +74,7 @@ export function DisputeQueue() {
     };
   }, [reader, admin]);
 
+  const disputePage = usePage(rows ?? [], "");
   const now = Math.floor(Date.now() / 1000);
   return (
     <div className="app-shell">
@@ -99,8 +101,8 @@ export function DisputeQueue() {
         ) : rows.length === 0 ? (
           <div className="access-card">{t("No disputes are waiting for a ruling.")}</div>
         ) : (
-          <ul className="ui-list">
-            {rows.map((row) => {
+          <ul className="ui-list" id="dispute-list">
+            {disputePage.slice.map((row) => {
               const first = row.dispute.rulingDeadline.toNumber();
               const deadline = now < first ? first : rulingEnd(row.dispute);
               return (
@@ -123,6 +125,13 @@ export function DisputeQueue() {
             })}
           </ul>
         )}
+        <Pagination
+          page={disputePage.page}
+          pages={disputePage.pages}
+          total={disputePage.total}
+          onPage={disputePage.setPage}
+          targetId="dispute-list"
+        />
       </main>
     </div>
   );

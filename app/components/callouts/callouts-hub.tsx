@@ -26,6 +26,7 @@ import type { PredictionMarketAccount } from "../../lib/prediction";
 import { bestBuyPrice, sharedAccounts } from "../../lib/shared";
 import { PROGRAM_ID } from "../../lib/solana";
 import { GameDayTabs } from "../gameday/gameday-tabs";
+import { Pagination, usePage } from "../pagination";
 import { useI18n } from "../preferences-provider";
 import { CalloutShell } from "./callout-view";
 import outcomiaIdl from "../../idl/outcomia.json";
@@ -264,6 +265,8 @@ export function CalloutsHub() {
         ),
     [narrowed, filter, sort],
   );
+  const listKey = `${filter}|${closing}|${sort}|${query.trim()}`;
+  const pg = usePage(shown, listKey, 12);
   const closingToday = (rows ?? []).filter(
     (r) => r.market.closeTs.toNumber() - now <= 86_400,
   ).length;
@@ -379,7 +382,12 @@ export function CalloutsHub() {
         </label>
       </div>
 
-      <div className="cx-chips" role="group" aria-label={t("Category")}>
+      <div
+        className="cx-chips"
+        id="cx-chips"
+        role="group"
+        aria-label={t("Category")}
+      >
         {(["all", ...CATEGORIES] as const).map((c) =>
           c === "all" || counts[c] ? (
             <button
@@ -425,11 +433,8 @@ export function CalloutsHub() {
           </button>
         </div>
       )}
-      <ul
-        className="cx-grid"
-        key={`${filter}|${closing}|${sort}|${query.trim()}`}
-      >
-        {shown.map((r, i) => {
+      <ul className="cx-grid" id="cx-list" key={`${listKey}|${pg.page}`}>
+        {pg.slice.map((r, i) => {
           const left = r.market.closeTs.toNumber() - now;
           return (
             <li
@@ -506,6 +511,14 @@ export function CalloutsHub() {
           );
         })}
       </ul>
+      <Pagination
+        page={pg.page}
+        pages={pg.pages}
+        total={pg.total}
+        size={pg.size}
+        onPage={pg.setPage}
+        targetId="cx-chips"
+      />
       {rows && rows.length > 0 && (
         <p className="callout-fine">
           {t(
