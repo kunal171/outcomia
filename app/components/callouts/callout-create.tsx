@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { BN, type AnchorProvider } from "@anchor-lang/core";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
-import { Transaction } from "@solana/web3.js";
+import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import {
   CalloutCrossesError,
   calloutPath,
@@ -13,15 +13,23 @@ import {
   planCallout,
   type CalloutOutcome,
 } from "../../lib/callouts";
+import {
+  challengePath,
+  challengePda,
+  createChallengeInstruction,
+  newChallengeId,
+} from "../../lib/challenges";
 import { FIXTURES, fixtureFor } from "../../lib/gameday-fixtures";
 import { readableAmount } from "../../lib/market-display";
 import { getOutcomiaProgram } from "../../lib/outcomia";
 import { predictionCloseLabel } from "../../lib/prediction-display";
 import { assertSharedTransactionFits, readSharedBook } from "../../lib/shared";
+import { PROGRAM_ID } from "../../lib/solana";
 import { useNetworkWallet } from "../network-wallet-provider";
 import { useI18n } from "../preferences-provider";
 import { TestUsdcFaucet } from "../test-usdc-faucet";
 import { CalloutShell } from "./callout-view";
+import { savedLinkKey } from "./challenge-view";
 import { CalloutShare } from "./share";
 import { useCalloutMarket } from "./use-callout-market";
 
@@ -51,6 +59,9 @@ export function CalloutCreate({ market }: { market: string | null }) {
   return <Form market={market} />;
 }
 
+/** Who may take the other side: whoever has the link, one wallet, or anyone. */
+type Who = "link" | "wallet" | "anyone";
+
 function Form({ market }: { market: string }) {
   const { t, locale } = useI18n();
   const { data: m, error } = useCalloutMarket(market);
@@ -64,7 +75,9 @@ function Form({ market }: { market: string }) {
     [issue, setIssue] = useState<string | null>(null),
     [walletShort, setWalletShort] = useState<BN | null>(null),
     [crosses, setCrosses] = useState<CalloutCrossesError | null>(null),
-    [posted, setPosted] = useState<string | null>(null);
+    [posted, setPosted] = useState<string | null>(null),
+    [who, setWho] = useState<Who>("link"),
+    [friendAddress, setFriendAddress] = useState("");
   const fixture = fixtureFor(market);
 
   // Whole cents from 1 to 99, and whole contracts up to 10,000.
@@ -102,6 +115,16 @@ function Form({ market }: { market: string }) {
     m.market.closeTs.gtn(Math.floor(Date.now() / 1000));
   const payout = m.market.payoutPerContract;
 
+  const invitee = (() => {
+    if (who !== "wallet") return null;
+    try {
+      return new PublicKey(friendAddress.trim());
+    } catch {
+      return null;
+    }
+  })();
+  const ownAddress = !!invitee && !!wallet?.publicKey.equals(invitee);
+
   async function post() {
     if (!wallet || !m || !parsed) return;
     setPending(true);
@@ -110,8 +133,6 @@ function Form({ market }: { market: string }) {
     setCrosses(null);
     try {
       const program = getOutcomiaProgram(connection, wallet);
-      const snapshot = await readSharedBook(program, m.key);
-      if (!snapshot) throw new Error("This market has no order book.");
       const funding = await fundingInstructions(
         program,
         wallet.publicKey,
@@ -123,19 +144,60 @@ function Form({ market }: { market: string }) {
         setWalletShort(funding.walletShort);
         return;
       }
-      const { instruction, orderId } = await planCallout(
-        program,
-        snapshot,
-        wallet.publicKey,
-        outcome,
-        parsed.atoms,
-        parsed.count,
-        funding.instructions,
+      if (who === "anyone") {
+        const snapshot = await readSharedBook(program, m.key);
+        if (!snapshot) throw new Error("This market has no order book.");
+        const { instruction, orderId } = await planCallout(
+          program,
+          snapshot,
+          wallet.publicKey,
+          outcome,
+          parsed.atoms,
+          parsed.count,
+          funding.instructions,
+        );
+        const tx = new Transaction().add(...funding.instructions, instruction);
+        assertSharedTransactionFits(tx, wallet.publicKey);
+        await (program.provider as AnchorProvider).sendAndConfirm(tx);
+        setPosted(calloutPath(m.key, orderId));
+        return;
+      }
+      // A direct challenge: one invited wallet, or a fresh key in the link.
+      const linkKey = who === "link" ? Keypair.generate() : null;
+      const target = linkKey?.publicKey ?? invitee;
+      if (!target || target.equals(wallet.publicKey))
+        throw new Error("Enter your friend's Solana wallet address.");
+      const id = newChallengeId();
+      const tx = new Transaction().add(
+        ...funding.instructions,
+        await createChallengeInstruction(program, {
+          creator: wallet.publicKey,
+          market: m.key,
+          mint: m.market.collateralMint,
+          id,
+          outcome,
+          price: parsed.atoms,
+          quantity: parsed.count,
+          invitee: target,
+        }),
       );
-      const tx = new Transaction().add(...funding.instructions, instruction);
       assertSharedTransactionFits(tx, wallet.publicKey);
       await (program.provider as AnchorProvider).sendAndConfirm(tx);
-      setPosted(calloutPath(m.key, orderId));
+      const path = challengePath(
+        m.key,
+        wallet.publicKey,
+        id,
+        linkKey ?? undefined,
+      );
+      try {
+        localStorage.setItem(
+          savedLinkKey(challengePda(PROGRAM_ID, m.key, wallet.publicKey, id)),
+          path,
+        );
+      } catch {
+        /* Only a convenience for reopening the link later. */
+      }
+      setPosted(path);
     } catch (cause) {
       if (cause instanceof CalloutCrossesError) setCrosses(cause);
       else setIssue(cause instanceof Error ? cause.message : String(cause));
@@ -149,7 +211,9 @@ function Form({ market }: { market: string }) {
     return (
       <CalloutShell>
         <section className="ui-card callout-card">
-          <p className="ui-eyebrow">{t("Callout posted")}</p>
+          <p className="ui-eyebrow">
+            {t(who === "anyone" ? "Callout posted" : "Challenge created")}
+          </p>
           <h1 className="callout-question">{question}</h1>
           <p className="callout-claim">
             {t("You say")}{" "}
@@ -157,7 +221,13 @@ function Form({ market }: { market: string }) {
             {t("at {value0}", { value0: `${price}¢` })}
           </p>
           <p className="callout-note">
-            {t("Send the link. The first person to take it is your opponent.")}
+            {t(
+              who === "anyone"
+                ? "Send the link. The first person to take it is your opponent."
+                : who === "link"
+                  ? "Send this link privately. Whoever opens it can accept, so share it only with your friend."
+                  : "Send the link to your friend. Only their wallet can accept.",
+            )}
           </p>
           <CalloutShare
             path={posted}
@@ -167,7 +237,7 @@ function Form({ market }: { market: string }) {
             )}
           />
           <Link className="ui-btn callout-action" href={posted}>
-            {t("Open my callout")}
+            {t(who === "anyone" ? "Open my callout" : "Open my challenge")}
           </Link>
         </section>
       </CalloutShell>
@@ -195,6 +265,58 @@ function Form({ market }: { market: string }) {
             </button>
           ))}
         </div>
+        <fieldset className="callout-who">
+          <legend>{t("Who can take the other side?")}</legend>
+          {(
+            [
+              [
+                "link",
+                "Only someone with the link",
+                "Private. Nothing goes on the order book.",
+              ],
+              ["wallet", "One friend's wallet", "Only that wallet can accept."],
+              [
+                "anyone",
+                "Anyone",
+                "A public order on the book. Anyone can take it.",
+              ],
+            ] as const
+          ).map(([value, label, hint]) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="who"
+                checked={who === value}
+                onChange={() => {
+                  setWho(value);
+                  setCrosses(null);
+                }}
+              />
+              <span>
+                <strong>{t(label)}</strong>
+                <small>{t(hint)}</small>
+              </span>
+            </label>
+          ))}
+          {who === "wallet" && (
+            <input
+              className="callout-address"
+              placeholder={t("Friend's Solana wallet address")}
+              value={friendAddress}
+              onChange={(e) => setFriendAddress(e.target.value)}
+              aria-label={t("Friend's Solana wallet address")}
+            />
+          )}
+          {who === "wallet" && friendAddress && (!invitee || ownAddress) && (
+            <p className="callout-note" role="alert">
+              {t(
+                ownAddress
+                  ? "That is your own wallet."
+                  : "That is not a valid Solana address.",
+              )}
+            </p>
+          )}
+        </fieldset>
         <div className="callout-fields">
           <label>
             {t("Your price, in cents")}
@@ -263,10 +385,17 @@ function Form({ market }: { market: string }) {
           <button
             type="button"
             className="ui-btn ui-btn-primary callout-action"
-            disabled={!parsed || pending || !wallet}
+            disabled={
+              !parsed ||
+              pending ||
+              !wallet ||
+              (who === "wallet" && (!invitee || ownAddress))
+            }
             onClick={() => void post()}
           >
-            {pending ? t("Confirm in wallet…") : t("Post callout")}
+            {pending
+              ? t("Confirm in wallet…")
+              : t(who === "anyone" ? "Post callout" : "Create challenge")}
           </button>
         )}
         {!!walletShort && (
@@ -285,7 +414,9 @@ function Form({ market }: { market: string }) {
         )}
         <p className="callout-fine">
           {t(
-            "Your order is public on the order book. Anyone can take it, and you can take it back while it is open.",
+            who === "anyone"
+              ? "Your order is public on the order book. Anyone can take it, and you can take it back while it is open."
+              : "Your stake is held until your friend accepts. You can take it back any time before that. No fee.",
           )}
         </p>
         {crosses && (

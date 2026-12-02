@@ -40,10 +40,10 @@ export function NetworkHeader() {
  * the design reference. */
 const PUBLIC_ROUTES = new Set(["/", "/design"]);
 /** Pages anyone may read; a connected wallet sees them inside the app.
- * Callout links must open for whoever receives them. */
+ * Callout and challenge links must open for whoever receives them. */
 const OPEN_ROUTES = new Set(["/gameday"]);
 const isOpenRoute = (path: string) =>
-  OPEN_ROUTES.has(path) || path.startsWith("/c/");
+  OPEN_ROUTES.has(path) || path.startsWith("/c/") || path.startsWith("/d/");
 export { APP_HOME };
 
 export function NetworkBoundary({ children }: { children: ReactNode }) {
