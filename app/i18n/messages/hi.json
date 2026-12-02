@@ -2106,5 +2106,21 @@
   "Legal": "क़ानूनी",
   "Last updated {value0}": "अंतिम अपडेट {value0}",
   "The English text is the official version.": "अंग्रेज़ी पाठ ही आधिकारिक संस्करण है।",
-  "On this page": "इस पेज पर"
+  "On this page": "इस पेज पर",
+  "Any time": "कभी भी",
+  "This week": "इस हफ़्ते",
+  "This month": "इस महीने",
+  "Closing last": "सबसे बाद में बंद",
+  "I say YES at 62¢. You in?": "मैं कहता हूँ YES, 62¢ पर। आप साथ हैं?",
+  "You're on. NO at 38¢.": "मंज़ूर। NO, 38¢ पर।",
+  "Settled. Winner takes the pot.": "तय हो गया। जीतने वाला सब ले जाता है।",
+  "Call it.": "कहिए।",
+  "Send it.": "भेजिए।",
+  "Settle it.": "तय कीजिए।",
+  "Closing in 24h": "24 घंटे में बंद",
+  "Search markets": "मार्केट खोजें",
+  "Closing": "बंद होना",
+  "Sort": "क्रम",
+  "Closes in {value0}": "{value0} में बंद",
+  "No offers yet. Be the first to call it.": "अभी कोई ऑफ़र नहीं। सबसे पहले कॉल करें।"
 }

@@ -2106,5 +2106,21 @@
   "Legal": "Mentions légales",
   "Last updated {value0}": "Dernière mise à jour : {value0}",
   "The English text is the official version.": "Le texte anglais fait foi.",
-  "On this page": "Sur cette page"
+  "On this page": "Sur cette page",
+  "Any time": "N’importe quand",
+  "This week": "Cette semaine",
+  "This month": "Ce mois-ci",
+  "Closing last": "Clôture la plus tardive",
+  "I say YES at 62¢. You in?": "Je dis YES à 62¢. Tu es partant ?",
+  "You're on. NO at 38¢.": "Pari tenu. NO à 38¢.",
+  "Settled. Winner takes the pot.": "Réglé. Le gagnant rafle la mise.",
+  "Call it.": "Annonce-le.",
+  "Send it.": "Envoie-le.",
+  "Settle it.": "Règle-le.",
+  "Closing in 24h": "Clôture sous 24 h",
+  "Search markets": "Rechercher des marchés",
+  "Closing": "Clôture",
+  "Sort": "Trier",
+  "Closes in {value0}": "Clôture dans {value0}",
+  "No offers yet. Be the first to call it.": "Aucune offre pour l’instant. Soyez le premier à lancer."
 }
