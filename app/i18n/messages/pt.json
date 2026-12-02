@@ -1881,7 +1881,6 @@
   "Partly taken": "Aceito em parte",
   "Taken": "Aceito",
   "Withdrawn": "Retirado",
-  "{value0} says": "{value0} diz",
   "at {value0}": "a {value0}",
   "Take the other side": "Fique do outro lado",
   "You put in": "Você coloca",
@@ -1926,5 +1925,9 @@
   "Chelsea to win": "Vitória do Chelsea",
   "Arsenal to win": "Vitória do Arsenal",
   "Taken. {value0} goes to whoever is right.": "Aceito. {value0} para quem acertar.",
-  "Valueless devnet test collateral. Claim, then try again.": "Colateral de teste da devnet sem valor. Resgate e tente de novo."
+  "Valueless devnet test collateral. Claim, then try again.": "Colateral de teste da devnet sem valor. Resgate e tente de novo.",
+  "says": "diz",
+  "Someone already sells {value0} for {value1}¢. A callout at your price would trade with them at once instead of waiting for your friend.": "Alguém já vende {value0} por {value1}¢. Um desafio no seu preço seria negociado com essa pessoa na hora, em vez de esperar seu amigo.",
+  "Buy {value0} now at {value1}¢": "Comprar {value0} agora por {value1}¢",
+  "Call at {value0}¢ instead": "Desafiar a {value0}¢"
 }

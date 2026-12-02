@@ -186,12 +186,16 @@ test("a callout that would trade at once is refused", async () => {
   rest(f, 7, "no", 450_000, 5, stranger);
   await assert.rejects(
     c.planCallout(p, f, caller, "yes", bn(600_000), bn(10), []),
-    /already offers this price/,
+    (e) =>
+      e instanceof c.CalloutCrossesError &&
+      // Buying YES now costs 55¢ through the NO bid; 54¢ is the highest wait.
+      e.now.toString() === "550000" &&
+      e.highest.toString() === "540000",
   );
   // Exactly 100¢ between them still crosses; 54¢ rests.
   await assert.rejects(
     c.planCallout(p, f, caller, "yes", bn(550_000), bn(10), []),
-    /already offers/,
+    (e) => e instanceof c.CalloutCrossesError,
   );
   const ok = await c.planCallout(p, f, caller, "yes", bn(540_000), bn(10), []);
   assert.equal(name(ok.instruction), "placeSharedOrder");
