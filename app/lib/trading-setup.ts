@@ -102,6 +102,19 @@ export async function readMissing(
   return missingAccounts(program.programId, accounts, infos);
 }
 
+/** Instructions an order must run first: whatever the target still lacks.
+ * Orders send them in their own transaction, so nobody sets up by hand. */
+export async function orderSetupInstructions(
+  program: Program,
+  owner: PublicKey,
+  target: SetupTarget,
+) {
+  const missing = await readMissing(program, owner, target);
+  if (!missing.length) return [];
+  return (await buildSetup(program, owner, target, missing)).transaction
+    .instructions;
+}
+
 /** One transaction for the missing accounts. `omitted` counts balances that
  * would not fit the packet; they stay missing and are offered again. The
  * position comes first, so it is never the account left out. */
