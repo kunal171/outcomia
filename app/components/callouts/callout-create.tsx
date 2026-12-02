@@ -1,6 +1,7 @@
 "use client";
 /** Post a callout: pick a side and price, and share the link. The order rests
  * on the market's public book until someone takes it or the caller cancels. */
+import { FriendPicker, type PickedFriend } from "./friend-picker";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { BN, type AnchorProvider } from "@anchor-lang/core";
@@ -80,7 +81,7 @@ function Form({ market }: { market: string }) {
     [who, setWho] = useState<Who>(
       DIRECT_CHALLENGES_ENABLED ? "link" : "anyone",
     ),
-    [friendAddress, setFriendAddress] = useState("");
+    [friend, setFriend] = useState<PickedFriend | null>(null);
   const fixture = fixtureFor(market);
 
   // Whole cents from 1 to 99, and whole contracts up to 10,000.
@@ -118,14 +119,8 @@ function Form({ market }: { market: string }) {
     m.market.closeTs.gtn(Math.floor(Date.now() / 1000));
   const payout = m.market.payoutPerContract;
 
-  const invitee = (() => {
-    if (who !== "wallet") return null;
-    try {
-      return new PublicKey(friendAddress.trim());
-    } catch {
-      return null;
-    }
-  })();
+  const invitee =
+    who === "wallet" && friend ? new PublicKey(friend.wallet) : null;
   const ownAddress = !!invitee && !!wallet?.publicKey.equals(invitee);
 
   async function post() {
@@ -169,7 +164,9 @@ function Form({ market }: { market: string }) {
       const linkKey = who === "link" ? Keypair.generate() : null;
       const target = linkKey?.publicKey ?? invitee;
       if (!target || target.equals(wallet.publicKey))
-        throw new Error("Enter your friend's Solana wallet address.");
+        throw new Error(
+          "Pick your friend by username or paste their Solana wallet address.",
+        );
       const id = newChallengeId();
       const tx = new Transaction().add(
         ...funding.instructions,
@@ -306,22 +303,10 @@ function Form({ market }: { market: string }) {
                 </span>
               </label>
             ))}
-            {who === "wallet" && (
-              <input
-                className="callout-address"
-                placeholder={t("Friend's Solana wallet address")}
-                value={friendAddress}
-                onChange={(e) => setFriendAddress(e.target.value)}
-                aria-label={t("Friend's Solana wallet address")}
-              />
-            )}
-            {who === "wallet" && friendAddress && (!invitee || ownAddress) && (
+            {who === "wallet" && <FriendPicker onChange={setFriend} />}
+            {who === "wallet" && ownAddress && (
               <p className="callout-note" role="alert">
-                {t(
-                  ownAddress
-                    ? "That is your own wallet."
-                    : "That is not a valid Solana address.",
-                )}
+                {t("That is your own wallet.")}
               </p>
             )}
           </fieldset>

@@ -170,6 +170,16 @@ export async function getProfile(by: {
   return data.profile;
 }
 
+/** Profiles with a Solana wallet matching a username prefix or display
+ * name, best match first. */
+export async function searchProfiles(query: string, first = 6) {
+  const data = await graphql<{ searchProfiles: Profile[] }>(
+    `query SearchProfiles($query: String!, $first: Int) { searchProfiles(query: $query, first: $first) { ${PROFILE} } }`,
+    { query, first },
+  );
+  return data.searchProfiles;
+}
+
 export async function getProfiles(wallets: string[]) {
   if (wallets.length === 0) return [];
   const data = await graphql<{ profiles: Profile[] }>(

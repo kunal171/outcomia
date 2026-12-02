@@ -352,6 +352,41 @@ impl ProfilesQuery {
         Ok(wallets.iter().filter_map(|w| found.remove(w)).collect())
     }
 
+    /// Profiles with a Solana wallet whose username starts with `query`, or
+    /// whose display name contains it; an exact username comes first. A
+    /// leading `@` is ignored. At most `first` (up to 10) results.
+    #[graphql(complexity = "100 + 10 * child_complexity")]
+    async fn search_profiles(
+        &self,
+        ctx: &Context<'_>,
+        query: String,
+        first: Option<i32>,
+    ) -> async_graphql::Result<Vec<Profile>> {
+        let text = query.trim().trim_start_matches('@').to_lowercase();
+        if text.is_empty() || text.chars().count() > 40 {
+            return Ok(vec![]);
+        }
+        // LIKE treats % and _ as wildcards; usernames may contain _.
+        let like = text
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        let limit = i64::from(first.unwrap_or(8).clamp(1, 10));
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {PROFILE_COLUMNS} FROM profiles
+             WHERE wallet IS NOT NULL
+               AND (username LIKE $1 || '%' OR lower(display_name) LIKE '%' || $1 || '%')
+             ORDER BY username = $2 DESC, username LIKE $1 || '%' DESC, username
+             LIMIT $3"
+        )))
+        .bind(&like)
+        .bind(&text)
+        .bind(limit)
+        .fetch_all(&ctx.data::<ApiState>()?.pool)
+        .await?;
+        Ok(rows.iter().map(profile_from_row).collect())
+    }
+
     /// The profile linked to each of up to 100 Canton parties, in request
     /// order; parties without a profile are left out.
     #[graphql(complexity = "100 + 10 * child_complexity")]
