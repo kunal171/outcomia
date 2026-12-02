@@ -122,6 +122,28 @@ complementary matching.
 - **Previews:** `/c/.../opengraph-image` and the page title summarize the call
   for messaging apps, read with the server's RPC.
 
+## Direct challenges
+
+A stake on one side of a public binary market that only one key can accept
+(`create_challenge`, `accept_challenge`, `cancel_challenge`). Nothing touches the
+order book, so a price that would cross the book is fine.
+
+- **Invitee:** a friend's wallet, or a one-time key whose secret travels after
+  `#` in the link (`/d/<market>/<creator>/<id>#k=…`). Browsers don't send the
+  part after `#` to the server. Anyone holding the full link can accept.
+- **Create:** moves `price × quantity` from free to locked in the creator's
+  ledger. No tokens move. The creator needs a position in the market.
+- **Accept:** the invited key signs. The creator's lock and the acceptor's free
+  cash pay `quantity × P`, which moves from the global vault to the market
+  reserve, and the pair is minted: the creator's side to the creator, the other
+  to the acceptor. No fee.
+- **Cancel:** the creator at any time; anyone once trading stops. The stake
+  always returns to the creator. Accepting or cancelling closes the account, so
+  a challenge pays out once.
+- **Limits:** public binary markets only. Accepted challenges are not trades, so
+  trade history and P&L don't include them.
+
+## Resolution
 
 Binary and multi-outcome markets share one lifecycle in
 `programs/outcomia/src/resolution.rs`.
