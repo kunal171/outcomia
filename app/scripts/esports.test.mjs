@@ -109,3 +109,13 @@ test("every game has a known genre, art and three markets", () => {
     keys.add(g.key);
   }
 });
+
+test("the aim trainer speeds up over the round and caps streak points", () => {
+  assert(e.targetLife(0) > e.targetLife(e.AIM_ROUND_MS));
+  assert(e.spawnGap(0) > e.spawnGap(e.AIM_ROUND_MS));
+  assert.equal(e.targetLife(e.AIM_ROUND_MS * 2), e.targetLife(e.AIM_ROUND_MS));
+  assert(e.targetLife(e.AIM_ROUND_MS) >= 800, "targets stay hittable");
+  assert.equal(e.hitPoints(0), 100);
+  assert.equal(e.hitPoints(3), 160);
+  assert.equal(e.hitPoints(50), e.hitPoints(10));
+});

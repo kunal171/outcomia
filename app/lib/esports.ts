@@ -328,3 +328,16 @@ export const BRACKET_WINNERS: readonly (readonly number[])[] = [
 /** Steps of the bracket animation: one per decided match, then a pause. */
 export const BRACKET_STEPS =
   BRACKET_WINNERS.reduce((n, round) => n + round.length, 0) + 3;
+
+/** Aim trainer: a 20-second round with up to four targets at once. Targets
+ * live shorter and spawn faster as the round goes on; streaks score more,
+ * up to a cap. */
+export const AIM_ROUND_MS = 20_000;
+export const AIM_MAX_TARGETS = 4;
+const progress = (elapsed: number) =>
+  Math.min(1, Math.max(0, elapsed / AIM_ROUND_MS));
+export const targetLife = (elapsed: number) =>
+  Math.round(1500 - 650 * progress(elapsed));
+export const spawnGap = (elapsed: number) =>
+  Math.round(620 - 300 * progress(elapsed));
+export const hitPoints = (combo: number) => 100 + Math.min(combo, 10) * 20;

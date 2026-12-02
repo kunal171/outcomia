@@ -8,6 +8,7 @@ import { useNetworkWallet } from "../network-wallet-provider";
 import { NetworkHeader } from "../network-workspace";
 import { useI18n } from "../preferences-provider";
 import { useReveal } from "../ui/use-reveal";
+import { AimGame } from "./aim-game";
 import { EsportsArena } from "./arena";
 import { GENRE_GLYPHS } from "./game-art";
 import { Bracket, GamesGrid, SeriesTimeline } from "./sections";
@@ -104,6 +105,10 @@ function Content() {
           </p>
         </div>
         <Bracket />
+      </section>
+
+      <section className="gd-section" data-reveal>
+        <AimGame />
       </section>
 
       <section className="gd-section gd-final" data-reveal>

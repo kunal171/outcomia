@@ -2123,5 +2123,19 @@
   "Sort": "Trier",
   "Closes in {value0}": "Clôture dans {value0}",
   "No offers yet. Be the first to call it.": "Aucune offre pour l’instant. Soyez le premier à lancer.",
-  "Page {value0}": "Page {value0}"
+  "Page {value0}": "Page {value0}",
+  "Aim trainer": "Entraînement de visée",
+  "Score": "Score",
+  "Combo": "Combo",
+  "Target": "Cible",
+  "New best!": "Nouveau record !",
+  "Time's up!": "Temps écoulé !",
+  "Hits": "Touches",
+  "Accuracy": "Précision",
+  "Best combo": "Meilleur combo",
+  "Ready?": "Prêt ?",
+  "Play again": "Rejouer",
+  "While you wait: test your aim": "En attendant : testez votre visée",
+  "Hit the targets before they fade. Hits in a row build a combo worth more points; a miss resets it. You have 20 seconds.": "Touchez les cibles avant qu’elles disparaissent. Les touches d’affilée forment un combo qui rapporte plus ; un raté le remet à zéro. Vous avez 20 secondes.",
+  "Best this visit: {value0}": "Meilleur score de cette visite : {value0}"
 }
