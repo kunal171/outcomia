@@ -1,5 +1,6 @@
 "use client";
 /** One club: markets, members, roles, invitations, policy, ownership and fees. */
+import { Pagination, usePage } from "../pagination";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useConnection } from "@solana/wallet-adapter-react";
@@ -215,6 +216,10 @@ export function ClubDetail({ address }: { address: string }) {
   const roleTone = (r: ReturnType<typeof clubRole>) =>
     r === "owner" ? "ui-badge-accent" : r === "admin" ? "ui-badge-yes" : "";
 
+  const clubMarketPage = usePage(snapshot?.markets ?? [], "");
+  const memberPage = usePage(snapshot?.members ?? [], "");
+  const requestPage = usePage(snapshot?.requests ?? [], "");
+  const clubInvitePage = usePage(snapshot?.invites ?? [], "");
   return (
     <div className="app-shell">
       <AppHeader />
@@ -460,8 +465,9 @@ export function ClubDetail({ address }: { address: string }) {
                       {t("This club has no markets yet.")}
                     </p>
                   ) : (
-                    <ul className="ui-list">
-                      {snapshot.markets.map((row) => (
+                    <>
+                    <ul id="club-markets" className="ui-list">
+                      {clubMarketPage.slice.map((row) => (
                         <li
                           className="ui-row club-market-row"
                           key={row.address.toBase58()}
@@ -572,6 +578,14 @@ export function ClubDetail({ address }: { address: string }) {
                         </li>
                       ))}
                     </ul>
+                    <Pagination
+                      page={clubMarketPage.page}
+                      pages={clubMarketPage.pages}
+                      total={clubMarketPage.total}
+                      onPage={clubMarketPage.setPage}
+                      targetId="club-markets"
+                    />
+                    </>
                   )}
                 </section>
 
@@ -584,8 +598,8 @@ export function ClubDetail({ address }: { address: string }) {
                         : String(snapshot.club.memberCount)}
                     </span>
                   </div>
-                  <ul className="ui-list">
-                    {snapshot.members.map((m) => {
+                  <ul id="club-members" className="ui-list">
+                    {memberPage.slice.map((m) => {
                       const memberRole = clubRole(snapshot.club, m);
                       const isMe = !!wallet && m.wallet.equals(wallet);
                       const nominated = snapshot.club.pendingOwner?.equals(
@@ -691,6 +705,13 @@ export function ClubDetail({ address }: { address: string }) {
                       );
                     })}
                   </ul>
+                  <Pagination
+                    page={memberPage.page}
+                    pages={memberPage.pages}
+                    total={memberPage.total}
+                    onPage={memberPage.setPage}
+                    targetId="club-members"
+                  />
                   {((owner && snapshot.club.pendingOwner) ||
                     (wallet && snapshot.club.pendingOwner?.equals(wallet)) ||
                     (me && !owner)) && (
@@ -771,8 +792,9 @@ export function ClubDetail({ address }: { address: string }) {
                     {snapshot.requests.length === 0 ? (
                       <p className="club-muted">{t("No pending requests.")}</p>
                     ) : (
-                      <ul className="ui-list">
-                        {snapshot.requests.map((r) => {
+                      <>
+                      <ul id="club-requests" className="ui-list">
+                        {requestPage.slice.map((r) => {
                           const expired = requestExpired(r, now);
                           return (
                             <li
@@ -842,6 +864,14 @@ export function ClubDetail({ address }: { address: string }) {
                           );
                         })}
                       </ul>
+                      <Pagination
+                        page={requestPage.page}
+                        pages={requestPage.pages}
+                        total={requestPage.total}
+                        onPage={requestPage.setPage}
+                        targetId="club-requests"
+                      />
+                      </>
                     )}
                   </section>
                 )}
@@ -851,8 +881,8 @@ export function ClubDetail({ address }: { address: string }) {
                     <div className="club-card-head">
                       <h2 className="ui-h3">{t("Pending invitations")}</h2>
                     </div>
-                    <ul className="ui-list">
-                      {snapshot.invites.map((invitation) => {
+                    <ul id="club-invite-list" className="ui-list">
+                      {clubInvitePage.slice.map((invitation) => {
                         const expired = inviteExpired(invitation, now);
                         return (
                           <li
@@ -897,6 +927,13 @@ export function ClubDetail({ address }: { address: string }) {
                         );
                       })}
                     </ul>
+                    <Pagination
+                      page={clubInvitePage.page}
+                      pages={clubInvitePage.pages}
+                      total={clubInvitePage.total}
+                      onPage={clubInvitePage.setPage}
+                      targetId="club-invite-list"
+                    />
                   </section>
                 )}
               </div>

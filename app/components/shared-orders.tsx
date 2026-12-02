@@ -1,4 +1,5 @@
 "use client";
+import { Pagination, usePage } from "./pagination";
 import { useIndexerUpdates } from "./use-indexer-updates";
 import { useI18n } from "./preferences-provider";
 
@@ -164,6 +165,7 @@ function OwnerOrders() {
         ? "open" in row.order.status
         : !("open" in row.order.status)),
   );
+  const orderPage = usePage(visible, filter);
   return (
     <section className="orders-ledger" aria-label={t("Your orders")}>
       <div className="orders-toolbar">
@@ -211,7 +213,7 @@ function OwnerOrders() {
               )}
         </p>
       ) : (
-        <div className="orders-table-scroll">
+        <div className="orders-table-scroll" id="owner-orders">
           <table className="orders-table">
             <caption className="sr-only">{t("Your orders")}</caption>
             <thead>
@@ -232,7 +234,7 @@ function OwnerOrders() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((r) => {
+              {orderPage.slice.map((r) => {
                 const prediction = r.book
                   ? "prediction" in r.book.book.kind
                   : !("spot" in r.order.outcome);
@@ -328,6 +330,14 @@ function OwnerOrders() {
           </table>
         </div>
       )}
+      <Pagination
+        page={orderPage.page}
+        pages={orderPage.pages}
+        total={orderPage.total}
+        size={orderPage.size}
+        onPage={orderPage.setPage}
+        targetId="owner-orders"
+      />
     </section>
   );
 }

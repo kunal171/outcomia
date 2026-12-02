@@ -2122,5 +2122,6 @@
   "Closing": "Cierre",
   "Sort": "Orden",
   "Closes in {value0}": "Cierra en {value0}",
-  "No offers yet. Be the first to call it.": "Aún no hay ofertas. Sé el primero en lanzarla."
+  "No offers yet. Be the first to call it.": "Aún no hay ofertas. Sé el primero en lanzarla.",
+  "Page {value0}": "Página {value0}"
 }

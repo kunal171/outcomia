@@ -2122,5 +2122,6 @@
   "Closing": "बंद होना",
   "Sort": "क्रम",
   "Closes in {value0}": "{value0} में बंद",
-  "No offers yet. Be the first to call it.": "अभी कोई ऑफ़र नहीं। सबसे पहले कॉल करें।"
+  "No offers yet. Be the first to call it.": "अभी कोई ऑफ़र नहीं। सबसे पहले कॉल करें।",
+  "Page {value0}": "पेज {value0}"
 }

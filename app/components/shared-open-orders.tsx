@@ -1,4 +1,5 @@
 "use client";
+import { Pagination, usePage } from "./pagination";
 import { useI18n } from "./preferences-provider";
 
 import type { PublicKey } from "@solana/web3.js";
@@ -36,6 +37,7 @@ export function SharedOpenOrders({
     snapshot?.orders.filter(
       ({ account }) => owner?.equals(account.owner) && "open" in account.status,
     ) ?? [];
+  const orderPage = usePage(orders, "");
   return (
     <section
       className="shared-open-orders"
@@ -51,7 +53,7 @@ export function SharedOpenOrders({
           {t("No open orders in this market.")}
         </p>
       ) : (
-        <div className="prediction-table-scroll">
+        <div className="prediction-table-scroll" id="market-open-orders">
           <table>
             <thead>
               <tr>
@@ -65,7 +67,7 @@ export function SharedOpenOrders({
               </tr>
             </thead>
             <tbody>
-              {orders.map(({ publicKey, account }) => (
+              {orderPage.slice.map(({ publicKey, account }) => (
                 <tr key={publicKey.toBase58()}>
                   <td>
                     {spot
@@ -95,6 +97,14 @@ export function SharedOpenOrders({
           </table>
         </div>
       )}
+      <Pagination
+        page={orderPage.page}
+        pages={orderPage.pages}
+        total={orderPage.total}
+        size={orderPage.size}
+        onPage={orderPage.setPage}
+        targetId="market-open-orders"
+      />
     </section>
   );
 }
