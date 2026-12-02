@@ -449,28 +449,6 @@ export function Landing() {
         </section>
       </main>
 
-      <footer className="lp-footer">
-        <span className="lp-brand">
-          <BrandMark />
-          <span>Outcomia</span>
-        </span>
-        <nav aria-label={t("Links")}>
-          <a
-            href="https://x.com/outcomia"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            X ↗
-          </a>
-          <a
-            href="https://github.com/kunal171/outcomia"
-            target="_blank"
-            rel="noreferrer"
-          >
-            GitHub ↗
-          </a>
-        </nav>
-      </footer>
     </div>
   );
 }
