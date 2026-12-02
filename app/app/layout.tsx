@@ -14,6 +14,7 @@ import "./clubs.css";
 import "./club-tracks.css";
 import "./marketing.css";
 import "./gameday.css";
+import "./esports.css";
 import { SolanaProvider } from "@/components/solana-provider";
 import { CantonWalletProvider } from "@/components/canton-wallet-provider";
 import { NetworkWalletProvider } from "@/components/network-wallet-provider";

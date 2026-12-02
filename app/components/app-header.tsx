@@ -38,6 +38,7 @@ type NavigationItem = {
     | "create"
     | "clubs"
     | "gameday"
+    | "esports"
     | "callouts";
   active: boolean;
   soon?: boolean;
@@ -60,6 +61,8 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
     gameday:
       "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M12 8l4 3-1.5 4.5h-5L8 11l4-3Z M12 3v5 M16 11l4.6-1.5 M14.5 15.5l3 3.8 M9.5 15.5l-3 3.8 M8 11 3.4 9.5",
     callouts: "M4 5h16v11H9l-5 4V5Z M8 9h8 M8 12h5",
+    esports:
+      "M7 8h10a4.5 4.5 0 0 1 4.4 5.4l-.8 3.8a2.4 2.4 0 0 1-4.2 1L14.5 16h-5l-1.9 2.2a2.4 2.4 0 0 1-4.2-1l-.8-3.8A4.5 4.5 0 0 1 7 8Z M8 11v3 M6.5 12.5h3 M15.5 12h.01 M17.5 14h.01",
     clubs:
       "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1",
   };
@@ -154,6 +157,13 @@ export function AppHeader() {
       label: "GameDay",
       icon: "gameday",
       active: pathname === "/gameday" || pathname === "/gameday/live",
+    },
+    {
+      href: "/esports",
+      label: "Esports",
+      icon: "esports",
+      active: pathname === "/esports",
+      soon: true,
     },
     {
       href: "/gameday/callouts",
