@@ -646,6 +646,35 @@ pub mod outcomia {
     ) -> Result<()> {
         instructions::shared_prediction::handle_shared_complete_set(ctx, quantity, split)
     }
+    /// Locks a stake for one invited key. Inputs: ID, side, price, contracts, invitee.
+    /// Errors: market closed, bad terms or funds. Returns: free → locked; no tokens move.
+    pub fn create_challenge(
+        ctx: Context<CreateChallenge>,
+        challenge_id: u64,
+        outcome: PredictionOutcome,
+        price: u64,
+        quantity: u64,
+        invitee: Pubkey,
+    ) -> Result<()> {
+        instructions::challenges::handle_create_challenge(
+            ctx,
+            challenge_id,
+            outcome,
+            price,
+            quantity,
+            invitee,
+        )
+    }
+    /// Takes the other side. Inputs: acceptor and invite signatures. Errors: market closed,
+    /// wrong invite, self-accept, funds. Returns: both stakes in reserve, a pair minted.
+    pub fn accept_challenge(ctx: Context<AcceptChallenge>) -> Result<()> {
+        instructions::challenges::handle_accept_challenge(ctx)
+    }
+    /// Unlocks the stake. Inputs: the creator, or anyone after trading ends. Errors: still
+    /// trading for others. Returns: locked → free and the account closed.
+    pub fn cancel_challenge(ctx: Context<CancelChallenge>) -> Result<()> {
+        instructions::challenges::handle_cancel_challenge(ctx)
+    }
     /// Redeems free outcomes. Inputs: shared custody and YES/NO quantities. Errors: state,
     /// claims, arithmetic/CPI. Returns: burned contracts and fixed payout in shared free balance.
     pub fn redeem_prediction(

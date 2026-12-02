@@ -327,3 +327,27 @@ mod tests {
         assert_eq!(decoded.bump, 254);
     }
 }
+
+/// A direct challenge on a public binary market. The creator's stake stays in
+/// the global vault, moved from free to locked in the creator's own ledger.
+/// Only the `invitee` key can accept: a friend's wallet, or a one-time key
+/// shared inside a link. Accepting or cancelling closes the account.
+#[account]
+#[derive(InitSpace)]
+pub struct Challenge {
+    pub market: Pubkey,
+    pub creator: Pubkey,
+    /// Chosen by the creator; part of the address.
+    pub challenge_id: u64,
+    pub invitee: Pubkey,
+    /// The creator's side; the acceptor gets the other one.
+    pub outcome: PredictionOutcome,
+    /// The creator's price per contract, in collateral atoms.
+    pub price: u64,
+    /// Whole contracts each side receives.
+    pub quantity: u64,
+    /// `price × quantity`, locked in the creator's ledger.
+    pub stake: u64,
+    pub created_at: i64,
+    pub bump: u8,
+}

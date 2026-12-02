@@ -613,4 +613,15 @@ pub enum OutcomiaError {
 
     #[msg("A market can be voided only 60 days after its resolution time, if nobody proposed an outcome")]
     PredictionMarketNotStranded = 230,
+
+    #[msg("Challenges need an open market before its close time")]
+    ChallengeUnavailable = 231,
+    #[msg("A challenge needs a price between zero and the payout on the market's tick, a positive quantity and another wallet's key")]
+    InvalidChallengeTerms = 232,
+    #[msg("Only the invited key can accept this challenge")]
+    ChallengeInviteMismatch = 233,
+    #[msg("A challenge cannot be accepted by its creator")]
+    ChallengeSelfAccept = 234,
+    #[msg("Only the creator can cancel a challenge while its market is still trading")]
+    ChallengeStillOpen = 235,
 }
