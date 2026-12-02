@@ -4,6 +4,7 @@ import { BN, Program, type Idl } from "@anchor-lang/core";
 import { Connection, PublicKey } from "@solana/web3.js";
 import outcomiaIdl from "../idl/outcomia.json";
 import { calloutState, calloutTerms, parseOrderId } from "./callouts";
+import { challengePda, challengeTerms } from "./challenges";
 import { displayMetadata } from "./collateral-display";
 import { resolveHeliusDevnetUrl } from "./rpc-config";
 import { sharedBookPda, sharedOrderPda } from "./shared";
@@ -100,6 +101,75 @@ export async function calloutSummary(
       payout: amount(terms.payout, decimals),
       symbol: meta?.quoteSymbol ?? "",
       state: calloutState(order, m, Math.floor(Date.now() / 1000)),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface ChallengeSummary {
+  question: string;
+  creator: string;
+  creatorOutcome: "YES" | "NO";
+  acceptorOutcome: "YES" | "NO";
+  cents: string;
+  acceptorStake: string;
+  payout: string;
+  symbol: string;
+  open: boolean;
+}
+
+/** Null when the challenge is closed or the link is wrong; never throws.
+ * The link key never reaches the server, so this shows public terms only. */
+export async function challengeSummary(
+  marketAddress: string,
+  creatorAddress: string,
+  idParam: string,
+): Promise<ChallengeSummary | null> {
+  try {
+    const id = parseOrderId(idParam);
+    if (!id) return null;
+    const market = new PublicKey(marketAddress);
+    const creator = new PublicKey(creatorAddress);
+    const program = new Program(outcomiaIdl as Idl, {
+      connection: new Connection(endpoint(), "confirmed"),
+    });
+    const coder = program.coder.accounts;
+    const connection = program.provider.connection;
+    const [challengeInfo, marketInfo] =
+      await connection.getMultipleAccountsInfo([
+        challengePda(program.programId, market, creator, id),
+        market,
+      ]);
+    if (!challengeInfo || !marketInfo) return null;
+    for (const info of [challengeInfo, marketInfo])
+      if (!info.owner.equals(program.programId)) return null;
+    const c = coder.decode("challenge", challengeInfo.data);
+    const m = coder.decode("predictionMarket", marketInfo.data);
+    if (!c.market.equals(market)) return null;
+    const metaInfo = await connection.getAccountInfo(m.metadata);
+    const meta =
+      metaInfo && metaInfo.owner.equals(program.programId)
+        ? displayMetadata(coder.decode("marketMetadata", metaInfo.data))
+        : null;
+    const mintInfo = await connection.getParsedAccountInfo(m.collateralMint);
+    const decimals =
+      (mintInfo.value?.data as { parsed?: { info?: { decimals?: number } } })
+        ?.parsed?.info?.decimals ?? 6;
+    const terms = challengeTerms(c, m.payoutPerContract);
+    const key = creator.toBase58();
+    return {
+      question: meta?.displayName ?? "Prediction market",
+      creator: `${key.slice(0, 4)}…${key.slice(-4)}`,
+      creatorOutcome: terms.creatorOutcome === "yes" ? "YES" : "NO",
+      acceptorOutcome: terms.acceptorOutcome === "yes" ? "YES" : "NO",
+      cents: `${c.price.muln(100).div(m.payoutPerContract).toString()}¢`,
+      acceptorStake: amount(terms.acceptorStake, decimals),
+      payout: amount(terms.payout, decimals),
+      symbol: meta?.quoteSymbol ?? "",
+      open:
+        "open" in m.status &&
+        m.closeTs.toNumber() > Math.floor(Date.now() / 1000),
     };
   } catch {
     return null;

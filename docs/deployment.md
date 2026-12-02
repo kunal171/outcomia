@@ -89,6 +89,7 @@ solana program deploy target/deploy/outcomia.so \
 
 | Date | Release | Size | Notes |
 | --- | --- | --- | --- |
+| 2026-12-02 | Direct challenges | 2,907,800 B (account 2,913,192 B, extended by 70,000) | Slot 528574765; byte-identical; existing instructions unchanged; app and indexer need no settings |
 | 2026-11-29 | Club creator grants (#114) | 2,760,168 B (account 2,843,192 B, extended by 100,000) | Slot 527547461; byte-identical; all 1,651 accounts unchanged; program upgraded before the indexer; no wallets granted |
 | 2026-11-28 | Club deposits, lifecycle, disputes (M2a, M2b, M3) | 2,743,192 B (extended by 340,000) | Slot 527209470; byte-identical; settings above applied; counts recorded for the 6 existing clubs |
 | 2026-11-23 to 25 | Public clubs (CC1), then club rules (M1) | 2,403,192 B after M1 | Club rules set; existing clubs upgraded |

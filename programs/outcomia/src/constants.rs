@@ -237,3 +237,6 @@ pub const DISPUTE_BOND_SEED: &[u8] = b"dispute_bond";
 
 /// Longest dispute window or ruling deadline the super-admin may set (30 days).
 pub const MAX_DISPUTE_PERIOD_SECONDS: u64 = 30 * 24 * 60 * 60;
+
+/// Seed for a direct challenge: one creator's stake, acceptable by one key.
+pub const CHALLENGE_SEED: &[u8] = b"challenge";

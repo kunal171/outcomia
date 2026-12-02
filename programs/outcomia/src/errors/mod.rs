@@ -6,6 +6,7 @@
 
 pub mod admin;
 pub mod balance;
+pub mod challenge;
 pub mod club;
 pub mod dispute;
 pub mod faucet;
