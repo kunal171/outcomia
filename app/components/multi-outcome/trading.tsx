@@ -8,6 +8,7 @@ import {
   TransactionMessage,
   VersionedTransaction,
   type AddressLookupTableAccount,
+  type TransactionInstruction,
 } from "@solana/web3.js";
 import {
   createMarketTableInstructions,
@@ -36,6 +37,14 @@ import type { MultiSession } from "./use-market";
 import { useI18n } from "../preferences-provider";
 import { TokenSymbol } from "../token-symbol";
 import { orderSetupInstructions } from "../../lib/trading-setup";
+import {
+  depositShortfall,
+  FUNDING_ERRORS,
+  maxBuyCost,
+} from "../../lib/order-funding";
+import { programErrorName } from "../../lib/transactions/errors";
+import { failEarly } from "../../lib/transactions/status";
+import { simulationFailure } from "../../lib/transactions/provider";
 export function MultiTrading({ session: s }: { session: MultiSession }) {
   const [outcome, setOutcome] = useState(0),
     [side, setSide] = useState<Side>("bid"),
@@ -271,40 +280,102 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                       position: { kind: "multi", market: d.key },
                     },
                   );
-                  const plan = await buildMultiTrade(
-                    s.signed,
-                    d.key,
-                    d.market,
-                    d.book.book,
-                    d.book.rows,
-                    s.wallet.publicKey,
-                    outcome,
-                    side,
-                    parseTokenAmount(price, d.decimals, "Price"),
-                    whole(quantity),
-                    d.feeBps,
-                    COMPLEMENTARY_MATCHING_ENABLED,
-                    setup,
-                    table,
+                  const owner = s.wallet.publicKey,
+                    signed = s.signed,
+                    book = d.book,
+                    limit = parseTokenAmount(price, d.decimals, "Price"),
+                    amount = whole(quantity);
+                  const build = async (prefix: TransactionInstruction[]) => {
+                    const plan = await buildMultiTrade(
+                      signed,
+                      d.key,
+                      d.market,
+                      book.book,
+                      book.rows,
+                      owner,
+                      outcome,
+                      side,
+                      limit,
+                      amount,
+                      d.feeBps,
+                      COMPLEMENTARY_MATCHING_ENABLED,
+                      prefix,
+                      table,
+                    );
+                    const instructions = [
+                      ...prefix,
+                      ...plan.transaction.instructions,
+                    ];
+                    if (!plan.lookupTable)
+                      return {
+                        plan,
+                        tx: new Transaction().add(...instructions),
+                      };
+                    const { blockhash } =
+                      await connection.getLatestBlockhash("confirmed");
+                    return {
+                      plan,
+                      tx: new VersionedTransaction(
+                        new TransactionMessage({
+                          payerKey: owner,
+                          recentBlockhash: blockhash,
+                          instructions,
+                        }).compileToV0Message([plan.lookupTable]),
+                      ),
+                    };
+                  };
+                  let built = await build(setup);
+                  // Short of free collateral: deposit the gap from the wallet
+                  // in this same transaction instead of failing.
+                  const failure = await simulationFailure(
+                    connection,
+                    owner,
+                    built.tx,
                   );
-                  unsubmitted = plan.remaining.isZero()
+                  if (
+                    failure &&
+                    side === "ask" &&
+                    FUNDING_ERRORS.has(programErrorName(failure) ?? "")
+                  )
+                    throw failEarly({
+                      message: t(
+                        "You don't hold enough contracts of this outcome to sell that many.",
+                      ),
+                      code: programErrorName(failure) ?? undefined,
+                      detail: failure.logs.join("\n"),
+                    });
+                  if (
+                    failure &&
+                    FUNDING_ERRORS.has(programErrorName(failure) ?? "")
+                  ) {
+                    const top = await depositShortfall(
+                      signed,
+                      owner,
+                      d.market.collateralMint,
+                      maxBuyCost({
+                        price: limit,
+                        quantity: amount,
+                        feeBps: d.feeBps,
+                      }),
+                    );
+                    if (!top.instruction)
+                      throw failEarly({
+                        message: t(
+                          "Not enough {value0}: add {value1} more to your wallet for this order.",
+                          {
+                            value0: d.metadata?.quoteSymbol ?? t("collateral"),
+                            value1: readableAmount(top.walletShort, d.decimals),
+                          },
+                        ),
+                        code: programErrorName(failure) ?? undefined,
+                        detail: failure.logs.join("\n"),
+                      });
+                    built = await build([...setup, top.instruction]);
+                  }
+                  unsubmitted = built.plan.remaining.isZero()
                     ? ""
-                    : plan.remaining.toString();
-                  const instructions = [
-                    ...setup,
-                    ...plan.transaction.instructions,
-                  ];
-                  if (!plan.lookupTable)
-                    return new Transaction().add(...instructions);
-                  const { blockhash } =
-                    await connection.getLatestBlockhash("confirmed");
-                  return new VersionedTransaction(
-                    new TransactionMessage({
-                      payerKey: s.wallet.publicKey,
-                      recentBlockhash: blockhash,
-                      instructions,
-                    }).compileToV0Message([plan.lookupTable]),
-                  );
+                    : built.plan.remaining.toString();
+                  return built.tx;
                 });
                 if (confirmed && unsubmitted !== null) {
                   setTotal(null);
@@ -394,9 +465,7 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                 { fee: d.feeBps / 100 },
               )}
             </p>
-            <button
-              disabled={!ready || !trading || !d.book || !d.cash}
-            >
+            <button disabled={!ready || !trading || !d.book || !d.cash}>
               {t("Review in wallet")}
             </button>
             {left && s.signature && <p role="status">{left}</p>}

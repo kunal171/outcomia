@@ -16,9 +16,10 @@ import {
 import {
   depositShortfall,
   FUNDING_ERRORS,
-  maxOrderCost,
+  maxBuyCost,
 } from "../lib/order-funding";
-import { FriendlyError, programErrorName } from "../lib/transactions/errors";
+import { programErrorName } from "../lib/transactions/errors";
+import { failEarly } from "../lib/transactions/status";
 import { simulationFailure } from "../lib/transactions/provider";
 import {
   readSharedBook,
@@ -293,15 +294,43 @@ function Market(props: Props) {
               wallet.publicKey,
               tx,
             );
-            if (failure && FUNDING_ERRORS.has(programErrorName(failure) ?? "")) {
+            if (
+              failure &&
+              side === "ask" &&
+              FUNDING_ERRORS.has(programErrorName(failure) ?? "")
+            ) {
+              // A sell locks contracts you hold; collateral can't cover it.
+              const held = await getOutcomiaAccounts(p)
+                .predictionPosition.fetchNullable(
+                  derivePredictionPositionPda(props.market, wallet.publicKey),
+                )
+                .catch(() => null);
+              throw failEarly({
+                message: t(
+                  "You hold {value0} {value1} contracts. Sell fewer, or buy {value2} to bet against {value1}.",
+                  {
+                    value0: (outcome === "yes"
+                      ? (held?.yesFree ?? 0)
+                      : (held?.noFree ?? 0)
+                    ).toString(),
+                    value1: outcome.toUpperCase(),
+                    value2: outcome === "yes" ? "NO" : "YES",
+                  },
+                ),
+                code: programErrorName(failure) ?? undefined,
+                detail: failure.logs.join("\n"),
+              });
+            }
+            if (
+              failure &&
+              FUNDING_ERRORS.has(programErrorName(failure) ?? "")
+            ) {
               const config = await getOutcomiaAccounts(p)
                 .protocolConfig.fetchNullable(deriveProtocolConfigPda())
                 .catch(() => null);
-              const needed = maxOrderCost({
-                side,
+              const needed = maxBuyCost({
                 price: limit,
                 quantity: amount,
-                payout: current.book.payoutPerContract,
                 feeBps: config?.takerFeeBps ?? 1000,
               });
               const top = await depositShortfall(
@@ -311,7 +340,7 @@ function Market(props: Props) {
                 needed,
               );
               if (!top.instruction)
-                throw new FriendlyError({
+                throw failEarly({
                   message: t(
                     "Not enough {value0}: add {value1} more to your wallet for this order.",
                     {
@@ -430,7 +459,6 @@ function Market(props: Props) {
         </button>
       </details>
     ) : null;
-
 
   // Each view owns its markup; all signing and refreshed queue reads stay above.
   if (props.view === "orders")
