@@ -12,9 +12,12 @@ import { TEST_USDC_MINT, TEST_USDC_SYMBOL } from "../lib/collateral-display";
 export function TestUsdcFaucet({
   mint,
   onClaimed,
+  note = "Valueless devnet test collateral. Claim, then deposit below.",
 }: {
   mint: PublicKey;
   onClaimed?: () => void;
+  /** What to do after claiming, where it differs from depositing below. */
+  note?: string;
 }) {
   const { t } = useI18n(),
     wallet = useAnchorWallet(),
@@ -77,9 +80,7 @@ export function TestUsdcFaucet({
     <div className="test-usdc-faucet">
       <div>
         <strong>{t("Get 1,000 {symbol}", { symbol: TEST_USDC_SYMBOL })}</strong>
-        <span>
-          {t("Valueless devnet test collateral. Claim, then deposit below.")}
-        </span>
+        <span>{t(note)}</span>
       </div>
       <button
         type="button"

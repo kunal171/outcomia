@@ -100,7 +100,28 @@ never changes supply or backing.
 - **After close:** placement and matching stop at `close_ts`, even before anyone
   freezes the market. Cancel, withdraw, merge and redeem are always available.
 
-## Resolution
+## Callouts
+
+A callout is a buy order shared as a link, so a friend can take the other side
+(`/c/<market>/<order id>`). App only; it uses the existing book and
+complementary matching.
+
+- **Posting:** a YES or NO buy at a price from 1¢ to 99¢. It must rest: if it
+  would trade at once, the app refuses and points to the existing order.
+- **Taking:** the friend buys the other outcome at `P − price`, for exactly what
+  is left. Account setup, a deposit of only the shortfall and the match go in one
+  transaction.
+- **Not reserved:** the order is public, so anyone can take it. The program
+  always fills the first order at the best price, so the app refuses a take
+  unless that order is the callout. Otherwise the friend would trade with
+  someone else.
+- **Ending:** the caller can take it back while it is open. A filled order stays
+  readable, so the link later shows the result and the evidence.
+- **Scope:** public binary markets only. Club books have their own membership
+  rules.
+- **Previews:** `/c/.../opengraph-image` and the page title summarize the call
+  for messaging apps, read with the server's RPC.
+
 
 Binary and multi-outcome markets share one lifecycle in
 `programs/outcomia/src/resolution.rs`.

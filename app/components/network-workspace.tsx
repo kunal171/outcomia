@@ -39,8 +39,11 @@ export function NetworkHeader() {
 /** Routes rendered without a wallet: the landing page, the password gate and
  * the design reference. */
 const PUBLIC_ROUTES = new Set(["/", "/design"]);
-/** Pages anyone may read; a connected wallet sees them inside the app. */
+/** Pages anyone may read; a connected wallet sees them inside the app.
+ * Callout links must open for whoever receives them. */
 const OPEN_ROUTES = new Set(["/gameday"]);
+const isOpenRoute = (path: string) =>
+  OPEN_ROUTES.has(path) || path.startsWith("/c/");
 export { APP_HOME };
 
 export function NetworkBoundary({ children }: { children: ReactNode }) {
@@ -56,7 +59,7 @@ function WalletBoundary({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const cantonRoute =
     pathname === "/canton/markets" || pathname.startsWith("/canton/");
-  const open = OPEN_ROUTES.has(pathname);
+  const open = isOpenRoute(pathname);
   const destination = chain === "canton" ? "/canton/markets" : "/predictions";
   const allowed =
     chain === "canton"

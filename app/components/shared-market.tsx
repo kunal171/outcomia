@@ -3,6 +3,7 @@ import { useIndexerUpdates } from "./use-indexer-updates";
 import { useI18n } from "./preferences-provider";
 
 /** Public shared order book and signed owner actions. Old queues are separate recovery paths. */
+import Link from "next/link";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { AnchorProvider, BN } from "@anchor-lang/core";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
@@ -430,10 +431,18 @@ function Market(props: Props) {
         {feedback}
       </div>
     );
+  const callout = !props.club && props.tradingOpen && (
+    <p className="callout-entry">
+      <Link href={`/c/new?market=${props.market.toBase58()}`}>
+        {t("Call a friend on this market →")}
+      </Link>
+    </p>
+  );
   if (props.kind === "prediction")
     return (
       <>
         {setup}
+        {callout}
         <PredictionTradeWorkspace
           snapshot={snapshot}
           loaded={loaded}

@@ -16,6 +16,7 @@ import {
   SportIcons,
 } from "./gameday-art";
 import { PenaltyGame, QuestionStrip } from "./extras";
+import { LiveFixtures } from "./live-fixtures";
 import { MatchClock } from "./match-clock";
 import { StadiumArt } from "./stadium";
 
@@ -25,7 +26,9 @@ function Content() {
   const cards: { title: string; body: string; art: ReactNode }[] = [
     {
       title: t("Match pages"),
-      body: t("One page per match: every market, your positions and a timeline."),
+      body: t(
+        "One page per match: every market, your positions and a timeline.",
+      ),
       art: <MatchPageArt />,
     },
     {
@@ -59,7 +62,10 @@ function Content() {
             )}
           </p>
           <div className="ui-actions gd-actions">
-            <a className="ui-btn ui-btn-primary" href="#gd-clock">
+            <a className="ui-btn ui-btn-primary" href="#gd-live">
+              {t("Call a friend")}
+            </a>
+            <a className="ui-btn" href="#gd-clock">
               {t("See how it works")}
             </a>
             <Link className="ui-btn" href="/predictions">
@@ -77,7 +83,14 @@ function Content() {
         </div>
       </header>
 
-      <section id="gd-clock" className="gd-section" aria-labelledby="gd-clock-title" data-reveal>
+      <LiveFixtures />
+
+      <section
+        id="gd-clock"
+        className="gd-section"
+        aria-labelledby="gd-clock-title"
+        data-reveal
+      >
         <div className="gd-section-head">
           <h2 id="gd-clock-title" className="ui-h2">
             {t("Lock before the action")}
