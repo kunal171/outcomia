@@ -1,14 +1,10 @@
 /** The transaction in progress, shared by every send in the app so one status
  * panel can follow it: checking → approving in the wallet → sending →
  * confirmed, or failed with a plain reason. */
-import type { ExplainedError } from "./errors";
+import { FriendlyError, type ExplainedError } from "./errors";
 
 export type TransactionStage =
-  | "checking"
-  | "signing"
-  | "sending"
-  | "confirmed"
-  | "failed";
+  "checking" | "signing" | "sending" | "confirmed" | "failed";
 
 export interface TransactionStatus {
   id: number;
@@ -55,4 +51,18 @@ export function dismissTransaction(id: number) {
   if (current?.id !== id) return;
   current = null;
   emit();
+}
+
+/** Shows a failure found before anything was sent (for example, an order
+ * the wallet cannot fund), so it reads the same as a rejected transaction. */
+export function showFailure(error: ExplainedError) {
+  const id = beginTransaction();
+  updateTransaction(id, { stage: "failed", error });
+}
+
+/** Opens the panel with a failure found before sending and returns the error
+ * to throw, so callers' own error lines show the same plain sentence. */
+export function failEarly(explained: ExplainedError) {
+  showFailure(explained);
+  return new FriendlyError(explained);
 }

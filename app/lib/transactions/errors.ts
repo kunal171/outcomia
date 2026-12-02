@@ -13,8 +13,9 @@ export interface ExplainedError {
 }
 
 const PROGRAM_ERRORS = new Map<number, { name: string; msg: string }>(
-  (outcomiaIdl as { errors?: { code: number; name: string; msg: string }[] })
-    .errors?.map((e) => [e.code, { name: e.name, msg: e.msg }]) ?? [],
+  (
+    outcomiaIdl as { errors?: { code: number; name: string; msg: string }[] }
+  ).errors?.map((e) => [e.code, { name: e.name, msg: e.msg }]) ?? [],
 );
 
 /** Plain wording for the errors traders actually meet. Others use the
@@ -92,10 +93,19 @@ const PATTERNS: [RegExp, string][] = [
   [/wallet not connected|connect a wallet/i, "Connect your wallet first."],
 ];
 
+/** Any object with a message counts: wallets throw their own error types,
+ * and errors may come from another realm. */
+const messageOf = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  typeof (error as { message?: unknown }).message === "string"
+    ? (error as { message: string }).message
+    : null;
+
 const textOf = (error: unknown): string => {
-  if (error instanceof Error) {
+  if (messageOf(error) !== null) {
     const logs = (error as { logs?: string[] }).logs;
-    return [error.message, ...(Array.isArray(logs) ? logs : [])].join("\n");
+    return [messageOf(error), ...(Array.isArray(logs) ? logs : [])].join("\n");
   }
   if (typeof error === "string") return error;
   try {
@@ -141,12 +151,13 @@ export function explainError(error: unknown): ExplainedError {
   for (const [pattern, message] of PATTERNS.slice(1))
     if (pattern.test(detail)) return { message, detail };
   // Short messages written by the app itself are already readable.
+  const own = messageOf(error);
   if (
-    error instanceof Error &&
-    error.message.length <= 160 &&
-    !/simulation|program|0x[0-9a-f]+|instruction \d/i.test(error.message)
+    own !== null &&
+    own.length <= 160 &&
+    !/simulation|program|0x[0-9a-f]+|instruction \d/i.test(own)
   )
-    return { message: error.message, detail };
+    return { message: own, detail };
   return {
     message: "The transaction failed. Nothing was changed. Please try again.",
     detail,
