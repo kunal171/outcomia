@@ -11,7 +11,21 @@ export interface TransactionStatus {
   stage: TransactionStage;
   signature?: string;
   error?: ExplainedError;
+  /** Which mascot keeps the trader company, picked per transaction. */
+  mascot: number;
 }
+
+/** How many mascots exist; components/tx-mascots.tsx draws them. */
+export const MASCOT_COUNT = 5;
+
+/** A random mascot, never the same one twice in a row. */
+export function pickMascot(previous: number | null, random = Math.random) {
+  const choices = Array.from({ length: MASCOT_COUNT }, (_, i) => i).filter(
+    (i) => i !== previous,
+  );
+  return choices[Math.floor(random() * choices.length) % choices.length];
+}
+let lastMascot: number | null = null;
 
 let current: TransactionStatus | null = null;
 let next = 1;
@@ -25,7 +39,8 @@ export function subscribeTransactions(listener: () => void) {
 export const currentTransaction = () => current;
 
 export function beginTransaction() {
-  current = { id: next++, stage: "checking" };
+  lastMascot = pickMascot(lastMascot);
+  current = { id: next++, stage: "checking", mascot: lastMascot };
   emit();
   return current.id;
 }

@@ -2137,5 +2137,10 @@
   "Play again": "फिर खेलें",
   "While you wait: test your aim": "इंतज़ार में: अपना निशाना आज़माएँ",
   "Hit the targets before they fade. Hits in a row build a combo worth more points; a miss resets it. You have 20 seconds.": "निशाने ग़ायब होने से पहले उन्हें मारें। लगातार हिट से कॉम्बो बनता है जिससे ज़्यादा अंक मिलते हैं; चूकने पर यह रीसेट हो जाता है। आपके पास 20 सेकंड हैं।",
-  "Best this visit: {value0}": "इस विज़िट में सर्वश्रेष्ठ: {value0}"
+  "Best this visit: {value0}": "इस विज़िट में सर्वश्रेष्ठ: {value0}",
+  "Checking everything before your wallet opens…": "आपका वॉलेट खुलने से पहले सब कुछ जाँच रहे हैं…",
+  "Your turn: approve it in your wallet.": "आपकी बारी: वॉलेट में मंज़ूर करें।",
+  "Sending it to Solana…": "Solana को भेजा जा रहा है…",
+  "Done! It's on chain.": "हो गया! यह चेन पर है।",
+  "Oops, that didn't go through.": "उफ़, यह नहीं हो पाया।"
 }

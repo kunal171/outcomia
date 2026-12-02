@@ -195,3 +195,348 @@
     animation: none !important;
   }
 }
+
+/* ---------- Mascots ---------- */
+.txs-head {
+  align-items: center;
+}
+.txs-title {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.txs-say {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.txm {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  overflow: visible;
+}
+.txm .m-main {
+  fill: var(--m-main);
+}
+.txm .m-shade {
+  fill: var(--m-shade);
+}
+.txm .m-accent {
+  fill: var(--m-accent);
+}
+.txm .m-white {
+  fill: #fff;
+}
+.txm .m-visor {
+  fill: #141632;
+}
+.txm .m-beak {
+  fill: #ff8a3d;
+}
+.txm .m-blush {
+  fill: var(--m-accent);
+  opacity: 0.7;
+}
+.txm .m-line {
+  stroke: var(--m-shade);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.txm .m-ground {
+  fill: rgb(0 0 0 / 0.25);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.txm .m-face {
+  --ink: #1a1b3a;
+}
+.txm .m-face-light {
+  --ink: var(--m-accent);
+}
+.txm .m-eyes circle {
+  fill: var(--ink);
+}
+.txm .m-eyes .m-glint {
+  fill: #fff;
+  opacity: 0.85;
+}
+.txm .m-eyes-happy path,
+.txm .m-mouth-smile,
+.txm .m-mouth-sad {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.txm .m-mouth-o {
+  fill: var(--ink);
+}
+/* Faces and props per stage. */
+.txm .m-eyes-happy,
+.txm .m-mouth,
+.txm .m-dots,
+.txm .m-wallet,
+.txm .m-sweat,
+.txm .m-confetti,
+.txm .m-speed {
+  display: none;
+}
+.txm[data-stage="checking"] .m-mouth-o,
+.txm[data-stage="checking"] .m-dots,
+.txm[data-stage="signing"] .m-mouth-smile,
+.txm[data-stage="signing"] .m-wallet,
+.txm[data-stage="sending"] .m-mouth-o,
+.txm[data-stage="sending"] .m-speed,
+.txm[data-stage="confirmed"] .m-mouth-smile,
+.txm[data-stage="confirmed"] .m-eyes-happy,
+.txm[data-stage="confirmed"] .m-confetti,
+.txm[data-stage="failed"] .m-mouth-sad,
+.txm[data-stage="failed"] .m-sweat {
+  display: inline;
+}
+.txm[data-stage="confirmed"] .m-eyes {
+  display: none;
+}
+.txm .m-figure,
+.txm .m-arm-l,
+.txm .m-arm-r,
+.txm .m-eyes {
+  transform-box: fill-box;
+}
+.txm .m-figure {
+  transform-origin: 50% 100%;
+}
+.txm .m-arm-l {
+  transform-origin: 100% 15%;
+}
+.txm .m-arm-r {
+  transform-origin: 0% 15%;
+}
+.txm .m-eyes {
+  transform-origin: center;
+  animation: txm-blink 3.6s infinite;
+}
+.txm .m-dots circle {
+  fill: var(--muted);
+  animation: txm-dot 1.2s ease-in-out infinite;
+}
+.txm .m-dots circle:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.txm .m-dots circle:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.txm .m-wallet rect {
+  fill: var(--surface-2);
+  stroke: rgb(var(--accent-rgb));
+  stroke-width: 1.6;
+}
+.txm .m-wallet path {
+  stroke: rgb(var(--accent-rgb));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.txm .m-wallet {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: txm-pulse 0.9s ease-in-out infinite;
+}
+.txm .m-speed path {
+  stroke: var(--muted);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 6 18;
+  animation: txm-speed 0.5s linear infinite;
+}
+.txm .m-sweat {
+  fill: #7fc8ff;
+  animation: txm-sweat 1.4s ease-in infinite;
+}
+.txm .m-confetti rect {
+  fill: var(--m-main);
+  animation: txm-confetti 1.1s ease-out both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+.txm .m-confetti rect:nth-child(3n) {
+  fill: #f2cb76;
+}
+.txm .m-confetti rect:nth-child(3n + 1) {
+  fill: var(--m-accent);
+}
+.txm .m-flame {
+  fill: #ffb547;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: txm-flame 0.25s ease-in-out infinite alternate;
+}
+.txm .m-antenna {
+  animation: txm-glow 1.6s ease-in-out infinite;
+}
+/* Body language. */
+.txm[data-stage="checking"] .m-figure {
+  animation: txm-bob 1.6s ease-in-out infinite;
+}
+.txm[data-stage="checking"] .m-eyes {
+  animation:
+    txm-look 2.4s ease-in-out infinite,
+    txm-blink 3.6s infinite;
+}
+.txm[data-stage="signing"] .m-figure {
+  animation: txm-bob 2s ease-in-out infinite;
+}
+.txm[data-stage="signing"] .m-arm-r {
+  animation: txm-wave 0.55s ease-in-out infinite alternate;
+}
+.txm[data-stage="sending"] .m-figure {
+  animation: txm-hop 0.5s ease-in-out infinite;
+}
+.txm[data-stage="sending"] .m-flame {
+  animation-duration: 0.12s;
+  transform: scaleY(1.4);
+}
+.txm[data-stage="confirmed"] .m-figure {
+  animation: txm-jump 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) 2;
+}
+.txm[data-stage="confirmed"] .m-arm-l,
+.txm[data-stage="confirmed"] .m-arm-r {
+  animation: txm-cheer 0.35s ease-in-out 4 alternate;
+}
+.txm[data-stage="failed"] .m-figure {
+  animation: txm-droop 0.6s ease-out forwards;
+}
+.txm[data-stage="failed"] .m-arm-l,
+.txm[data-stage="failed"] .m-arm-r {
+  transform: rotate(0deg) translateY(2px);
+}
+@keyframes txm-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes txm-look {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: -2px 0;
+  }
+  70% {
+    translate: 2px 0;
+  }
+}
+@keyframes txm-dot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes txm-pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+@keyframes txm-speed {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@keyframes txm-sweat {
+  0% {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes txm-confetti {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) rotate(160deg);
+  }
+}
+@keyframes txm-flame {
+  to {
+    transform: scaleY(1.25) scaleX(0.9);
+  }
+}
+@keyframes txm-glow {
+  50% {
+    opacity: 0.5;
+  }
+}
+@keyframes txm-bob {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes txm-wave {
+  from {
+    transform: rotate(-35deg);
+  }
+  to {
+    transform: rotate(-110deg);
+  }
+}
+@keyframes txm-hop {
+  0%,
+  100% {
+    transform: translateY(0) rotate(4deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(4deg);
+  }
+}
+@keyframes txm-jump {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  15% {
+    transform: translateY(0) scale(1.08, 0.9);
+  }
+  50% {
+    transform: translateY(-12px) scale(0.95, 1.06);
+  }
+}
+@keyframes txm-cheer {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-60deg);
+  }
+}
+@keyframes txm-droop {
+  to {
+    transform: translateY(3px) rotate(-7deg) scale(1, 0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .txm *,
+  .txm .m-figure {
+    animation: none !important;
+  }
+}
