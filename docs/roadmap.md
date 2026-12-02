@@ -6,8 +6,9 @@ settle its permissions, backing, lifecycle and recovery rules.
 
 ## GameDay
 
-Sports markets on the existing contracts. Only the "coming soon" preview at
-`/gameday` and on the landing page is built; it shows no real matches.
+Sports markets on the existing contracts. Built: the preview at `/gameday`,
+the list of real devnet matches on it, and
+[callouts](prediction-markets.md#callouts). Match pages are not built.
 
 - **Lock before the action:** each market closes before the part of the match it
   predicts (match result at kickoff, second-half goals at half-time), so a data
