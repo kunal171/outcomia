@@ -1964,5 +1964,20 @@
   "Accepted": "Accepted",
   "made this challenge, and it was accepted.": "made this challenge, and it was accepted.",
   "took this challenge back.": "took this challenge back.",
-  "has no challenge at this link.": "has no challenge at this link."
+  "has no challenge at this link.": "has no challenge at this link.",
+  "Callouts": "Callouts",
+  "GameDay live": "GameDay live",
+  "GameDay sections": "GameDay sections",
+  "Pick any market, take a side and send it to a friend: privately by link, to one wallet, or as a public order.": "Pick any market, take a side and send it to a friend: privately by link, to one wallet, or as a public order.",
+  "Your challenges": "Your challenges",
+  "For you": "For you",
+  "Sent": "Sent",
+  "{value0} at {value1}¢ × {value2}": "{value0} at {value1}¢ × {value2}",
+  "Category": "Category",
+  "All": "All",
+  "Economy": "Economy",
+  "Other sports": "Other sports",
+  "Other": "Other",
+  "No open markets in this category.": "No open markets in this category.",
+  "Categories come from market names. Club markets are not listed; callouts are for public markets.": "Categories come from market names. Club markets are not listed; callouts are for public markets."
 }

@@ -136,7 +136,7 @@ export function ChallengeView(props: {
       <CalloutShell>
         <section className="ui-card callout-card">
           <p role="alert">{t(error)}</p>
-          <Link className="ui-btn" href="/gameday">
+          <Link className="ui-btn" href="/gameday/live">
             {t("See GameDay matches")}
           </Link>
         </section>

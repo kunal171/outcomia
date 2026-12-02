@@ -430,7 +430,7 @@ export function Landing() {
               <li>{t("Football first. More sports later.")}</li>
             </ul>
             <div className="ui-actions gd-actions">
-              <Link className="ui-btn" href="/gameday">
+              <Link className="ui-btn" href="/gameday/live">
                 {t("See GameDay")}
               </Link>
             </div>

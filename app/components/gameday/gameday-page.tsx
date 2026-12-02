@@ -16,6 +16,7 @@ import {
   SportIcons,
 } from "./gameday-art";
 import { PenaltyGame, QuestionStrip } from "./extras";
+import { GameDayTabs } from "./gameday-tabs";
 import { LiveFixtures } from "./live-fixtures";
 import { MatchClock } from "./match-clock";
 import { StadiumArt } from "./stadium";
@@ -49,6 +50,7 @@ function Content() {
   ];
   return (
     <div className="gd" ref={root}>
+      <GameDayTabs active="live" />
       <header className="gd-hero">
         <div className="gd-hero-copy">
           <p className="ui-eyebrow">

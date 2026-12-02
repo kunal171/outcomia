@@ -1964,5 +1964,20 @@
   "Accepted": "Accepté",
   "made this challenge, and it was accepted.": "a lancé ce défi, et il a été accepté.",
   "took this challenge back.": "a retiré ce défi.",
-  "has no challenge at this link.": "n’a aucun défi à ce lien."
+  "has no challenge at this link.": "n’a aucun défi à ce lien.",
+  "Callouts": "Défis",
+  "GameDay live": "GameDay en direct",
+  "GameDay sections": "Sections GameDay",
+  "Pick any market, take a side and send it to a friend: privately by link, to one wallet, or as a public order.": "Choisissez un marché, prenez un camp et envoyez-le à un ami : par lien privé, à un wallet ou en ordre public.",
+  "Your challenges": "Vos défis",
+  "For you": "Pour vous",
+  "Sent": "Envoyé",
+  "{value0} at {value1}¢ × {value2}": "{value0} à {value1} ¢ × {value2}",
+  "Category": "Catégorie",
+  "All": "Tous",
+  "Economy": "Économie",
+  "Other sports": "Autres sports",
+  "Other": "Autres",
+  "No open markets in this category.": "Aucun marché ouvert dans cette catégorie.",
+  "Categories come from market names. Club markets are not listed; callouts are for public markets.": "Les catégories viennent du nom des marchés. Les marchés de club ne sont pas listés ; les défis concernent les marchés publics."
 }

@@ -37,7 +37,8 @@ type NavigationItem = {
     | "admins"
     | "create"
     | "clubs"
-    | "gameday";
+    | "gameday"
+    | "callouts";
   active: boolean;
   soon?: boolean;
 };
@@ -58,6 +59,7 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
     create: "M12 5v14 M5 12h14",
     gameday:
       "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M12 8l4 3-1.5 4.5h-5L8 11l4-3Z M12 3v5 M16 11l4.6-1.5 M14.5 15.5l3 3.8 M9.5 15.5l-3 3.8 M8 11 3.4 9.5",
+    callouts: "M4 5h16v11H9l-5 4V5Z M8 9h8 M8 12h5",
     clubs:
       "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1",
   };
@@ -148,11 +150,19 @@ export function AppHeader() {
           !pathname.startsWith("/markets/new")),
     },
     {
-      href: "/gameday",
+      href: "/gameday/live",
       label: "GameDay",
       icon: "gameday",
-      active: pathname === "/gameday",
-      soon: true,
+      active: pathname === "/gameday" || pathname === "/gameday/live",
+    },
+    {
+      href: "/gameday/callouts",
+      label: "Callouts",
+      icon: "callouts",
+      active:
+        pathname === "/gameday/callouts" ||
+        pathname.startsWith("/c/") ||
+        pathname.startsWith("/d/"),
     },
     {
       href: "/wallet",

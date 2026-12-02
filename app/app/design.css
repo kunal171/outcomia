@@ -842,3 +842,119 @@ textarea.ui-input {
   font: inherit;
   min-width: 0;
 }
+
+/* ---------- GameDay tabs and the callouts hub ---------- */
+.gd-tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-5);
+  padding: var(--space-1);
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+}
+.gd-tabs a {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.gd-tabs a[aria-current="page"] {
+  background: rgb(var(--accent-rgb) / 0.14);
+  color: var(--ink);
+}
+.callout-page.callout-page-wide {
+  display: block;
+  text-align: start;
+  width: min(100%, 1080px);
+  margin-inline: auto;
+}
+.callouts-head {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+.callouts-head h1,
+.callouts-head p {
+  margin: 0;
+}
+.callouts-filters {
+  display: flex;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.callouts-filters button {
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.callouts-filters button[aria-pressed="true"] {
+  border-color: rgb(var(--accent-rgb) / 0.6);
+  background: rgb(var(--accent-rgb) / 0.14);
+}
+.callouts-filters small {
+  color: var(--muted);
+}
+.callouts-markets {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.callouts-markets li {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+.callouts-markets h3,
+.callouts-markets p {
+  margin: 0;
+}
+.callouts-markets h3 {
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+.callouts-mine {
+  width: 100%;
+  margin-bottom: var(--space-5);
+}
+.callouts-mine ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.callouts-mine a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-decoration: none;
+}
+.callouts-mine small {
+  color: var(--muted);
+}
+.callouts-mine .ui-badge[data-incoming="true"] {
+  border-color: rgb(var(--accent-rgb) / 0.6);
+  color: var(--ink);
+}

@@ -14,6 +14,7 @@ import {
   type CalloutOutcome,
 } from "../../lib/callouts";
 import {
+  DIRECT_CHALLENGES_ENABLED,
   challengePath,
   challengePda,
   createChallengeInstruction,
@@ -76,7 +77,9 @@ function Form({ market }: { market: string }) {
     [walletShort, setWalletShort] = useState<BN | null>(null),
     [crosses, setCrosses] = useState<CalloutCrossesError | null>(null),
     [posted, setPosted] = useState<string | null>(null),
-    [who, setWho] = useState<Who>("link"),
+    [who, setWho] = useState<Who>(
+      DIRECT_CHALLENGES_ENABLED ? "link" : "anyone",
+    ),
     [friendAddress, setFriendAddress] = useState("");
   const fixture = fixtureFor(market);
 
@@ -265,58 +268,64 @@ function Form({ market }: { market: string }) {
             </button>
           ))}
         </div>
-        <fieldset className="callout-who">
-          <legend>{t("Who can take the other side?")}</legend>
-          {(
-            [
+        {DIRECT_CHALLENGES_ENABLED && (
+          <fieldset className="callout-who">
+            <legend>{t("Who can take the other side?")}</legend>
+            {(
               [
-                "link",
-                "Only someone with the link",
-                "Private. Nothing goes on the order book.",
-              ],
-              ["wallet", "One friend's wallet", "Only that wallet can accept."],
-              [
-                "anyone",
-                "Anyone",
-                "A public order on the book. Anyone can take it.",
-              ],
-            ] as const
-          ).map(([value, label, hint]) => (
-            <label key={value}>
+                [
+                  "link",
+                  "Only someone with the link",
+                  "Private. Nothing goes on the order book.",
+                ],
+                [
+                  "wallet",
+                  "One friend's wallet",
+                  "Only that wallet can accept.",
+                ],
+                [
+                  "anyone",
+                  "Anyone",
+                  "A public order on the book. Anyone can take it.",
+                ],
+              ] as const
+            ).map(([value, label, hint]) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="who"
+                  checked={who === value}
+                  onChange={() => {
+                    setWho(value);
+                    setCrosses(null);
+                  }}
+                />
+                <span>
+                  <strong>{t(label)}</strong>
+                  <small>{t(hint)}</small>
+                </span>
+              </label>
+            ))}
+            {who === "wallet" && (
               <input
-                type="radio"
-                name="who"
-                checked={who === value}
-                onChange={() => {
-                  setWho(value);
-                  setCrosses(null);
-                }}
+                className="callout-address"
+                placeholder={t("Friend's Solana wallet address")}
+                value={friendAddress}
+                onChange={(e) => setFriendAddress(e.target.value)}
+                aria-label={t("Friend's Solana wallet address")}
               />
-              <span>
-                <strong>{t(label)}</strong>
-                <small>{t(hint)}</small>
-              </span>
-            </label>
-          ))}
-          {who === "wallet" && (
-            <input
-              className="callout-address"
-              placeholder={t("Friend's Solana wallet address")}
-              value={friendAddress}
-              onChange={(e) => setFriendAddress(e.target.value)}
-              aria-label={t("Friend's Solana wallet address")}
-            />
-          )}
-          {who === "wallet" && friendAddress && (!invitee || ownAddress) && (
-            <p className="callout-note" role="alert">
-              {t(
-                ownAddress
-                  ? "That is your own wallet."
-                  : "That is not a valid Solana address.",
-              )}
-            </p>
-          )}
-        </fieldset>
+            )}
+            {who === "wallet" && friendAddress && (!invitee || ownAddress) && (
+              <p className="callout-note" role="alert">
+                {t(
+                  ownAddress
+                    ? "That is your own wallet."
+                    : "That is not a valid Solana address.",
+                )}
+              </p>
+            )}
+          </fieldset>
+        )}
         <div className="callout-fields">
           <label>
             {t("Your price, in cents")}
