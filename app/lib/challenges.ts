@@ -13,6 +13,11 @@ import { TOKEN_PROGRAM_ID, deriveVaultPda } from "./outcomia";
 import { derivePredictionPositionPda } from "./prediction";
 import { assetAuthorityPda, assetBalancePda, assetVaultPda } from "./shared";
 
+/** Direct challenges need the program upgrade and an indexer whose IDL knows
+ * the Challenge account; an older indexer stalls while one is open. */
+export const DIRECT_CHALLENGES_ENABLED =
+  process.env.NEXT_PUBLIC_DIRECT_CHALLENGES_ENABLED === "true";
+
 export interface ChallengeAccount {
   market: PublicKey;
   creator: PublicKey;
