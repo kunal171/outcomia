@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { GameDayPage } from "../../components/gameday/gameday-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "GameDay | Outcomia" };
-
+/** GameDay now has two pages; the old address opens the matches. */
 export default function GameDay() {
-  return <GameDayPage />;
+  redirect("/gameday/live");
 }

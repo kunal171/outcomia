@@ -1964,5 +1964,20 @@
   "Accepted": "स्वीकार किया गया",
   "made this challenge, and it was accepted.": "ने यह चुनौती दी, और इसे स्वीकार कर लिया गया।",
   "took this challenge back.": "ने यह चुनौती वापस ले ली।",
-  "has no challenge at this link.": "की इस लिंक पर कोई चुनौती नहीं है।"
+  "has no challenge at this link.": "की इस लिंक पर कोई चुनौती नहीं है।",
+  "Callouts": "कॉलआउट",
+  "GameDay live": "GameDay लाइव",
+  "GameDay sections": "GameDay अनुभाग",
+  "Pick any market, take a side and send it to a friend: privately by link, to one wallet, or as a public order.": "कोई भी बाज़ार चुनें, एक तरफ़ लें और दोस्त को भेजें: निजी लिंक से, एक वॉलेट को, या सार्वजनिक ऑर्डर के रूप में।",
+  "Your challenges": "आपकी चुनौतियाँ",
+  "For you": "आपके लिए",
+  "Sent": "भेजा",
+  "{value0} at {value1}¢ × {value2}": "{value0} {value1}¢ पर × {value2}",
+  "Category": "श्रेणी",
+  "All": "सभी",
+  "Economy": "अर्थव्यवस्था",
+  "Other sports": "अन्य खेल",
+  "Other": "अन्य",
+  "No open markets in this category.": "इस श्रेणी में कोई खुला बाज़ार नहीं है।",
+  "Categories come from market names. Club markets are not listed; callouts are for public markets.": "श्रेणियाँ बाज़ार के नामों से आती हैं। क्लब बाज़ार सूची में नहीं हैं; कॉलआउट सार्वजनिक बाज़ारों के लिए हैं।"
 }

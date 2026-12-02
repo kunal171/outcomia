@@ -15,14 +15,18 @@ import {
   type Side,
 } from "../../lib/gameday";
 
-const vars = (values: Record<string, string | number>) => values as CSSProperties;
+const vars = (values: Record<string, string | number>) =>
+  values as CSSProperties;
 
 function Crest({ side }: { side: Side }) {
   return (
     <svg className={`gd-crest gd-${side}`} viewBox="0 0 32 36">
       <path d="M16 2l13 4v11c0 9-6 14-13 17C9 31 3 26 3 17V6z" />
       {side === "home" ? (
-        <path className="gd-crest-ink" d="M16 9l2.2 5 5.4.5-4.1 3.6 1.2 5.3-4.7-2.8-4.7 2.8 1.2-5.3-4.1-3.6 5.4-.5z" />
+        <path
+          className="gd-crest-ink"
+          d="M16 9l2.2 5 5.4.5-4.1 3.6 1.2 5.3-4.7-2.8-4.7 2.8 1.2-5.3-4.1-3.6 5.4-.5z"
+        />
       ) : (
         <path className="gd-crest-ink" d="M8 10l8 14 8-14h-4.6L16 17l-3.4-7z" />
       )}
@@ -30,14 +34,40 @@ function Crest({ side }: { side: Side }) {
   );
 }
 
-function Floodlight({ x, flip = false, beam }: { x: number; flip?: boolean; beam: string }) {
+function Floodlight({
+  x,
+  flip = false,
+  beam,
+}: {
+  x: number;
+  flip?: boolean;
+  beam: string;
+}) {
   return (
     <g transform={`translate(${x} 0)${flip ? " scale(-1 1)" : ""}`}>
-      <path className="gd-beam" fill={`url(#${beam})`} d="M0 44 L330 470 L90 470 Z" />
+      <path
+        className="gd-beam"
+        fill={`url(#${beam})`}
+        d="M0 44 L330 470 L90 470 Z"
+      />
       <path className="gd-pole" d="M0 60V196" />
-      <rect className="gd-lamp-box" x="-24" y="30" width="48" height="30" rx="5" />
+      <rect
+        className="gd-lamp-box"
+        x="-24"
+        y="30"
+        width="48"
+        height="30"
+        rx="5"
+      />
       {[-14, 0, 14].map((dx, i) => (
-        <circle key={dx} className="gd-lamp" style={vars({ "--i": i })} cx={dx} cy="45" r="5" />
+        <circle
+          key={dx}
+          className="gd-lamp"
+          style={vars({ "--i": i })}
+          cx={dx}
+          cy="45"
+          r="5"
+        />
       ))}
     </g>
   );
@@ -59,7 +89,14 @@ function Crowd() {
         )),
       )}
       {[96, 214, 318, 455, 560, 640].map((x, i) => (
-        <circle key={x} className="gd-flash" style={vars({ "--i": i })} cx={x} cy={132 + (i % 3) * 14} r="6" />
+        <circle
+          key={x}
+          className="gd-flash"
+          style={vars({ "--i": i })}
+          cx={x}
+          cy={132 + (i % 3) * 14}
+          r="6"
+        />
       ))}
     </g>
   );
@@ -75,7 +112,10 @@ function Scene({ scene, phase }: { scene: number; phase: DemoPhase }) {
   return (
     <g className="gd-play" data-phase={phase}>
       {/* The keeper dives the wrong way. */}
-      <g className={`gd-keeper gd-kit-${keeper}`} style={vars({ "--dive": right ? -1 : 1 })}>
+      <g
+        className={`gd-keeper gd-kit-${keeper}`}
+        style={vars({ "--dive": right ? -1 : 1 })}
+      >
         <circle cx="360" cy="166" r="8" />
         <rect x="350" y="175" width="20" height="24" rx="8" />
         <path d="M352 180l-14-9M368 180l14-9M355 198v13M365 198v13" />
@@ -83,15 +123,25 @@ function Scene({ scene, phase }: { scene: number; phase: DemoPhase }) {
       <path className="gd-trail" pathLength={1} d={path} />
       <ellipse
         className="gd-shadow"
-        style={vars({ offsetPath: `path("M${start[0]} 434Q${right ? 290 : 430} 330 ${tx} 226")` })}
+        style={vars({
+          offsetPath: `path("M${start[0]} 434Q${right ? 290 : 430} 330 ${tx} 226")`,
+        })}
         rx="15"
         ry="5"
       />
-      <g className={`gd-striker gd-kit-${scorer}`} style={vars({ "--from": right ? -1 : 1 })}>
-        <g transform={`translate(${start[0] + (right ? -44 : 44)} 0)${right ? "" : " scale(-1 1)"}`}>
+      <g
+        className={`gd-striker gd-kit-${scorer}`}
+        style={vars({ "--from": right ? -1 : 1 })}
+      >
+        <g
+          transform={`translate(${start[0] + (right ? -44 : 44)} 0)${right ? "" : " scale(-1 1)"}`}
+        >
           <circle cy="330" r="13" />
           <rect x="-15" y="345" width="30" height="40" rx="11" />
-          <path className="gd-limb" d="M-13 352l-15 18M13 352l17 13M-7 384l-5 34" />
+          <path
+            className="gd-limb"
+            d="M-13 352l-15 18M13 352l17 13M-7 384l-5 34"
+          />
           <path className="gd-limb gd-leg" d="M7 384l7 34" />
         </g>
       </g>
@@ -163,7 +213,10 @@ export function StadiumArt() {
   const { t } = useI18n();
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const root = useRef<HTMLDivElement>(null);
-  const [{ scene, phase }, setStep] = useState<{ scene: number; phase: DemoPhase }>({
+  const [{ scene, phase }, setStep] = useState<{
+    scene: number;
+    phase: DemoPhase;
+  }>({
     scene: 0,
     phase: "lock",
   });
@@ -191,7 +244,10 @@ export function StadiumArt() {
   useEffect(() => {
     if (!running) return;
     const ms = DEMO_PHASES.find(([name]) => name === phase)![1];
-    const timer = setTimeout(() => setStep((s) => nextDemoStep(s.scene, s.phase)), ms);
+    const timer = setTimeout(
+      () => setStep((s) => nextDemoStep(s.scene, s.phase)),
+      ms,
+    );
     return () => clearTimeout(timer);
   }, [running, scene, phase]);
 
@@ -199,9 +255,13 @@ export function StadiumArt() {
   const scored = phase === "goal" || phase === "ask";
   const score = scored ? current.score : scoreBefore(scene);
   // While the next shot is prepared, the previous scene's questions lock.
-  const asked = phase === "ask" ? scene : phase === "lock" && scene > 0 ? scene - 1 : null;
+  const asked =
+    phase === "ask" ? scene : phase === "lock" && scene > 0 ? scene - 1 : null;
   const questions = asked === null ? [] : DEMO_SCENES[asked].questions;
-  const minute = phase === "ask" || phase === "goal" ? current.minute : Math.max(1, current.minute - 1);
+  const minute =
+    phase === "ask" || phase === "goal"
+      ? current.minute
+      : Math.max(1, current.minute - 1);
 
   return (
     <div
@@ -233,7 +293,14 @@ export function StadiumArt() {
             </clipPath>
           </defs>
           {Array.from({ length: 16 }, (_, i) => (
-            <circle key={i} className="gd-star" style={vars({ "--i": i })} cx={20 + ((i * 89) % 690)} cy={10 + ((i * 47) % 62)} r={1 + (i % 3) * 0.5} />
+            <circle
+              key={i}
+              className="gd-star"
+              style={vars({ "--i": i })}
+              cx={20 + ((i * 89) % 690)}
+              cy={10 + ((i * 47) % 62)}
+              r={1 + (i % 3) * 0.5}
+            />
           ))}
           <path className="gd-comet" d="M0 0l-54 18" />
           <path className="gd-stand" d="M0 118Q360 70 720 118V206H0Z" />
@@ -242,9 +309,16 @@ export function StadiumArt() {
             [128, "home"],
             [592, "away"],
           ].map(([x, side]) => (
-            <g key={side} className={`gd-flag gd-${side}`} transform={`translate(${x} 84)`}>
+            <g
+              key={side}
+              className={`gd-flag gd-${side}`}
+              transform={`translate(${x} 84)`}
+            >
               <path className="gd-pole" d="M0 0V74" />
-              <path className="gd-cloth" d="M2 2c14-7 24 7 40 0v24c-16 7-26-7-40 0z" />
+              <path
+                className="gd-cloth"
+                d="M2 2c14-7 24 7 40 0v24c-16 7-26-7-40 0z"
+              />
             </g>
           ))}
           <g clipPath={`url(#${id}l)`}>
@@ -254,9 +328,19 @@ export function StadiumArt() {
             </text>
           </g>
           <g clipPath={`url(#${id}p)`}>
-            <rect x="-40" y="206" width="800" height="270" fill={`url(#${id}g)`} />
+            <rect
+              x="-40"
+              y="206"
+              width="800"
+              height="270"
+              fill={`url(#${id}g)`}
+            />
             {[0, 2, 4].map((i) => (
-              <path key={i} className="gd-stripe" d={`M${120 + i * 80} 206H${200 + i * 80}L${93 + i * 133} 476H${-40 + i * 133}Z`} />
+              <path
+                key={i}
+                className="gd-stripe"
+                d={`M${120 + i * 80} 206H${200 + i * 80}L${93 + i * 133} 476H${-40 + i * 133}Z`}
+              />
             ))}
             <g className="gd-lines">
               <path d="M120 214H600M188 214L118 320H602L532 214M268 214L246 254H474L452 214" />
@@ -267,7 +351,10 @@ export function StadiumArt() {
           <Floodlight x={70} beam={`${id}b`} />
           <Floodlight x={650} flip beam={`${id}b`} />
           <g className="gd-goal">
-            <path className="gd-net" d="M270 214V126H450V214M270 150H450M270 172H450M270 194H450M300 126V214M330 126V214M360 126V214M390 126V214M420 126V214" />
+            <path
+              className="gd-net"
+              d="M270 214V126H450V214M270 150H450M270 172H450M270 194H450M300 126V214M330 126V214M360 126V214M390 126V214M420 126V214"
+            />
             <path className="gd-post" d="M266 216V122H454V216" />
           </g>
           <Scene key={scene} scene={scene} phase={phase} />
@@ -307,10 +394,9 @@ export function StadiumArt() {
             <small>{phase === "lock" ? t("Locked") : t("New question")}</small>
             <strong>
               {/* Word joiners keep a score such as 2–0 on one line. */}
-              {t(q.text, { value0: q.club ? DEMO_CLUBS[q.club].name : "" }).replace(
-                "–",
-                "\u2060–\u2060",
-              )}
+              {t(q.text, {
+                value0: q.club ? DEMO_CLUBS[q.club].name : "",
+              }).replace("–", "\u2060–\u2060")}
             </strong>
             <QuestionChips kind={q.kind} />
             <span className="gd-pop-time" />

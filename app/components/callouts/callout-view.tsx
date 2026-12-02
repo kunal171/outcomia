@@ -39,20 +39,28 @@ import { useCalloutMarket } from "./use-callout-market";
 export const cents = (price: BN, payout: BN) =>
   `${price.muln(100).div(payout).toString()}¢`;
 
-export function CalloutShell({ children }: { children: React.ReactNode }) {
+/** `wide` pages hold lists instead of one centred card. */
+export function CalloutShell({
+  children,
+  wide = false,
+}: {
+  children: React.ReactNode;
+  wide?: boolean;
+}) {
   const { chain } = useNetworkWallet();
+  const page = wide ? "callout-page callout-page-wide" : "callout-page";
   if (chain === "solana")
     return (
       <div className="app-shell">
         <AppHeader />
-        <main className="route-shell callout-page">{children}</main>
+        <main className={`route-shell ${page}`}>{children}</main>
       </div>
     );
   return (
     <div className="ui-standalone">
       <div className="entry-shell">
         <NetworkHeader />
-        <main className="callout-page">{children}</main>
+        <main className={page}>{children}</main>
       </div>
     </div>
   );
@@ -118,7 +126,7 @@ export function CalloutView({
       <CalloutShell>
         <section className="ui-card callout-card">
           <p role="alert">{t(error)}</p>
-          <Link className="ui-btn" href="/gameday">
+          <Link className="ui-btn" href="/gameday/live">
             {t("See GameDay matches")}
           </Link>
         </section>
