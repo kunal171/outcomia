@@ -26,7 +26,6 @@ import { useNetworkWallet } from "../network-wallet-provider";
 import { PredictionResolutionSummary } from "../prediction/resolution-summary";
 import { useI18n } from "../preferences-provider";
 import { TestUsdcFaucet } from "../test-usdc-faucet";
-import { TransactionToast } from "../transaction-toast";
 import { CallerName } from "./caller-name";
 import { CalloutShell, cents } from "./callout-view";
 import { CalloutShare } from "./share";
@@ -438,7 +437,6 @@ export function ChallengeView(props: {
         </p>
         {issue && <p role="alert">{t(issue)}</p>}
       </section>
-      <TransactionToast signature={signature} />
     </CalloutShell>
   );
 }

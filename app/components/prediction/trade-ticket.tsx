@@ -33,7 +33,14 @@ export interface PredictionTradeTicketProps {
   onSubmit: () => void;
   onInitialize?: () => void;
   /** An order to take from the book; a new `nonce` applies it once. */
-  preset?: { side: Side; price: string; quantity: string; nonce: number };
+  preset?: {
+    side: Side;
+    price: string;
+    quantity: string;
+    /** Why the quantity differs from the book row, if it does. */
+    note?: string;
+    nonce: number;
+  };
   feedback: ReactNode;
   funding: ReactNode;
 }
@@ -327,6 +334,11 @@ export function PredictionTradeTicket(props: PredictionTradeTicketProps) {
       ) : (
         <p className="prediction-empty-copy">
           {t("Connect your wallet to trade.")}
+        </p>
+      )}
+      {props.preset?.note && (
+        <p className="prediction-take-note" role="status">
+          {props.preset.note}
         </p>
       )}
       {props.feedback}

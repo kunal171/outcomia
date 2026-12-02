@@ -13,7 +13,6 @@ import {
   type SetupTarget,
 } from "../lib/trading-setup";
 import { useI18n } from "./preferences-provider";
-import { TransactionToast } from "./transaction-toast";
 
 interface Props {
   mints: PublicKey[];
@@ -162,7 +161,6 @@ function Setup({ mints, symbols, position, refreshKey, onChanged }: Props) {
           {issue && <p role="alert">{t(issue)}</p>}
         </section>
       )}
-      <TransactionToast signature={signature} />
     </>
   );
 }

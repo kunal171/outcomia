@@ -30,7 +30,6 @@ import { NetworkHeader } from "../network-workspace";
 import { PredictionResolutionSummary } from "../prediction/resolution-summary";
 import { useI18n } from "../preferences-provider";
 import { TestUsdcFaucet } from "../test-usdc-faucet";
-import { TransactionToast } from "../transaction-toast";
 import { CallerName } from "./caller-name";
 import { CalloutShare } from "./share";
 import { useCalloutMarket } from "./use-callout-market";
@@ -423,7 +422,6 @@ export function CalloutView({
         )}
         {issue && <p role="alert">{t(issue)}</p>}
       </section>
-      <TransactionToast signature={signature} />
     </CalloutShell>
   );
 }

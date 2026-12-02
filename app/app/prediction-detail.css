@@ -867,3 +867,10 @@ body:has(.prediction-workspace) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Why "Buy all" / "Sell all" filled less than the book row. */
+.prediction-take-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}

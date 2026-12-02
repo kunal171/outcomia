@@ -1,0 +1,118 @@
+"use client";
+/** One status panel for every transaction: it opens before the wallet does
+ * and follows checking → approve in wallet → sending → confirmed. A failure
+ * shows one plain sentence; the raw error stays folded away for support. */
+import { useEffect, useSyncExternalStore } from "react";
+import { transactionExplorerUrl } from "../lib/outcomia";
+import {
+  currentTransaction,
+  dismissTransaction,
+  subscribeTransactions,
+  type TransactionStage,
+} from "../lib/transactions/status";
+import { useI18n } from "./preferences-provider";
+
+const STEPS: { stage: TransactionStage; label: string }[] = [
+  { stage: "checking", label: "Checking" },
+  { stage: "signing", label: "Approve in wallet" },
+  { stage: "sending", label: "Sending" },
+  { stage: "confirmed", label: "Confirmed" },
+];
+const ORDER: Record<TransactionStage, number> = {
+  checking: 0,
+  signing: 1,
+  sending: 2,
+  confirmed: 3,
+  failed: -1,
+};
+
+export function TransactionStatusPanel() {
+  const { t } = useI18n();
+  const tx = useSyncExternalStore(
+    subscribeTransactions,
+    currentTransaction,
+    () => null,
+  );
+  // Confirmations close by themselves; failures wait to be read.
+  useEffect(() => {
+    if (tx?.stage !== "confirmed") return;
+    const timer = setTimeout(() => dismissTransaction(tx.id), 6000);
+    return () => clearTimeout(timer);
+  }, [tx?.id, tx?.stage]);
+  if (!tx) return null;
+
+  const failed = tx.stage === "failed";
+  // A failure marks the step it stopped at.
+  const reached = failed ? -1 : ORDER[tx.stage];
+  const title = failed
+    ? t("Transaction failed")
+    : tx.stage === "confirmed"
+      ? t("Transaction confirmed")
+      : t("Transaction in progress");
+  return (
+    <div
+      className="txs"
+      data-stage={tx.stage}
+      role={failed ? "alert" : "status"}
+      aria-live="polite"
+    >
+      <div className="txs-head">
+        <span className="txs-icon" aria-hidden="true">
+          {failed ? "!" : tx.stage === "confirmed" ? "✓" : ""}
+        </span>
+        <strong>{title}</strong>
+        {(failed || tx.stage === "confirmed") && (
+          <button
+            type="button"
+            className="txs-close"
+            aria-label={t("Dismiss")}
+            onClick={() => dismissTransaction(tx.id)}
+          >
+            ×
+          </button>
+        )}
+      </div>
+      {!failed && (
+        <ol className="txs-steps">
+          {STEPS.map((step, i) => (
+            <li
+              key={step.stage}
+              data-state={
+                i < reached || tx.stage === "confirmed"
+                  ? "done"
+                  : i === reached
+                    ? "active"
+                    : "todo"
+              }
+            >
+              <span className="txs-dot" aria-hidden="true" />
+              {t(step.label)}
+            </li>
+          ))}
+        </ol>
+      )}
+      {tx.stage === "signing" && (
+        <p className="txs-hint">{t("Check your wallet to approve.")}</p>
+      )}
+      {failed && tx.error && (
+        <>
+          <p className="txs-error">{t(tx.error.message)}</p>
+          <details className="txs-details">
+            <summary>{t("Technical details")}</summary>
+            <pre>{tx.error.detail}</pre>
+          </details>
+        </>
+      )}
+      {tx.stage === "confirmed" && tx.signature && (
+        <a
+          className="txs-link"
+          href={transactionExplorerUrl(tx.signature)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("View transaction ↗")}
+        </a>
+      )}
+    </div>
+  );
+}

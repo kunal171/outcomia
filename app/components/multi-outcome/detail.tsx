@@ -21,7 +21,6 @@ import { MultiOutcomeRules } from "./rules";
 import { useMarketClock } from "./use-clock";
 import { PredictionMarketOverview } from "../prediction/market-overview";
 import { MarketTabs } from "../market-tabs";
-import { TransactionToast } from "../transaction-toast";
 import { useProtocolRole } from "../protocol-role-provider";
 import "./multi-outcome.css";
 export function MultiOutcomeDetail({ address }: { address: string }) {
@@ -215,7 +214,6 @@ export function MultiOutcomeDetail({ address }: { address: string }) {
             />
           </div>
         )}
-        <TransactionToast signature={s.signature ?? null} />
       </main>
     </div>
   );

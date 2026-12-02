@@ -20,6 +20,8 @@ import { CantonWalletProvider } from "@/components/canton-wallet-provider";
 import { NetworkWalletProvider } from "@/components/network-wallet-provider";
 import { NetworkBoundary } from "@/components/network-workspace";
 import "./network.css";
+import "./transactions.css";
+import { TransactionStatusPanel } from "@/components/transaction-status";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
 const geistMono = Geist_Mono({
@@ -60,6 +62,7 @@ export default async function RootLayout({
             <CantonWalletProvider>
               <NetworkWalletProvider>
                 <NetworkBoundary>{children}</NetworkBoundary>
+                <TransactionStatusPanel />
               </NetworkWalletProvider>
             </CantonWalletProvider>
           </SolanaProvider>

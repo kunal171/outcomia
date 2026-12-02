@@ -7,7 +7,20 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { AnchorProvider, BN } from "@anchor-lang/core";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
-import { PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+import {
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import {
+  depositShortfall,
+  FUNDING_ERRORS,
+  maxBuyCost,
+} from "../lib/order-funding";
+import { programErrorName } from "../lib/transactions/errors";
+import { failEarly } from "../lib/transactions/status";
+import { simulationFailure } from "../lib/transactions/provider";
 import {
   readSharedBook,
   assertSharedTransactionFits,
@@ -251,23 +264,110 @@ function Market(props: Props) {
                       .instruction(),
               );
           }
-          const plan = await buildSharedTrade(
-            p,
-            current,
-            wallet.publicKey,
-            outcome,
-            side,
-            parseTokenAmount(price, props.quoteDecimals, "Price"),
-            parseTokenAmount(
-              quantity,
-              props.kind === "prediction" ? 0 : props.baseDecimals!,
-              "Quantity",
-            ),
-            tx.instructions,
-            undefined,
-            props.club,
+          const limit = parseTokenAmount(price, props.quoteDecimals, "Price");
+          const amount = parseTokenAmount(
+            quantity,
+            props.kind === "prediction" ? 0 : props.baseDecimals!,
+            "Quantity",
           );
+          const setup = [...tx.instructions];
+          const planWith = (prefix: TransactionInstruction[]) =>
+            buildSharedTrade(
+              p,
+              current,
+              wallet.publicKey,
+              outcome,
+              side,
+              limit,
+              amount,
+              prefix,
+              undefined,
+              props.club,
+            );
+          let plan = await planWith(setup);
           tx.add(...plan.instructions);
+          // Short of free collateral: deposit the gap from the wallet in this
+          // same transaction instead of failing.
+          if (props.kind === "prediction") {
+            const failure = await simulationFailure(
+              connection,
+              wallet.publicKey,
+              tx,
+            );
+            if (
+              failure &&
+              side === "ask" &&
+              FUNDING_ERRORS.has(programErrorName(failure) ?? "")
+            ) {
+              // A sell locks contracts you hold; collateral can't cover it.
+              const held = await getOutcomiaAccounts(p)
+                .predictionPosition.fetchNullable(
+                  derivePredictionPositionPda(props.market, wallet.publicKey),
+                )
+                .catch(() => null);
+              throw failEarly({
+                message: t(
+                  "You hold {value0} {value1} contracts. Sell fewer, or buy {value2} to bet against {value1}.",
+                  {
+                    value0: (outcome === "yes"
+                      ? (held?.yesFree ?? 0)
+                      : (held?.noFree ?? 0)
+                    ).toString(),
+                    value1: outcome.toUpperCase(),
+                    value2: outcome === "yes" ? "NO" : "YES",
+                  },
+                ),
+                code: programErrorName(failure) ?? undefined,
+                detail: failure.logs.join("\n"),
+              });
+            }
+            if (
+              failure &&
+              FUNDING_ERRORS.has(programErrorName(failure) ?? "")
+            ) {
+              const config = await getOutcomiaAccounts(p)
+                .protocolConfig.fetchNullable(deriveProtocolConfigPda())
+                .catch(() => null);
+              const needed = maxBuyCost({
+                price: limit,
+                quantity: amount,
+                feeBps: config?.takerFeeBps ?? 1000,
+              });
+              const top = await depositShortfall(
+                p,
+                wallet.publicKey,
+                props.quoteMint,
+                needed,
+              );
+              if (!top.instruction)
+                throw failEarly({
+                  message: t(
+                    "Not enough {value0}: add {value1} more to your wallet for this order.",
+                    {
+                      value0: props.quoteSymbol,
+                      value1: readableAmount(
+                        top.walletShort,
+                        props.quoteDecimals,
+                      ),
+                    },
+                  ),
+                  code: programErrorName(failure) ?? undefined,
+                  detail: failure.logs.join("\n"),
+                });
+              plan = await planWith([...setup, top.instruction]);
+              tx.instructions = [
+                ...setup,
+                top.instruction,
+                ...plan.instructions,
+              ];
+              setNotice(
+                t("Includes a deposit of {value0} {value1} from your wallet.", {
+                  value0: readableAmount(top.deposit, props.quoteDecimals),
+                  value1: props.quoteSymbol,
+                }),
+              );
+            }
+          }
           if (plan.remaining.gtn(0))
             setNotice(
               t("{value0} was not posted: {value1}.", {
@@ -359,7 +459,6 @@ function Market(props: Props) {
         </button>
       </details>
     ) : null;
-
 
   // Each view owns its markup; all signing and refreshed queue reads stay above.
   if (props.view === "orders")

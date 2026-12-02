@@ -1,9 +1,18 @@
 import { AnchorProvider, utils } from "@anchor-lang/core";
 import {
+  PublicKey,
+  Transaction,
   VersionedTransaction,
   SendTransactionError,
   type Connection,
+  type Signer,
 } from "@solana/web3.js";
+import { explainError, FriendlyError } from "./errors";
+import {
+  activeTransactionId,
+  beginTransaction,
+  updateTransaction,
+} from "./status";
 import { INDEXER_ENABLED } from "../graphql/client";
 import {
   rememberBroadcast,
@@ -13,8 +22,104 @@ import {
 
 type Wallet = ConstructorParameters<typeof AnchorProvider>[1];
 
-/** Keep Anchor's signing/confirmation flow, while tracking the actual broadcast. */
+/** Every app transaction: simulated before the wallet opens, followed by the
+ * status panel, and failing with a plain message (raw text in `cause`). */
 export function createGuardedProvider(connection: Connection, wallet: Wallet) {
+  const provider = buildProvider(connection, watchSigning(wallet));
+  const send = provider.sendAndConfirm.bind(provider);
+  provider.sendAndConfirm = async (transaction, signers, opts) => {
+    const id = beginTransaction();
+    try {
+      await preflight(connection, wallet.publicKey, transaction, signers);
+      const signature = await send(transaction, signers, opts);
+      updateTransaction(id, { stage: "confirmed", signature });
+      return signature;
+    } catch (cause) {
+      const explained = explainError(cause);
+      updateTransaction(id, { stage: "failed", error: explained });
+      throw new FriendlyError(explained, { cause });
+    }
+  };
+  return provider;
+}
+
+/** Marks the panel while the wallet is open, and once it has signed. */
+function watchSigning(wallet: Wallet): Wallet {
+  const around =
+    <A extends unknown[], R>(sign: (...args: A) => Promise<R>) =>
+    async (...args: A) => {
+      const id = activeTransactionId();
+      if (id) updateTransaction(id, { stage: "signing" });
+      const signed = await sign(...args);
+      if (id) updateTransaction(id, { stage: "sending" });
+      return signed;
+    };
+  return new Proxy(wallet, {
+    get(target, property) {
+      if (property === "signTransaction")
+        return around(target.signTransaction.bind(target));
+      if (property === "signAllTransactions")
+        return around(target.signAllTransactions.bind(target));
+      return Reflect.get(target, property, target);
+    },
+  });
+}
+
+/** Simulates before asking for a signature, so a rejected order fails with a
+ * reason instead of a wallet prompt. An unreachable simulator never blocks. */
+async function preflight(
+  connection: Connection,
+  payer: PublicKey,
+  transaction: Transaction | VersionedTransaction,
+  signers?: Signer[],
+) {
+  void signers; // Signatures are not verified in simulation.
+  const failure = await simulationFailure(connection, payer, transaction);
+  if (failure) throw failure;
+}
+
+/** The program's rejection of `transaction`, as an error carrying the logs,
+ * or null when it would succeed or cannot be simulated right now. */
+export async function simulationFailure(
+  connection: Connection,
+  payer: PublicKey,
+  transaction: Transaction | VersionedTransaction,
+): Promise<(Error & { logs: string[] }) | null> {
+  let simulated: VersionedTransaction;
+  try {
+    if (transaction instanceof VersionedTransaction) simulated = transaction;
+    else {
+      const copy = new Transaction({
+        feePayer: transaction.feePayer ?? payer,
+        recentBlockhash:
+          transaction.recentBlockhash ??
+          (await connection.getLatestBlockhash("confirmed")).blockhash,
+      }).add(...transaction.instructions);
+      simulated = new VersionedTransaction(copy.compileMessage());
+    }
+  } catch {
+    return null; // Anchor reports a malformed transaction itself.
+  }
+  let result;
+  try {
+    result = await connection.simulateTransaction(simulated, {
+      sigVerify: false,
+      replaceRecentBlockhash: true,
+      commitment: "confirmed",
+    });
+  } catch {
+    return null;
+  }
+  if (!result.value.err) return null;
+  const error = new Error(
+    `Simulation failed: ${JSON.stringify(result.value.err)}`,
+  ) as Error & { logs: string[] };
+  error.logs = result.value.logs ?? [];
+  return error;
+}
+
+/** Keep Anchor's signing/confirmation flow, while tracking the actual broadcast. */
+function buildProvider(connection: Connection, wallet: Wallet) {
   const options = { commitment: "confirmed", preflightCommitment: "confirmed" } as const;
   if (!INDEXER_ENABLED) return new AnchorProvider(connection, wallet, options);
   const heights = new Map<string, number>();
