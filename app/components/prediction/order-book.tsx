@@ -9,6 +9,11 @@ import {
 import { readableAmount } from "../../lib/market-display";
 
 type Outcome = "yes" | "no";
+/** Contracts on every row up to and including `index`. */
+const through = (rows: { quantity: BN }[], index: number) =>
+  rows
+    .slice(0, index + 1)
+    .reduce((sum, row) => sum.add(row.quantity), new BN(0));
 interface Props {
   snapshot: SharedSnapshot | null;
   loaded: boolean;
@@ -18,6 +23,8 @@ interface Props {
   symbol: string;
   disabled: boolean;
   onPrice: (value: string) => void;
+  /** Fills the ticket to take every order down to and including a row. */
+  onTake?: (side: "bid" | "ask", price: string, quantity: string) => void;
 }
 
 /** A read-only price ladder. Selecting a price only edits the ticket; it never signs.
@@ -25,6 +32,8 @@ interface Props {
  * The other outcome's same-side orders also trade through a complete set: a NO
  * bid at 0.40 is an effective YES sell at 0.60. Those implied amounts are merged
  * into the ladder and labelled, matching what the trade planner can fill.
+ * "Buy all" on a sell row (or "Sell all" on a buy row) fills the ticket with
+ * the row's price and every contract down to it: better prices fill first.
  */
 export function PredictionOrderBook({
   snapshot,
@@ -35,6 +44,7 @@ export function PredictionOrderBook({
   symbol,
   disabled,
   onPrice,
+  onTake,
 }: Props) {
   const { t } = useI18n();
 
@@ -111,10 +121,15 @@ export function PredictionOrderBook({
                     <tr>
                       <th>{t("Price ({value0})", { value0: symbol })}</th>
                       <th>{t("Contracts")}</th>
+                      {onTake && (
+                        <th>
+                          <span className="sr-only">{t("Take")}</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map(({ price, quantity, implied }) => (
+                    {rows.map(({ price, quantity, implied }, index) => (
                       <tr key={price.toString()}>
                         <td>
                           <button
@@ -143,6 +158,37 @@ export function PredictionOrderBook({
                             </small>
                           )}
                         </td>
+                        {onTake && (
+                          <td>
+                            <button
+                              type="button"
+                              className="prediction-book-take"
+                              disabled={disabled}
+                              aria-label={t(
+                                side === "ask"
+                                  ? "Buy {value0} contracts up to {value1} {value2}"
+                                  : "Sell {value0} contracts down to {value1} {value2}",
+                                {
+                                  value0: readableAmount(
+                                    through(rows, index),
+                                    0,
+                                  ),
+                                  value1: readableAmount(price, decimals),
+                                  value2: symbol,
+                                },
+                              )}
+                              onClick={() =>
+                                onTake(
+                                  side === "ask" ? "bid" : "ask",
+                                  readableAmount(price, decimals),
+                                  through(rows, index).toString(),
+                                )
+                              }
+                            >
+                              {side === "ask" ? t("Buy all") : t("Sell all")}
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

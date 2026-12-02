@@ -1979,5 +1979,10 @@
   "Other sports": "Otros deportes",
   "Other": "Otros",
   "No open markets in this category.": "No hay mercados abiertos en esta categoría.",
-  "Categories come from market names. Club markets are not listed; callouts are for public markets.": "Las categorías salen del nombre del mercado. Los mercados de clubes no aparecen; los desafíos son para mercados públicos."
+  "Categories come from market names. Club markets are not listed; callouts are for public markets.": "Las categorías salen del nombre del mercado. Los mercados de clubes no aparecen; los desafíos son para mercados públicos.",
+  "Take": "Tomar",
+  "Buy all": "Comprar todo",
+  "Sell all": "Vender todo",
+  "Buy {value0} contracts up to {value1} {value2}": "Comprar {value0} contratos hasta {value1} {value2}",
+  "Sell {value0} contracts down to {value1} {value2}": "Vender {value0} contratos hasta {value1} {value2}"
 }

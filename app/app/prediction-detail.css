@@ -823,3 +823,47 @@ body:has(.prediction-workspace) {
 .prediction-entry-fields .prediction-total-field {
   grid-column: 1 / -1;
 }
+
+/* "Buy all" / "Sell all": take every order down to this row. */
+.prediction-book-side th:nth-child(2),
+.prediction-book-side td:nth-child(2) {
+  text-align: right;
+}
+.prediction-book-side td:has(> .prediction-book-take) {
+  width: 1%;
+  padding-left: 10px;
+}
+.prediction-book-side button.prediction-book-take {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+.book-ask button.prediction-book-take:is(:hover, :focus-visible) {
+  border-color: var(--buy);
+  background: color-mix(in srgb, var(--buy) 14%, transparent);
+  color: var(--buy);
+}
+.book-bid button.prediction-book-take:is(:hover, :focus-visible) {
+  border-color: var(--sell);
+  background: color-mix(in srgb, var(--sell) 14%, transparent);
+  color: var(--sell);
+}
+.prediction-book-side tbody tr:hover .prediction-book-take {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+/* With the take buttons, two ladders no longer fit side by side on a phone. */
+@media (max-width: 600px) {
+  .prediction-book-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
