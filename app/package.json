@@ -15,6 +15,7 @@
     "test:shared": "node scripts/shared-trading.test.mjs",
     "test:clubs": "node scripts/clubs.test.mjs && node scripts/club-deposits.test.mjs && node scripts/club-lifecycle.test.mjs",
     "test:callouts": "node scripts/callouts.test.mjs && node scripts/challenges.test.mjs",
+    "test:categories": "node scripts/market-categories.test.mjs",
     "test:setup": "node scripts/trading-setup.test.mjs",
     "test:spot": "node scripts/spot-increments.test.mjs",
     "devnet:shared-smoke": "node scripts/devnet-shared-smoke.mjs",
