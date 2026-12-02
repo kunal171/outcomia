@@ -46,6 +46,8 @@ const OPEN_ROUTES = new Set([
   "/gameday/live",
   "/gameday/callouts",
   "/esports",
+  "/terms",
+  "/contact",
 ]);
 const isOpenRoute = (path: string) =>
   OPEN_ROUTES.has(path) || path.startsWith("/c/") || path.startsWith("/d/");
