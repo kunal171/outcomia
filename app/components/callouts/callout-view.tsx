@@ -31,13 +31,10 @@ import { PredictionResolutionSummary } from "../prediction/resolution-summary";
 import { useI18n } from "../preferences-provider";
 import { TestUsdcFaucet } from "../test-usdc-faucet";
 import { TransactionToast } from "../transaction-toast";
+import { CallerName } from "./caller-name";
 import { CalloutShare } from "./share";
 import { useCalloutMarket } from "./use-callout-market";
 
-export const short = (key: { toBase58(): string }) => {
-  const value = key.toBase58();
-  return `${value.slice(0, 4)}…${value.slice(-4)}`;
-};
 /** A contract price as whole cents of its $1 payout. */
 export const cents = (price: BN, payout: BN) =>
   `${price.muln(100).div(payout).toString()}¢`;
@@ -240,9 +237,13 @@ export function CalloutView({
         </p>
         <h1 className="callout-question">{question}</h1>
         <p className="callout-claim">
-          {mine
-            ? t("You say")
-            : t("{value0} says", { value0: short(order.owner) })}{" "}
+          {mine ? (
+            t("You say")
+          ) : (
+            <>
+              <CallerName wallet={order.owner.toBase58()} /> {t("says")}
+            </>
+          )}{" "}
           <strong data-outcome={terms.callerOutcome}>
             {side(terms.callerOutcome)}
           </strong>{" "}

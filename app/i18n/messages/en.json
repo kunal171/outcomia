@@ -1881,7 +1881,6 @@
   "Partly taken": "Partly taken",
   "Taken": "Taken",
   "Withdrawn": "Withdrawn",
-  "{value0} says": "{value0} says",
   "at {value0}": "at {value0}",
   "Take the other side": "Take the other side",
   "You put in": "You put in",
@@ -1926,5 +1925,9 @@
   "Chelsea to win": "Chelsea to win",
   "Arsenal to win": "Arsenal to win",
   "Taken. {value0} goes to whoever is right.": "Taken. {value0} goes to whoever is right.",
-  "Valueless devnet test collateral. Claim, then try again.": "Valueless devnet test collateral. Claim, then try again."
+  "Valueless devnet test collateral. Claim, then try again.": "Valueless devnet test collateral. Claim, then try again.",
+  "says": "says",
+  "Someone already sells {value0} for {value1}¢. A callout at your price would trade with them at once instead of waiting for your friend.": "Someone already sells {value0} for {value1}¢. A callout at your price would trade with them at once instead of waiting for your friend.",
+  "Buy {value0} now at {value1}¢": "Buy {value0} now at {value1}¢",
+  "Call at {value0}¢ instead": "Call at {value0}¢ instead"
 }

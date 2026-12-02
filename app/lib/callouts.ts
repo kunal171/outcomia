@@ -137,16 +137,50 @@ export async function planCallout(
     prefix,
     true,
   );
-  if (plan.fills > 0 || plan.remaining.gtn(0))
-    throw new Error(
-      "Someone already offers this price. Pick a lower price, or take their order on the market page.",
-    );
+  if (plan.fills > 0 || plan.remaining.gtn(0)) {
+    const now = buyNowPrice(snapshot, outcome) ?? price;
+    throw new CalloutCrossesError(now, now.sub(snapshot.book.priceTick));
+  }
   if (plan.instructions.length !== 1)
     throw new Error("The callout does not fit one transaction.");
   return {
     instruction: plan.instructions[0],
     orderId: snapshot.book.nextOrderId,
   };
+}
+
+/** Cheapest way to buy `outcome` now, read from the live price levels: its
+ * own lowest ask, or payout minus the other outcome's highest bid. */
+export function buyNowPrice(snapshot: SharedSnapshot, outcome: CalloutOutcome) {
+  const live = snapshot.levels
+    .map((level) => level.account)
+    .filter((level) => level.orderCount.gtn(0));
+  const other = otherOutcome(outcome);
+  const candidates = [
+    ...live
+      .filter((l) => outcome in l.outcome && "ask" in l.side)
+      .map((l) => l.price),
+    ...live
+      .filter((l) => other in l.outcome && "bid" in l.side)
+      .map((l) => snapshot.book.payoutPerContract.sub(l.price)),
+  ];
+  return candidates.length
+    ? candidates.reduce((a, b) => (a.lt(b) ? a : b))
+    : null;
+}
+
+/** The price would trade at once with an existing order, so it can't wait
+ * for a friend. `now` is what buying immediately costs; `highest` is the
+ * highest price that still rests (zero or less means none does). */
+export class CalloutCrossesError extends Error {
+  constructor(
+    readonly now: BN,
+    readonly highest: BN,
+  ) {
+    super(
+      "Someone already sells this side for less, so your callout would trade at once with them instead of waiting for your friend.",
+    );
+  }
 }
 
 export class CalloutNotFirstError extends Error {
