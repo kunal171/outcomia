@@ -1881,7 +1881,6 @@
   "Partly taken": "आंशिक रूप से लिया गया",
   "Taken": "लिया गया",
   "Withdrawn": "वापस लिया गया",
-  "{value0} says": "{value0} कहते हैं",
   "at {value0}": "{value0} पर",
   "Take the other side": "दूसरी तरफ़ लें",
   "You put in": "आप लगाते हैं",
@@ -1926,5 +1925,9 @@
   "Chelsea to win": "चेल्सी जीतेगी",
   "Arsenal to win": "आर्सेनल जीतेगी",
   "Taken. {value0} goes to whoever is right.": "लिया गया। {value0} सही होने वाले को मिलेगा।",
-  "Valueless devnet test collateral. Claim, then try again.": "बिना मूल्य का devnet टेस्ट कोलैटरल। क्लेम करें, फिर दोबारा कोशिश करें।"
+  "Valueless devnet test collateral. Claim, then try again.": "बिना मूल्य का devnet टेस्ट कोलैटरल। क्लेम करें, फिर दोबारा कोशिश करें।",
+  "says": "कहते हैं",
+  "Someone already sells {value0} for {value1}¢. A callout at your price would trade with them at once instead of waiting for your friend.": "कोई पहले से {value0} {value1}¢ में बेच रहा है। आपकी कीमत पर कॉलआउट आपके दोस्त का इंतज़ार करने के बजाय तुरंत उनसे ट्रेड हो जाएगा।",
+  "Buy {value0} now at {value1}¢": "अभी {value1}¢ में {value0} खरीदें",
+  "Call at {value0}¢ instead": "इसके बजाय {value0}¢ पर कॉल करें"
 }

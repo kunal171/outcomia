@@ -7,6 +7,7 @@ import { BN, type AnchorProvider } from "@anchor-lang/core";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { Transaction } from "@solana/web3.js";
 import {
+  CalloutCrossesError,
   calloutPath,
   fundingInstructions,
   planCallout,
@@ -62,6 +63,7 @@ function Form({ market }: { market: string }) {
     [pending, setPending] = useState(false),
     [issue, setIssue] = useState<string | null>(null),
     [walletShort, setWalletShort] = useState<BN | null>(null),
+    [crosses, setCrosses] = useState<CalloutCrossesError | null>(null),
     [posted, setPosted] = useState<string | null>(null);
   const fixture = fixtureFor(market);
 
@@ -105,6 +107,7 @@ function Form({ market }: { market: string }) {
     setPending(true);
     setIssue(null);
     setWalletShort(null);
+    setCrosses(null);
     try {
       const program = getOutcomiaProgram(connection, wallet);
       const snapshot = await readSharedBook(program, m.key);
@@ -134,11 +137,13 @@ function Form({ market }: { market: string }) {
       await (program.provider as AnchorProvider).sendAndConfirm(tx);
       setPosted(calloutPath(m.key, orderId));
     } catch (cause) {
-      setIssue(cause instanceof Error ? cause.message : String(cause));
+      if (cause instanceof CalloutCrossesError) setCrosses(cause);
+      else setIssue(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setPending(false);
     }
   }
+  const cents = (atoms: BN) => atoms.muln(100).div(payout).toNumber();
 
   if (posted)
     return (
@@ -196,7 +201,10 @@ function Form({ market }: { market: string }) {
             <input
               inputMode="numeric"
               value={price}
-              onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
+              onChange={(e) => {
+                setPrice(e.target.value.replace(/\D/g, ""));
+                setCrosses(null);
+              }}
             />
           </label>
           <label>
@@ -280,6 +288,41 @@ function Form({ market }: { market: string }) {
             "Your order is public on the order book. Anyone can take it, and you can take it back while it is open.",
           )}
         </p>
+        {crosses && (
+          <div className="callout-funds" role="alert">
+            <p>
+              {t(
+                "Someone already sells {value0} for {value1}¢. A callout at your price would trade with them at once instead of waiting for your friend.",
+                { value0: side(outcome), value1: String(cents(crosses.now)) },
+              )}
+            </p>
+            <div className="callout-share-actions">
+              <Link
+                className="ui-btn ui-btn-primary"
+                href={`/predictions/${m.key.toBase58()}`}
+              >
+                {t("Buy {value0} now at {value1}¢", {
+                  value0: side(outcome),
+                  value1: String(cents(crosses.now)),
+                })}
+              </Link>
+              {crosses.highest.gtn(0) && (
+                <button
+                  type="button"
+                  className="ui-btn"
+                  onClick={() => {
+                    setPrice(String(cents(crosses.highest)));
+                    setCrosses(null);
+                  }}
+                >
+                  {t("Call at {value0}¢ instead", {
+                    value0: String(cents(crosses.highest)),
+                  })}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {issue && <p role="alert">{t(issue)}</p>}
       </section>
     </CalloutShell>
