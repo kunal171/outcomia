@@ -2,6 +2,7 @@
  * one key can accept, either a friend's wallet or a one-time key carried in
  * the link. Unlike callouts they never touch the order book. */
 import { BN, utils, type Program } from "@anchor-lang/core";
+import outcomiaIdl from "../idl/outcomia.json";
 import {
   Keypair,
   PublicKey,
@@ -29,6 +30,44 @@ export interface ChallengeAccount {
   stake: BN;
   createdAt: BN;
   bump: number;
+}
+
+/** Byte offsets in a Challenge account: creator after the discriminator and
+ * market, invitee after the creator and the u64 id. */
+export const CHALLENGE_CREATOR_OFFSET = 8 + 32;
+export const CHALLENGE_INVITEE_OFFSET = 8 + 32 + 32 + 8;
+export const CHALLENGE_DISCRIMINATOR = utils.bytes.bs58.encode(
+  Buffer.from(
+    (
+      outcomiaIdl.accounts.find((a) => a.name === "Challenge") as {
+        discriminator: number[];
+      }
+    ).discriminator,
+  ),
+);
+
+/** Open challenges `wallet` made or was invited to by wallet, read from the
+ * chain. `program` is any reader of the Outcomia program. */
+export async function openChallengesFor(program: Program, wallet: PublicKey) {
+  const query = (offset: number) =>
+    program.provider.connection.getProgramAccounts(program.programId, {
+      commitment: "confirmed",
+      filters: [
+        { memcmp: { offset: 0, bytes: CHALLENGE_DISCRIMINATOR } },
+        { memcmp: { offset, bytes: wallet.toBase58() } },
+      ],
+    });
+  const [made, received] = await Promise.all([
+    query(CHALLENGE_CREATOR_OFFSET),
+    query(CHALLENGE_INVITEE_OFFSET),
+  ]);
+  const decode = (data: Buffer) =>
+    program.coder.accounts.decode("challenge", data) as ChallengeAccount;
+  return [...made, ...received].map((r) => ({
+    address: r.pubkey,
+    account: decode(r.account.data),
+    incoming: !decode(r.account.data).creator.equals(wallet),
+  }));
 }
 
 export const challengePda = (
