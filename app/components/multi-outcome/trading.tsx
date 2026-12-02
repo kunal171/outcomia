@@ -35,7 +35,7 @@ import { useMarketClock } from "./use-clock";
 import type { MultiSession } from "./use-market";
 import { useI18n } from "../preferences-provider";
 import { TokenSymbol } from "../token-symbol";
-import { TradingSetup } from "../trading-setup";
+import { orderSetupInstructions } from "../../lib/trading-setup";
 export function MultiTrading({ session: s }: { session: MultiSession }) {
   const [outcome, setOutcome] = useState(0),
     [side, setSide] = useState<Side>("bid"),
@@ -262,6 +262,15 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                 const confirmed = await s.send(async () => {
                   if (!s.signed || !s.wallet || !d.book)
                     throw new Error("Initialize the market book first.");
+                  // A first order also creates the position and the balance.
+                  const setup = await orderSetupInstructions(
+                    s.signed,
+                    s.wallet.publicKey,
+                    {
+                      mints: [d.market.collateralMint],
+                      position: { kind: "multi", market: d.key },
+                    },
+                  );
                   const plan = await buildMultiTrade(
                     s.signed,
                     d.key,
@@ -275,20 +284,25 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                     whole(quantity),
                     d.feeBps,
                     COMPLEMENTARY_MATCHING_ENABLED,
-                    [],
+                    setup,
                     table,
                   );
                   unsubmitted = plan.remaining.isZero()
                     ? ""
                     : plan.remaining.toString();
-                  if (!plan.lookupTable) return plan.transaction;
+                  const instructions = [
+                    ...setup,
+                    ...plan.transaction.instructions,
+                  ];
+                  if (!plan.lookupTable)
+                    return new Transaction().add(...instructions);
                   const { blockhash } =
                     await connection.getLatestBlockhash("confirmed");
                   return new VersionedTransaction(
                     new TransactionMessage({
                       payerKey: s.wallet.publicKey,
                       recentBlockhash: blockhash,
-                      instructions: plan.transaction.instructions,
+                      instructions,
                     }).compileToV0Message([plan.lookupTable]),
                   );
                 });
@@ -381,7 +395,7 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
               )}
             </p>
             <button
-              disabled={!ready || !trading || !d.book || !d.position || !d.cash}
+              disabled={!ready || !trading || !d.book || !d.cash}
             >
               {t("Review in wallet")}
             </button>
@@ -403,7 +417,7 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
           </strong>
           {!d.cash ? (
             <span className="multi-balance-hint">
-              {t("Set up trading accounts below to deposit.")}
+              {t("Set up your trading account in Wallet to deposit.")}
             </span>
           ) : d.cash.free.isZero() ? (
             <span className="multi-balance-hint">
@@ -434,15 +448,6 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
           </Link>
         </div>
       </div>
-      {"open" in d.market.status && (
-        <TradingSetup
-          mints={[d.market.collateralMint]}
-          symbols={[d.metadata?.quoteSymbol ?? "collateral"]}
-          position={{ kind: "multi", market: d.key }}
-          refreshKey={d}
-          onChanged={() => void s.refresh()}
-        />
-      )}
       <h3 className="multi-orders-title">{t("Your open orders")}</h3>
       {rows
         .filter((r) =>

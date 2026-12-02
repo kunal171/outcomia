@@ -1329,7 +1329,6 @@
   "Clear order": "Remover ordem",
   "Available to trade": "Disponível para negociar",
   "Add collateral to place orders.": "Adicione garantia para enviar ordens.",
-  "Set up trading accounts below to deposit.": "Configure suas contas de negociação abaixo para depositar.",
   "Dismiss": "Fechar",
   "Minimum order": "Ordem mínima",
   "{count} contracts": "{count} contratos",
@@ -2045,5 +2044,6 @@
   "Fighting": "Luta",
   "Sports": "Esportes",
   "Strategy": "Estratégia",
-  "Start": "Início"
+  "Start": "Início",
+  "Set up your trading account in Wallet to deposit.": "Configure sua conta de trading na Wallet para depositar."
 }

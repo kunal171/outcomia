@@ -1329,7 +1329,6 @@
   "Clear order": "Clear order",
   "Available to trade": "Available to trade",
   "Add collateral to place orders.": "Add collateral to place orders.",
-  "Set up trading accounts below to deposit.": "Set up trading accounts below to deposit.",
   "Dismiss": "Dismiss",
   "Minimum order": "Minimum order",
   "{count} contracts": "{count} contracts",
@@ -2045,5 +2044,6 @@
   "Fighting": "Fighting",
   "Sports": "Sports",
   "Strategy": "Strategy",
-  "Start": "Start"
+  "Start": "Start",
+  "Set up your trading account in Wallet to deposit.": "Set up your trading account in Wallet to deposit."
 }
