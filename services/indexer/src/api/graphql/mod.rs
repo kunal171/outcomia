@@ -1,5 +1,6 @@
 //! GraphQL domain objects; HTTP/session handling lives in the parent module.
 mod accounts;
+mod challenges;
 mod charts;
 mod club_applications;
 mod leaderboards;
@@ -20,6 +21,7 @@ pub struct Query(
     profiles::ProfilesQuery,
     leaderboards::LeaderboardsQuery,
     club_applications::ClubApplicationsQuery,
+    challenges::ChallengesQuery,
 );
 #[derive(MergedObject, Default)]
 pub struct Mutation(
