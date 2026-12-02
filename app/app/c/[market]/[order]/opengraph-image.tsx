@@ -1,13 +1,20 @@
 import { ImageResponse } from "next/og";
 import { calloutSummary } from "../../../../lib/callout-server";
 
+// Ink & Paper palette. Literal hex: next/og cannot resolve CSS variables.
+const COLORS = {
+  bg: "#0d0c0a",
+  text: "#f3efe6",
+  muted: "#a8a194",
+  accent: "#ff7a3d",
+  yes: "#4fd69e",
+  no: "#ff6b78",
+} as const;
+
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const alt = "An Outcomia callout";
 export const revalidate = 60;
-
-const yes = "#4ade80",
-  no = "#fb7185";
 
 /** The card WhatsApp, X and Telegram show for a callout link. */
 export default async function Image({
@@ -17,7 +24,7 @@ export default async function Image({
 }) {
   const { market, order } = await params;
   const s = await calloutSummary(market, order);
-  const color = (o?: string) => (o === "YES" ? yes : no);
+  const color = (o?: string) => (o === "YES" ? COLORS.yes : COLORS.no);
   const status =
     s?.state === "open" || s?.state === "partly"
       ? `Take ${s.takerOutcome}: put in ${s.takerCost}, win ${s.payout} ${s.symbol}`
@@ -35,12 +42,12 @@ export default async function Image({
         flexDirection: "column",
         justifyContent: "space-between",
         padding: 72,
-        background: "linear-gradient(135deg, #070b16 0%, #141c35 100%)",
-        color: "#eef1ff",
+        backgroundColor: COLORS.bg,
+        color: COLORS.text,
         fontFamily: "sans-serif",
       }}
     >
-      <div style={{ display: "flex", fontSize: 30, color: "#93a4ff" }}>
+      <div style={{ display: "flex", fontSize: 30, color: COLORS.accent }}>
         OUTCOMIA · CALLOUT
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
@@ -64,7 +71,7 @@ export default async function Image({
           color:
             s && (s.state === "open" || s.state === "partly")
               ? color(s.takerOutcome)
-              : "#c7cdea",
+              : COLORS.muted,
         }}
       >
         {s ? status : "outcomia.xyz"}

@@ -1,13 +1,20 @@
 import { ImageResponse } from "next/og";
 import { challengeSummary } from "../../../../../lib/callout-server";
 
+// Ink & Paper palette. Literal hex: next/og cannot resolve CSS variables.
+const COLORS = {
+  bg: "#0d0c0a",
+  text: "#f3efe6",
+  muted: "#a8a194",
+  accent: "#ff7a3d",
+  yes: "#4fd69e",
+  no: "#ff6b78",
+} as const;
+
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const alt = "An Outcomia challenge";
 export const revalidate = 60;
-
-const yes = "#4ade80",
-  no = "#fb7185";
 
 /** The card messaging apps show for a challenge link. */
 export default async function Image({
@@ -17,7 +24,7 @@ export default async function Image({
 }) {
   const { market, creator, id } = await params;
   const s = await challengeSummary(market, creator, id);
-  const color = (o?: string) => (o === "YES" ? yes : no);
+  const color = (o?: string) => (o === "YES" ? COLORS.yes : COLORS.no);
   return new ImageResponse(
     <div
       style={{
@@ -27,12 +34,12 @@ export default async function Image({
         flexDirection: "column",
         justifyContent: "space-between",
         padding: 72,
-        background: "linear-gradient(135deg, #070b16 0%, #1d1535 100%)",
-        color: "#eef1ff",
+        backgroundColor: COLORS.bg,
+        color: COLORS.text,
         fontFamily: "sans-serif",
       }}
     >
-      <div style={{ display: "flex", fontSize: 30, color: "#c4a5ff" }}>
+      <div style={{ display: "flex", fontSize: 30, color: COLORS.accent }}>
         OUTCOMIA · YOU ARE CHALLENGED
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
@@ -53,7 +60,7 @@ export default async function Image({
         style={{
           display: "flex",
           fontSize: 36,
-          color: s?.open ? color(s.acceptorOutcome) : "#c7cdea",
+          color: s?.open ? color(s.acceptorOutcome) : COLORS.muted,
         }}
       >
         {s

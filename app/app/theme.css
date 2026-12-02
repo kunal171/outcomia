@@ -329,6 +329,13 @@ body {
 /* Trigger: the one primary action in the topbar, in inverse ink. These use
    !important because globals.css sets the trigger colours with !important. */
 .wallet-adapter-button-trigger {
+  /* The adapter sets a 48px line-height; inside a 40px button a wrapped
+   * label would be pushed out of view, so keep it on one centred line. */
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1 !important;
+  white-space: nowrap;
   background-color: var(--ink) !important;
   border: 1px solid var(--ink) !important;
   border-radius: var(--radius-sm) !important;
@@ -480,7 +487,6 @@ body {
     gap: 6px;
   }
   .topbar-actions .wallet-adapter-button-trigger {
-    max-width: 104px;
     padding-inline: 10px;
   }
 }
