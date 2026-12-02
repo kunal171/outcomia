@@ -2123,5 +2123,19 @@
   "Sort": "Orden",
   "Closes in {value0}": "Cierra en {value0}",
   "No offers yet. Be the first to call it.": "Aún no hay ofertas. Sé el primero en lanzarla.",
-  "Page {value0}": "Página {value0}"
+  "Page {value0}": "Página {value0}",
+  "Aim trainer": "Entrenador de puntería",
+  "Score": "Puntuación",
+  "Combo": "Combo",
+  "Target": "Objetivo",
+  "New best!": "¡Nuevo récord!",
+  "Time's up!": "¡Se acabó el tiempo!",
+  "Hits": "Aciertos",
+  "Accuracy": "Precisión",
+  "Best combo": "Mejor combo",
+  "Ready?": "¿Listo?",
+  "Play again": "Jugar de nuevo",
+  "While you wait: test your aim": "Mientras esperas: pon a prueba tu puntería",
+  "Hit the targets before they fade. Hits in a row build a combo worth more points; a miss resets it. You have 20 seconds.": "Acierta los objetivos antes de que desaparezcan. Los aciertos seguidos forman un combo que da más puntos; un fallo lo reinicia. Tienes 20 segundos.",
+  "Best this visit: {value0}": "Mejor en esta visita: {value0}"
 }

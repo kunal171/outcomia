@@ -2123,5 +2123,19 @@
   "Sort": "Sort",
   "Closes in {value0}": "Closes in {value0}",
   "No offers yet. Be the first to call it.": "No offers yet. Be the first to call it.",
-  "Page {value0}": "Page {value0}"
+  "Page {value0}": "Page {value0}",
+  "Aim trainer": "Aim trainer",
+  "Score": "Score",
+  "Combo": "Combo",
+  "Target": "Target",
+  "New best!": "New best!",
+  "Time's up!": "Time's up!",
+  "Hits": "Hits",
+  "Accuracy": "Accuracy",
+  "Best combo": "Best combo",
+  "Ready?": "Ready?",
+  "Play again": "Play again",
+  "While you wait: test your aim": "While you wait: test your aim",
+  "Hit the targets before they fade. Hits in a row build a combo worth more points; a miss resets it. You have 20 seconds.": "Hit the targets before they fade. Hits in a row build a combo worth more points; a miss resets it. You have 20 seconds.",
+  "Best this visit: {value0}": "Best this visit: {value0}"
 }
