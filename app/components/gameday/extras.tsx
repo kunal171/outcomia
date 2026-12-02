@@ -18,9 +18,7 @@ export function QuestionStrip() {
               {questions.map((q, i) => (
                 <span key={i} className="gd-strip-card">
                   <strong>
-                    {t(q.text, {
-                      value0: q.club ? DEMO_CLUBS[q.club].name : "",
-                    })}
+                    {t(q.text, { value0: q.club ? DEMO_CLUBS[q.club].name : "" })}
                   </strong>
                   <QuestionChips kind={q.kind} />
                 </span>
@@ -44,12 +42,7 @@ const AIM_LABELS: Record<Aim, string> = {
 /** Take a penalty. Just for fun: no wallet, no money, nothing is stored. */
 export function PenaltyGame() {
   const { t } = useI18n();
-  const [shot, setShot] = useState<{
-    aim: Aim;
-    dive: Aim;
-    goal: boolean;
-    n: number;
-  } | null>(null);
+  const [shot, setShot] = useState<{ aim: Aim; dive: Aim; goal: boolean; n: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [goals, setGoals] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,18 +71,10 @@ export function PenaltyGame() {
         className={shot ? (shot.goal ? "is-goal" : "is-saved") : undefined}
         viewBox="0 0 420 250"
         aria-hidden="true"
-        style={
-          {
-            "--aim": x(shot?.aim),
-            "--dive": x(shot?.dive),
-          } as React.CSSProperties
-        }
+        style={{ "--aim": x(shot?.aim), "--dive": x(shot?.dive) } as React.CSSProperties}
       >
         <rect className="gd-p-grass" x="0" y="168" width="420" height="82" />
-        <path
-          className="gd-net"
-          d="M70 168V34H350V168M70 67H350M70 100H350M70 134H350M117 34V168M163 34V168M210 34V168M257 34V168M303 34V168"
-        />
+        <path className="gd-net" d="M70 168V34H350V168M70 67H350M70 100H350M70 134H350M117 34V168M163 34V168M210 34V168M257 34V168M303 34V168" />
         <path className="gd-post" d="M66 170V30H354V170" />
         <g className={`gd-p-keeper gd-kit-away${shot ? " is-diving" : ""}`}>
           <circle cx="210" cy="92" r="13" />
@@ -103,9 +88,7 @@ export function PenaltyGame() {
       </svg>
       <div className="gd-penalty-side">
         <h2 className="ui-h2">{t("While you wait: beat the keeper")}</h2>
-        <p className="gd-note">
-          {t("Just for fun. No wallet, no money, nothing is saved.")}
-        </p>
+        <p className="gd-note">{t("Just for fun. No wallet, no money, nothing is saved.")}</p>
         <div className="ui-actions">
           {AIMS.map((aim) => (
             <button

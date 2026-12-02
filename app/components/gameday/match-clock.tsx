@@ -127,17 +127,10 @@ export function MatchClock() {
         {MATCH_WINDOWS.map((w) => {
           const state = windowState(w, minute);
           return (
-            <li
-              key={`${w.key}-${state}`}
-              className="gd-window"
-              data-state={state}
-            >
+            <li key={`${w.key}-${state}`} className="gd-window" data-state={state}>
               <span className="gd-window-lock" aria-hidden="true">
                 <svg viewBox="0 0 64 72">
-                  <path
-                    className="gd-shackle"
-                    d="M18 34V22a14 14 0 0 1 28 0v12"
-                  />
+                  <path className="gd-shackle" d="M18 34V22a14 14 0 0 1 28 0v12" />
                   <rect x="10" y="32" width="44" height="34" rx="9" />
                 </svg>
               </span>
