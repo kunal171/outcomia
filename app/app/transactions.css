@@ -1,0 +1,195 @@
+/* Transaction status panel: one per app, above everything but modals. */
+.txs {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  display: grid;
+  gap: 12px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-2), 0 24px 60px -24px rgb(0 0 0 / 0.7);
+  color: var(--ink);
+  animation: txs-in 320ms cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.txs[data-stage="failed"] {
+  border-color: color-mix(in srgb, var(--sell) 55%, transparent);
+}
+.txs[data-stage="confirmed"] {
+  border-color: color-mix(in srgb, var(--buy) 55%, transparent);
+}
+.txs-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.txs-head strong {
+  flex: 1;
+  font-size: 15px;
+}
+.txs-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid rgb(var(--accent-rgb) / 0.35);
+  border-top-color: rgb(var(--accent-rgb));
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+  animation: txs-spin 0.9s linear infinite;
+}
+.txs[data-stage="confirmed"] .txs-icon,
+.txs[data-stage="failed"] .txs-icon {
+  border: 0;
+  color: #0a0b1e;
+  animation: txs-pop 360ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.txs[data-stage="confirmed"] .txs-icon {
+  background: var(--buy);
+}
+.txs[data-stage="failed"] .txs-icon {
+  background: var(--sell);
+}
+.txs-close {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.txs-close:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.txs-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.txs-steps li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+.txs-steps li:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--line-strong);
+  z-index: 0;
+}
+.txs-steps li[data-state="done"]::before,
+.txs-steps li[data-state="active"]::before {
+  background: rgb(var(--accent-rgb));
+}
+.txs-dot {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface-1);
+}
+.txs-steps li[data-state="done"] {
+  color: var(--ink);
+}
+.txs-steps li[data-state="done"] .txs-dot {
+  border-color: rgb(var(--accent-rgb));
+  background: rgb(var(--accent-rgb));
+}
+.txs-steps li[data-state="active"] {
+  color: var(--ink);
+}
+.txs-steps li[data-state="active"] .txs-dot {
+  border-color: rgb(var(--accent-rgb));
+  box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0.6);
+  animation: txs-pulse 1.2s ease-out infinite;
+}
+.txs-hint,
+.txs-error {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.txs-hint {
+  color: var(--muted);
+}
+.txs-details {
+  color: var(--muted);
+  font-size: 12px;
+}
+.txs-details summary {
+  cursor: pointer;
+}
+.txs-details pre {
+  max-height: 160px;
+  margin: 8px 0 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface-0);
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.txs-link {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .txs {
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    width: auto;
+  }
+}
+@keyframes txs-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+}
+@keyframes txs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes txs-pop {
+  from {
+    transform: scale(0.4);
+  }
+}
+@keyframes txs-pulse {
+  to {
+    box-shadow: 0 0 0 8px rgb(var(--accent-rgb) / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .txs,
+  .txs * {
+    animation: none !important;
+  }
+}

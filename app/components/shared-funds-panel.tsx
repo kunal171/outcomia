@@ -5,7 +5,6 @@ import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useI18n } from "./preferences-provider";
 import { useSharedFunds } from "./shared-wallet";
 import { TestUsdcFaucet } from "./test-usdc-faucet";
-import { TransactionToast } from "./transaction-toast";
 import { accountExplorerUrl, parseTokenAmount } from "../lib/outcomia";
 import { readableAmount } from "../lib/market-display";
 import { SHARED_BALANCES_ENABLED } from "../lib/shared";
@@ -207,7 +206,6 @@ function Panel({ row, onChanged }: { row: AssetRow; onChanged?: () => void }) {
           {t("Refresh")}
         </button>
       </p>
-      <TransactionToast signature={signature} />
     </>
   );
 }

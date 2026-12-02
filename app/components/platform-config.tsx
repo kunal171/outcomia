@@ -14,7 +14,6 @@ import { PublicKey, Transaction } from "@solana/web3.js";
 import { BN } from "@anchor-lang/core";
 import type { AnchorProvider } from "@anchor-lang/core";
 import { useI18n } from "./preferences-provider";
-import { TransactionToast } from "./transaction-toast";
 import { getOutcomiaProgram, getOutcomiaReadProgram } from "../lib/outcomia";
 import {
   clubAccounts,
@@ -616,7 +615,6 @@ export function PlatformConfig() {
       {issue && (
         <p className="transaction-message transaction-error">{t(issue)}</p>
       )}
-      <TransactionToast signature={signature} />
     </div>
   );
 }
