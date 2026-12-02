@@ -47,7 +47,6 @@ import { SharedAssetFunds } from "./shared-wallet";
 import { SpotTradeWorkspace } from "./spot-trade-workspace";
 import { PredictionTradeWorkspace } from "./prediction/trade-workspace";
 import { SharedOpenOrders } from "./shared-open-orders";
-import { TradingSetup } from "./trading-setup";
 import { useProtocolRole } from "./protocol-role-provider";
 interface Props {
   /** Spot keeps its existing combined view; predictions split trading from order management. */
@@ -361,30 +360,6 @@ function Market(props: Props) {
       </details>
     ) : null;
 
-  const setup = props.tradingOpen && (
-    <TradingSetup
-      mints={
-        props.kind === "spot"
-          ? [props.baseMint!, props.quoteMint]
-          : [props.quoteMint]
-      }
-      symbols={
-        props.kind === "spot"
-          ? [props.baseSymbol ?? "", props.quoteSymbol]
-          : [props.quoteSymbol]
-      }
-      position={
-        props.kind === "prediction"
-          ? { kind: props.club ? "club" : "binary", market: props.market }
-          : undefined
-      }
-      refreshKey={`${revision}:${props.refreshKey ?? 0}`}
-      onChanged={() => {
-        setRevision((v) => v + 1);
-        props.onChanged?.();
-      }}
-    />
-  );
 
   // Each view owns its markup; all signing and refreshed queue reads stay above.
   if (props.view === "orders")
@@ -441,7 +416,6 @@ function Market(props: Props) {
   if (props.kind === "prediction")
     return (
       <>
-        {setup}
         {callout}
         <PredictionTradeWorkspace
           snapshot={snapshot}
@@ -507,7 +481,6 @@ function Market(props: Props) {
           {t("Refresh")}
         </button>
       </div>
-      {setup}
       {!props.tradingOpen && (
         <p role="status">
           {t(

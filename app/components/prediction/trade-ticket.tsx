@@ -32,6 +32,8 @@ export interface PredictionTradeTicketProps {
   onQuantity: (value: string) => void;
   onSubmit: () => void;
   onInitialize?: () => void;
+  /** An order to take from the book; a new `nonce` applies it once. */
+  preset?: { side: Side; price: string; quantity: string; nonce: number };
   feedback: ReactNode;
   funding: ReactNode;
 }
@@ -63,6 +65,17 @@ export function PredictionTradeTicket(props: PredictionTradeTicketProps) {
       ? bestBuyPrice(snapshot.book, outcome)
       : bestSellPrice(snapshot.book, outcome)
     : null;
+  // Taking a row sets side, price and quantity together; mark that side as
+  // filled so the best-price fill below does not replace the row's price.
+  useEffect(() => {
+    const preset = props.preset;
+    if (!preset) return;
+    prefilled.current = `${outcome}:${preset.side}`;
+    setTotal(null);
+    props.onSide(preset.side);
+    props.onPrice(preset.price);
+    props.onQuantity(preset.quantity);
+  }, [props.preset?.nonce]);
   useEffect(() => {
     const key = `${outcome}:${side}`;
     if (!bestPrice || prefilled.current === key) return;

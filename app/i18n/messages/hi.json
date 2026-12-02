@@ -1979,5 +1979,10 @@
   "Other sports": "अन्य खेल",
   "Other": "अन्य",
   "No open markets in this category.": "इस श्रेणी में कोई खुला बाज़ार नहीं है।",
-  "Categories come from market names. Club markets are not listed; callouts are for public markets.": "श्रेणियाँ बाज़ार के नामों से आती हैं। क्लब बाज़ार सूची में नहीं हैं; कॉलआउट सार्वजनिक बाज़ारों के लिए हैं।"
+  "Categories come from market names. Club markets are not listed; callouts are for public markets.": "श्रेणियाँ बाज़ार के नामों से आती हैं। क्लब बाज़ार सूची में नहीं हैं; कॉलआउट सार्वजनिक बाज़ारों के लिए हैं।",
+  "Take": "लें",
+  "Buy all": "सब खरीदें",
+  "Sell all": "सब बेचें",
+  "Buy {value0} contracts up to {value1} {value2}": "{value1} {value2} तक {value0} कॉन्ट्रैक्ट खरीदें",
+  "Sell {value0} contracts down to {value1} {value2}": "{value1} {value2} तक {value0} कॉन्ट्रैक्ट बेचें"
 }
