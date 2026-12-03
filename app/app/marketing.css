@@ -12,6 +12,10 @@
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
+  /* Measure: 1240px as before, growing with the viewport past ~1670px and
+   * capped at 1680px, so wide screens get deliberate gutters, not islands. */
+  --page-width: clamp(1240px, 74vw, 1680px);
+  --text-display: clamp(52px, 8.5vw, 176px);
 }
 body:has(.lp) {
   background: var(--bg);
@@ -159,7 +163,7 @@ body:has(.lp) {
 .lp-hero-inner {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  align-items: end;
+  align-items: center;
   gap: var(--space-7);
   width: min(var(--page-width), calc(100% - 2 * var(--space-4)));
   margin-inline: auto;
@@ -212,107 +216,181 @@ body:has(.lp) {
   background: var(--warn);
 }
 
-/* Order-book ticket: the hero artifact. A hairline panel with mono figures. */
-.lp-ticket {
+/* Market deck: the hero illustration. Three illustrative markets: the front
+ * card carries a price; the two behind it are dimmed and tilted and show
+ * above its top edge. Rest poses are base styles, so a card never jumps when
+ * its entrance ends. The figures are examples; the caption says so. */
+.lp-deck-wrap {
   justify-self: end;
-  width: min(100%, 460px);
+  width: min(100%, 480px);
+  min-width: 0;
+}
+.lp-deck {
+  position: relative;
+  padding: 76px 0 24px;
+}
+.lp-deck-card {
+  position: relative;
   display: grid;
+  align-content: start;
   gap: var(--space-4);
   padding: var(--space-5);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
-  background: var(--surface-1);
-  box-shadow: var(--shadow-1);
-  animation: lp-rise var(--dur-slow) var(--ease-out) 240ms both;
+  background: var(--panel);
+  color: var(--ink);
+  opacity: var(--o, 1);
+  rotate: var(--rot, 0deg);
+  scale: var(--s, 1);
 }
-.lp-ticket-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.lp-deck-card-back {
+  --o: 0.6;
+  --s: 0.96;
+  position: absolute;
+  inset: 0 0 24px;
+  z-index: 0;
   gap: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--line);
+  padding-block: var(--space-4);
+}
+.lp-deck-card-b {
+  inset: 56px -8px 0 12px;
+}
+.lp-deck-card-front {
+  z-index: 1;
+  box-shadow: var(--shadow-2);
+}
+.lp-deck-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--muted);
   font-size: var(--text-micro);
-  font-weight: 500;
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
-.lp-ticket-orders {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.lp-order {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+.lp-deck-status {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  font-size: var(--text-small);
+  gap: 6px;
+  font-weight: 600;
 }
-.lp-side {
-  min-width: 52px;
-  padding: 4px var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-xs);
-  font-family: var(--font-mono);
+.lp-deck-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.lp-deck-closes {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-small);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.lp-deck-question {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.lp-deck-odds {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.lp-deck-pct-wrap {
+  display: grid;
+  flex: none;
+  gap: 4px;
+}
+.lp-deck-pct-label {
+  color: var(--yes);
   font-size: var(--text-micro);
   font-weight: 600;
   letter-spacing: var(--tracking-caps);
-  text-align: center;
+  text-transform: uppercase;
 }
-.lp-order-yes .lp-side {
+.lp-deck-pct {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: clamp(44px, 9vw, 64px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+.lp-deck-spark {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 200px;
+  height: 60px;
+  overflow: visible;
+}
+.lp-deck-spark-area {
+  fill: rgb(var(--yes-rgb) / 0.12);
+}
+.lp-deck-spark-line {
+  fill: none;
+  stroke: var(--yes);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.lp-deck-split {
+  display: flex;
+  height: 10px;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+.lp-deck-split-yes,
+.lp-deck-split-no {
+  width: var(--w);
+  height: 100%;
+}
+.lp-deck-split-yes {
+  background: var(--yes);
+}
+.lp-deck-split-no {
+  background: var(--no);
+}
+.lp-deck-outcomes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.lp-deck-outcome {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lp-deck-outcome-yes {
   border-color: rgb(var(--yes-rgb) / 0.35);
   background: rgb(var(--yes-rgb) / 0.12);
   color: var(--yes);
 }
-.lp-order-no .lp-side {
+.lp-deck-outcome-no {
   border-color: rgb(var(--no-rgb) / 0.35);
   background: rgb(var(--no-rgb) / 0.12);
   color: var(--no);
 }
-.lp-action {
-  color: var(--muted);
-}
-.lp-price {
-  color: var(--ink);
-  font-size: 18px;
-  font-weight: 500;
-  text-align: right;
-}
-.lp-ticket-bar {
-  display: flex;
-  height: 44px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.lp-bar-yes,
-.lp-bar-no {
-  display: flex;
-  align-items: center;
-  width: var(--w);
-  padding-inline: var(--space-3);
-  color: var(--outcome-ink);
-  font-family: var(--font-mono);
-  font-size: var(--text-small);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.lp-bar-yes {
-  justify-content: flex-start;
-  background: var(--yes);
-  transform-origin: left;
-  animation: lp-grow var(--dur-slow) var(--ease-out) 480ms both;
-}
-.lp-bar-no {
-  justify-content: flex-end;
-  background: var(--no);
-  transform-origin: right;
-  animation: lp-grow var(--dur-slow) var(--ease-out) 600ms both;
-}
-.lp-ticket-sum {
+.lp-deck-sum {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -323,10 +401,49 @@ body:has(.lp) {
   color: var(--muted);
   font-size: var(--text-small);
 }
-.lp-ticket-sum strong {
+.lp-deck-sum strong {
   color: var(--ink);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
+}
+.lp-deck-caption {
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+/* Entrance: the back cards fan in first, the front card last. Only motion
+ * that is allowed to run is declared here; reduced motion keeps the rest poses. */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-deck-card {
+    animation: lp-deck-in var(--dur-slow) var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 60ms + 240ms);
+  }
+  .lp-deck-split-yes {
+    transform-origin: left center;
+    animation: lp-grow var(--dur-slow) var(--ease-out) 600ms backwards;
+  }
+  .lp-deck-split-no {
+    transform-origin: right center;
+    animation: lp-grow var(--dur-slow) var(--ease-out) 660ms backwards;
+  }
+}
+/* Hover lift on pointer devices only. The entrance ends before any hover can
+ * land, and `backwards` fill keeps it from pinning the translate property. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .lp-deck-card-front {
+    transition: translate var(--dur-base) var(--ease-out);
+  }
+  .lp-deck:hover .lp-deck-card-front {
+    translate: 0 -4px;
+  }
+}
+@keyframes lp-deck-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    rotate: calc(var(--rot, 0deg) - 3deg);
+  }
 }
 
 /* ---------- Topics ticker ---------- */
@@ -351,7 +468,8 @@ body:has(.lp) {
 .lp-marquee-track {
   display: flex;
   width: max-content;
-  animation: lp-marquee 40s linear infinite;
+  /* Half the track is three topic sets, so 120s keeps the old 40s-per-set pace. */
+  animation: lp-marquee 120s linear infinite;
 }
 .lp-marquee:hover .lp-marquee-track {
   animation-play-state: paused;
@@ -415,6 +533,7 @@ body:has(.lp) {
   letter-spacing: var(--tracking-display);
   line-height: 1;
   overflow-wrap: break-word;
+  text-wrap: balance;
 }
 
 /* ---------- Features: editorial index, not a card grid ---------- */
@@ -427,6 +546,16 @@ body:has(.lp) {
 .lp-features-layout .lp-section-head {
   position: sticky;
   top: 112px;
+}
+.lp-features-lede {
+  max-width: 340px;
+  margin: var(--space-5) 0 0;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.5;
+}
+.lp-features-actions {
+  margin-top: var(--space-6);
 }
 .lp-feature-list {
   display: grid;
@@ -444,9 +573,6 @@ body:has(.lp) {
 }
 .lp-feature:last-child {
   border-bottom: 1px solid var(--line);
-}
-.lp-feature-wide {
-  grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.3fr);
 }
 .lp-feature-n {
   align-self: start;
@@ -478,7 +604,7 @@ body:has(.lp) {
   min-width: 0;
   display: grid;
   place-items: center;
-  min-height: 120px;
+  height: 184px;
 }
 
 /* ---------- How it works: a band ---------- */
@@ -579,7 +705,9 @@ body:has(.lp) {
   gap: var(--space-7);
 }
 .lp-final-title {
-  font-size: clamp(48px, 7vw, 104px);
+  font-size: clamp(52px, 8vw, 120px);
+  line-height: 0.96;
+  text-wrap: balance;
 }
 .lp-final-side {
   display: grid;
@@ -599,6 +727,11 @@ body:has(.lp) {
 .lp-final .lp-launch.ui-btn-primary:hover {
   background: var(--accent);
   color: var(--accent-ink);
+}
+.lp-final .lp-launch.lp-launch-lg {
+  min-height: 56px;
+  padding-inline: var(--space-7);
+  font-size: 17px;
 }
 
 /* ---------- Art (decorative, static, hairline and token colors) ---------- */
@@ -879,9 +1012,8 @@ body:has(.lp) {
     align-items: start;
     gap: var(--space-7);
   }
-  .lp-ticket {
+  .lp-deck-wrap {
     justify-self: start;
-    width: min(100%, 480px);
   }
   .lp-features-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -890,8 +1022,7 @@ body:has(.lp) {
   .lp-features-layout .lp-section-head {
     position: static;
   }
-  .lp-feature,
-  .lp-feature-wide {
+  .lp-feature {
     grid-template-columns: 40px minmax(0, 1fr);
   }
   .lp-feature-art {
@@ -929,7 +1060,13 @@ body:has(.lp) {
   .lp-cta .ui-btn {
     flex: 1 1 100%;
   }
-  .lp-ticket {
+  .lp-deck-wrap {
+    width: 100%;
+  }
+  .lp-deck {
+    padding-top: 64px;
+  }
+  .lp-deck-card {
     padding: var(--space-4);
   }
   .lp-section {
@@ -972,15 +1109,147 @@ body:has(.lp) {
     -webkit-mask-image: none;
     mask-image: none;
   }
-  .lp-in,
-  .lp-ticket,
-  .lp-bar-yes,
-  .lp-bar-no {
+  .lp-in {
     animation: none;
   }
   .lp.reveal-ready [data-reveal] {
     transform: none;
     transition: none;
+  }
+}
+
+/* ---------- Wide screens (1680px and up) ----------
+ * The measure grows (see .lp above); the type steps up with it so the
+ * headings and copy keep their weight, and the deck scales with its column.
+ * Bands stay full-bleed: only their inner containers change width. */
+@media (min-width: 1680px) {
+  .lp-sub {
+    font-size: 22px;
+  }
+  .lp-h2 {
+    font-size: clamp(64px, 4.8vw, 92px);
+  }
+  .lp-features-lede {
+    font-size: 20px;
+  }
+  .lp-feature h3 {
+    font-size: 30px;
+  }
+  .lp-feature p {
+    font-size: 17px;
+  }
+  .lp-steps h3 {
+    font-size: 34px;
+  }
+  .lp-steps p {
+    font-size: 17px;
+  }
+  .lp-checks li {
+    font-size: 18px;
+  }
+  .lp-final-title {
+    font-size: clamp(52px, 8vw, 168px);
+  }
+  .lp-deck-wrap {
+    width: min(100%, 640px);
+  }
+  .lp-deck-card {
+    padding: var(--space-6);
+  }
+  .lp-deck-question {
+    font-size: 34px;
+  }
+  .lp-deck-pct {
+    font-size: 88px;
+  }
+  .lp-deck-outcome {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .lp-deck-sum strong {
+    font-size: 24px;
+  }
+  .lp-deck-caption {
+    font-size: 14px;
+  }
+}
+
+/* ---------- Very wide screens (2200px and up) ----------
+ * One more step for 2560-class displays: chrome, copy and the deck grow so
+ * they keep their proportion to the headline. */
+@media (min-width: 2200px) {
+  .lp .ui-eyebrow,
+  .lp-index,
+  .lp-marquee li {
+    font-size: 13px;
+  }
+  .lp-brand {
+    font-size: 22px;
+  }
+  .lp-links a {
+    font-size: 16px;
+  }
+  .lp-sub {
+    font-size: 26px;
+  }
+  .lp-note {
+    font-size: 15px;
+  }
+  .lp-h2 {
+    font-size: clamp(72px, 4.6vw, 104px);
+  }
+  .lp-final-title {
+    font-size: clamp(64px, 7.4vw, 184px);
+  }
+  .lp-features-lede,
+  .lp-final-sub {
+    font-size: 24px;
+  }
+  .lp-feature h3 {
+    font-size: 36px;
+  }
+  .lp-feature p {
+    font-size: 20px;
+  }
+  .lp-steps h3 {
+    font-size: 40px;
+  }
+  .lp-steps p {
+    font-size: 20px;
+  }
+  .lp-checks li {
+    font-size: 21px;
+  }
+  .lp-final .lp-launch.lp-launch-lg {
+    min-height: 64px;
+    padding-inline: var(--space-8);
+    font-size: 20px;
+  }
+  .lp-deck-wrap {
+    width: min(100%, 720px);
+  }
+  .lp-deck-meta,
+  .lp-deck-pct-label {
+    font-size: 13px;
+  }
+  .lp-deck-closes {
+    font-size: 16px;
+  }
+  .lp-deck-question {
+    font-size: 40px;
+  }
+  .lp-deck-pct {
+    font-size: 104px;
+  }
+  .lp-deck-outcome {
+    min-height: 56px;
+    font-size: 18px;
+  }
+  .lp-deck-sum strong {
+    font-size: 28px;
+  }
+  .lp-deck-caption {
+    font-size: 16px;
   }
 }
 

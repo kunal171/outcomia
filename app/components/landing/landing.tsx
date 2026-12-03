@@ -33,7 +33,11 @@ type Feature = {
 
 interface LaunchButtonProps {
   /** Where the button sits, reported with the cta_clicked event. */
-  location: "landing_nav" | "landing_hero" | "landing_final";
+  location:
+    | "landing_nav"
+    | "landing_hero"
+    | "landing_features"
+    | "landing_final";
   large?: boolean;
 }
 
@@ -63,51 +67,96 @@ function Kicker({ index, children }: { index: string; children: ReactNode }) {
   );
 }
 
-/** Decorative order ticket: a YES order at 62 cents and a NO order at 38 cents
- * fill one dollar together. The figures are illustrative. */
-function HeroArt() {
+/** Illustrative market deck: a front market with a YES price and its order
+ * pair, and two markets behind it. Every figure is an example, as the caption
+ * under the deck says. */
+function HeroDeck() {
   const { t } = useI18n();
   return (
-    <div
-      className="lp-ticket"
-      role="img"
-      aria-label={t(
-        "Illustration: a YES order and a NO order meet at one dollar",
-      )}
-    >
-      <div className="lp-ticket-head" aria-hidden="true">
-        <span>{t("Order book")}</span>
-        <span className="ui-badge ui-badge-warn">{t("Devnet")}</span>
-      </div>
-      <ul className="lp-ticket-orders" aria-hidden="true">
-        <li className="lp-order lp-order-yes">
-          <span className="lp-side">YES</span>
-          <span className="lp-action">{t("Buy")}</span>
-          <span className="lp-price ui-num">62¢</span>
-        </li>
-        <li className="lp-order lp-order-no">
-          <span className="lp-side">NO</span>
-          <span className="lp-action">{t("Buy")}</span>
-          <span className="lp-price ui-num">38¢</span>
-        </li>
-      </ul>
-      <div className="lp-ticket-bar" aria-hidden="true">
-        <span
-          className="lp-bar-yes ui-num"
-          style={{ "--w": "62%" } as CSSProperties}
+    <div className="lp-deck-wrap">
+      <div
+        className="lp-deck"
+        role="img"
+        aria-label={t(
+          "Illustration: a YES order and a NO order meet at one dollar",
+        )}
+      >
+        <div
+          className="lp-deck-card lp-deck-card-back"
+          aria-hidden="true"
+          style={{ "--i": 0, "--rot": "-2deg" } as CSSProperties}
         >
-          62¢
-        </span>
-        <span
-          className="lp-bar-no ui-num"
-          style={{ "--w": "38%" } as CSSProperties}
+          <div className="lp-deck-meta">
+            <span className="ui-badge">{t("Multi-outcome")}</span>
+          </div>
+        </div>
+        <div
+          className="lp-deck-card lp-deck-card-back lp-deck-card-b"
+          aria-hidden="true"
+          style={{ "--i": 1, "--rot": "1.5deg" } as CSSProperties}
+        />
+        <div
+          className="lp-deck-card lp-deck-card-front"
+          aria-hidden="true"
+          style={{ "--i": 2, "--rot": "0deg" } as CSSProperties}
         >
-          38¢
-        </span>
+          <div className="lp-deck-meta">
+            <span className="ui-badge">{t("Binary")}</span>
+            <span className="lp-deck-status">{t("Open")}</span>
+            <span className="lp-deck-closes ui-num">
+              {t("Closes in {value0}", { value0: "2d 4h" })}
+            </span>
+          </div>
+          <p className="lp-deck-question">
+            {t("Will the same rocket booster launch twice in 24 hours?")}
+          </p>
+          <div className="lp-deck-odds">
+            <div className="lp-deck-pct-wrap">
+              <span className="lp-deck-pct-label">YES</span>
+              <span className="lp-deck-pct ui-num">62%</span>
+            </div>
+            <svg
+              className="lp-deck-spark"
+              viewBox="0 0 240 64"
+              preserveAspectRatio="none"
+              focusable="false"
+            >
+              <path
+                className="lp-deck-spark-area"
+                d="M0 50L20 46L40 52L60 44L80 46L100 38L120 42L140 34L160 37L180 29L200 33L220 24L240 22V64H0Z"
+              />
+              <path
+                className="lp-deck-spark-line"
+                d="M0 50L20 46L40 52L60 44L80 46L100 38L120 42L140 34L160 37L180 29L200 33L220 24L240 22"
+              />
+            </svg>
+          </div>
+          <div className="lp-deck-split">
+            <span
+              className="lp-deck-split-yes"
+              style={{ "--w": "62%" } as CSSProperties}
+            />
+            <span
+              className="lp-deck-split-no"
+              style={{ "--w": "38%" } as CSSProperties}
+            />
+          </div>
+          <div className="lp-deck-outcomes">
+            <span className="lp-deck-outcome lp-deck-outcome-yes ui-num">
+              YES 62¢
+            </span>
+            <span className="lp-deck-outcome lp-deck-outcome-no ui-num">
+              NO 38¢
+            </span>
+          </div>
+          <p className="lp-deck-sum ui-num">
+            <span>62¢ + 38¢ =</span>
+            <strong>$1.00</strong>
+          </p>
+        </div>
       </div>
-      <p className="lp-ticket-sum ui-num" aria-hidden="true">
-        <span>62¢ + 38¢</span>
-        <strong>$1.00</strong>
+      <p className="lp-deck-caption">
+        {t("Example prices, not live quotes or guaranteed probabilities.")}
       </p>
     </div>
   );
@@ -354,14 +403,16 @@ export function Landing() {
                 {t("Solana devnet preview. Markets use test tokens.")}
               </p>
             </div>
-            <HeroArt />
+            <HeroDeck />
           </div>
         </section>
 
         <div className="lp-marquee" role="group" aria-label={t("Market topics")}>
           <div className="lp-marquee-track">
-            {[0, 1].map((copy) => (
-              <ul key={copy} aria-hidden={copy === 1 || undefined}>
+            {/* Six identical copies: the track moves by half its width, so
+                three copies always cover the viewport, even at 2560px. */}
+            {[0, 1, 2, 3, 4, 5].map((copy) => (
+              <ul key={copy} aria-hidden={copy > 0 || undefined}>
                 {topics.map((topic) => (
                   <li key={topic}>{t(topic)}</li>
                 ))}
@@ -380,6 +431,14 @@ export function Landing() {
             <h2 id="features-title" className="lp-h2">
               {t("Everything a market needs.")}
             </h2>
+            <p className="lp-features-lede">
+              {t(
+                "Trading, rules and settlement, with no house in the middle.",
+              )}
+            </p>
+            <div className="lp-features-actions">
+              <LaunchButton location="landing_features" />
+            </div>
           </div>
           <ul className="lp-feature-list">
             {features.map((f, i) => (

@@ -389,66 +389,9 @@
   outline-offset: 2px;
 }
 
-/* Multi-outcome market cards (multi list and the main predictions list). */
+/* Multi-outcome market cards are styled in components/market-card.css. */
 .multi-market-grid {
   margin-top: var(--space-5);
-}
-.multi-market-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  color: inherit;
-  text-decoration: none;
-  transition:
-    border-color var(--dur-base) var(--ease-out),
-    transform var(--dur-base) var(--ease-out);
-}
-.multi-market-card:hover {
-  border-color: var(--line-strong);
-  transform: translateY(-1px);
-}
-.multi-market-card h3 {
-  margin: 0;
-  font-size: var(--text-h3);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-}
-.multi-market-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.multi-market-outcomes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.multi-market-outcomes li {
-  padding: 4px 10px;
-  border: 1px solid rgb(var(--chip-rgb, var(--ink-rgb)) / 0.25);
-  border-radius: var(--radius-xs);
-  background: rgb(var(--chip-rgb, var(--ink-rgb)) / 0.1);
-  color: rgb(var(--chip-rgb, var(--ink-rgb)));
-  font-size: var(--text-small);
-  font-weight: 500;
-}
-.multi-market-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-top: auto;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--text-small);
-}
-.multi-market-open {
-  color: var(--accent);
-  font-weight: 500;
 }
 .multi-list-head {
   margin-top: var(--space-4);
@@ -564,12 +507,10 @@
   .multi-outcome input,
   .multi-outcome select,
   .multi-outcome textarea,
-  .multi-outcome .multi-outcome-chip span,
-  .multi-market-card {
+  .multi-outcome .multi-outcome-chip span {
     transition: none;
   }
-  .multi-outcome button:active:enabled,
-  .multi-market-card:hover {
+  .multi-outcome button:active:enabled {
     transform: none;
   }
 }

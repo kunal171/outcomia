@@ -3,12 +3,12 @@ import { challengeSummary } from "../../../../../lib/callout-server";
 
 // Ink & Paper palette. Literal hex: next/og cannot resolve CSS variables.
 const COLORS = {
-  bg: "#0d0c0a",
-  text: "#f3efe6",
-  muted: "#a8a194",
-  accent: "#ff7a3d",
-  yes: "#4fd69e",
-  no: "#ff6b78",
+  bg: "#0a0a0b",
+  text: "#f6f4ef",
+  muted: "#a6a29a",
+  accent: "#ff6b2c",
+  yes: "#2fe39a",
+  no: "#ff5468",
 } as const;
 
 export const size = { width: 1200, height: 630 };

@@ -26,7 +26,7 @@ digits). Set it in `app/.env.local`, then restart `npm run dev` or rebuild.
 | `transaction_confirmed` | The transaction confirmed on chain | `kind` | Stage becomes `confirmed` |
 | `transaction_failed` | A transaction failed at any stage | `kind`, `error_code` | Stage becomes `failed`, including checks that stop before the wallet opens |
 | `faucet_claimed` | The faucet returned a transaction signature | `network` (`solana`) | Success in `faucet-page.tsx`, `server-test-faucet.tsx` and `test-usdc-faucet.tsx` |
-| `cta_clicked` | A call to action is clicked | `location` | The landing page "Launch app" buttons: `location` is `landing_nav`, `landing_hero` or `landing_final` |
+| `cta_clicked` | A call to action is clicked | `location` | The landing page "Launch app" buttons: `location` is `landing_nav`, `landing_hero`, `landing_features` or `landing_final` |
 
 Every event also carries `page_location` and `page_title`, and `page_referrer`
 when there is one. All three are reduced to the origin and masked path, with

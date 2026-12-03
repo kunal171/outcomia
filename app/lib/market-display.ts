@@ -49,6 +49,14 @@ export function readableAmount(value: BN, decimals: number): string {
   );
 }
 
+/** The largest of several atomic amounts, compared exactly as BN values. */
+export function largestAmount(values: readonly BN[]): BN {
+  return values.reduce(
+    (largest, value) => (value.gt(largest) ? value : largest),
+    new BN(0),
+  );
+}
+
 /** Approximate base units for one quote token, computed entirely with integers. */
 export function inversePrice(price: BN, quoteDecimals: number): string | null {
   if (price.lten(0)) return null;

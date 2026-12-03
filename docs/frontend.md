@@ -93,7 +93,7 @@ network's rules (`components/resolution-policy.tsx`, with the text in
 - **Where it lives:** tokens are in `app/app/theme.css` and primitives in
   `app/app/design.css`. The live reference is the `/design` route.
 - **Direction:** "Ink & Paper" — an editorial broadsheet crossed with a trading
-  workstation. Warm near-black ink (dark) and warm paper (light), hairline rules
+  workstation. Neutral near-black ink (dark) and warm paper (light), hairline rules
   instead of boxes, serif display headlines, mono numbers.
 - **Principles:**
   1. **One accent:** signal orange marks focus, links, the active nav item and the
@@ -110,13 +110,13 @@ network's rules (`components/resolution-policy.tsx`, with the text in
 
 | Token | Dark | Light |
 | --- | --- | --- |
-| `--bg` | `#0D0C0A` | `#F4F1EA` |
-| `--surface-1` / `-0` / `-2` | `#181612` / `#12110E` / `#201D18` | `#FBFAF6` / `#ECE8DF` / `#F7F5EF` |
-| `--ink` / `--muted` | `#F3EFE6` / `#A8A194` | `#15130F` / `#5B5549` |
-| `--accent` | `#FF7A3D` | `#B83D0A` |
-| `--yes` / `--no` | `#4FD69E` / `#FF6B78` | `#0B6E47` / `#B02234` |
-| `--warn` | `#F0C24B` | `#7A5508` |
-| `--multi` | `#8AB4FF` | `#2950B8` |
+| `--bg` | `#0A0A0B` | `#F7F6F2` |
+| `--surface-1` / `-0` / `-2` | `#141415` / `#0F0F10` / `#1C1C1E` | `#FFFFFF` / `#EFEDE7` / `#FAF9F6` |
+| `--ink` / `--muted` | `#F6F4EF` / `#A6A29A` | `#111111` / `#57544E` |
+| `--accent` | `#FF6B2C` | `#B53B09` |
+| `--yes` / `--no` | `#2FE39A` / `#FF5468` | `#05764A` / `#C01F3B` |
+| `--warn` | `#FFC53D` | `#7A5508` |
+| `--multi` | `#7AA7FF` | `#2950B8` |
 
 - **Type:** Instrument Serif for display headlines (`--font-display`),
   Instrument Sans for UI (`--font-sans`, weights 400/500/600), Geist Mono for

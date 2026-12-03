@@ -29,6 +29,7 @@ import { PredictionDetailLayout } from "./prediction-detail-layout";
 import { LegacyRecovery } from "./legacy-recovery";
 import { SharedMarket } from "./shared-market";
 import { PredictionSettlement } from "./prediction-settlement";
+import { MarketCard } from "./market-card";
 
 import { useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
@@ -42,6 +43,7 @@ import {
   useMultiOutcomeMarkets,
 } from "./multi-outcome/markets";
 import { statusOf } from "../lib/multi-outcome";
+import { largestAmount, readableAmount } from "../lib/market-display";
 import { PredictionPositionPanel } from "./prediction-position";
 import { PredictionLifecycle } from "./prediction-lifecycle";
 import { PredictionBook } from "./prediction-book";
@@ -256,7 +258,8 @@ export function PredictionMarkets({ address }: { address?: string }) {
   const listLoading =
     (kind !== "multi" && loading && records.length === 0) ||
     (kind !== "binary" && multi.loading && multi.rows.length === 0);
-  const paged = usePage(listed, JSON.stringify(filters));
+  // 12 fills the card grid evenly at 1, 2 and 3 columns.
+  const paged = usePage(listed, JSON.stringify(filters), 12);
   const renderBinary = ({ address: key, market, metadata }: Record) => {
     const status = predictionStatus(market);
     const ended =
@@ -436,53 +439,44 @@ export function PredictionMarkets({ address }: { address?: string }) {
         />
       );
     return (
-      <article className="market-card" key={key.toBase58()}>
-        <div className="market-card-heading">
-          <div>
-            <div className="multi-market-badges">
-              <span className="ui-badge market-kind-binary">{t("Binary")}</span>
-              <span
-                className="ui-badge market-status-badge"
-                data-status={ended ? "expired" : status}
-              >
-                {t(ended ? "Expired" : status)}
-              </span>
-            </div>
-            <strong>{metadata?.displayName ?? key.toBase58()}</strong>
-          </div>
-        </div>
-        <p className="market-address-caption">{key.toBase58()}</p>
-        <MarketResult
-          final={market.finalOutcome}
-          proposed={market.proposal?.outcome}
-        />
-        <p className="market-card-terms">
-          {t("Trading closes {value0}.", {
-            value0: predictionTime(market.closeTs),
-          })}{" "}
-          <TokenSymbol
-            symbol={metadata?.quoteSymbol ?? market.collateralMint.toBase58()}
+      <MarketCard
+        key={key.toBase58()}
+        kind="binary"
+        href={`/predictions/${key.toBase58()}`}
+        title={metadata?.displayName ?? key.toBase58()}
+        status={ended ? "expired" : status}
+        statusText={t(ended ? "Expired" : status)}
+        closeTs={market.closeTs.toNumber()}
+        now={now}
+        result={
+          <MarketResult
+            final={market.finalOutcome}
+            proposed={market.proposal?.outcome}
           />
-        </p>
-        <div className="market-card-actions">
-          {!address && (
-            <Link
-              className="market-open-link"
-              href={`/predictions/${key.toBase58()}`}
-            >
-              {t("View market →")}
-            </Link>
-          )}
-          <a
-            className="market-explorer-link"
-            href={accountExplorerUrl(key)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t("View account ↗")}
-          </a>
-        </div>
-      </article>
+        }
+        facts={[
+          {
+            label: t("Contracts"),
+            value: readableAmount(
+              largestAmount([market.yesSupply, market.noSupply]),
+              0,
+            ),
+          },
+          {
+            label: t("Open orders"),
+            value: readableAmount(market.openOrderCount, 0),
+          },
+          {
+            label: t("Collateral"),
+            value: (
+              <TokenSymbol
+                symbol={metadata?.quoteSymbol ?? market.collateralMint.toBase58()}
+              />
+            ),
+          },
+        ]}
+        account={{ href: accountExplorerUrl(key), address: key.toBase58() }}
+      />
     );
   };
   return (
@@ -578,7 +572,7 @@ export function PredictionMarkets({ address }: { address?: string }) {
           </div>
         )}
         <section
-          className={address ? "prediction-detail-grid" : "markets-grid"}
+          className={address ? "prediction-detail-grid" : "markets-grid market-card-grid"}
           aria-live="polite"
         >
           {paged.slice.map((item) =>
@@ -598,6 +592,7 @@ export function PredictionMarkets({ address }: { address?: string }) {
             page={paged.page}
             pages={paged.pages}
             total={paged.total}
+            size={paged.size}
             onPage={paged.setPage}
             targetId="market-list"
           />

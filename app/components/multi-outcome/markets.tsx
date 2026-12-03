@@ -18,7 +18,9 @@ import {
   type MultiMarket,
 } from "../../lib/multi-outcome";
 import { visibleMarket } from "../../lib/market-visibility";
+import { MarketCard } from "../market-card";
 import { MarketResult } from "../market-result";
+import { largestAmount, readableAmount } from "../../lib/market-display";
 import { useI18n } from "../preferences-provider";
 import "./multi-outcome.css";
 
@@ -91,59 +93,75 @@ export type MultiOutcomeRow = ReturnType<
   typeof useMultiOutcomeMarkets
 >["rows"][number];
 
-/** A multi-outcome market in a list, tagged so it reads apart from binary
- * markets wherever both appear. */
+/** A multi-outcome market in a list, on the shared market card chassis. */
 export function MultiOutcomeCard({
   row,
   now,
 }: {
   row: MultiOutcomeRow;
-  /** Unix seconds; when given, an open market past its close reads expired. */
+  /** Unix seconds; when given, an open market past its close reads expired and shows a countdown. */
   now?: number;
 }) {
   const { t } = useI18n();
   const labels = row.market.terms.outcomeLabels;
-  const ended =
-    now !== undefined &&
-    statusOf(row.market) === "open" &&
-    now >= row.market.terms.closeTs.toNumber();
+  const status = statusOf(row.market);
+  const closeTs = row.market.terms.closeTs.toNumber();
+  const ended = now !== undefined && status === "open" && now >= closeTs;
+  const rest = labels.slice(3);
   return (
-    <Link
-      className="ui-card multi-market-card"
+    <MarketCard
+      kind="multi"
       href={`/predictions/multi/${row.address}`}
-    >
-      <div className="multi-market-badges">
-        <span className="ui-badge market-kind-multi">{t("Multi-outcome")}</span>
-        <span
-          className="ui-badge market-status-badge"
-          data-status={ended ? "expired" : statusOf(row.market)}
+      title={row.name}
+      status={ended ? "expired" : status}
+      statusText={t(ended ? "Expired" : statusLabel(row.market))}
+      closeTs={closeTs}
+      now={now}
+      result={
+        <MarketResult
+          final={row.market.finalOutcome}
+          proposed={row.market.proposal?.outcome}
+          labels={labels}
+        />
+      }
+      facts={[
+        {
+          label: t("Contracts"),
+          value: readableAmount(largestAmount(row.market.supplies), 0),
+        },
+        { label: t("Outcomes"), value: String(labels.length) },
+      ]}
+      chips={
+        <ul
+          className="market-card-chips multi-market-outcomes"
+          aria-label={t("Outcomes")}
         >
-          {t(ended ? "Expired" : statusLabel(row.market))}
-        </span>
-      </div>
-      <h3>{row.name}</h3>
-      <MarketResult
-        final={row.market.finalOutcome}
-        proposed={row.market.proposal?.outcome}
-        labels={labels}
-      />
-      <ul className="multi-market-outcomes" aria-label={t("Outcomes")}>
-        {labels.map((label) => (
-          <li key={label}>{label}</li>
-        ))}
-      </ul>
-      <div className="multi-market-foot">
-        <span>{t("{count} outcomes", { count: String(labels.length) })}</span>
-        <span className="multi-market-open">{t("View market →")}</span>
-      </div>
-    </Link>
+          {labels.slice(0, 3).map((label) => (
+            <li key={label}>{label}</li>
+          ))}
+          {rest.length > 0 && (
+            <li className="market-card-more" title={rest.join(", ")}>
+              <span aria-hidden="true">{`+${rest.length}`}</span>
+              <span className="sr-only">{rest.join(", ")}</span>
+            </li>
+          )}
+        </ul>
+      }
+    />
   );
 }
 
 export function MultiOutcomeMarkets() {
   const { t } = useI18n();
   const { rows, error, loading, refresh } = useMultiOutcomeMarkets();
-  const paged = usePage(rows, "");
+  // 12 fills the card grid evenly at 1, 2 and 3 columns.
+  const paged = usePage(rows, "", 12);
+  // Countdowns and the expired badge refresh every 30 seconds, as on the main list.
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now() / 1000), 30_000);
+    return () => clearInterval(timer);
+  }, []);
   return (
     <div className="app-shell">
       <AppHeader />
@@ -190,15 +208,16 @@ export function MultiOutcomeMarkets() {
         {!loading && !error && MULTI_OUTCOME_ENABLED && rows.length === 0 && (
           <p>{t("No multi-outcome markets found.")}</p>
         )}
-        <div className="ui-grid multi-market-grid">
+        <div className="ui-grid multi-market-grid market-card-grid">
           {paged.slice.map((r) => (
-            <MultiOutcomeCard key={r.address} row={r} />
+            <MultiOutcomeCard key={r.address} row={r} now={now} />
           ))}
         </div>
         <Pagination
           page={paged.page}
           pages={paged.pages}
           total={paged.total}
+          size={paged.size}
           onPage={paged.setPage}
           targetId="multi-list"
         />

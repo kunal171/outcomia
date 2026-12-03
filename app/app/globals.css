@@ -40,10 +40,24 @@ a {
   color: inherit;
 }
 
+/* Layout frame. The app shell is the whole area right of the sidebar (the body
+   carries the sidebar offset), so the top bar's hairline runs edge to edge. Page
+   content sits in one frame: at most --content-max wide, centred in that area,
+   and never closer than --content-gutter to its edges. */
+:root {
+  --content-gutter: clamp(24px, 3vw, 56px);
+  --content-max: 1360px;
+}
+/* Ultrawide screens get a wider frame so pages don't read as a strip. */
+@media (min-width: 2200px) {
+  :root {
+    --content-max: 1760px;
+  }
+}
 .app-shell {
-  width: min(1180px, calc(100% - 40px));
+  width: 100%;
   min-height: 100vh;
-  margin: 0 auto;
+  margin: 0;
 }
 
 .topbar {
@@ -52,7 +66,8 @@ a {
   gap: 16px;
   align-items: center;
   justify-content: space-between;
-  padding: 24px 0;
+  padding-block: 24px;
+  padding-inline: max(var(--content-gutter), calc((100% - var(--content-max)) / 2));
   border-bottom: 1px solid var(--line);
 }
 
@@ -407,6 +422,19 @@ footer {
 .route-shell-narrow {
   max-width: 760px;
   margin: 0 auto;
+}
+/* Page content takes the frame described at .app-shell. A page with a narrower
+   max-width keeps it and aligns to the frame's left edge, like every heading. */
+.app-shell > main {
+  width: min(100% - 2 * var(--content-gutter), var(--content-max));
+  margin-left: max(var(--content-gutter), calc((100% - var(--content-max)) / 2));
+  margin-right: auto;
+}
+/* The site footer on app pages follows the same frame. Standalone pages keep theirs. */
+.app-shell ~ .site-footer {
+  width: min(100% - 2 * var(--content-gutter), var(--content-max));
+  margin-left: max(var(--content-gutter), calc((100% - var(--content-max)) / 2));
+  margin-right: auto;
 }
 
 .market-type-choices {
@@ -1215,9 +1243,7 @@ summary:focus-visible {
 .multi-list-head .ui-title {
   color: var(--ink);
 }
-.markets-grid > .market-card,
-.markets-grid > .multi-market-card,
-.multi-market-grid > .multi-market-card {
+.markets-grid > .market-card {
   --kind-rgb: var(--accent-rgb);
   position: relative;
   overflow: hidden;
@@ -1226,52 +1252,23 @@ summary:focus-visible {
     border-color var(--dur-fast) var(--ease-out),
     transform var(--dur-base) var(--ease-out);
 }
-.markets-grid > .multi-market-card,
-.multi-market-grid > .multi-market-card {
-  --kind-rgb: var(--multi-rgb);
-}
-.markets-grid > .market-card::before,
-.markets-grid > .multi-market-card::before,
-.multi-market-grid > .multi-market-card::before {
+.markets-grid > .market-card::before {
   content: "";
   position: absolute;
   inset: 0 0 auto;
   height: 2px;
   background: rgb(var(--kind-rgb));
 }
-.markets-grid > .market-card:hover,
-.markets-grid > .multi-market-card:hover,
-.multi-market-grid > .multi-market-card:hover {
+.markets-grid > .market-card:hover {
   border-color: var(--line-strong);
   transform: translateY(-1px);
 }
-.ui-badge.market-kind-binary,
 .ui-badge.market-kind-multi {
-  --badge-rgb: var(--accent-rgb);
+  --badge-rgb: var(--multi-rgb);
   border-color: rgb(var(--badge-rgb) / 0.35);
   background: rgb(var(--badge-rgb) / 0.12);
   color: rgb(var(--badge-rgb));
   font-weight: 600;
-}
-.ui-badge.market-kind-multi {
-  --badge-rgb: var(--multi-rgb);
-}
-.ui-badge.market-status-badge[data-status="open"] {
-  border-color: rgb(var(--yes-rgb) / 0.35);
-  background: rgb(var(--yes-rgb) / 0.1);
-  color: var(--yes);
-}
-.market-status-badge[data-status="open"]::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 0 3px rgb(var(--yes-rgb) / 0.2);
-}
-.markets-grid > .multi-market-card .multi-market-open,
-.multi-market-grid > .multi-market-card .multi-market-open {
-  color: var(--multi);
 }
 
 /* Page controls under market lists (components/pagination.tsx). */
@@ -1358,14 +1355,24 @@ summary:focus-visible {
 .market-type-count {
   min-width: 24px;
   padding: 1px 8px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   background: rgb(var(--ink-rgb) / 0.08);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
 .market-type-filter button[aria-pressed="true"] .market-type-count {
-  background: rgb(var(--accent-rgb) / 0.16);
+  background: rgb(var(--ink-rgb) / 0.14);
+}
+/* Accent sweep: the predictions list's text actions (Refresh, Clear filters)
+   are neutral at rest and take the accent on hover and focus only. */
+#market-list .text-button,
+.market-filter-notes .text-button {
+  color: var(--muted);
+}
+#market-list .text-button:hover:enabled,
+.market-filter-notes .text-button:hover:enabled {
+  color: var(--accent);
 }
 .market-filter-bar {
   display: grid;
@@ -1417,9 +1424,6 @@ summary:focus-visible {
 .market-card-result[data-final="true"] strong {
   color: var(--yes);
 }
-.market-status-badge[data-status="expired"] {
-  color: var(--muted);
-}
 @media (max-width: 900px) {
   .market-filter-bar {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1444,10 +1448,6 @@ summary:focus-visible {
     flex: none;
   }
 }
-.market-status-badge {
-  text-transform: capitalize;
-}
-
 .markets-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1949,10 +1949,6 @@ summary:focus-visible {
 }
 
 @media (max-width: 800px) {
-  .app-shell {
-    width: min(100% - 24px, 620px);
-  }
-
   .network-pill {
     display: none;
   }
@@ -2758,11 +2754,6 @@ body:has(.prediction-guide[open]) {
   width: 1.25em;
   height: 1.25em;
   flex: none;
-}
-.market-card-terms .token-symbol {
-  display: flex;
-  width: fit-content;
-  margin-top: 6px;
 }
 
 /* Transaction confirmation toast (components/transaction-toast.tsx). */
