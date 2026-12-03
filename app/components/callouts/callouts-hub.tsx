@@ -6,8 +6,12 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
-import { BN, utils } from "@anchor-lang/core";
-import { challengePath, type ChallengeAccount } from "../../lib/challenges";
+import { BN } from "@anchor-lang/core";
+import {
+  challengePath,
+  openChallengesFor,
+  type ChallengeAccount,
+} from "../../lib/challenges";
 import { clubAccounts } from "../../lib/clubs";
 import { displayMetadata } from "../../lib/collateral-display";
 import {
@@ -24,12 +28,10 @@ import {
 import { predictionCloseLabel } from "../../lib/prediction-display";
 import type { PredictionMarketAccount } from "../../lib/prediction";
 import { bestBuyPrice, sharedAccounts } from "../../lib/shared";
-import { PROGRAM_ID } from "../../lib/solana";
 import { GameDayTabs } from "../gameday/gameday-tabs";
 import { Pagination, usePage } from "../pagination";
 import { useI18n } from "../preferences-provider";
 import { CalloutShell } from "./callout-view";
-import outcomiaIdl from "../../idl/outcomia.json";
 
 interface Row {
   key: PublicKey;
@@ -59,19 +61,6 @@ const CATEGORY_COLORS: Record<Category, string> = {
   other: "rgb(var(--hue-6-rgb))",
 };
 
-/** Byte offsets in a Challenge account: creator after the discriminator and
- * market, invitee after the creator and the u64 id. */
-const CREATOR_OFFSET = 8 + 32;
-const INVITEE_OFFSET = 8 + 32 + 32 + 8;
-const CHALLENGE_DISCRIMINATOR = utils.bytes.bs58.encode(
-  Buffer.from(
-    (
-      outcomiaIdl.accounts.find((a) => a.name === "Challenge") as {
-        discriminator: number[];
-      }
-    ).discriminator,
-  ),
-);
 
 const cents = (price: BN | null, payout: BN) =>
   price
@@ -205,38 +194,13 @@ export function CalloutsHub() {
   useEffect(() => {
     let dead = false;
     if (!wallet) return setMine([]);
-    const owner = wallet.publicKey.toBase58();
-    const fetchBy = (offset: number) =>
-      connection.getProgramAccounts(PROGRAM_ID, {
-        commitment: "confirmed",
-        filters: [
-          { memcmp: { offset: 0, bytes: CHALLENGE_DISCRIMINATOR } },
-          { memcmp: { offset, bytes: owner } },
-        ],
-      });
-    Promise.all([fetchBy(CREATOR_OFFSET), fetchBy(INVITEE_OFFSET)])
-      .then(([made, received]) => {
-        if (dead) return;
-        const decode = (data: Buffer) =>
-          reader.coder.accounts.decode("challenge", data) as ChallengeAccount;
-        setMine([
-          ...received.map((r) => ({
-            address: r.pubkey,
-            account: decode(r.account.data),
-            incoming: true,
-          })),
-          ...made.map((r) => ({
-            address: r.pubkey,
-            account: decode(r.account.data),
-            incoming: false,
-          })),
-        ]);
-      })
+    openChallengesFor(reader, wallet.publicKey)
+      .then((list) => !dead && setMine(list))
       .catch(() => !dead && setMine([]));
     return () => {
       dead = true;
     };
-  }, [wallet, connection, reader]);
+  }, [wallet, reader]);
 
   // Category counts follow the other filters, so a chip never promises
   // markets the list will not show.
@@ -314,9 +278,12 @@ export function CalloutsHub() {
 
       {mine.length > 0 && (
         <section className="callouts-mine" aria-labelledby="callouts-mine">
-          <h2 id="callouts-mine" className="ui-h3">
-            {t("Your challenges")}
-          </h2>
+          <div className="mc-mine-head">
+            <h2 id="callouts-mine" className="ui-h3">
+              {t("Your challenges")}
+            </h2>
+            <Link href="/gameday/challenges">{t("See all and history →")}</Link>
+          </div>
           <ul>
             {mine.map(({ address, account: c, incoming }) => (
               <li key={address.toBase58()}>

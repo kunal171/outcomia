@@ -844,3 +844,190 @@ mod public_limits {
         assert_eq!(status, StatusCode::BAD_REQUEST);
     }
 }
+
+#[cfg(test)]
+mod challenge_queries {
+    use super::*;
+    const A: &str = "So11111111111111111111111111111111111111112";
+    const B: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+    const C: &str = "SysvarC1ock11111111111111111111111111111111";
+
+    async fn event(pool: &PgPool, sig: &str, slot: i64, name: &str, args: Value, accounts: Value) {
+        sqlx::query("INSERT INTO chain_transactions(signature,slot,transaction_index,block_time,raw_logs) VALUES($1,$2,0,$2*10,'[]')")
+            .bind(sig).bind(slot).execute(pool).await.unwrap();
+        sqlx::query("INSERT INTO transaction_execution VALUES($1,'{}')")
+            .bind(sig)
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO decoded_instructions(signature,execution_index,instruction_name,arguments,accounts) VALUES($1,0,$2,$3,$4)")
+            .bind(sig).bind(name).bind(args).bind(accounts).execute(pool).await.unwrap();
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn wallet_challenges_cover_made_invited_and_closed(pool: PgPool) {
+        use serde_json::json;
+        // A challenges B by wallet; B accepts.
+        event(
+            &pool,
+            "s1",
+            10,
+            "create_challenge",
+            json!({"invitee": B, "price": "600000"}),
+            json!({"creator": A, "challenge": "c1"}),
+        )
+        .await;
+        event(
+            &pool,
+            "s2",
+            11,
+            "accept_challenge",
+            json!({}),
+            json!({"acceptor": B, "invite": B, "creator": A, "challenge": "c1"}),
+        )
+        .await;
+        // C challenges A; C withdraws it later.
+        event(
+            &pool,
+            "s3",
+            12,
+            "create_challenge",
+            json!({"invitee": A}),
+            json!({"creator": C, "challenge": "c2"}),
+        )
+        .await;
+        event(
+            &pool,
+            "s4",
+            13,
+            "cancel_challenge",
+            json!({}),
+            json!({"signer": C, "creator": C, "challenge": "c2"}),
+        )
+        .await;
+        // Unrelated to A: C challenges B.
+        event(
+            &pool,
+            "s5",
+            14,
+            "create_challenge",
+            json!({"invitee": B}),
+            json!({"creator": C, "challenge": "c3"}),
+        )
+        .await;
+
+        let (revisions, _) = broadcast::channel(4);
+        let schema = Schema::build(Query::default(), Mutation::default(), Changes)
+            .data(ApiState {
+                pool: pool.clone(),
+                heavy: pool.clone(),
+                revisions,
+            })
+            .finish();
+        let run = |wallet: &str| {
+            format!("{{walletChallenges(wallet:\"{wallet}\"){{challenge instruction slot blockTime arguments}}}}")
+        };
+        let response = schema.execute(run(A)).await;
+        assert!(response.errors.is_empty(), "{:?}", response.errors);
+        let json = response.data.into_json().unwrap();
+        let got: Vec<(String, String)> = json["walletChallenges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                (
+                    e["challenge"].as_str().unwrap().into(),
+                    e["instruction"].as_str().unwrap().into(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("c1", "create_challenge"),
+                ("c1", "accept_challenge"),
+                ("c2", "create_challenge"),
+                ("c2", "cancel_challenge"),
+            ]
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+        );
+        assert_eq!(json["walletChallenges"][0]["blockTime"], "100");
+        assert_eq!(json["walletChallenges"][0]["arguments"]["price"], "600000");
+
+        // B sees the challenge it accepted and the one sent to it, not c2.
+        let json = schema.execute(run(B)).await.data.into_json().unwrap();
+        let mut seen: Vec<&str> = json["walletChallenges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["challenge"].as_str().unwrap())
+            .collect();
+        seen.dedup();
+        assert_eq!(seen, ["c1", "c3"]);
+
+        let bad = schema.execute(run("not-a-wallet")).await;
+        assert!(!bad.errors.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod profile_search {
+    use super::*;
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn search_matches_username_prefix_and_display_name(pool: PgPool) {
+        for (wallet, username, display) in [
+            ("W1", "kunal", "Kunal A"),
+            ("W2", "kunal_2", ""),
+            ("W3", "alice", "Kunal's friend"),
+            ("W4", "bob", "Bob"),
+            ("W5", "k_nal", ""),
+        ] {
+            let id: String = sqlx::query_scalar(
+                "INSERT INTO users(wallet_address,verified_at) VALUES($1,NOW()) RETURNING id::text",
+            )
+            .bind(wallet)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            sqlx::query("INSERT INTO profiles(user_id,wallet,username,display_name) VALUES($1::uuid,$2,$3,$4)")
+                .bind(id).bind(wallet).bind(username).bind(display)
+                .execute(&pool).await.unwrap();
+        }
+        let (revisions, _) = broadcast::channel(4);
+        let schema = Schema::build(Query::default(), Mutation::default(), Changes)
+            .data(ApiState {
+                pool: pool.clone(),
+                heavy: pool.clone(),
+                revisions,
+            })
+            .finish();
+        let names = |q: &str| {
+            let schema = &schema;
+            let q = q.to_string();
+            async move {
+                let r = schema
+                    .execute(format!(
+                        "{{searchProfiles(query:{q:?}){{username wallet}}}}"
+                    ))
+                    .await;
+                assert!(r.errors.is_empty(), "{:?}", r.errors);
+                r.data.into_json().unwrap()["searchProfiles"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|p| p["username"].as_str().unwrap().to_string())
+                    .collect::<Vec<_>>()
+            }
+        };
+        // Exact username first, then other prefixes, then display-name hits.
+        assert_eq!(names("kunal").await, ["kunal", "kunal_2", "alice"]);
+        assert_eq!(names("@KUN").await, ["kunal", "kunal_2", "alice"]);
+        // `_` is literal, not a wildcard: "k_" must not match "kunal".
+        assert_eq!(names("k_").await, ["k_nal"]);
+        assert!(names("zzz").await.is_empty());
+        assert!(names("   ").await.is_empty());
+    }
+}
