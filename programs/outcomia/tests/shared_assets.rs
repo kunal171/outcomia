@@ -52,6 +52,17 @@ fn install_dispute_config(svm: &mut LiteSVM) {
     )
     .unwrap();
 }
+/// Tests number a new book's orders from 1. A real book starts at
+/// `first_order_id(slot)`, covered by `recreated_book_never_reuses_order_ids`.
+fn ids_from_one(f: &mut Fixture, book: Pubkey) {
+    let mut account = f.svm.get_account(&book).unwrap();
+    let mut value: SharedBook = load(f, book);
+    value.next_order_id = 1;
+    let mut data = Vec::new();
+    value.try_serialize(&mut data).unwrap();
+    account.data[..data.len()].copy_from_slice(&data);
+    f.svm.set_account(book, account).unwrap();
+}
 fn store<T: AccountSerialize>(svm: &mut LiteSVM, key: Pubkey, value: &T) {
     let mut data = Vec::new();
     value.try_serialize(&mut data).expect("serialize fixture");
@@ -1346,6 +1357,7 @@ fn shared_prediction_trade_then_both_wallets_redeem_without_spending_legacy_cash
             kind: MarketKind::Prediction
         }
     )]));
+    ids_from_one(&mut f, book);
     let order = pda(SHARED_ORDER_SEED, &[book.as_ref(), &1u64.to_le_bytes()]);
     let level = pda(
         SHARED_LEVEL_SEED,
@@ -1791,6 +1803,7 @@ fn complement_market(
             kind: MarketKind::Prediction
         }
     )]));
+    ids_from_one(f, book);
     let taker = Keypair::new();
     f.svm.airdrop(&taker.pubkey(), 1_000_000_000).unwrap();
     let mint = f.mint;
@@ -2393,4 +2406,151 @@ fn public_market_dispute_ruled_invalid_pays_the_invalid_payout() {
         outcomia::instruction::RedeemPrediction { yes: 4, no: 4 },
     )]));
     assert_eq!(f.ledger().free, 10_000_000);
+}
+
+fn close_finished(order: Pubkey, owner: Pubkey) -> Instruction {
+    ix(
+        outcomia::accounts::CloseFinishedSharedOrder { order, owner },
+        outcomia::instruction::CloseFinishedSharedOrder {},
+    )
+}
+
+/// Anyone may close a finished order, but only an open one is refused and the
+/// rent always goes to the order's owner.
+#[test]
+fn finished_orders_close_to_their_owner() {
+    let mut f = Fixture::new();
+    assert!(f.send(&[f.init(), f.transfer(1000, false)]));
+    let base_mint = Pubkey::new_unique();
+    let owner = f.owner.pubkey();
+    let base = cash(&mut f, owner, base_mint, 0);
+    let (market, book) = shared_spot(&mut f, base_mint);
+    let order = pda(SHARED_ORDER_SEED, &[book.as_ref(), &1u64.to_le_bytes()]);
+    assert!(f.send(&[place(
+        &f,
+        market,
+        book,
+        base,
+        1,
+        OrderSide::Bid,
+        100,
+        1,
+        None
+    )]));
+    let stranger = Keypair::new();
+    f.svm.airdrop(&stranger.pubkey(), 1_000_000_000).unwrap();
+    // Open: refused.
+    assert!(!send_as(&mut f, &stranger, |_| close_finished(
+        order, owner
+    )));
+    assert!(f.send(&[cancel(
+        &f,
+        book,
+        base,
+        1,
+        OrderSide::Bid,
+        100,
+        None,
+        None,
+        true
+    )]));
+    // Cancelled, but the rent can't go to anyone else.
+    assert!(!send_as(&mut f, &stranger, |_| close_finished(
+        order,
+        stranger.pubkey()
+    )));
+    let rent = f.svm.get_account(&order).unwrap().lamports;
+    let before = f.svm.get_account(&owner).unwrap().lamports;
+    assert!(send_as(&mut f, &stranger, |_| close_finished(order, owner)));
+    assert!(f.svm.get_account(&order).is_none_or(|a| a.lamports == 0));
+    assert_eq!(f.svm.get_account(&owner).unwrap().lamports, before + rent);
+}
+
+/// A closed book can be created again at the same address. Its IDs start above
+/// every old order, so old order accounts never block new orders.
+#[test]
+fn recreated_book_never_reuses_order_ids() {
+    let mut f = Fixture::new();
+    assert!(f.send(&[f.init(), f.transfer(1000, false)]));
+    let base_mint = Pubkey::new_unique();
+    let owner = f.owner.pubkey();
+    let base = cash(&mut f, owner, base_mint, 0);
+    let (market, book) = shared_spot(&mut f, base_mint);
+    let old = pda(SHARED_ORDER_SEED, &[book.as_ref(), &1u64.to_le_bytes()]);
+    assert!(f.send(&[place(
+        &f,
+        market,
+        book,
+        base,
+        1,
+        OrderSide::Bid,
+        100,
+        1,
+        None
+    )]));
+    assert!(f.send(&[cancel(
+        &f,
+        book,
+        base,
+        1,
+        OrderSide::Bid,
+        100,
+        None,
+        None,
+        true
+    )]));
+    let (admin, bump) = Pubkey::find_program_address(&[ADMIN_SEED, owner.as_ref()], &outcomia::ID);
+    store(
+        &mut f.svm,
+        admin,
+        &AdminRecord {
+            authority: owner,
+            added_by: owner,
+            status: AdminStatus::Active,
+            bump,
+        },
+    );
+    let mut m: Market = load(&f, market);
+    m.status = MarketStatus::Paused;
+    store(&mut f.svm, market, &m);
+    assert!(f.send(&[ix(
+        outcomia::accounts::CloseSharedBook {
+            authority: owner,
+            admin_record: admin,
+            market,
+            book,
+        },
+        outcomia::instruction::CloseSharedBook {},
+    )]));
+    m.status = MarketStatus::Active;
+    store(&mut f.svm, market, &m);
+    f.svm.warp_to_slot(5_000);
+    assert!(f.send(&[ix(
+        outcomia::accounts::InitializeSharedBook {
+            authority: owner,
+            admin_record: admin,
+            market,
+            book,
+            system_program: system_program::ID,
+        },
+        outcomia::instruction::InitializeSharedBook {
+            kind: MarketKind::Spot,
+        },
+    )]));
+    let first = load::<SharedBook>(&f, book).next_order_id;
+    assert_eq!(first, (5_000 << 20) + 1);
+    // The old order still exists; the new one gets a fresh address.
+    assert_eq!(load::<SharedOrder>(&f, old).status, OrderStatus::Canceled);
+    assert!(f.send(&[place(
+        &f,
+        market,
+        book,
+        base,
+        first,
+        OrderSide::Bid,
+        100,
+        1,
+        None
+    )]));
+    assert_eq!(load::<SharedOrder>(&f, old).status, OrderStatus::Canceled);
 }

@@ -301,6 +301,20 @@ export async function cancelShared(
     .accountsPartial(optionalAccounts({ owner, ...accounts }))
     .instruction();
 }
+/** Closes an order once it is cancelled or filled, returning its rent to the
+ * owner. Add it after `cancelShared` in the same transaction. */
+export async function closeFinishedShared(
+  p: Program,
+  s: SharedSnapshot,
+  key: PublicKey,
+) {
+  const row = s.orders.find((r) => r.publicKey.equals(key));
+  if (!row) throw new Error("Order not found; refresh");
+  return p.methods
+    .closeFinishedSharedOrder()
+    .accountsStrict({ order: key, owner: row.account.owner })
+    .instruction();
+}
 /** Lowest price at which `outcome` can currently be bought on a binary book:
  * its own best ask, or payout minus the other outcome's best bid (bought
  * through a complete-set mint), whichever is lower. Null when neither exists.

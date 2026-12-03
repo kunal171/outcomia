@@ -90,6 +90,16 @@ book that earned them and can never be withdrawn as user cash.
   new worst level. Cancellation handles head, middle, tail and only-order removal,
   and closes empty levels in the same instruction.
 
+**Finished orders.**
+- **Closing:** `close_finished_shared_order` and
+  `close_finished_multi_outcome_order` close a filled or cancelled order. Anyone
+  may call them; the rent always goes to the order's owner. The app closes an
+  order in the same transaction that cancels it, and
+  `app/scripts/close-finished-orders.mjs` closes the rest.
+- **IDs:** a closed shared book can be created again at the same address while
+  its old orders still exist. New books start their IDs at `slot × 2^20 + 1`, so
+  a new ID never matches an old order.
+
 **Bounded crankless matching.**
 - **No crank:** Outcomia doesn't use an OpenBook-style event queue and crank.
 - **One maker per instruction:** each match instruction settles one best FIFO

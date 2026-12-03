@@ -91,6 +91,7 @@ pub use market_metadata::*;
 pub use match_limit_order::*;
 pub use match_prediction_order::*;
 pub use open_prediction_market::*;
+pub use order_cleanup::*;
 pub use pause::*;
 pub use place_prediction_order::*;
 pub use prediction_complete_set::*;
@@ -129,4 +130,5 @@ pub mod multi_outcome_resolution;
 pub use multi_outcome_resolution::*;
 
 pub mod multi_outcome_staging;
+pub mod order_cleanup;
 pub use multi_outcome_staging::*;
