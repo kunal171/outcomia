@@ -33,7 +33,13 @@ interface Config {
   endpoint: string;
   programId: string;
   fetcher?: typeof fetch;
+  /** Counts `cost` requests for `peer` across every instance. Returns false
+   * when the peer is over the shared limit, null when the store can't be
+   * reached (the local limit still applies). */
+  sharedLimit?: (peer: string, cost: number) => Promise<boolean | null>;
 }
+/** Requests one client may make in a 10 s window. */
+export const RPC_WINDOW_LIMIT = 60;
 const REQUEST_LIMIT = 64 * 1024,
   RESPONSE_LIMIT = 4 * 1024 * 1024;
 let windowId = 0;
@@ -146,7 +152,7 @@ export async function handleRpcProxy(
     return reply(429, "RPC busy; retry later");
   const count = (peers.get(peer) ?? 0) + 1;
   peers.set(peer, count);
-  if (count > 60) return reply(429, "RPC busy; retry later");
+  if (count > RPC_WINDOW_LIMIT) return reply(429, "RPC busy; retry later");
   let payload: unknown;
   try {
     payload = JSON.parse(await boundedText(request.body, REQUEST_LIMIT));
@@ -162,7 +168,10 @@ export async function handleRpcProxy(
     return reply(400, "RPC method or parameters not allowed");
   const charged = (peers.get(peer) ?? 0) + batch.length - 1;
   peers.set(peer, charged);
-  if (charged > 60) return reply(429, "RPC busy; retry later");
+  if (charged > RPC_WINDOW_LIMIT) return reply(429, "RPC busy; retry later");
+  // The local count resets per serverless instance; the shared one doesn't.
+  if ((await config.sharedLimit?.(peer, batch.length)) === false)
+    return reply(429, "RPC busy; retry later");
   try {
     // Never accept an upstream URL from request data: this is not an open proxy.
     const endpoint = new URL(config.endpoint);
@@ -203,4 +212,57 @@ export async function handleRpcProxy(
   } catch {
     return reply(503, "RPC upstream unavailable");
   }
+}
+
+const SHARED_LIMIT_SCRIPT = `
+local n = redis.call("INCRBY", KEYS[1], ARGV[1])
+if n == tonumber(ARGV[1]) then redis.call("EXPIRE", KEYS[1], 10) end
+return n
+`;
+
+/** A shared per-client limit in Upstash Redis (issue #133): at most
+ * RPC_WINDOW_LIMIT requests per client per 10 s window, across instances.
+ * Fails open (null) on errors or after 300 ms, so a Redis outage never takes
+ * the RPC proxy down; the per-instance limit still applies then. */
+export function upstashRpcLimit(
+  url: string,
+  token: string,
+  fetcher: typeof fetch = fetch,
+  now: () => number = Date.now,
+) {
+  return async (peer: string, cost: number): Promise<boolean | null> => {
+    const window = Math.floor(now() / 10_000);
+    // Hash the address: the store holds no raw IPs.
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(peer),
+    );
+    const id = Array.from(new Uint8Array(digest).slice(0, 12), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    try {
+      const response = await fetcher(url, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify([
+          "EVAL",
+          SHARED_LIMIT_SCRIPT,
+          "1",
+          `outcomia:rpc:${window}:${id}`,
+          String(cost),
+        ]),
+        cache: "no-store",
+        signal: AbortSignal.timeout(300),
+      });
+      if (!response.ok) return null;
+      const { result } = (await response.json()) as { result?: unknown };
+      const count = Number(result);
+      return Number.isFinite(count) ? count <= RPC_WINDOW_LIMIT : null;
+    } catch {
+      return null;
+    }
+  };
 }

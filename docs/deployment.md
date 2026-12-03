@@ -39,10 +39,19 @@ All tokens use the legacy SPL Token program
   encrypted Vercel settings (`FAUCET_AUTHORITY_SECRET_KEY`).
 - **What a claim does:** it mints fixed amounts and creates missing token
   accounts.
+- **Proof of ownership:** the wallet signs a claim message (wallet, tokens,
+  site, time; valid for 5 minutes) with `signMessage`. No transaction is
+  approved. Nobody can spend another wallet's claim (`app/lib/faucet-claim.ts`).
 - **Limits:** one claim per wallet, and five per hashed IP per hour, counted in
   Upstash Redis (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`).
+  - **Failed mint:** the claim is handed back.
   - **Without Redis:** the faucet turns itself off.
-  - **Sybil resistance:** none.
+  - **Sybil resistance:** none. Each new wallet costs the faucet key the rent
+    for its token accounts (about 0.004 SOL), which the wallet can reclaim.
+- **RPC proxy limit:** 60 requests per client per 10 s, per instance and, with
+  Upstash set, across all instances (one Redis call per request;
+  `RPC_PROXY_SHARED_LIMIT=false` turns the shared part off). A Redis error or a
+  reply slower than 300 ms falls back to the per-instance limit.
 - **Mainnet:** never use this design for valuable assets.
 
 ## Upgrading

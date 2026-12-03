@@ -2,7 +2,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BN } from "@anchor-lang/core";
-import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
+import {
+  useAnchorWallet,
+  useConnection,
+  useWallet,
+} from "@solana/wallet-adapter-react";
+import { faucetAsset, sendFaucetClaim } from "../lib/faucet-claim";
 import { PublicKey } from "@solana/web3.js";
 import { AppHeader } from "./app-header";
 import { useI18n } from "./preferences-provider";
@@ -216,6 +221,7 @@ function ClaimCard({
 }) {
   const { t } = useI18n();
   const wallet = useAnchorWallet();
+  const { signMessage } = useWallet();
   const [pending, setPending] = useState(false),
     [error, setError] = useState<string | null>(null),
     [signature, setSignature] = useState<string | null>(null);
@@ -226,16 +232,11 @@ function ClaimCard({
     setError(null);
     setSignature(null);
     try {
-      const response = await fetch("/api/faucet", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ wallet: wallet.publicKey.toBase58(), asset }),
-      });
-      const body = (await response.json()) as {
-        signature?: string;
-        error?: string;
-        retryAfter?: number;
-      };
+      const { response, body } = await sendFaucetClaim(
+        wallet.publicKey.toBase58(),
+        faucetAsset(asset),
+        signMessage,
+      );
       if (!response.ok || !body.signature)
         throw new Error(
           response.status === 429

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useAnchorWallet } from "@solana/wallet-adapter-react";
+import { useAnchorWallet, useWallet } from "@solana/wallet-adapter-react";
+import { sendFaucetClaim } from "../lib/faucet-claim";
 import type { PublicKey } from "@solana/web3.js";
 import { useI18n } from "./preferences-provider";
 import { transactionExplorerUrl } from "../lib/outcomia";
@@ -22,6 +23,7 @@ export function TestUsdcFaucet({
 }) {
   const { t } = useI18n(),
     wallet = useAnchorWallet(),
+    { signMessage } = useWallet(),
     [pending, setPending] = useState(false),
     [error, setError] = useState<string | null>(null),
     [signature, setSignature] = useState<string | null>(null),
@@ -47,19 +49,11 @@ export function TestUsdcFaucet({
     setPending(true);
     setError(null);
     try {
-      const response = await fetch("/api/faucet", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          wallet: wallet.publicKey.toBase58(),
-          asset: "test-usdc",
-        }),
-      });
-      const body = (await response.json()) as {
-        signature?: string;
-        error?: string;
-        retryAfter?: number;
-      };
+      const { response, body } = await sendFaucetClaim(
+        wallet.publicKey.toBase58(),
+        "test-usdc",
+        signMessage,
+      );
       if (!response.ok || !body.signature)
         throw new Error(
           response.status === 429
