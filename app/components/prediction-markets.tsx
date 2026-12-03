@@ -27,6 +27,7 @@ import {
 import { PREDICTION_RESOLUTION_ENABLED } from "../lib/shared";
 import { PredictionDetailLayout } from "./prediction-detail-layout";
 import { fetchDecodedMany } from "../lib/batched-accounts";
+import { decodeSnapshot, type MarketSnapshot } from "../lib/market-snapshot";
 import { forgetMarkets, recentMarket, rememberMarkets } from "../lib/market-cache";
 import { accountInfos } from "../lib/indexed-accounts";
 import { LegacyRecovery } from "./legacy-recovery";
@@ -70,6 +71,28 @@ type Record = {
 };
 
 /** Public discovery and account inspection; RPC failure never becomes an empty book. */
+/** The server's market list as list rows, or null when it is missing or
+ * fails any check (the client then reads markets as before). */
+function decodeServerSnapshot(
+  snapshot: MarketSnapshot | null,
+  program: ReturnType<typeof getOutcomiaReadProgram>,
+): Record[] | null {
+  return decodeSnapshot(snapshot, {
+    toKey: (value) => new PublicKey(value),
+    decodeMarket: (data) =>
+      program.coder.accounts.decode<PredictionMarketAccount>(
+        "predictionMarket",
+        data,
+      ),
+    decodeMetadata: (data) =>
+      program.coder.accounts.decode<MarketMetadataAccount>(
+        "marketMetadata",
+        data,
+      ),
+    isPublic: (key, market) => isPublicPredictionMarket(key, market.marketId),
+  });
+}
+
 /** The list's recent row for `address`, as a one-row list, or an empty list. */
 function cachedRow(address: string | undefined): Record[] {
   if (!address) return [];
@@ -77,7 +100,14 @@ function cachedRow(address: string | undefined): Record[] {
   return row ? [row] : [];
 }
 
-export function PredictionMarkets({ address }: { address?: string }) {
+export function PredictionMarkets({
+  address,
+  initialSnapshot = null,
+}: {
+  address?: string;
+  /** The market list read on the server; null when it wasn't available. */
+  initialSnapshot?: MarketSnapshot | null;
+}) {
   const { t } = useI18n();
 
   const { connection } = useConnection();
@@ -86,10 +116,17 @@ export function PredictionMarkets({ address }: { address?: string }) {
     () => getOutcomiaReadProgram(connection),
     [connection],
   );
+  // The list page starts from the server's snapshot when there is one; it is
+  // decoded and checked like a live read, and refreshed in the background.
+  const [seeded] = useState<Record[] | null>(() =>
+    address ? null : decodeServerSnapshot(initialSnapshot, program),
+  );
   // A market opened from the list starts from the row the list just loaded,
   // so its header shows at once; the fresh read below replaces it.
-  const [records, setRecords] = useState<Record[]>(() => cachedRow(address));
-  const [loading, setLoading] = useState(true);
+  const [records, setRecords] = useState<Record[]>(
+    () => seeded ?? cachedRow(address),
+  );
+  const [loading, setLoading] = useState(!seeded);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   // The filters live in the address, so Back and shared links keep them.
@@ -122,8 +159,12 @@ export function PredictionMarkets({ address }: { address?: string }) {
   const lastConnection = useRef(connection);
   // Live updates refresh in the background: no loading state, and no
   // re-render when nothing changed. A market page listens to its market only.
-  const background = useRef(false);
-  const shown = useRef("");
+  // A server snapshot is already on screen, so the first read is quiet too.
+  const background = useRef(seeded !== null);
+  const shown = useRef(seeded ? JSON.stringify(seeded) : "");
+  useEffect(() => {
+    if (seeded) rememberMarkets(seeded);
+  }, [seeded]);
   useIndexerUpdates(
     () => {
       background.current = true;
