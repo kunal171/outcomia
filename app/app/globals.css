@@ -2782,6 +2782,11 @@ body:has(.prediction-guide[open]) {
   box-shadow: var(--shadow-2);
   animation: tx-toast-in var(--dur-slow) var(--ease-out);
 }
+/* Dismissed: the same quick exit as the status panel. */
+.tx-toast[data-state="closing"] {
+  animation: tx-toast-out var(--dur-fast) var(--ease-in) forwards;
+  pointer-events: none;
+}
 .tx-toast > div {
   display: grid;
   gap: 2px;
@@ -2820,6 +2825,16 @@ body:has(.prediction-guide[open]) {
     transform: translateY(12px);
   }
 }
+@keyframes tx-toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
 @media (max-width: 600px) {
   .tx-toast {
     right: 16px;
@@ -2829,7 +2844,8 @@ body:has(.prediction-guide[open]) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tx-toast {
+  .tx-toast,
+  .tx-toast[data-state="closing"] {
     animation: none;
   }
 }

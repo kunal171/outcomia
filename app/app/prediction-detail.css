@@ -353,8 +353,9 @@ body:has(.prediction-workspace) {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+/* background-color, not the shorthand: the depth bar lives in background-image. */
 .prediction-book-side tbody tr:hover {
-  background: rgb(var(--ink-rgb) / 0.03);
+  background-color: rgb(var(--ink-rgb) / 0.03);
 }
 .prediction-book-side button {
   min-height: 28px;
@@ -370,6 +371,24 @@ body:has(.prediction-workspace) {
 }
 .book-ask td:first-child {
   color: var(--no);
+}
+/* Depth bars: cumulative size from the spread outward. Bids grow left from the
+   right edge and asks grow right from the left edge, behind the row text. */
+.prediction-book-side.book-bid tbody tr.has-depth {
+  background-image: linear-gradient(
+    to left,
+    rgb(var(--yes-rgb) / 0.1) calc(var(--depth, 0) * 100%),
+    transparent 0
+  );
+  background-repeat: no-repeat;
+}
+.prediction-book-side.book-ask tbody tr.has-depth {
+  background-image: linear-gradient(
+    to right,
+    rgb(var(--no-rgb) / 0.1) calc(var(--depth, 0) * 100%),
+    transparent 0
+  );
+  background-repeat: no-repeat;
 }
 
 /* The ticket is the one raised surface in the trading view: hairline, panel, lg radius. */
@@ -969,6 +988,21 @@ body:has(.prediction-workspace) {
 @media (max-width: 600px) {
   .prediction-book-sides {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Stacked ladders share no spread edge, so both grow away from the price column. */
+  .prediction-book-side.book-bid tbody tr.has-depth {
+    background-image: linear-gradient(
+      to right,
+      rgb(var(--yes-rgb) / 0.1) calc(var(--depth, 0) * 100%),
+      transparent 0
+    );
+  }
+  .prediction-book-side.book-ask tbody tr.has-depth {
+    background-image: linear-gradient(
+      to right,
+      rgb(var(--no-rgb) / 0.1) calc(var(--depth, 0) * 100%),
+      transparent 0
+    );
   }
 }
 /* Why "Buy all" / "Sell all" filled less than the book row. */

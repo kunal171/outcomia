@@ -1,9 +1,10 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import { BN } from "@anchor-lang/core";
 import type { SharedSnapshot, Side } from "../lib/shared";
 import { readableAmount } from "../lib/market-display";
+import { depthFractions } from "../lib/prediction-book";
 import { useI18n } from "./preferences-provider";
 
 interface Props {
@@ -26,6 +27,38 @@ interface Props {
   onTrade: () => void;
 }
 
+type BookLevel = { price: BN; quantity: BN };
+
+/** Open spot orders on one side, summed per price and sorted best price first. */
+function restingLevels(
+  orders: SharedSnapshot["orders"],
+  side: Side,
+): BookLevel[] {
+  const levels = new Map<string, BookLevel>();
+  for (const { account } of orders) {
+    if (
+      !("open" in account.status) ||
+      !("spot" in account.outcome) ||
+      !(side in account.side)
+    )
+      continue;
+    const key = account.price.toString();
+    levels.set(key, {
+      price: account.price,
+      quantity: (levels.get(key)?.quantity ?? new BN(0)).add(
+        account.remainingQuantity,
+      ),
+    });
+  }
+  return [...levels.values()].sort((a, b) =>
+    side === "bid" ? b.price.cmp(a.price) : a.price.cmp(b.price),
+  );
+}
+
+/** Exact bigint contracts per row; BN goes through its string form, never Number. */
+const rowContracts = (rows: readonly BookLevel[]): bigint[] =>
+  rows.map(({ quantity }) => BigInt(quantity.toString()));
+
 /** Presentation only. The parent owns the snapshot, exact input parsing and signing.
  * Same-price open orders are summed with BN; no quote or balance is synthesized.
  */
@@ -38,6 +71,17 @@ export function SpotTradeWorkspace(props: Props) {
     !props.canTrade ||
     !props.price ||
     !props.quantity;
+  // Gated on loaded so the snapshot is only read once the book is shown.
+  const bookSides = (["bid", "ask"] as const).map((side) => ({
+    side,
+    rows: props.loaded ? restingLevels(props.snapshot.orders, side) : [],
+  }));
+  // Both sides draw on the larger total so bids and asks share one scale.
+  const depthScale = bookSides
+    .map(({ rows }) =>
+      rowContracts(rows).reduce((sum, value) => sum + value, BigInt(0)),
+    )
+    .reduce((largest, total) => (total > largest ? total : largest), BigInt(0));
   return (
     <div className="spot-trading-layout">
       <section className="spot-book" aria-label={t("Order book")}>
@@ -50,26 +94,8 @@ export function SpotTradeWorkspace(props: Props) {
           </p>
         ) : (
           <div className="spot-book-sides">
-            {(["bid", "ask"] as const).map((side) => {
-              const levels = new Map<string, { price: BN; quantity: BN }>();
-              for (const { account } of props.snapshot.orders) {
-                if (
-                  !("open" in account.status) ||
-                  !("spot" in account.outcome) ||
-                  !(side in account.side)
-                )
-                  continue;
-                const key = account.price.toString();
-                levels.set(key, {
-                  price: account.price,
-                  quantity: (levels.get(key)?.quantity ?? new BN(0)).add(
-                    account.remainingQuantity,
-                  ),
-                });
-              }
-              const rows = [...levels.values()].sort((a, b) =>
-                side === "bid" ? b.price.cmp(a.price) : a.price.cmp(b.price),
-              );
+            {bookSides.map(({ side, rows }) => {
+              const depth = depthFractions(rowContracts(rows), depthScale);
               return (
                 <div className={`spot-book-side book-${side}`} key={side}>
                   <h4>{side === "bid" ? t("Buy orders") : t("Sell orders")}</h4>
@@ -93,8 +119,12 @@ export function SpotTradeWorkspace(props: Props) {
                         </tr>
                       </thead>
                       <tbody>
-                        {rows.map((row) => (
-                          <tr key={row.price.toString()}>
+                        {rows.map((row, index) => (
+                          <tr
+                            key={row.price.toString()}
+                            className="has-depth"
+                            style={{ "--depth": depth[index] } as CSSProperties}
+                          >
                             <td>
                               <button
                                 type="button"

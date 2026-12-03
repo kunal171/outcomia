@@ -66,9 +66,12 @@ const {
 const { buildPredictionPlacement } = load("../lib/prediction-placement.ts", {
   "./prediction": prediction,
 });
-const { readPredictionDepth } = load("../lib/prediction-book.ts", {
-  "./prediction": prediction,
-});
+const { readPredictionDepth, depthFractions } = load(
+  "../lib/prediction-book.ts",
+  {
+    "./prediction": prediction,
+  },
+);
 const key = (seed) => new PublicKey(new Uint8Array(32).fill(seed));
 const bn = (value) => new BN(String(value));
 const maximum = "18446744073709551615";
@@ -910,4 +913,64 @@ test("public depth aggregates canonical levels and rejects broken or missing lin
       ),
     /RPC unavailable/,
   );
+});
+
+test("depth fractions accumulate best-first rows over one denominator", () => {
+  assert.deepEqual([...depthFractions([])], []);
+  assert.deepEqual([...depthFractions([BigInt(7)])], [1]);
+  assert.deepEqual(
+    [...depthFractions([BigInt(1), BigInt(2), BigInt(3), BigInt(4)])],
+    [0.1, 0.3, 0.6, 1],
+  );
+  assert.deepEqual([...depthFractions([BigInt(1), BigInt(3)])], [0.25, 1]);
+  assert.deepEqual(
+    [...depthFractions([BigInt(1), BigInt(2)], BigInt(3))],
+    [0.3333, 1],
+  );
+});
+
+test("a shared scale keeps the smaller side below one", () => {
+  const scale = BigInt(10);
+  assert.deepEqual(
+    [...depthFractions([BigInt(3), BigInt(2)], scale)],
+    [0.3, 0.5],
+  );
+  assert.deepEqual([...depthFractions([BigInt(10)], scale)], [1]);
+});
+
+test("zero, negative or empty scales and zero sizes produce zeros", () => {
+  assert.deepEqual(
+    [...depthFractions([BigInt(1), BigInt(2)], BigInt(0))],
+    [0, 0],
+  );
+  assert.deepEqual(
+    [...depthFractions([BigInt(1), BigInt(2)], BigInt(-5))],
+    [0, 0],
+  );
+  assert.deepEqual([...depthFractions([BigInt(0), BigInt(0)])], [0, 0]);
+});
+
+test("depth fractions are capped at one and negative sizes count as nothing", () => {
+  assert.deepEqual(
+    [...depthFractions([BigInt(5), BigInt(5)], BigInt(4))],
+    [1, 1],
+  );
+  assert.deepEqual([...depthFractions([BigInt(-5), BigInt(10)])], [0, 1]);
+});
+
+test("depth fractions stay exact above 2^53", () => {
+  const huge = BigInt("1000000000000000000000000000000");
+  // Converting to Number before dividing would round the first row up to 1.
+  assert.deepEqual([...depthFractions([huge, BigInt(1)])], [0.9999, 1]);
+  assert.deepEqual([...depthFractions([huge, huge])], [0.5, 1]);
+});
+
+test("depth fractions never mutate frozen inputs", () => {
+  const quantities = Object.freeze([BigInt(2), BigInt(3)]);
+  const before = [...quantities];
+  assert.deepEqual(
+    [...depthFractions(quantities, BigInt(10))],
+    [0.2, 0.5],
+  );
+  assert.deepEqual([...quantities], before);
 });

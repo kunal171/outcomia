@@ -69,3 +69,33 @@ export async function readPredictionDepth(
   }
   return { levels, hasMore: price !== null };
 }
+
+/** Basis points per whole; depth fractions keep four decimal places. */
+const DEPTH_BASIS_POINTS = 10000;
+
+/** Negative sizes are not resting liquidity, so they count as nothing. */
+const restingContracts = (quantity: bigint): bigint =>
+  quantity > BigInt(0) ? quantity : BigInt(0);
+
+/** Cumulative size per row, best price first, as a share of `scale`.
+ * `scale` defaults to this side's own total; callers pass the larger of the
+ * two sides' totals so bids and asks are drawn on one scale. Results are
+ * floored to four decimals and capped at 1. Bigint math keeps large books
+ * exact. Empty input, zero or negative scale and zero sizes give zeros.
+ */
+export function depthFractions(
+  quantities: readonly bigint[],
+  scale?: bigint,
+): number[] {
+  const sizes = quantities.map(restingContracts);
+  const total = sizes.reduce((sum, size) => sum + size, BigInt(0));
+  const denominator = scale ?? total;
+  if (denominator <= BigInt(0)) return sizes.map(() => 0);
+  const basisPoints = BigInt(DEPTH_BASIS_POINTS);
+  let cumulative = BigInt(0);
+  return sizes.map((size) => {
+    cumulative += size;
+    const capped = cumulative < denominator ? cumulative : denominator;
+    return Number((capped * basisPoints) / denominator) / DEPTH_BASIS_POINTS;
+  });
+}

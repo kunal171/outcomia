@@ -2,13 +2,19 @@
 /** One status panel for every transaction: it opens before the wallet does
  * and follows checking → approve in wallet → sending → confirmed. A failure
  * shows one plain sentence; the raw error stays folded away for support. */
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { transactionExplorerUrl } from "../lib/outcomia";
+import {
+  finishLeave,
+  nextPresence,
+  type Presence,
+} from "../lib/transactions/presence";
 import {
   currentTransaction,
   dismissTransaction,
   subscribeTransactions,
   type TransactionStage,
+  type TransactionStatus,
 } from "../lib/transactions/status";
 import { useI18n } from "./preferences-provider";
 import { TxMascot } from "./tx-mascots";
@@ -35,19 +41,50 @@ const ORDER: Record<TransactionStage, number> = {
   failed: -1,
 };
 
+/** How long a leaving panel waits for its exit animation (--dur-fast, 120ms)
+ * before it drops anyway. */
+const EXIT_FALLBACK_MS = 200;
+const HIDDEN: Presence<TransactionStatus> = { shown: null, leaving: false };
+
 export function TransactionStatusPanel() {
   const { t } = useI18n();
-  const tx = useSyncExternalStore(
+  const current = useSyncExternalStore(
     subscribeTransactions,
     currentTransaction,
     () => null,
   );
-  // Confirmations close by themselves; failures wait to be read.
+  // Presence follows the store. It is re-derived during render, when the store
+  // hands back a different transaction, so the first render already shows it.
+  const [seen, setSeen] = useState(current);
+  const [presence, setPresence] = useState(() =>
+    nextPresence(HIDDEN, current),
+  );
+  if (seen !== current) {
+    setSeen(current);
+    setPresence((prev) => nextPresence(prev, current));
+  }
+  const { shown: tx, leaving } = presence;
+  // Confirmations close by themselves; failures wait to be read. This follows
+  // the live store value, never the copy that is leaving.
   useEffect(() => {
-    if (tx?.stage !== "confirmed") return;
-    const timer = setTimeout(() => dismissTransaction(tx.id), 6000);
+    if (current?.stage !== "confirmed") return;
+    const timer = setTimeout(() => dismissTransaction(current.id), 6000);
     return () => clearTimeout(timer);
-  }, [tx?.id, tx?.stage]);
+  }, [current?.id, current?.stage]);
+  // Reduced motion has no exit animation, so the panel drops at once. Otherwise
+  // onAnimationEnd ends the leave; this timer covers an exit that never fires.
+  useEffect(() => {
+    if (!leaving) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setPresence((prev) => finishLeave(prev));
+      return;
+    }
+    const timer = setTimeout(
+      () => setPresence((prev) => finishLeave(prev)),
+      EXIT_FALLBACK_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [leaving]);
   if (!tx) return null;
 
   const failed = tx.stage === "failed";
@@ -62,8 +99,22 @@ export function TransactionStatusPanel() {
     <div
       className="txs"
       data-stage={tx.stage}
+      data-state={leaving ? "closing" : undefined}
       role={failed ? "alert" : "status"}
       aria-live="polite"
+      aria-hidden={leaving || undefined}
+      inert={leaving}
+      onAnimationEnd={(event) => {
+        // Children animate too, and the entry (txs-in) ends here: only the
+        // root's own exit ends the leave.
+        if (
+          leaving &&
+          event.target === event.currentTarget &&
+          event.animationName === "txs-out"
+        ) {
+          setPresence((prev) => finishLeave(prev));
+        }
+      }}
     >
       <div className="txs-head">
         <TxMascot index={tx.mascot} stage={tx.stage} />

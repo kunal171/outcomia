@@ -846,6 +846,23 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* Depth bars behind spot book rows: cumulative size from the spread outward. */
+.spot-book .book-bid tbody tr.has-depth {
+  background-image: linear-gradient(
+    to left,
+    rgb(var(--buy-rgb) / 0.1) calc(var(--depth, 0) * 100%),
+    transparent 0
+  );
+  background-repeat: no-repeat;
+}
+.spot-book .book-ask tbody tr.has-depth {
+  background-image: linear-gradient(
+    to right,
+    rgb(var(--sell-rgb) / 0.1) calc(var(--depth, 0) * 100%),
+    transparent 0
+  );
+  background-repeat: no-repeat;
+}
 .spot-empty {
   color: var(--muted);
   font-size: var(--text-small);
