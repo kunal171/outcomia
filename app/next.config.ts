@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { CANTON_ENABLED } from "./lib/canton-enabled";
+import { securityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   agentRules: false,
@@ -14,6 +15,10 @@ const nextConfig: NextConfig = {
   turbopack: {
     resolveAlias: { "x402-fetch": "./lib/x402-fetch-disabled.ts" },
   },
+  poweredByHeader: false,
+  headers: async () => [
+    { source: "/:path*", headers: securityHeaders(process.env) },
+  ],
   redirects: async () =>
     CANTON_ENABLED
       ? []
