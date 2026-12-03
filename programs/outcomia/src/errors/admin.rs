@@ -2,6 +2,6 @@
 
 pub use super::OutcomiaError::{
     AdminAlreadyActive, AdminAlreadyDisabled, AdminDisabled, AdminMustBeDisabled,
-    CannotModifySuperAdmin, InvalidAdmin, InvalidDeployer, UnauthorizedAdmin,
-    UnauthorizedSuperAdmin,
+    CannotModifySuperAdmin, InvalidAdmin, InvalidDeployer, NotProposedSuperAdmin,
+    UnauthorizedAdmin, UnauthorizedSuperAdmin,
 };

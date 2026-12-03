@@ -2194,5 +2194,13 @@
   "Token mint": "टोकन मिंट",
   "Label": "लेबल",
   "Add or update token": "टोकन जोड़ें या अपडेट करें",
-  "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}": "इस मार्केट का टोकन प्रोटोकॉल की सूची में नहीं है, इसलिए इसका लेबल \"{value0}\" क्लब ने रखा है और सही न भी हो। टोकन: {value1}"
+  "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}": "इस मार्केट का टोकन प्रोटोकॉल की सूची में नहीं है, इसलिए इसका लेबल \"{value0}\" क्लब ने रखा है और सही न भी हो। टोकन: {value1}",
+  "Governance": "गवर्नेंस",
+  "Super admin handover": "सुपर एडमिन का हस्तांतरण",
+  "This wallet was proposed as the super admin. Accepting moves every super admin power to it.": "इस वॉलेट को सुपर एडमिन के रूप में प्रस्तावित किया गया है। स्वीकार करने पर सुपर एडमिन के सभी अधिकार इसे मिल जाते हैं।",
+  "Accept the super admin role": "सुपर एडमिन की भूमिका स्वीकार करें",
+  "The role moves only when the proposed wallet accepts. Until then you can replace or cancel the proposal.": "भूमिका तभी बदलती है जब प्रस्तावित वॉलेट स्वीकार करता है। तब तक आप प्रस्ताव बदल या रद्द कर सकते हैं।",
+  "Proposed:": "प्रस्तावित:",
+  "New super admin wallet": "नए सुपर एडमिन का वॉलेट",
+  "Propose": "प्रस्तावित करें"
 }

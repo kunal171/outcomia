@@ -632,4 +632,6 @@ pub enum OutcomiaError {
     CollateralMintNotAllowed = 238,
     #[msg("The club deposit token can't change once set: clubs hold deposits in it")]
     ClubDepositMintLocked = 239,
+    #[msg("Only the proposed wallet can accept the super admin role")]
+    NotProposedSuperAdmin = 240,
 }

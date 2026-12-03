@@ -2194,5 +2194,13 @@
   "Token mint": "Mint do token",
   "Label": "Rótulo",
   "Add or update token": "Adicionar ou atualizar token",
-  "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}": "O token deste mercado não está na lista do protocolo, então o rótulo \"{value0}\" foi definido pelo clube e pode não ser correto. Token: {value1}"
+  "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}": "O token deste mercado não está na lista do protocolo, então o rótulo \"{value0}\" foi definido pelo clube e pode não ser correto. Token: {value1}",
+  "Governance": "Governança",
+  "Super admin handover": "Transferência do superadministrador",
+  "This wallet was proposed as the super admin. Accepting moves every super admin power to it.": "Esta carteira foi proposta como superadministrador. Ao aceitar, ela recebe todos os poderes do superadministrador.",
+  "Accept the super admin role": "Aceitar o papel de superadministrador",
+  "The role moves only when the proposed wallet accepts. Until then you can replace or cancel the proposal.": "O papel só muda quando a carteira proposta aceita. Até lá, você pode substituir ou cancelar a proposta.",
+  "Proposed:": "Proposta:",
+  "New super admin wallet": "Carteira do novo superadministrador",
+  "Propose": "Propor"
 }

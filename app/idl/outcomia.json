@@ -20493,6 +20493,281 @@
           "type": "bool"
         }
       ]
+    },
+    {
+      "name": "accept_super_admin",
+      "docs": [
+        "The proposed wallet takes the super admin role."
+      ],
+      "discriminator": [
+        114,
+        111,
+        1,
+        254,
+        112,
+        220,
+        59,
+        209
+      ],
+      "accounts": [
+        {
+          "name": "new_super_admin",
+          "signer": true
+        },
+        {
+          "name": "protocol_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "transfer",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  117,
+                  112,
+                  101,
+                  114,
+                  95,
+                  97,
+                  100,
+                  109,
+                  105,
+                  110,
+                  95,
+                  116,
+                  114,
+                  97,
+                  110,
+                  115,
+                  102,
+                  101,
+                  114
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "proposer",
+          "writable": true,
+          "relations": [
+            "transfer"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "cancel_super_admin_transfer",
+      "docs": [
+        "Super admin: cancels a pending handover."
+      ],
+      "discriminator": [
+        20,
+        87,
+        112,
+        107,
+        137,
+        142,
+        70,
+        119
+      ],
+      "accounts": [
+        {
+          "name": "super_admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "protocol_config"
+          ]
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "transfer",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  117,
+                  112,
+                  101,
+                  114,
+                  95,
+                  97,
+                  100,
+                  109,
+                  105,
+                  110,
+                  95,
+                  116,
+                  114,
+                  97,
+                  110,
+                  115,
+                  102,
+                  101,
+                  114
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "propose_super_admin",
+      "docs": [
+        "Super admin: proposes a wallet to take over the role. Replaces any",
+        "earlier proposal."
+      ],
+      "discriminator": [
+        80,
+        171,
+        2,
+        16,
+        2,
+        94,
+        240,
+        159
+      ],
+      "accounts": [
+        {
+          "name": "super_admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "protocol_config"
+          ]
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "transfer",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  117,
+                  112,
+                  101,
+                  114,
+                  95,
+                  97,
+                  100,
+                  109,
+                  105,
+                  110,
+                  95,
+                  116,
+                  114,
+                  97,
+                  110,
+                  115,
+                  102,
+                  101,
+                  114
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "new_super_admin",
+          "type": "pubkey"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -21002,6 +21277,19 @@
         141,
         197
       ]
+    },
+    {
+      "name": "SuperAdminTransfer",
+      "discriminator": [
+        60,
+        178,
+        99,
+        244,
+        133,
+        87,
+        138,
+        81
+      ]
     }
   ],
   "events": [
@@ -21406,6 +21694,45 @@
         62,
         125,
         187
+      ]
+    },
+    {
+      "name": "SuperAdminTransferCancelledEvent",
+      "discriminator": [
+        223,
+        229,
+        251,
+        83,
+        92,
+        134,
+        91,
+        70
+      ]
+    },
+    {
+      "name": "SuperAdminTransferProposedEvent",
+      "discriminator": [
+        207,
+        177,
+        17,
+        167,
+        134,
+        157,
+        232,
+        26
+      ]
+    },
+    {
+      "name": "SuperAdminTransferredEvent",
+      "discriminator": [
+        244,
+        158,
+        49,
+        121,
+        144,
+        200,
+        155,
+        240
       ]
     }
   ],
@@ -22609,6 +22936,11 @@
       "code": 6239,
       "name": "ClubDepositMintLocked",
       "msg": "The club deposit token can't change once set: clubs hold deposits in it"
+    },
+    {
+      "code": 6240,
+      "name": "NotProposedSuperAdmin",
+      "msg": "Only the proposed wallet can accept the super admin role"
     }
   ],
   "types": [
@@ -27280,6 +27612,101 @@
           },
           {
             "name": "super_admin",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SuperAdminTransfer",
+      "docs": [
+        "The pending handover: [\"super_admin_transfer\"]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "proposer",
+            "docs": [
+              "The super admin who proposed it; gets the rent back when it closes."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "new_super_admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SuperAdminTransferCancelledEvent",
+      "docs": [
+        "The super admin cancelled a pending handover."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "protocol_config",
+            "type": "pubkey"
+          },
+          {
+            "name": "super_admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_super_admin",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SuperAdminTransferProposedEvent",
+      "docs": [
+        "The super admin proposed handing the role to `new_super_admin`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "protocol_config",
+            "type": "pubkey"
+          },
+          {
+            "name": "super_admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_super_admin",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SuperAdminTransferredEvent",
+      "docs": [
+        "The proposed wallet accepted and is now the super admin."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "protocol_config",
+            "type": "pubkey"
+          },
+          {
+            "name": "previous_super_admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_super_admin",
             "type": "pubkey"
           }
         ]

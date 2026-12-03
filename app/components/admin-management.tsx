@@ -20,6 +20,7 @@ import { PROGRAM_ID } from "../lib/solana";
 import { AppHeader } from "./app-header";
 import { useProtocolRole } from "./protocol-role-provider";
 import { PlatformConfig } from "./platform-config";
+import { SuperAdminTransfer } from "./super-admin-transfer";
 
 type AdminAction = "add" | "disable" | "enable" | "remove";
 
@@ -269,9 +270,15 @@ export function AdminManagement() {
           !roleError &&
           role !== "super-admin" &&
           role !== "uninitialized" && (
-            <div className="access-card access-denied">
-              {t("This route requires the active super-admin wallet.")}
-            </div>
+            <>
+              <div className="access-card access-denied">
+                {t("This route requires the active super-admin wallet.")}
+              </div>
+              <SuperAdminTransfer
+                isSuperAdmin={false}
+                onAccepted={() => void refreshRole()}
+              />
+            </>
           )}
 
         {wallet && !roleLoading && role === "super-admin" && (
@@ -451,6 +458,10 @@ export function AdminManagement() {
                   })}
                 </div>
               </section>
+              <SuperAdminTransfer
+                isSuperAdmin
+                onAccepted={() => void refreshRole()}
+              />
             </div>
           )}
 
