@@ -8,7 +8,8 @@ pub use super::OutcomiaError::{
     ClubKindUnchanged, ClubMarketCountAlreadySet, ClubMarketCountNotSet, ClubMarketNotFinished,
     ClubMemberCapReached, ClubMembershipRequired, ClubMigrationNotNeeded, ClubNotOpen,
     ClubNotPublic, ClubOwnerLimitReached, ClubOwnerProtected, ClubPriceUpdateRequired,
-    ClubRefundAccountsMissing, ClubTooLargeForPrivate, InvalidClubDepositRules, InvalidClubListing,
-    InvalidClubMarket, InvalidClubMember, InvalidClubName, InvalidClubRules, InvalidPriceUpdate,
-    PriceConfidenceTooWide, PrivateClubCannotList, UnauthorizedClubAdmin, UnauthorizedClubOwner,
+    ClubRefundAccountsMissing, ClubTooLargeForPrivate, CollateralMintNotAllowed,
+    InvalidClubDepositRules, InvalidClubListing, InvalidClubMarket, InvalidClubMember,
+    InvalidClubName, InvalidClubRules, InvalidPriceUpdate, PriceConfidenceTooWide,
+    PrivateClubCannotList, UnauthorizedClubAdmin, UnauthorizedClubOwner,
 };

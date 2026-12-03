@@ -26,6 +26,7 @@ import {
   TOKEN_PROGRAM_ID,
   deriveAdminRecordPda,
   deriveMarketMetadataPda,
+  deriveProtocolConfigPda,
   deriveVaultAuthorityPda,
   deriveVaultPda,
 } from "./outcomia";
@@ -69,10 +70,26 @@ export interface ClubAccount extends ClubDepositAccount {
  * rule before granting. */
 export const CLUB_CREATOR_TRACKS = [
   ["leaderboard", "Leaderboard", "Top 25 by profit over the last 30 days"],
-  ["official", "Official", "A verified business, team, media outlet, DAO or community"],
-  ["activeMember", "Active member", "Active for 30+ days with 40 trades across 15 markets and $500 volume"],
-  ["forecaster", "Forecaster", "Win at least 60% of 30 or more resolved markets"],
-  ["graduatedMember", "Graduated member", "A top member of a club, endorsed by its owner"],
+  [
+    "official",
+    "Official",
+    "A verified business, team, media outlet, DAO or community",
+  ],
+  [
+    "activeMember",
+    "Active member",
+    "Active for 30+ days with 40 trades across 15 markets and $500 volume",
+  ],
+  [
+    "forecaster",
+    "Forecaster",
+    "Win at least 60% of 30 or more resolved markets",
+  ],
+  [
+    "graduatedMember",
+    "Graduated member",
+    "A top member of a club, endorsed by its owner",
+  ],
   ["vouched", "Vouched", "Vouched for by 3 qualified owners"],
   ["creator", "Creator", "A verified creator with 10,000+ followers"],
   ["stake", "Stake", "$1,000 locked with a 30-day unlock"],
@@ -186,6 +203,53 @@ const address = (seed: string, ...parts: Uint8Array[]) =>
   )[0];
 export const clubPda = (clubId: Uint8Array) => address("club", clubId);
 export const clubRulesPda = () => address("club_rules_config");
+/** The super admin's entry that lets club markets use `mint` as collateral. */
+export const collateralMintPda = (mint: PublicKey) =>
+  address("collateral_mint", mint.toBytes());
+export interface CollateralToken {
+  mint: PublicKey;
+  symbol: string;
+  enabled: boolean;
+}
+/** Super admin: adds `mint` to the club collateral list, or changes its label
+ * or whether new club markets may use it. */
+export function setCollateralMintInstruction(
+  p: Program,
+  superAdmin: PublicKey,
+  mint: PublicKey,
+  symbol: string,
+  enabled: boolean,
+) {
+  return p.methods
+    .setCollateralMint(symbol, enabled)
+    .accountsStrict({
+      superAdmin,
+      protocolConfig: deriveProtocolConfigPda(),
+      mint,
+      entry: collateralMintPda(mint),
+      systemProgram: SystemProgram.programId,
+    })
+    .instruction();
+}
+/** Every token on the protocol's club collateral list, allowed ones first. */
+export async function readCollateralTokens(
+  p: Program,
+): Promise<CollateralToken[]> {
+  const rows = await (
+    p.account as unknown as {
+      collateralMint: {
+        all(): Promise<{ account: CollateralToken }[]>;
+      };
+    }
+  ).collateralMint.all();
+  return rows
+    .map((r) => r.account)
+    .sort(
+      (a, b) =>
+        Number(b.enabled) - Number(a.enabled) ||
+        a.symbol.localeCompare(b.symbol),
+    );
+}
 export const clubOwnerRecordPda = (wallet: PublicKey) =>
   address("club_owner", wallet.toBytes());
 export const clubCreatorGrantPda = (wallet: PublicKey) =>
@@ -380,7 +444,10 @@ export async function readClub(p: Program, club: PublicKey) {
       a.marketMetadata.fetchNullable(market.metadata),
       a.clubMarketSettlement
         .fetchNullable(
-          address("club_market_settled", clubMarketPda(binding.market).toBytes()),
+          address(
+            "club_market_settled",
+            clubMarketPda(binding.market).toBytes(),
+          ),
         )
         .catch(() => null),
     ]);
@@ -670,7 +737,9 @@ export interface ClubMarketTerms {
   questionHash: number[];
   rulesHash: number[];
 }
-/** Creates the draft, opens it and creates its book in one transaction, so a
+/** The collateral token must be on the protocol's list, which also sets the
+ * market's token label.
+ * Creates the draft, opens it and creates its book in one transaction, so a
  * club market is tradable as soon as it exists. A club whose deposit is SOL
  * passes a fresh Pyth SOL/USD price account (`priceUpdate`); otherwise null. */
 export async function createClubMarketInstructions(
@@ -680,7 +749,6 @@ export async function createClubMarketInstructions(
   collateralMint: PublicKey,
   terms: ClubMarketTerms,
   displayName: string,
-  collateralSymbol: string,
   publicAccess: boolean,
   priceUpdate: PublicKey | null,
   marketId: Uint8Array = crypto.getRandomValues(new Uint8Array(32)),
@@ -699,7 +767,6 @@ export async function createClubMarketInstructions(
         Array.from(marketId),
         terms,
         displayName,
-        collateralSymbol,
         publicAccess ? { public: {} } : { membersOnly: {} },
       )
       .accountsPartial({
@@ -709,6 +776,7 @@ export async function createClubMarketInstructions(
         market,
         clubMarket,
         collateralMint,
+        collateral: collateralMintPda(collateralMint),
         vaultAuthority: deriveVaultAuthorityPda(market),
         collateralVault: deriveVaultPda(market, collateralMint),
         marketMetadata: deriveMarketMetadataPda(market),

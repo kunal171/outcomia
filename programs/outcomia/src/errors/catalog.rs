@@ -628,4 +628,6 @@ pub enum OutcomiaError {
     FeeQuoteChanged = 236,
     #[msg("Only a filled or cancelled order can be closed")]
     OrderStillOpen = 237,
+    #[msg("This token isn't on the protocol's list of club market collateral")]
+    CollateralMintNotAllowed = 238,
 }

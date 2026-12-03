@@ -42,6 +42,16 @@ pub struct AdminRemovedEvent {
     pub removed_by: Pubkey,
 }
 
+/// The super admin added a collateral token, or changed its label or whether it is allowed.
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct CollateralMintSetEvent {
+    pub mint: Pubkey,
+    pub symbol: String,
+    pub enabled: bool,
+    pub super_admin: Pubkey,
+}
+
 /// Records a global taker-fee policy change made by the super-admin.
 #[event]
 #[derive(Debug, PartialEq, Eq)]

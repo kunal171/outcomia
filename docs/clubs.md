@@ -108,6 +108,11 @@ How a wallet joins:
 
 - **Creation:** admins create markets, or every member does if the club's policy
   allows it. Each market is members-only or public.
+- **Collateral:** only tokens on the super admin's list (`set_collateral_mint`,
+  Admin → Platform config → Club collateral tokens). The market's token label
+  comes from the list, not from the creator. Turning a token off stops new
+  markets only. Markets made before the list show their token address and a
+  note that the label may not be accurate.
 - **Entry actions** (place, split, and both sides of every fill) check current
   membership in members-only markets.
   - **Removed members:** their resting orders can't fill, and anyone may cancel

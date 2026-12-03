@@ -2180,5 +2180,19 @@
   "Couldn't read the SOL price. Trying again shortly.": "Couldn't read the SOL price. Trying again shortly.",
   "Unlinking a Canton party also signs it out everywhere. Lost a device? Sign out of every session at once.": "Unlinking a Canton party also signs it out everywhere. Lost a device? Sign out of every session at once.",
   "Sign out on all devices": "Sign out on all devices",
-  "Couldn't sign out everywhere. Try again.": "Couldn't sign out everywhere. Try again."
+  "Couldn't sign out everywhere. Try again.": "Couldn't sign out everywhere. Try again.",
+  "Collateral token": "Collateral token",
+  "Choose a token": "Choose a token",
+  "No tokens are listed for club markets yet. Ask the protocol admin to add one.": "No tokens are listed for club markets yet. Ask the protocol admin to add one.",
+  "Club collateral tokens": "Club collateral tokens",
+  "Club markets can use only these tokens, and show the label set here. Turning one off stops new markets; existing ones keep working.": "Club markets can use only these tokens, and show the label set here. Turning one off stops new markets; existing ones keep working.",
+  "No tokens yet. Club creators can't make markets until you add one.": "No tokens yet. Club creators can't make markets until you add one.",
+  "Allowed": "Allowed",
+  "Off": "Off",
+  "Turn off": "Turn off",
+  "Turn on": "Turn on",
+  "Token mint": "Token mint",
+  "Label": "Label",
+  "Add or update token": "Add or update token",
+  "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}": "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}"
 }

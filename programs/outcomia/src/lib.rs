@@ -295,13 +295,13 @@ pub mod outcomia {
         crate::instructions::club_fees::handle_set_club_fee_share(ctx, club_share_bps)
     }
 
-    /// Creates a draft binary market in a club, members-only or public.
+    /// Creates a draft binary market in a club, members-only or public. The
+    /// collateral token must be on the protocol's list, which also sets its label.
     pub fn create_club_prediction_market(
         ctx: Context<CreateClubPredictionMarket>,
         market_id: [u8; 32],
         config: crate::prediction_config::PredictionMarketConfig,
         display_name: String,
-        collateral_symbol: String,
         access: ClubMarketAccess,
     ) -> Result<()> {
         crate::instructions::club_markets::handle_create_club_prediction_market(
@@ -309,9 +309,18 @@ pub mod outcomia {
             market_id,
             config,
             display_name,
-            collateral_symbol,
             access,
         )
+    }
+
+    /// Super admin: adds a club collateral token, or changes its label or
+    /// whether new club markets may use it.
+    pub fn set_collateral_mint(
+        ctx: Context<SetCollateralMint>,
+        symbol: String,
+        enabled: bool,
+    ) -> Result<()> {
+        crate::instructions::collateral_mints::handle_set_collateral_mint(ctx, symbol, enabled)
     }
 
     /// Opens a draft club market (club admin or its creator-member).

@@ -245,7 +245,7 @@ pub(crate) fn validate_labels(
 ///
 /// # Returns
 /// `true` for nonempty bounded ASCII letters/digits/dot/hyphen/underscore; otherwise `false`.
-fn valid_symbol(symbol: &str) -> bool {
+pub(crate) fn valid_symbol(symbol: &str) -> bool {
     !symbol.is_empty()
         && symbol.len() <= MARKET_SYMBOL_MAX_LENGTH
         && symbol

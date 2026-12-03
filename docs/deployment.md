@@ -19,6 +19,7 @@ addresses and signatures here: never keys, seed phrases or keypair contents.
 | --- | --- |
 | Taker fee | 10 bps |
 | Club rules | 100,000 / 1,000 members, 2 clubs per owner, 5 admins |
+| Club collateral | tUSDC `FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd` (set after the 2026-12 upgrade) |
 | Deposit rules | tUSDC `FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd`, $100 / $200, 120% SOL buffer, Pyth SOL/USD, 60 s, 1% |
 | Disputes | 5 days club / 3 days other, bond 1 token, 7-day ruling deadline, treasury `BX6R…Wngq` |
 
