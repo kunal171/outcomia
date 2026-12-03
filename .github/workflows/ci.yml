@@ -1,0 +1,120 @@
+# Tests and audits on every pull request and on master (issue #134).
+# master requires these checks, so a merge (which deploys the app on Vercel
+# and the indexer on Northflank) only lands after they pass.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  app:
+    name: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    env:
+      NEXT_PUBLIC_OUTCOMIA_PROGRAM_ID: AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: npx tsc --noEmit -p .
+      - name: Tests
+        run: |
+          for t in $(node -e 'const s=require("./package.json").scripts;console.log(Object.keys(s).filter(k=>k.startsWith("test:")&&!k.endsWith(":browser")).join(" "))'); do
+            echo "::group::$t"
+            npm run -s "$t"
+            echo "::endgroup::"
+          done
+      - name: Build
+        run: npx next build
+      - name: npm audit (report only; accepted findings in docs/dependency-audit.md)
+        run: npm audit --omit=dev || true
+
+  indexer:
+    name: indexer
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:18.6
+        env:
+          POSTGRES_USER: outcomia
+          POSTGRES_PASSWORD: outcomia_dev
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U outcomia"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: services/indexer
+      - name: Unit tests
+        run: cargo test --locked --manifest-path services/indexer/Cargo.toml
+      - name: Database tests
+        env:
+          DATABASE_URL: postgres://outcomia:outcomia_dev@127.0.0.1:5432/postgres
+        run: cargo test --locked --manifest-path services/indexer/Cargo.toml -- --ignored
+
+  program:
+    name: program
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install the Solana CLI (Agave 4.1.2)
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v4.1.2/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Build the program
+        run: cargo build-sbf --manifest-path programs/outcomia/Cargo.toml
+      - name: Tests
+        run: cargo test --locked -p outcomia
+
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-audit
+      # Accepted findings are listed in .cargo/audit.toml with reasons.
+      - name: Program workspace
+        run: cargo audit
+      - name: Indexer
+        working-directory: services/indexer
+        run: cargo audit
