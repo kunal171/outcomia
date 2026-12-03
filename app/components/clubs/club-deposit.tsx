@@ -12,14 +12,16 @@ import {
   depositAsset,
   depositClubSolInstruction,
   depositClubUsdcInstruction,
+  depositPayment,
   depositShortfall,
   depositStatus,
   depositsConfigured,
   formatSol,
   formatUsd,
   freshSolUsdPrice,
-  parseUnits,
+  lamportsToUsd,
   readSolUsdPrice,
+  requiredDepositUsd,
   type PythPrice,
 } from "../../lib/club-deposits";
 import type { useClubTransaction } from "./club-transaction";
@@ -57,6 +59,8 @@ export function ClubDeposit({
   const asset: Asset = held === "none" ? choice : held;
   const [price, setPrice] = useState<PythPrice | null>(null);
   const [amount, setAmount] = useState<string | null>(null);
+  // SOL can be typed in SOL or in dollars; USDC is already dollars.
+  const [unit, setUnit] = useState<"token" | "usd">("token");
   // Deposit rules, or null until the super-admin sets them.
   const deposit = depositsConfigured(rules) ? rules : null;
   const kind = account.kind?.public ? "public" : "private";
@@ -93,8 +97,19 @@ export function ClubDeposit({
     if (shortfall === BigInt(0)) return null;
     return asset === "sol" ? (shortfall * BigInt(101) + BigInt(99)) / BigInt(100) : shortfall;
   }, [asset, deposit, held, kind, price, status]);
-  const text = amount ?? (suggested ? toText(suggested, decimals) : "");
-  const units = parseUnits(text, decimals);
+  const inUsd = asset === "sol" && unit === "usd";
+  // In dollars the prefill rounds up to the cent.
+  const prefill = !suggested
+    ? ""
+    : inUsd && price
+      ? toText(
+          ((lamportsToUsd(suggested, price) + BigInt(9_999)) / BigInt(10_000)),
+          2,
+        )
+      : toText(suggested, decimals);
+  const text = amount ?? prefill;
+  const payment = depositPayment(text, asset, unit, decimals, price);
+  const units = payment?.units ?? null;
 
   if (!deposit || !status)
     return (
@@ -202,9 +217,35 @@ export function ClubDeposit({
               </select>
             </label>
           )}
+          {asset === "sol" && (
+            <div
+              className="club-unit-toggle"
+              role="group"
+              aria-label={t("Enter the amount in")}
+            >
+              {(["token", "usd"] as const).map((u) => (
+                <button
+                  key={u}
+                  type="button"
+                  aria-pressed={unit === u}
+                  disabled={tx.pending}
+                  onClick={() => {
+                    setUnit(u);
+                    setAmount(null);
+                  }}
+                >
+                  {u === "token" ? "SOL" : "USD"}
+                </button>
+              ))}
+            </div>
+          )}
           <label className="ui-field">
             <span>
-              {asset === "usdc" ? t("Amount (USDC)") : t("Amount (SOL)")}
+              {asset === "usdc"
+                ? t("Amount (USDC)")
+                : inUsd
+                  ? t("Amount (USD)")
+                  : t("Amount (SOL)")}
             </span>
             <input
               className="ui-input"
@@ -215,6 +256,14 @@ export function ClubDeposit({
               onChange={(e) => setAmount(e.target.value)}
             />
           </label>
+          <Conversion
+            asset={asset}
+            inUsd={inUsd}
+            price={price}
+            payment={payment}
+            current={held === asset ? status.valueUsd : BigInt(0)}
+            needed={requiredDepositUsd(deposit, kind, asset)}
+          />
           <p className="club-help">
             {held === "none"
               ? t(
@@ -235,5 +284,52 @@ export function ClubDeposit({
         </form>
       )}
     </section>
+  );
+}
+
+/** What the typed amount converts to, and where it leaves the deposit. */
+function Conversion({
+  asset,
+  inUsd,
+  price,
+  payment,
+  current,
+  needed,
+}: {
+  asset: Asset;
+  inUsd: boolean;
+  price: PythPrice | null;
+  payment: { units: bigint; usd: bigint | null } | null;
+  current: bigint | null;
+  needed: bigint;
+}) {
+  const { t } = useI18n();
+  if (asset === "sol" && !price)
+    return <p className="club-help">{t("Loading the SOL price…")}</p>;
+  if (!payment || payment.units <= BigInt(0) || payment.usd === null)
+    return null;
+  const after = current === null ? null : current + payment.usd;
+  const short = after !== null && after < needed;
+  return (
+    <div className="club-conversion" aria-live="polite">
+      {asset === "sol" && price && (
+        <p>
+          {t("≈ {value0} at {value1} per SOL", {
+            value0: inUsd
+              ? formatSol(payment.units, true)
+              : formatUsd(payment.usd),
+            value1: formatUsd(lamportsToUsd(BigInt(1_000_000_000), price)),
+          })}
+        </p>
+      )}
+      {after !== null && (
+        <p className={short ? "club-conversion-short" : undefined}>
+          {t("After this payment: {value0} of {value1} needed", {
+            value0: formatUsd(after),
+            value1: formatUsd(needed),
+          })}
+        </p>
+      )}
+    </div>
   );
 }

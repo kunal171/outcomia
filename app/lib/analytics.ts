@@ -41,6 +41,10 @@ const SENSITIVE_KEY =
  * Base58 has no 0, O, I or l.
  */
 const BASE58_RUN = /[1-9A-HJ-NP-Za-km-z]{32,}/;
+/** A Canton party ID: a name, "::", then a hex fingerprint. */
+const PARTY_ID = /::[0-9a-f]{16,}/i;
+/** An email address. */
+const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 /** Static route words of the app. Any other path segment is an identifier. */
 const ROUTE_WORDS = new Set([
   "admin",
@@ -86,9 +90,12 @@ export const GA_MEASUREMENT_ID = parseMeasurementId(
 );
 export const analyticsEnabled = GA_MEASUREMENT_ID !== null;
 
-/** A text value without identifiers, capped at the GA4 length limit. */
+/** A text value without identifiers, capped at the GA4 length limit. Values
+ * holding an address, signature, party ID or email are dropped whole. */
 function cleanText(value: string): string | undefined {
-  return BASE58_RUN.test(value) ? undefined : value.slice(0, MAX_VALUE_LENGTH);
+  return BASE58_RUN.test(value) || PARTY_ID.test(value) || EMAIL.test(value)
+    ? undefined
+    : value.slice(0, MAX_VALUE_LENGTH);
 }
 
 /** Event parameters that are safe to send: no identifiers, no long text. */

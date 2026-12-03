@@ -54,6 +54,8 @@ Wallet addresses, transaction signatures and emails must never reach GA.
   `address|pubkey|public_key|signature|email|party`, case-insensitive.
 - It drops any value that contains a run of 32 or more base58 characters. That
   covers Solana addresses (32–44 characters) and signatures (64–88).
+- It drops any value that contains a Canton party ID (`name::` followed by a hex
+  fingerprint) or an email address. Page titles go through the same check.
 - It cuts text values to 100 characters, the GA4 limit.
 - Query strings and hashes are never sent. Page URLs go out only as origin
   plus masked path.
@@ -72,9 +74,12 @@ Wallet addresses, transaction signatures and emails must never reach GA.
 
 - Consent Mode v2 defaults are `ad_storage`, `ad_user_data` and
   `ad_personalization` set to `denied`. `analytics_storage` is `granted`.
-- The app has no consent banner yet, so analytics storage is on from the first
-  visit. Before launching in a region that requires opt-in, add a banner, set
-  `analytics_storage` to `denied` by default, and call
+- In the EEA, the UK and Switzerland, `analytics_storage` defaults to `denied`
+  as well (a regional consent default). The app has no consent banner yet, so
+  visitors there set no analytics cookies; GA receives only cookieless
+  consent-mode pings.
+- Elsewhere `analytics_storage` is `granted` from the first visit.
+- To count those regions fully, add a banner that calls
   `gtag('consent', 'update', …)` when the user agrees.
 
 ## Verify in DebugView
@@ -83,7 +88,9 @@ Wallet addresses, transaction signatures and emails must never reach GA.
 2. In GA4, open **Admin → DebugView**. Turn on debug mode with the Google
    Analytics Debugger extension or Tag Assistant. Alternatively, add
    `debug_mode: true` to the config temporarily.
-3. Load a page. Expect `page_view` with a `page_path` such as `/predictions/:id`.
+3. Load a page. Expect `page_view` with a `page_path` such as `/predictions/:id`
+   and that page's own title. The page view waits up to one second for a
+   route's title to arrive.
 4. Connect a wallet. Expect `wallet_connected` with `network` and `wallet_name`.
 5. Send a transaction. Expect `transaction_submitted`, then
    `transaction_confirmed`, each with `kind`. Cancel one in the wallet and

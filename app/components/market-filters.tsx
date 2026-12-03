@@ -14,11 +14,14 @@ export function MarketFilters({
   filters: f,
   stages,
   kinds,
+  tokens,
   onChange,
 }: {
   filters: Filters;
   stages: (readonly [StageTab, number])[];
   kinds: (readonly [MarketKind, number])[];
+  /** Payment tokens: mint (or "all"), market count, display name. */
+  tokens: [string, number, string][];
   onChange: (filters: Filters) => void;
 }) {
   const { t } = useI18n();
@@ -97,6 +100,19 @@ export function MarketFilters({
             {kinds.map(([value, count]) => (
               <option key={value} value={value}>
                 {`${kindLabel[value]} (${count})`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>{t("Pays in")}</span>
+          <select
+            value={f.token}
+            onChange={(e) => onChange({ ...f, token: e.target.value })}
+          >
+            {tokens.map(([value, count, name]) => (
+              <option key={value} value={value}>
+                {`${value === "all" ? t("All tokens") : name} (${count})`}
               </option>
             ))}
           </select>
