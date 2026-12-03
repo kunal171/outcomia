@@ -82,6 +82,8 @@ cargo run --manifest-path services/indexer/Cargo.toml
 - **Queries:** `POST /graphql` serves account pages pinned to a revision, raw
   accounts, sync status, wallet assets, trader stats, candles, receipts and
   profiles. Amounts and slots are decimal strings.
+- **Markets:** `marketsWithMetadata` pages markets with their metadata, in one query.
+- **Order book:** `sharedBookSnapshot` returns a book with its orders and levels.
 - **Subscriptions:** `POST /graphql/stream` serves subscriptions over SSE. Clients
   resync after a reconnect.
 

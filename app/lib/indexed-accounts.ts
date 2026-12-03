@@ -11,8 +11,10 @@ import {
   getRawAccounts,
   type AccountRecord,
   type AccountFilter,
+  getSharedBookSnapshot,
 } from "./graphql/accounts";
 import { getMarkets, MARKET_ACCOUNT_TYPES } from "./graphql/markets";
+import { createOptionalQuery } from "./optional-query";
 const readers = new WeakSet<Program>();
 export function indexedReader<T extends Program>(program: T): T {
   readers.add(program);
@@ -92,6 +94,51 @@ export function hydrate(type: WireType, value: unknown): unknown {
   }
   throw new Error("Unsupported indexed field");
 }
+const bookSnapshotQuery = createOptionalQuery();
+
+/** One shared book with its orders and price levels. */
+export type IndexedBookSnapshot<B, O, L> = {
+  book: B;
+  orders: { publicKey: PublicKey; account: O }[];
+  levels: { publicKey: PublicKey; account: L }[];
+};
+
+/**
+ * A shared book from the indexer's single snapshot query when this program
+ * reads through the indexer and the deployed indexer serves the query;
+ * otherwise `separate()` (the book, then its orders and levels). A book over
+ * the indexer's row cap also falls back.
+ */
+export function readBookSnapshot<B, O, L>(
+  program: Program,
+  key: PublicKey,
+  separate: () => Promise<IndexedBookSnapshot<B, O, L> | null>,
+): Promise<IndexedBookSnapshot<B, O, L> | null> {
+  if (!usesIndexer(program)) return separate();
+  return bookSnapshotQuery(async () => {
+    const record = await getSharedBookSnapshot(key.toBase58());
+    if (!record.book) return null;
+    const rows = <T>(name: string, list: AccountRecord[]) =>
+      list.map((row) => ({
+        publicKey: new PublicKey(row.address),
+        account: fromIndexed<T>(name, row),
+      }));
+    return {
+      book: fromIndexed<B>("SharedBook", record.book),
+      orders: rows<O>("SharedOrder", record.orders),
+      levels: rows<L>("SharedPriceLevel", record.levels),
+    };
+  }, separate);
+}
+
+/** An indexed row as the typed account the RPC reader would return. */
+export function fromIndexed<T>(name: string, row: AccountRecord): T {
+  if (row.accountType !== name)
+    throw new Error("Indexed account type mismatch");
+  const value = hydrate({ defined: { name } }, row.data);
+  return (name === "MarketMetadata" ? displayMetadata(value) : value) as T;
+}
+
 export function indexedAccounts(program: Program) {
   if (!usesIndexer(program)) return program.account;
   return new Proxy(

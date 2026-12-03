@@ -233,6 +233,8 @@ pub fn schema_sdl() -> String {
 }
 
 #[cfg(test)]
+mod account_batch_tests;
+#[cfg(test)]
 mod club_application_tests;
 #[cfg(test)]
 mod tests;

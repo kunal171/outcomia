@@ -1,4 +1,4 @@
-import { indexedAccounts } from "./indexed-accounts";
+import { indexedAccounts, readBookSnapshot } from "./indexed-accounts";
 /** Shared custody uses mint/owner PDAs; orders and YES/NO remain tied to one book.
  * Keep this rollout disabled until the program and generated IDL are deployed together. */
 import { BN, type Program } from "@anchor-lang/core";
@@ -185,6 +185,26 @@ export function assetCustody(owner: PublicKey, mint: PublicKey) {
     assetVault: assetVaultPda(mint),
   };
 }
+type BookSnapshot = {
+  book: SharedBook;
+  orders: { publicKey: PublicKey; account: SharedOrder }[];
+  levels: { publicKey: PublicKey; account: SharedLevel }[];
+};
+
+/** The book, then its orders and levels: three reads. */
+async function separateBookReads(
+  a: ReturnType<typeof sharedAccounts>,
+  key: PublicKey,
+): Promise<BookSnapshot | null> {
+  const book = await a.sharedBook.fetchNullable(key);
+  if (!book) return null;
+  const [orders, levels] = await Promise.all([
+    a.sharedOrder.all([{ memcmp: { offset: 72, bytes: key.toBase58() } }]),
+    a.sharedPriceLevel.all([{ memcmp: { offset: 8, bytes: key.toBase58() } }]),
+  ]);
+  return { book, orders, levels };
+}
+
 /** Fetch one coherent queue snapshot. Stale links fail on chain; never skip a FIFO maker. */
 export async function readSharedBook(
   p: Program,
@@ -193,14 +213,17 @@ export async function readSharedBook(
 ) {
   const a = sharedAccounts(p),
     key = bookPda(market, club);
-  const book = await a.sharedBook.fetchNullable(key);
-  if (!book) return null;
+  // One consistent indexed snapshot when the indexer serves it; otherwise the
+  // book, then its orders and levels, as separate reads.
+  const snapshot = await readBookSnapshot<SharedBook, SharedOrder, SharedLevel>(
+    p,
+    key,
+    () => separateBookReads(a, key),
+  );
+  if (!snapshot) return null;
+  const { book, orders, levels } = snapshot;
   if (!book.market.equals(market))
     throw new Error("Shared book market mismatch");
-  const [orders, levels] = await Promise.all([
-    a.sharedOrder.all([{ memcmp: { offset: 72, bytes: key.toBase58() } }]),
-    a.sharedPriceLevel.all([{ memcmp: { offset: 8, bytes: key.toBase58() } }]),
-  ]);
   for (const r of orders)
     if (
       !r.account.book.equals(key) ||

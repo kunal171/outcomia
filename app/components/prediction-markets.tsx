@@ -28,8 +28,15 @@ import {
 import { PREDICTION_RESOLUTION_ENABLED } from "../lib/shared";
 import { PredictionDetailLayout } from "./prediction-detail-layout";
 import { fetchDecodedMany } from "../lib/batched-accounts";
+import { createOptionalQuery } from "../lib/optional-query";
+import { getMarketsWithMetadata } from "../lib/graphql/accounts";
+import { decodeSnapshot, type MarketSnapshot } from "../lib/market-snapshot";
 import { forgetMarkets, recentMarket, rememberMarkets } from "../lib/market-cache";
-import { accountInfos } from "../lib/indexed-accounts";
+import {
+  accountInfos,
+  fromIndexed,
+  usesIndexer,
+} from "../lib/indexed-accounts";
 import { LegacyRecovery } from "./legacy-recovery";
 import { SharedMarket } from "./shared-market";
 import { PredictionSettlement } from "./prediction-settlement";
@@ -71,6 +78,75 @@ type Record = {
 };
 
 /** Public discovery and account inspection; RPC failure never becomes an empty book. */
+const marketListQuery = createOptionalQuery();
+
+/** Every prediction market with its metadata from the indexer's joined
+ * query, page by page; restarts if the index moves between pages. */
+async function indexedMarketList(): Promise<
+  {
+    publicKey: PublicKey;
+    account: PredictionMarketAccount;
+    metadata: MarketMetadataAccount | null;
+  }[]
+> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const out: Awaited<ReturnType<typeof indexedMarketList>> = [];
+    let after: string | null = null;
+    let revision: string | null = null;
+    let moved = false;
+    for (let page = 0; page < 100; page++) {
+      const result = await getMarketsWithMetadata("PredictionMarket", after);
+      revision ??= result.sync.revision;
+      if (result.sync.revision !== revision) {
+        moved = true;
+        break;
+      }
+      for (const node of result.nodes)
+        out.push({
+          publicKey: new PublicKey(node.market.address),
+          account: fromIndexed<PredictionMarketAccount>(
+            "PredictionMarket",
+            node.market,
+          ),
+          metadata: node.metadata
+            ? fromIndexed<MarketMetadataAccount>(
+                "MarketMetadata",
+                node.metadata,
+              )
+            : null,
+        });
+      if (!result.hasNextPage) return out;
+      if (!result.endCursor || result.endCursor === after)
+        throw new Error("Indexed pagination did not advance");
+      after = result.endCursor;
+    }
+    if (!moved) throw new Error("Indexed market list limit exceeded");
+  }
+  throw new Error("Indexed market list kept changing");
+}
+
+/** The server's market list as list rows, or null when it is missing or
+ * fails any check (the client then reads markets as before). */
+function decodeServerSnapshot(
+  snapshot: MarketSnapshot | null,
+  program: ReturnType<typeof getOutcomiaReadProgram>,
+): Record[] | null {
+  return decodeSnapshot(snapshot, {
+    toKey: (value) => new PublicKey(value),
+    decodeMarket: (data) =>
+      program.coder.accounts.decode<PredictionMarketAccount>(
+        "predictionMarket",
+        data,
+      ),
+    decodeMetadata: (data) =>
+      program.coder.accounts.decode<MarketMetadataAccount>(
+        "marketMetadata",
+        data,
+      ),
+    isPublic: (key, market) => isPublicPredictionMarket(key, market.marketId),
+  });
+}
+
 /** The list's recent row for `address`, as a one-row list, or an empty list. */
 function cachedRow(address: string | undefined): Record[] {
   if (!address) return [];
@@ -78,7 +154,14 @@ function cachedRow(address: string | undefined): Record[] {
   return row ? [row] : [];
 }
 
-export function PredictionMarkets({ address }: { address?: string }) {
+export function PredictionMarkets({
+  address,
+  initialSnapshot = null,
+}: {
+  address?: string;
+  /** The market list read on the server; null when it wasn't available. */
+  initialSnapshot?: MarketSnapshot | null;
+}) {
   const { t } = useI18n();
 
   const { connection } = useConnection();
@@ -87,10 +170,17 @@ export function PredictionMarkets({ address }: { address?: string }) {
     () => getOutcomiaReadProgram(connection),
     [connection],
   );
+  // The list page starts from the server's snapshot when there is one; it is
+  // decoded and checked like a live read, and refreshed in the background.
+  const [seeded] = useState<Record[] | null>(() =>
+    address ? null : decodeServerSnapshot(initialSnapshot, program),
+  );
   // A market opened from the list starts from the row the list just loaded,
   // so its header shows at once; the fresh read below replaces it.
-  const [records, setRecords] = useState<Record[]>(() => cachedRow(address));
-  const [loading, setLoading] = useState(true);
+  const [records, setRecords] = useState<Record[]>(
+    () => seeded ?? cachedRow(address),
+  );
+  const [loading, setLoading] = useState(!seeded);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   // The filters live in the address, so Back and shared links keep them.
@@ -123,8 +213,12 @@ export function PredictionMarkets({ address }: { address?: string }) {
   const lastConnection = useRef(connection);
   // Live updates refresh in the background: no loading state, and no
   // re-render when nothing changed. A market page listens to its market only.
-  const background = useRef(false);
-  const shown = useRef("");
+  // A server snapshot is already on screen, so the first read is quiet too.
+  const background = useRef(seeded !== null);
+  const shown = useRef(seeded ? JSON.stringify(seeded) : "");
+  useEffect(() => {
+    if (seeded) rememberMarkets(seeded);
+  }, [seeded]);
   useIndexerUpdates(
     () => {
       background.current = true;
@@ -161,6 +255,8 @@ export function PredictionMarkets({ address }: { address?: string }) {
           publicKey: PublicKey;
           account: PredictionMarketAccount;
         }>;
+        // Metadata already joined by the indexer, when it served the list.
+        let joined: (MarketMetadataAccount | null)[] | null = null;
         if (address) {
           const key = new PublicKey(address);
           const account = await accounts.predictionMarket.fetchNullable(key);
@@ -180,25 +276,41 @@ export function PredictionMarkets({ address }: { address?: string }) {
           }
           markets = [{ publicKey: key, account }];
         } else {
+          // One joined indexed query when the indexer serves it; otherwise
+          // the market scan here and one batched metadata read below.
+          const listed = usesIndexer(program)
+            ? await marketListQuery(
+                () => indexedMarketList(),
+                async () => null,
+              )
+            : null;
+          const all = listed
+            ? listed.map(({ publicKey, account }) => ({ publicKey, account }))
+            : await accounts.predictionMarket.all();
           // Club markets share this account type; never list them publicly.
-          markets = (await accounts.predictionMarket.all()).filter(
-            ({ publicKey, account }) =>
-              isPublicPredictionMarket(publicKey, account.marketId),
-          );
+          const visible = all
+            .map((entry, index) => ({ entry, index }))
+            .filter(({ entry }) =>
+              isPublicPredictionMarket(entry.publicKey, entry.account.marketId),
+            );
+          markets = visible.map(({ entry }) => entry);
+          if (listed) joined = visible.map(({ index }) => listed[index].metadata);
         }
         // Every market's metadata in one batched read (100 keys per call),
         // not one paced read per market. Detail subpanels load their own
         // books only when needed.
-        const labels = await fetchDecodedMany(
-          (keys) => accountInfos(connection, keys),
-          (data) =>
-            program.coder.accounts.decode<MarketMetadataAccount>(
-              "marketMetadata",
-              data,
-            ),
-          program.programId,
-          markets.map(({ account }) => account.metadata),
-        );
+        const labels =
+          joined ??
+          (await fetchDecodedMany(
+            (keys) => accountInfos(connection, keys),
+            (data) =>
+              program.coder.accounts.decode<MarketMetadataAccount>(
+                "marketMetadata",
+                data,
+              ),
+            program.programId,
+            markets.map(({ account }) => account.metadata),
+          ));
         const rows = markets.map(({ publicKey, account }, index) => {
           const metadata = labels[index];
           if (metadata && !metadata.market.equals(publicKey))
