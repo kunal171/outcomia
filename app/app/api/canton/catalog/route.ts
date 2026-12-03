@@ -1,10 +1,11 @@
 import { CANTON_ENABLED } from "../../../../lib/canton-enabled";
-import { catalog } from "../../../../lib/canton/server";
+import { catalog, catalogCache } from "../../../../lib/canton/server";
 export const runtime = "nodejs";
+const read = catalogCache(() => catalog(process.env));
 export async function GET() {
   if (!CANTON_ENABLED) return new Response("Not found", { status: 404 });
   try {
-    const result = await catalog(process.env);
+    const result = await read();
     return Response.json(result ?? { configured: false }, {
       headers: { "cache-control": "no-store" },
     });
