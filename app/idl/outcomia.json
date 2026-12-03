@@ -8951,6 +8951,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -9173,6 +9177,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -9480,6 +9488,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -10514,6 +10526,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -10820,6 +10836,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -10981,6 +11001,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -22318,6 +22342,11 @@
       "code": 6235,
       "name": "ChallengeStillOpen",
       "msg": "Only the creator can cancel a challenge while its market is still trading"
+    },
+    {
+      "code": 6236,
+      "name": "FeeQuoteChanged",
+      "msg": "The taker fee changed after your quote; check the new fee and try again"
     }
   ],
   "types": [

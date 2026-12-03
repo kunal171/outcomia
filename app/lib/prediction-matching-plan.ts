@@ -53,10 +53,7 @@ export interface PredictionMatchRequest {
 }
 
 export type PredictionMatchStopReason =
-  | "filled"
-  | "book-exhausted"
-  | "non-crossing"
-  | "match-cap";
+  "filled" | "book-exhausted" | "non-crossing" | "match-cap";
 
 export interface PredictionMatchStep {
   /** Snapshot after simulating earlier steps, before this step executes. */
@@ -76,6 +73,8 @@ export interface PredictionMatchPlan {
   /** Total taker cash paid (buy) or received (sell), including fees. */
   totalCash: BN;
   stopReason: PredictionMatchStopReason;
+  /** Taker fee the plan was priced with; the program refuses a different one. */
+  feeBps: number;
   /** Disposable final snapshots for funding and non-crossing remainder checks. */
   finalMarket: PredictionMarketAccount;
   finalBook: PredictionOrderBookAccount;
@@ -206,6 +205,7 @@ export async function planPredictionMatches(
       : request.limitPrice.lte(price);
   function result(stopReason: PredictionMatchStopReason): PredictionMatchPlan {
     return {
+      feeBps,
       request,
       steps,
       remainingQuantity: remaining,
@@ -415,6 +415,7 @@ export async function buildPredictionMatchTransaction(
           { [side]: {} },
           limitPrice,
           step.requestedQuantity,
+          plan.feeBps,
         )
         .accountsStrict({
           taker,

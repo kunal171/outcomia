@@ -45,6 +45,7 @@ function book() {
     },
     orders: [],
     levels: [],
+    takerFeeBps: 25,
   };
 }
 /** Appends a resting order at the back of its price queue. */

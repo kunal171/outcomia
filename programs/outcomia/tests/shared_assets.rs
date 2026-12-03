@@ -371,6 +371,10 @@ fn locked_shared_funds_cannot_be_withdrawn_and_overflow_never_moves_tokens() {
     assert_eq!(f.tokens(f.wallet_token), 100_000_000);
 }
 
+/// The taker fee currently stored in the protocol config, as a client would quote it.
+fn configured_fee(f: &Fixture) -> u16 {
+    load::<ProtocolConfig>(f, pda(PROTOCOL_CONFIG_SEED, &[])).taker_fee_bps
+}
 fn load<T: AccountDeserialize>(f: &Fixture, address: Pubkey) -> T {
     T::try_deserialize(
         &mut f
@@ -670,6 +674,7 @@ fn shared_fifo_settlement_conserves_global_assets_and_fee_claim() {
                 taker_side: OrderSide::Bid,
                 limit_price: 120,
                 quantity: 2,
+                expected_fee_bps: configured_fee(&f),
             },
         )
     };
@@ -1430,6 +1435,7 @@ fn shared_prediction_trade_then_both_wallets_redeem_without_spending_legacy_cash
             taker_side: OrderSide::Bid,
             limit_price: 500_000,
             quantity: 2,
+            expected_fee_bps: configured_fee(&f),
         },
     );
     let send = |f: &mut Fixture, i: Instruction| {
@@ -1549,8 +1555,37 @@ fn shared_bid_partial_fill_and_cancellation_preserve_other_cash_and_fees() {
             taker_side: OrderSide::Ask,
             limit_price: 90,
             quantity: 1,
+            expected_fee_bps: configured_fee(&f),
         },
     );
+    // A taker quoted an older fee: the fill is refused and nothing moves.
+    let mut stale = instruction.clone();
+    stale.data = outcomia::instruction::MatchSharedOrder {
+        outcome: SharedOutcome::Spot,
+        taker_side: OrderSide::Ask,
+        limit_price: 90,
+        quantity: 1,
+        expected_fee_bps: configured_fee(&f) - 1,
+    }
+    .data();
+    let msg =
+        Message::new_with_blockhash(&[stale], Some(&taker.pubkey()), &f.svm.latest_blockhash());
+    let refused = f
+        .svm
+        .send_transaction(
+            VersionedTransaction::try_new(VersionedMessage::Legacy(msg), &[&taker]).unwrap(),
+        )
+        .unwrap_err();
+    assert!(
+        refused
+            .meta
+            .logs
+            .iter()
+            .any(|l| l.contains("FeeQuoteChanged")),
+        "{:?}",
+        refused.meta.logs
+    );
+    assert_eq!(load::<SharedOrder>(&f, order).remaining_quantity, 3);
     let msg = Message::new_with_blockhash(
         &[instruction],
         Some(&taker.pubkey()),
@@ -1902,6 +1937,7 @@ fn complement(
             taker_side: side,
             limit_price,
             quantity,
+            expected_fee_bps: configured_fee(f),
         },
     )
 }
@@ -2169,6 +2205,7 @@ fn complement_rejects_noncrossing_self_wrong_side_closed_and_crossing_placement(
         taker_side: OrderSide::Ask,
         limit_price: 300_000,
         quantity: 1,
+        expected_fee_bps: configured_fee(&f),
     }
     .data();
     assert!(!send_as(&mut f, &taker, |_| wrong_side));

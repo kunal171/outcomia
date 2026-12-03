@@ -15,7 +15,7 @@
 use crate::{
     constants::*,
     errors::{balance, fee, prediction},
-    fees::calculate_taker_fee,
+    fees::{calculate_taker_fee, quoted_fee},
     pda::{derive_prediction_order_pda, derive_prediction_price_level_pda},
     state::*,
 };
@@ -84,6 +84,7 @@ pub fn handle_match_prediction_order(
     taker_side: OrderSide,
     limit_price: u64,
     quantity: u64,
+    expected_fee_bps: u16,
 ) -> Result<()> {
     let market = &ctx.accounts.market;
     let maker = &ctx.accounts.maker_order;
@@ -174,7 +175,10 @@ pub fn handle_match_prediction_order(
         .price
         .checked_mul(fill)
         .ok_or(prediction::PredictionAccountingOverflow)?;
-    let taker_fee = calculate_taker_fee(notional, ctx.accounts.protocol_config.taker_fee_bps)?;
+    let taker_fee = calculate_taker_fee(
+        notional,
+        quoted_fee(ctx.accounts.protocol_config.taker_fee_bps, expected_fee_bps)?,
+    )?;
     let accrued = ctx
         .accounts
         .market_fees

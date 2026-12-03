@@ -55,6 +55,16 @@ pub fn calculate_taker_fee(quote_quantity: u64, fee_bps: u16) -> Result<u64> {
     u64::try_from(fee).map_err(|_| error!(fee::FeeCalculationOverflow))
 }
 
+/// The configured taker fee, if it still equals the fee the taker was quoted.
+///
+/// # Errors
+/// `FeeQuoteChanged` when the super admin changed the fee after the quote, so a
+/// taker is never charged a rate they didn't see.
+pub fn quoted_fee(configured_bps: u16, expected_bps: u16) -> Result<u16> {
+    require!(configured_bps == expected_bps, fee::FeeQuoteChanged);
+    Ok(configured_bps)
+}
+
 /// Largest share of a club market's taker fee that may go to the club: 50%.
 pub const MAX_CLUB_FEE_SHARE_BPS: u16 = 5_000;
 
