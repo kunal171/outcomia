@@ -88,8 +88,10 @@ export async function handleMarketData(
     if (!isTopOfHour(at))
       return json(400, { error: "Observation time must be a UTC hour." });
     const settlement = await client.settlement(source, at);
-    // Pending results expire with the wait; final ones never change.
-    return json(200, settlement, settlement.status === "settled" ? 86_400 : 60);
+    // Only a point at exactly the observation time is final for a day.
+    const exact =
+      settlement.status === "settled" && settlement.point.timestamp === at;
+    return json(200, settlement, exact ? 86_400 : settlement.status === "pending" ? 60 : 600);
   } catch (error) {
     if ((error as { name?: unknown })?.name === "CoinGeckoUnavailable")
       return unavailable();

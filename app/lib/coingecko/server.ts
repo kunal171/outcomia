@@ -270,8 +270,10 @@ export function createCoinGecko(
     const availableAt = observation + SETTLEMENT_DELAY_SECONDS;
     if (Math.floor(now() / 1000) < availableAt)
       return { status: "pending", availableAt };
-    // A final point never changes, so it is cached for a day.
-    const day = 24 * 60 * 60_000;
+    // Re-read every 10 minutes: a point at exactly the observation time is
+    // final (the route then lets the edge keep it for a day), but a fallback
+    // point or a gap could still be filled in.
+    const ttl = 10 * 60_000;
     const body =
       asset.kind === "coin"
         ? await get(
@@ -281,7 +283,7 @@ export function createCoinGecko(
               to: observation,
               precision: "full",
             }),
-            day,
+            ttl,
           )
         : await get(
             onchain(`/networks/solana/pools/${asset.poolAddress}/ohlcv/hour`, {
@@ -292,7 +294,7 @@ export function createCoinGecko(
               token: asset.tokenAddress,
               include_empty_intervals: "true",
             }),
-            day,
+            ttl,
           );
     if (body === null) return { status: "missing" };
     const point =

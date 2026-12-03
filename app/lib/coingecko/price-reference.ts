@@ -135,10 +135,16 @@ export function priceMarketName(reference: PriceReference): string {
   const d = new Date(observationTimestamp * 1000);
   const date = utcLabel(observationTimestamp).split(",")[0];
   const time = `${String(d.getUTCHours()).padStart(2, "0")}:00 UTC`;
-  return `${asset.symbol.toUpperCase()} ${word(comparator)} $${strikeUsd} on ${date} ${time}`.slice(
-    0,
-    64,
-  );
+  // On-chain names are printable ASCII without outer spaces; some tickers
+  // are not ASCII at all.
+  const ticker =
+    asset.symbol
+      .toUpperCase()
+      .replace(/[^\x21-\x7e]/g, "")
+      .slice(0, 16) || "TOKEN";
+  return `${ticker} ${word(comparator)} $${strikeUsd} on ${date} ${time}`
+    .slice(0, 64)
+    .trim();
 }
 
 /** The public URL a reader can open to check the price by hand. */

@@ -2168,7 +2168,7 @@
   "Hour (UTC)": "Hour (UTC)",
   "Market name": "Market name",
   "Write the rules": "Write the rules",
-  "Price data by CoinGecko": "Price data by CoinGecko",
+  "Price data provided by CoinGecko": "Price data provided by CoinGecko",
   "Name, rules, trading close and settlement reference are filled in below. Review them before uploading.": "Name, rules, trading close and settlement reference are filled in below. Review them before uploading.",
   "above": "above",
   "below": "below",
@@ -2195,5 +2195,8 @@
   "Price data is unavailable right now. Try again shortly.": "Price data is unavailable right now. Try again shortly.",
   "Price data is unavailable right now.": "Price data is unavailable right now.",
   "Too many requests; try again shortly.": "Too many requests; try again shortly.",
-  "Search for 2 to 64 characters.": "Search for 2 to 64 characters."
+  "Search for 2 to 64 characters.": "Search for 2 to 64 characters.",
+  "Trading must close at or before the price observation time.": "Trading must close at or before the price observation time.",
+  "The earliest resolution must be at least 15 minutes after the price observation time.": "The earliest resolution must be at least 15 minutes after the price observation time.",
+  "On-chain data provided by GeckoTerminal": "On-chain data provided by GeckoTerminal"
 }

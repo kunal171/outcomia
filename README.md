@@ -43,6 +43,34 @@ Outcomia runs on devnet only, with test tokens.
 - **Profiles:** one profile across Solana and Canton, with combined USD P&L.
 - **Indexer:** finalized history, candles, sign-in and an RPC fallback in the app.
 
+## Price markets (CoinGecko)
+
+Built from 1 December 2026. Full details are in
+[docs/price-markets.md](docs/price-markets.md).
+
+- **What it is:** a creator picks any CoinGecko coin, or pastes a Solana token
+  mint, then sets a strike and a UTC hour. The app writes the market name, the
+  rules and the trading close, and the rules name one exact CoinGecko data
+  point. The market page shows the live price against the strike, then the
+  settlement price and the outcome the rules point to.
+- **How Coingecko API is used:**
+  - **Search:** `/search`, and token lookup by Solana mint (onchain tokens and
+    pools).
+  - **Live price:** a 7-day hourly chart from `/coins/{id}/market_chart`, or
+    pool OHLCV for long-tail tokens.
+  - **Settlement:** `/coins/{id}/market_chart/range`, or a pool's hourly OHLCV.
+  - **Key handling:** the API key stays on the server, behind
+    `/api/market-data/*`.
+- **How Solana is used:**
+  - **Market:** each price market is an Outcomia program account on Solana.
+  - **Terms on-chain:** the settlement terms sit in the rules document, whose
+    SHA-256 is stored on-chain, so they can't change after creation.
+  - **Long-tail tokens:** these settle on a Solana DEX pool, found by SPL mint.
+- **Setup:** set `COINGECKO_API_KEY` in `app/.env.local`. A paid plan such as
+  Analyst needs nothing else. For a free Demo key, also set
+  `COINGECKO_API_PLAN=demo`. Without a key, the public API is used, which is
+  rate limited.
+
 ## Quick start
 
 Toolchain: Rust 1.97.1 (pinned in `rust-toolchain.toml`), Anchor 1.2.0, Solana

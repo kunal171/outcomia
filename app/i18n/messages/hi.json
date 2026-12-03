@@ -2168,7 +2168,7 @@
   "Hour (UTC)": "घंटा (UTC)",
   "Market name": "मार्केट का नाम",
   "Write the rules": "नियम लिखें",
-  "Price data by CoinGecko": "कीमत डेटा: CoinGecko",
+  "Price data provided by CoinGecko": "कीमत डेटा CoinGecko द्वारा प्रदान किया गया",
   "Name, rules, trading close and settlement reference are filled in below. Review them before uploading.": "नाम, नियम, ट्रेडिंग बंद होने का समय और सेटलमेंट रेफ़रेंस नीचे भर दिए गए हैं। अपलोड करने से पहले इन्हें जाँच लें।",
   "above": "से ऊपर",
   "below": "से नीचे",
@@ -2195,5 +2195,8 @@
   "Price data is unavailable right now. Try again shortly.": "कीमत डेटा अभी उपलब्ध नहीं है। थोड़ी देर में फिर कोशिश करें।",
   "Price data is unavailable right now.": "कीमत डेटा अभी उपलब्ध नहीं है।",
   "Too many requests; try again shortly.": "बहुत ज़्यादा अनुरोध; थोड़ी देर में फिर कोशिश करें।",
-  "Search for 2 to 64 characters.": "2 से 64 अक्षरों तक खोजें।"
+  "Search for 2 to 64 characters.": "2 से 64 अक्षरों तक खोजें।",
+  "Trading must close at or before the price observation time.": "ट्रेडिंग कीमत के ऑब्ज़र्वेशन समय पर या उससे पहले बंद होनी चाहिए।",
+  "The earliest resolution must be at least 15 minutes after the price observation time.": "सबसे पहला रिज़ॉल्यूशन कीमत के ऑब्ज़र्वेशन समय के कम से कम 15 मिनट बाद होना चाहिए।",
+  "On-chain data provided by GeckoTerminal": "ऑन-चेन डेटा GeckoTerminal द्वारा प्रदान किया गया"
 }

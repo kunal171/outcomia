@@ -2159,7 +2159,7 @@
   "No matches yet. Try a symbol or paste a Solana mint.": "Aún no hay coincidencias. Prueba un símbolo o pega un mint de Solana.",
   "Price now": "Precio actual",
   "{asset} price over the last 7 days, with the strike": "Precio de {asset} en los últimos 7 días, con el strike",
-  "YES if the price is": "SÍ si el precio está",
+  "YES if the price is": "YES si el precio está",
   "Strictly above": "Estrictamente por encima",
   "Strictly below": "Estrictamente por debajo",
   "Strike (USD)": "Strike (USD)",
@@ -2168,7 +2168,7 @@
   "Hour (UTC)": "Hora (UTC)",
   "Market name": "Nombre del mercado",
   "Write the rules": "Redactar las reglas",
-  "Price data by CoinGecko": "Datos de precios de CoinGecko",
+  "Price data provided by CoinGecko": "Datos de precios proporcionados por CoinGecko",
   "Name, rules, trading close and settlement reference are filled in below. Review them before uploading.": "El nombre, las reglas, el cierre de la negociación y la referencia de liquidación se han completado abajo. Revísalos antes de subirlos.",
   "above": "por encima de",
   "below": "por debajo de",
@@ -2195,5 +2195,8 @@
   "Price data is unavailable right now. Try again shortly.": "Los datos de precios no están disponibles ahora. Inténtalo de nuevo en breve.",
   "Price data is unavailable right now.": "Los datos de precios no están disponibles ahora.",
   "Too many requests; try again shortly.": "Demasiadas solicitudes; inténtalo de nuevo en breve.",
-  "Search for 2 to 64 characters.": "Busca entre 2 y 64 caracteres."
+  "Search for 2 to 64 characters.": "Busca entre 2 y 64 caracteres.",
+  "Trading must close at or before the price observation time.": "La negociación debe cerrar en la hora de observación del precio o antes.",
+  "The earliest resolution must be at least 15 minutes after the price observation time.": "La resolución más temprana debe ser al menos 15 minutos después de la hora de observación del precio.",
+  "On-chain data provided by GeckoTerminal": "Datos on-chain proporcionados por GeckoTerminal"
 }

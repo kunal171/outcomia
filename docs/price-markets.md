@@ -20,8 +20,11 @@ Solana program, the order book or resolution.
 
 The data drives the product: the strike suggestion, the market name and rules,
 the live "if it settled now" reading, and the settlement evidence all come from
-CoinGecko. Every place that shows the data links to CoinGecko ("Price data by
-CoinGecko").
+CoinGecko. Every place that shows the data carries CoinGecko's attribution,
+next to the data: "Price data provided by CoinGecko" for coins, and "On-chain
+data provided by GeckoTerminal" for pool prices. Both are links, as the
+[attribution guide](https://brand.coingecko.com/resources/attribution-guide)
+asks.
 
 ### Settlement rules
 

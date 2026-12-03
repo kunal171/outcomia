@@ -296,11 +296,17 @@ export function PriceMarketBuilder({ disabled, onApply }: PriceMarketBuilderProp
               </button>
               <a
                 className="price-reference-attribution"
-                href="https://www.coingecko.com/en/api"
+                href={
+                  picked.asset.kind === "coin"
+                    ? "https://www.coingecko.com/en/api"
+                    : "https://www.geckoterminal.com"
+                }
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {t("Price data by CoinGecko")}
+                {picked.asset.kind === "coin"
+                  ? t("Price data provided by CoinGecko")
+                  : t("On-chain data provided by GeckoTerminal")}
               </a>
             </div>
             {applied && (

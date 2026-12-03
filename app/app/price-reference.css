@@ -98,6 +98,10 @@
   color: var(--no);
   background: rgb(var(--no-rgb) / 0.12);
 }
+.price-reading-invalid {
+  color: var(--warn);
+  background: rgb(var(--warn-rgb) / 0.12);
+}
 .price-reference-status {
   margin: 0;
   padding-top: 16px;

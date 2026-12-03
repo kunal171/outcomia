@@ -2159,7 +2159,7 @@
   "No matches yet. Try a symbol or paste a Solana mint.": "Aucun résultat pour l’instant. Essayez un symbole ou collez un mint Solana.",
   "Price now": "Prix actuel",
   "{asset} price over the last 7 days, with the strike": "Prix de {asset} sur les 7 derniers jours, avec le strike",
-  "YES if the price is": "OUI si le prix est",
+  "YES if the price is": "YES si le prix est",
   "Strictly above": "Strictement au-dessus",
   "Strictly below": "Strictement en dessous",
   "Strike (USD)": "Strike (USD)",
@@ -2168,7 +2168,7 @@
   "Hour (UTC)": "Heure (UTC)",
   "Market name": "Nom du marché",
   "Write the rules": "Rédiger les règles",
-  "Price data by CoinGecko": "Données de prix CoinGecko",
+  "Price data provided by CoinGecko": "Données de prix fournies par CoinGecko",
   "Name, rules, trading close and settlement reference are filled in below. Review them before uploading.": "Le nom, les règles, la clôture des échanges et la référence de règlement sont remplis ci-dessous. Vérifiez-les avant l’envoi.",
   "above": "au-dessus de",
   "below": "en dessous de",
@@ -2186,8 +2186,8 @@
   "Live price unavailable right now. The market itself is unaffected.": "Prix en direct indisponible pour le moment. Le marché n’est pas affecté.",
   "Live reading, not the result. The price at the observation time decides.": "Lecture en direct, pas le résultat. C’est le prix à l’heure d’observation qui décide.",
   "How this market settles": "Comment ce marché est réglé",
-  "The CoinGecko USD price of {asset} at the observation hour. If that point is missing, the latest one in the hour before. A tie with the strike resolves NO.": "Le prix en USD de {asset} sur CoinGecko à l’heure d’observation. Si ce point manque, le dernier de l’heure précédente. Une égalité avec le strike donne NON.",
-  "The close of the hourly candle ending at the observation time, in the Solana pool named in the rules. A quiet pool carries its last close forward for up to 24 hours. A tie with the strike resolves NO.": "La clôture de la bougie horaire qui se termine à l’heure d’observation, dans le pool Solana indiqué dans les règles. Un pool inactif conserve sa dernière clôture jusqu’à 24 heures. Une égalité avec le strike donne NON.",
+  "The CoinGecko USD price of {asset} at the observation hour. If that point is missing, the latest one in the hour before. A tie with the strike resolves NO.": "Le prix en USD de {asset} sur CoinGecko à l’heure d’observation. Si ce point manque, le dernier de l’heure précédente. Une égalité avec le strike donne NO.",
+  "The close of the hourly candle ending at the observation time, in the Solana pool named in the rules. A quiet pool carries its last close forward for up to 24 hours. A tie with the strike resolves NO.": "La clôture de la bougie horaire qui se termine à l’heure d’observation, dans le pool Solana indiqué dans les règles. Un pool inactif conserve sa dernière clôture jusqu’à 24 heures. Une égalité avec le strike donne NO.",
   "Enter the strike as a positive number, like 150 or 0.0025.": "Saisissez le strike comme un nombre positif, par exemple 150 ou 0.0025.",
   "Use at most 30 digits for the strike.": "Utilisez au plus 30 chiffres pour le strike.",
   "Choose the observation date and hour.": "Choisissez la date et l’heure d’observation.",
@@ -2195,5 +2195,8 @@
   "Price data is unavailable right now. Try again shortly.": "Les données de prix sont indisponibles pour le moment. Réessayez bientôt.",
   "Price data is unavailable right now.": "Les données de prix sont indisponibles pour le moment.",
   "Too many requests; try again shortly.": "Trop de requêtes ; réessayez bientôt.",
-  "Search for 2 to 64 characters.": "Recherchez entre 2 et 64 caractères."
+  "Search for 2 to 64 characters.": "Recherchez entre 2 et 64 caractères.",
+  "Trading must close at or before the price observation time.": "Les échanges doivent se clôturer au plus tard à l’heure d’observation du prix.",
+  "The earliest resolution must be at least 15 minutes after the price observation time.": "La résolution la plus précoce doit avoir lieu au moins 15 minutes après l’heure d’observation du prix.",
+  "On-chain data provided by GeckoTerminal": "Données on-chain fournies par GeckoTerminal"
 }

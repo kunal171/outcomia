@@ -296,3 +296,10 @@ test("generated terms survive the real rules serializer and read back", () => {
   assert.equal(doc.additionalRules.note, "keep me");
   assert.match(doc.resolutionRules.yesCriteria, /strictly above 150 USD/);
 });
+
+test("market names stay printable ASCII for non-ASCII tickers", () => {
+  const name = ref.priceMarketName({ ...coinRef, asset: { ...coinRef.asset, symbol: "狗狗" } });
+  assert.equal(name, "TOKEN above $150 on 31 Dec 2026 00:00 UTC");
+  const mixed = ref.priceMarketName({ ...coinRef, asset: { ...coinRef.asset, symbol: "é$wif" } });
+  assert.ok(mixed.startsWith("$WIF above"));
+});

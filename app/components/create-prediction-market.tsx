@@ -15,7 +15,7 @@ import { AppHeader } from "./app-header";
 import { useProtocolRole } from "./protocol-role-provider";
 import { PredictionRulesEditor } from "./prediction-rules-editor";
 import { PriceMarketBuilder } from "./price-reference/price-market-builder";
-import { applyPriceTerms } from "../lib/coingecko/builder";
+import { applyPriceTerms, priceTermsIssue } from "../lib/coingecko/builder";
 import {
   initialPredictionRulesDraft,
   serializePredictionRulesDraft,
@@ -144,13 +144,12 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
   const [stage, setStage] = useState<string | null>(null);
   const preview = useMemo(() => {
     try {
-      return {
-        json: serializePredictionRulesDraft(
-          { ...draft, fallbackEnabled: !clubKey },
-          creator,
-        ),
-        issue: null,
-      };
+      const json = serializePredictionRulesDraft(
+        { ...draft, fallbackEnabled: !clubKey },
+        creator,
+      );
+      const issue = priceTermsIssue(json);
+      return issue ? { json: null, issue } : { json, issue: null };
     } catch (cause) {
       return {
         json: null,

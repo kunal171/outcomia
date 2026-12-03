@@ -5,6 +5,7 @@ import { compareDecimal, decimalFromNumber, isDecimal } from "./decimal";
 import {
   HOUR_SECONDS,
   PRICE_REFERENCE_KEY,
+  priceReferenceFromRules,
   priceMarketName,
   priceRulesText,
   SETTLEMENT_DELAY_SECONDS,
@@ -91,7 +92,8 @@ export interface PriceTerms {
 
 /** The draft with the price market's wording, times and reference applied.
  * Other additional rules are kept; an earlier price reference is replaced.
- * Fallback times are only filled in when the creator left them empty. */
+ * Fallback times follow the observation time (one day, then three days
+ * after it), so applying a later date never leaves them before the close. */
 export function applyPriceTerms(
   draft: PredictionRulesDraft,
   reference: PriceReference,
@@ -105,10 +107,8 @@ export function applyPriceTerms(
       ...text,
       closeTime: localInputValue(at),
       earliestResolutionTime: localInputValue(at + SETTLEMENT_DELAY_SECONDS),
-      fallbackAvailableTime:
-        draft.fallbackAvailableTime || localInputValue(at + DAY),
-      fallbackDeadlineTime:
-        draft.fallbackDeadlineTime || localInputValue(at + 3 * DAY),
+      fallbackAvailableTime: localInputValue(at + DAY),
+      fallbackDeadlineTime: localInputValue(at + 3 * DAY),
       additionalRules: [
         ...draft.additionalRules.filter((row) => row.key !== PRICE_REFERENCE_KEY),
         {
@@ -120,4 +120,29 @@ export function applyPriceTerms(
       ],
     },
   };
+}
+
+/** Why a serialized rules document with a price reference cannot be used as
+ * is, or null. Trading must stop by the observation time, and nobody may
+ * propose before the settlement point is final. */
+export function priceTermsIssue(json: string | null): string | null {
+  if (!json) return null;
+  let doc: { closeTimestamp?: unknown; earliestResolutionTimestamp?: unknown };
+  try {
+    doc = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  const reference = priceReferenceFromRules(doc);
+  if (!reference) return null;
+  const at = reference.observationTimestamp;
+  if (typeof doc.closeTimestamp === "number" && doc.closeTimestamp > at)
+    return "Trading must close at or before the price observation time.";
+  const earliest =
+    typeof doc.earliestResolutionTimestamp === "number"
+      ? doc.earliestResolutionTimestamp
+      : doc.closeTimestamp;
+  if (typeof earliest === "number" && earliest < at + SETTLEMENT_DELAY_SECONDS)
+    return "The earliest resolution must be at least 15 minutes after the price observation time.";
+  return null;
 }

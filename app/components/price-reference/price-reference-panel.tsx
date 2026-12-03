@@ -24,6 +24,7 @@ import {
 } from "../../lib/coingecko/client";
 
 const QUOTE_REFRESH_MS = 60_000;
+const SETTLEMENT_RETRY_MS = 60_000;
 
 interface PriceReferencePanelProps {
   rulesUri: string;
@@ -95,13 +96,29 @@ export function PriceReferenceView({ reference }: { reference: PriceReference })
     };
   }, [asset, observed]);
 
+  // Read the settlement point once it is due, and keep retrying (rate
+  // limits, or a gap CoinGecko may still fill) until a point is found.
   useEffect(() => {
     if (!due) return;
     const controller = new AbortController();
-    fetchSettlement(asset, observationTimestamp, controller.signal)
-      .then(setSettlement)
-      .catch(() => setSettlement(null));
-    return () => controller.abort();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const load = () => {
+      fetchSettlement(asset, observationTimestamp, controller.signal)
+        .then((next) => {
+          setSettlement(next);
+          if (next.status !== "settled")
+            timer = setTimeout(load, SETTLEMENT_RETRY_MS);
+        })
+        .catch((cause: unknown) => {
+          if ((cause as { name?: string })?.name === "AbortError") return;
+          timer = setTimeout(load, SETTLEMENT_RETRY_MS);
+        });
+    };
+    load();
+    return () => {
+      controller.abort();
+      if (timer) clearTimeout(timer);
+    };
   }, [asset, observationTimestamp, due]);
 
   const when = new Date(observationTimestamp * 1000).toLocaleString(locale, {
@@ -113,7 +130,15 @@ export function PriceReferenceView({ reference }: { reference: PriceReference })
     settlement?.status === "settled" ? settlement.point : null;
   const shown = settledPoint?.priceUsd ?? quote?.priceUsd ?? null;
   const distance = shown ? percentFrom(strikeUsd, shown) : null;
-  const reading = shown ? outcomeFor(reference, shown) : null;
+  // After the observation time only the settlement point may suggest an
+  // outcome; today's price says nothing about it.
+  const reading: "YES" | "NO" | "Invalid" | null = settledPoint
+    ? outcomeFor(reference, settledPoint.priceUsd)
+    : settlement?.status === "missing"
+      ? "Invalid"
+      : !observed && quote
+        ? outcomeFor(reference, quote.priceUsd)
+        : null;
   const symbol = asset.symbol.toUpperCase();
   const side = comparator === "above" ? t("above") : t("below");
   const sign = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(2)}%`;
@@ -143,7 +168,9 @@ export function PriceReferenceView({ reference }: { reference: PriceReference })
           target="_blank"
           rel="noopener noreferrer"
         >
-          {t("Price data by CoinGecko")}
+          {asset.kind === "coin"
+            ? t("Price data provided by CoinGecko")
+            : t("On-chain data provided by GeckoTerminal")}
         </a>
       </header>
 
@@ -172,7 +199,7 @@ export function PriceReferenceView({ reference }: { reference: PriceReference })
             <dd>{distance === null ? "—" : sign(distance)}</dd>
           </div>
           <div>
-            <dt>{settledPoint ? t("Rules point to") : t("If it settled now")}</dt>
+            <dt>{observed ? t("Rules point to") : t("If it settled now")}</dt>
             <dd>
               {reading ? (
                 <span
