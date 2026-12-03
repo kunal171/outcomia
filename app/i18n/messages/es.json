@@ -2176,5 +2176,6 @@
   "Amount (USD)": "Importe (USD)",
   "Loading the SOL price…": "Cargando el precio de SOL…",
   "≈ {value0} at {value1} per SOL": "≈ {value0} a {value1} por SOL",
-  "After this payment: {value0} of {value1} needed": "Tras este pago: {value0} de {value1} necesarios"
+  "After this payment: {value0} of {value1} needed": "Tras este pago: {value0} de {value1} necesarios",
+  "Couldn't read the SOL price. Trying again shortly.": "No se pudo leer el precio de SOL. Se reintentará en breve."
 }

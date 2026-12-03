@@ -58,6 +58,8 @@ export function ClubDeposit({
   const [choice, setChoice] = useState<Asset>("usdc");
   const asset: Asset = held === "none" ? choice : held;
   const [price, setPrice] = useState<PythPrice | null>(null);
+  // The last price read failed or found no account; it retries every 30 s.
+  const [priceFailed, setPriceFailed] = useState(false);
   const [amount, setAmount] = useState<string | null>(null);
   // SOL can be typed in SOL or in dollars; USDC is already dollars.
   const [unit, setUnit] = useState<"token" | "usd">("token");
@@ -73,8 +75,16 @@ export function ClubDeposit({
     const feed = Buffer.from(deposit.solUsdFeedId).toString("hex");
     const load = () =>
       void readSolUsdPrice(connection, feed)
-        .then((read) => !dead && setPrice(read?.price ?? null))
-        .catch(() => !dead && setPrice(null));
+        .then((read) => {
+          if (dead) return;
+          setPrice(read?.price ?? null);
+          setPriceFailed(!read);
+        })
+        .catch(() => {
+          if (dead) return;
+          setPrice(null);
+          setPriceFailed(true);
+        });
     load();
     const timer = setInterval(load, 30_000);
     return () => {
@@ -260,6 +270,7 @@ export function ClubDeposit({
             asset={asset}
             inUsd={inUsd}
             price={price}
+            priceFailed={priceFailed}
             payment={payment}
             current={held === asset ? status.valueUsd : BigInt(0)}
             needed={requiredDepositUsd(deposit, kind, asset)}
@@ -292,6 +303,7 @@ function Conversion({
   asset,
   inUsd,
   price,
+  priceFailed,
   payment,
   current,
   needed,
@@ -299,13 +311,20 @@ function Conversion({
   asset: Asset;
   inUsd: boolean;
   price: PythPrice | null;
+  priceFailed: boolean;
   payment: { units: bigint; usd: bigint | null } | null;
   current: bigint | null;
   needed: bigint;
 }) {
   const { t } = useI18n();
   if (asset === "sol" && !price)
-    return <p className="club-help">{t("Loading the SOL price…")}</p>;
+    return (
+      <p className="club-help" role="status">
+        {priceFailed
+          ? t("Couldn't read the SOL price. Trying again shortly.")
+          : t("Loading the SOL price…")}
+      </p>
+    );
   if (!payment || payment.units <= BigInt(0) || payment.usd === null)
     return null;
   const after = current === null ? null : current + payment.usd;

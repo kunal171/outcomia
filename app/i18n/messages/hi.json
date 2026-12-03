@@ -2176,5 +2176,6 @@
   "Amount (USD)": "राशि (USD)",
   "Loading the SOL price…": "SOL की कीमत लोड हो रही है…",
   "≈ {value0} at {value1} per SOL": "≈ {value0}, {value1} प्रति SOL की दर पर",
-  "After this payment: {value0} of {value1} needed": "इस भुगतान के बाद: आवश्यक {value1} में से {value0}"
+  "After this payment: {value0} of {value1} needed": "इस भुगतान के बाद: आवश्यक {value1} में से {value0}",
+  "Couldn't read the SOL price. Trying again shortly.": "SOL की कीमत नहीं पढ़ी जा सकी। थोड़ी देर में फिर कोशिश होगी।"
 }

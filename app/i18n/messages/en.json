@@ -2176,5 +2176,6 @@
   "Amount (USD)": "Amount (USD)",
   "Loading the SOL price…": "Loading the SOL price…",
   "≈ {value0} at {value1} per SOL": "≈ {value0} at {value1} per SOL",
-  "After this payment: {value0} of {value1} needed": "After this payment: {value0} of {value1} needed"
+  "After this payment: {value0} of {value1} needed": "After this payment: {value0} of {value1} needed",
+  "Couldn't read the SOL price. Trying again shortly.": "Couldn't read the SOL price. Trying again shortly."
 }
