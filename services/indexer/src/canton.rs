@@ -136,41 +136,57 @@ impl LedgerClaims {
         Ok(Arc::new(Self { config, http }))
     }
 
-    async fn request(&self, path: &str, body: Option<Value>) -> Result<Value, String> {
+    /// POSTs `body` and reads at most MAX_RESPONSE_BYTES, counted while the
+    /// body streams in, so a large reply is never buffered whole (issue #126).
+    /// Returns `Ok(None)` for 404: the ledger does not know the contract.
+    async fn post(&self, path: &str, body: Value) -> Result<Option<Value>, String> {
         let url = format!("{}{path}", self.config.json_api_url);
-        let request = match body {
-            Some(body) => self.http.post(url).json(&body),
-            None => self.http.get(url),
-        };
-        let response = request
+        let mut response = self
+            .http
+            .post(url)
+            .json(&body)
             .bearer_auth(&self.config.read_token)
             .send()
             .await
             .map_err(|_| "Canton ledger is unreachable")?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
         if !response.status().is_success() {
             return Err("Canton ledger refused the read".into());
         }
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|_| "Canton ledger read failed")?;
-        if bytes.len() > 2_000_000 {
-            return Err("Canton ledger response is too large".into());
+        let too_large = || "Canton ledger response is too large".to_string();
+        if response.content_length().is_some_and(|n| n > MAX_RESPONSE_BYTES as u64) {
+            return Err(too_large());
         }
-        serde_json::from_slice(&bytes).map_err(|_| "Canton ledger returned invalid JSON".into())
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|_| "Canton ledger read failed")?
+        {
+            if bytes.len() + chunk.len() > MAX_RESPONSE_BYTES {
+                return Err(too_large());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        serde_json::from_slice(&bytes)
+            .map(Some)
+            .map_err(|_| "Canton ledger returned invalid JSON".into())
     }
 }
 
+/// One claim's events are a few KiB; anything near this is not a claim.
+const MAX_RESPONSE_BYTES: usize = 64 * 1024;
+
 impl ClaimSource for LedgerClaims {
+    /// Fetches only `contract_id`'s events, as the operator. The cost does
+    /// not grow with the number of claims on the ledger (issue #126).
     fn claim<'a>(&'a self, contract_id: &'a str) -> BoxFuture<'a, Result<Option<Claim>, String>> {
         Box::pin(async move {
-            let end = self.request("/v2/state/ledger-end", None).await?;
-            let offset = end
-                .get("offset")
-                .cloned()
-                .ok_or("Canton ledger end is missing")?;
             let template = self.config.template_id();
             let body = json!({
+                "contractId": contract_id,
                 "eventFormat": {
                     "filtersByParty": {
                         (self.config.operator.clone()): {
@@ -184,75 +200,68 @@ impl ClaimSource for LedgerClaims {
                         }
                     },
                     "verbose": true
-                },
-                "activeAtOffset": offset
+                }
             });
-            let rows = self
-                .request("/v2/state/active-contracts", Some(body))
-                .await?;
-            find_claim(&rows, &template, contract_id)
+            match self.post("/v2/events/events-by-contract-id", body).await? {
+                None => Ok(None),
+                Some(events) => claim_from_events(&events, &template, contract_id),
+            }
         })
     }
 }
 
-/// Picks `contract_id` out of an active-contracts response and decodes it.
-/// Errors: a matching row that is not a well-formed claim.
-pub fn find_claim(
-    rows: &Value,
+/// Decodes an events-by-contract-id reply. `None` when the contract was
+/// archived (a used or withdrawn claim), never created as seen by the
+/// operator, or is not a profile claim. Errors: a malformed claim.
+pub fn claim_from_events(
+    events: &Value,
     template: &str,
     contract_id: &str,
 ) -> Result<Option<Claim>, String> {
-    let rows = rows
-        .as_array()
-        .or_else(|| rows.get("items").and_then(Value::as_array))
-        .ok_or("Unexpected Canton ledger response")?;
-    for row in rows {
-        let entry = row.get("contractEntry").unwrap_or(row);
-        let active = entry
-            .get("JsActiveContract")
-            .or_else(|| entry.get("activeContract"))
-            .unwrap_or(entry);
-        let Some(event) = active.get("createdEvent") else {
-            continue;
-        };
-        if event.get("contractId").and_then(Value::as_str) != Some(contract_id) {
-            continue;
-        }
-        if event.get("templateId").and_then(Value::as_str) != Some(template) {
-            return Ok(None);
-        }
-        let bad = || "Malformed profile claim".to_string();
-        let args = event.get("createArgument").ok_or_else(bad)?;
-        let text = |key: &str| {
-            args.get(key)
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-                .ok_or_else(bad)
-        };
-        let purpose = match args.get("purpose").and_then(Value::as_str) {
-            Some("ClaimSignIn") => ClaimPurpose::SignIn,
-            Some("ClaimLink") => ClaimPurpose::Link,
-            _ => return Err(bad()),
-        };
-        let solana_wallet = match args.get("solanaWallet") {
-            None | Some(Value::Null) => None,
-            Some(Value::String(w)) => Some(w.clone()),
-            Some(_) => return Err(bad()),
-        };
-        return Ok(Some(Claim {
-            operator: text("operator")?,
-            party: text("party")?,
-            purpose,
-            nonce: text("nonce")?,
-            solana_wallet,
-            created_at: event
-                .get("createdAt")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-                .ok_or_else(bad)?,
-        }));
+    if events.get("archived").is_some_and(|a| !a.is_null()) {
+        return Ok(None);
     }
-    Ok(None)
+    let Some(event) = events
+        .get("created")
+        .and_then(|c| c.get("createdEvent"))
+    else {
+        return Ok(None);
+    };
+    if event.get("contractId").and_then(Value::as_str) != Some(contract_id)
+        || event.get("templateId").and_then(Value::as_str) != Some(template)
+    {
+        return Ok(None);
+    }
+    let bad = || "Malformed profile claim".to_string();
+    let args = event.get("createArgument").ok_or_else(bad)?;
+    let text = |key: &str| {
+        args.get(key)
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(bad)
+    };
+    let purpose = match args.get("purpose").and_then(Value::as_str) {
+        Some("ClaimSignIn") => ClaimPurpose::SignIn,
+        Some("ClaimLink") => ClaimPurpose::Link,
+        _ => return Err(bad()),
+    };
+    let solana_wallet = match args.get("solanaWallet") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(w)) => Some(w.clone()),
+        Some(_) => return Err(bad()),
+    };
+    Ok(Some(Claim {
+        operator: text("operator")?,
+        party: text("party")?,
+        purpose,
+        nonce: text("nonce")?,
+        solana_wallet,
+        created_at: event
+            .get("createdAt")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(bad)?,
+    }))
 }
 
 #[cfg(test)]
@@ -280,39 +289,97 @@ mod tests {
     }
 
     #[test]
-    fn decodes_the_matching_claim_only() {
+    fn decodes_a_claim_looked_up_by_contract_id() {
         let template = format!("{}:Outcomia.Profiles:ProfileClaim", "a".repeat(64));
-        let event = |cid: &str, tid: &str, purpose: &str, wallet: Value| {
-            json!({"contractEntry": {"JsActiveContract": {"createdEvent": {
+        let cid = "00".repeat(40);
+        let created = |cid: &str, tid: &str, purpose: &str, wallet: Value| {
+            json!({"created": {"synchronizerId": "s", "createdEvent": {
                 "contractId": cid, "templateId": tid, "createdAt": "2026-11-27T10:00:00Z",
                 "createArgument": {"operator": "op::abcdef0123", "party": PARTY, "purpose": purpose,
-                  "nonce": "0".repeat(64), "solanaWallet": wallet}}}}})
+                  "nonce": "0".repeat(64), "solanaWallet": wallet}}}})
         };
-        let cid = "00".repeat(40);
-        let rows = json!([
-            event(&"11".repeat(40), &template, "ClaimSignIn", Value::Null),
-            event(
-                &cid,
-                &template,
-                "ClaimLink",
-                json!("AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL")
-            ),
-        ]);
-        let claim = find_claim(&rows, &template, &cid).unwrap().unwrap();
+        let wallet = json!("AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL");
+        let events = created(&cid, &template, "ClaimLink", wallet.clone());
+        let claim = claim_from_events(&events, &template, &cid).unwrap().unwrap();
         assert_eq!(claim.purpose, ClaimPurpose::Link);
         assert_eq!(claim.party, PARTY);
         assert_eq!(
             claim.solana_wallet.as_deref(),
             Some("AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL")
         );
-        assert_eq!(
-            find_claim(&rows, &template, &"22".repeat(40)).unwrap(),
-            None
+        // A used (archived) claim no longer counts.
+        let mut archived = events.clone();
+        archived["archived"] = json!({"synchronizerId": "s", "archivedEvent": {"contractId": cid}});
+        assert_eq!(claim_from_events(&archived, &template, &cid).unwrap(), None);
+        // Another contract id, another template, or nothing created: no claim.
+        assert_eq!(claim_from_events(&events, &template, &"22".repeat(40)).unwrap(), None);
+        let other = created(&cid, "x:Other:T", "ClaimSignIn", Value::Null);
+        assert_eq!(claim_from_events(&other, &template, &cid).unwrap(), None);
+        assert_eq!(claim_from_events(&json!({}), &template, &cid).unwrap(), None);
+        // A claim with a bad field is an error, not silently skipped.
+        let malformed = created(&cid, &template, "Nope", Value::Null);
+        assert!(claim_from_events(&malformed, &template, &cid).is_err());
+        let bad_wallet = created(&cid, &template, "ClaimSignIn", json!(7));
+        assert!(claim_from_events(&bad_wallet, &template, &cid).is_err());
+    }
+
+    /// The ledger client asks for one contract id, maps 404 to "no claim",
+    /// and stops reading a reply past the size cap even without a length.
+    #[tokio::test]
+    async fn ledger_lookup_is_by_id_and_bounded() {
+        use axum::{body::Body, extract::Json as AxumJson, http::StatusCode, routing::post, Router};
+        use std::sync::Mutex;
+        let template = format!("{}:Outcomia.Profiles:ProfileClaim", "a".repeat(64));
+        let seen: Arc<Mutex<Vec<Value>>> = Arc::default();
+        let log = seen.clone();
+        let t = template.clone();
+        let app = Router::new().route(
+            "/v2/events/events-by-contract-id",
+            post(move |AxumJson(body): AxumJson<Value>| {
+                let log = log.clone();
+                let t = t.clone();
+                async move {
+                    log.lock().unwrap().push(body.clone());
+                    let cid = body["contractId"].as_str().unwrap_or_default().to_owned();
+                    if cid.starts_with("11") {
+                        return (StatusCode::NOT_FOUND, Body::from("{}"));
+                    }
+                    if cid.starts_with("22") {
+                        // 1 MiB in chunks with no Content-Length.
+                        let chunks = (0..16).map(|_| Ok::<_, std::io::Error>(vec![b' '; 65536]));
+                        return (StatusCode::OK, Body::from_stream(futures_util::stream::iter(chunks)));
+                    }
+                    let reply = json!({"created": {"synchronizerId": "s", "createdEvent": {
+                        "contractId": cid, "templateId": t, "createdAt": "2026-11-27T10:00:00Z",
+                        "createArgument": {"operator": "op::abcdef0123", "party": PARTY,
+                          "purpose": "ClaimSignIn", "nonce": "0".repeat(64), "solanaWallet": null}}}});
+                    (StatusCode::OK, Body::from(reply.to_string()))
+                }
+            }),
         );
-        // Another template with the same id is not a claim.
-        let other = json!([event(&cid, "x:Other:T", "ClaimSignIn", Value::Null)]);
-        assert_eq!(find_claim(&other, &template, &cid).unwrap(), None);
-        let malformed = json!([event(&cid, &template, "Nope", Value::Null)]);
-        assert!(find_claim(&malformed, &template, &cid).is_err());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let ledger = LedgerClaims::new(CantonConfig {
+            json_api_url: format!("http://127.0.0.1:{}", addr.port()),
+            read_token: "t".into(),
+            operator: "op::abcdef0123".into(),
+            package_id: "a".repeat(64),
+            network: "canton:testnet".into(),
+        })
+        .unwrap();
+        let found = ledger.claim(&"00".repeat(40)).await.unwrap().unwrap();
+        assert_eq!(found.party, PARTY);
+        assert_eq!(ledger.claim(&"11".repeat(40)).await.unwrap(), None);
+        let err = ledger.claim(&"22".repeat(40)).await.unwrap_err();
+        assert!(err.contains("too large"), "{err}");
+        // Only the asked-for contract, filtered to the operator and the template.
+        let first = seen.lock().unwrap()[0].clone();
+        assert_eq!(first["contractId"], "00".repeat(40));
+        assert_eq!(
+            first["eventFormat"]["filtersByParty"]["op::abcdef0123"]["cumulative"][0]
+                ["identifierFilter"]["TemplateFilter"]["value"]["templateId"],
+            template
+        );
     }
 }
