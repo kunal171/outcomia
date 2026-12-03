@@ -115,6 +115,9 @@ test("closeCountdown: compact time to close, closed once trading is over", () =>
   assert.deepEqual(at(5 * HOUR), { closed: false, text: "5h" });
   assert.deepEqual(at(45 * MINUTE), { closed: false, text: "45m" });
   assert.deepEqual(at(30), { closed: false, text: "<1m" });
+  // Under a minute uses the locale's own unit, like every other span.
+  const minute = new Intl.NumberFormat("hi", { style: "unit", unit: "minute", unitDisplay: "narrow" }).format(1);
+  assert.equal(closeCountdown(NOW + 30, NOW, "hi").text, `<${minute}`);
   assert.deepEqual(at(0), { closed: true });
   assert.deepEqual(at(-60), { closed: true });
   assert.equal(closeCountdown(Number.NaN, NOW, "en"), null);

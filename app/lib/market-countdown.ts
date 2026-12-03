@@ -36,7 +36,9 @@ function span(seconds: number, locale: Locale): string {
     ]
       .filter(Boolean)
       .join(" ");
-  return minutes > 0 ? unit(locale, minutes, "minute") : "<1m";
+  return minutes > 0
+    ? unit(locale, minutes, "minute")
+    : `<${unit(locale, 1, "minute")}`;
 }
 
 /** Null when either time is not finite, so no countdown is shown. Closed once
