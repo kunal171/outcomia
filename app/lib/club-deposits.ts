@@ -93,19 +93,24 @@ export function pythPriceAccount(feedIdHex: string = SOL_USD_FEED_ID, shard = 0)
   )[0];
 }
 
-/** Decodes a Pyth `PriceUpdateV2` account (Anchor layout). */
+/** Decodes a Pyth `PriceUpdateV2` account (Anchor layout).
+ * Reads with DataView: the browser's Buffer polyfill (Next.js) has no
+ * readBigInt64LE, so Buffer's 64-bit reads would throw in the app. */
 export function decodePriceUpdate(data: Uint8Array): PythPrice {
-  const bytes = Buffer.from(data);
+  const bytes = Uint8Array.from(data);
+  const view = new DataView(bytes.buffer);
   let offset = 8 + 32; // discriminator, write authority
   const level = bytes[offset];
   if (level !== 0 && level !== 1) throw new Error("Unknown Pyth verification level");
   offset += level === 0 ? 2 : 1; // Partial { num_signatures } or Full
-  const feedId = bytes.subarray(offset, offset + 32).toString("hex");
+  const feedId = Array.from(bytes.subarray(offset, offset + 32), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
   offset += 32;
-  const price = bytes.readBigInt64LE(offset);
-  const conf = bytes.readBigUInt64LE(offset + 8);
-  const exponent = bytes.readInt32LE(offset + 16);
-  const publishTime = Number(bytes.readBigInt64LE(offset + 20));
+  const price = view.getBigInt64(offset, true);
+  const conf = view.getBigUint64(offset + 8, true);
+  const exponent = view.getInt32(offset + 16, true);
+  const publishTime = Number(view.getBigInt64(offset + 20, true));
   return { feedId, fullyVerified: level === 1, price, conf, exponent, publishTime };
 }
 

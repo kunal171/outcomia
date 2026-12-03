@@ -17,7 +17,7 @@ const idl = JSON.parse(
 const derive = (seed, ...parts) =>
   PublicKey.findProgramAddressSync([Buffer.from(seed), ...parts], programId)[0];
 const TOKEN = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
-function load(file, modules) {
+function load(file, modules, globals = {}) {
   const mod = { exports: {} };
   runInNewContext(
     ts.transpileModule(
@@ -37,6 +37,7 @@ function load(file, modules) {
       Date,
       setTimeout,
       require: (name) => modules[name] ?? require(name),
+      ...globals,
     },
   );
   return mod.exports;
@@ -165,6 +166,31 @@ test("deposit status follows the program's below-minimum rule", () => {
   assert.equal(d.formatUsd(low.valueUsd), "$99.20");
   assert(!d.depositsConfigured({ depositMint: PublicKey.default }));
   assert(d.depositsConfigured(rules));
+});
+
+test("Pyth prices decode with the browser's Buffer polyfill too", () => {
+  // Next.js ships an older Buffer for the browser, without readBigInt64LE.
+  const { Buffer: BrowserBuffer } = require("next/dist/compiled/buffer");
+  assert.equal(typeof BrowserBuffer.prototype.readBigInt64LE, "undefined");
+  const browser = load(
+    "club-deposits.ts",
+    {
+      "./solana": { PROGRAM_ID: programId },
+      "./outcomia": { TOKEN_PROGRAM_ID: TOKEN },
+    },
+    { Buffer: BrowserBuffer },
+  );
+  // Read at an offset inside a larger buffer, as RPC replies often are.
+  const raw = priceAccount({ price: 6_537_793_205n, conf: 2_000_000n, publishTime: 1_234 });
+  const shifted = new Uint8Array(raw.length + 7);
+  shifted.set(raw, 7);
+  const decoded = browser.decodePriceUpdate(shifted.subarray(7));
+  assert.equal(decoded.feedId, d.SOL_USD_FEED_ID);
+  assert.equal(decoded.price, 6_537_793_205n);
+  assert.equal(decoded.conf, 2_000_000n);
+  assert.equal(decoded.exponent, -8);
+  assert.equal(decoded.publishTime, 1_234);
+  assert.equal(decoded.fullyVerified, true);
 });
 
 test("Pyth price accounts decode and are checked like the program", () => {
