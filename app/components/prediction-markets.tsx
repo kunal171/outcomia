@@ -27,9 +27,15 @@ import {
 import { PREDICTION_RESOLUTION_ENABLED } from "../lib/shared";
 import { PredictionDetailLayout } from "./prediction-detail-layout";
 import { fetchDecodedMany } from "../lib/batched-accounts";
+import { createOptionalQuery } from "../lib/optional-query";
+import { getMarketsWithMetadata } from "../lib/graphql/accounts";
 import { decodeSnapshot, type MarketSnapshot } from "../lib/market-snapshot";
 import { forgetMarkets, recentMarket, rememberMarkets } from "../lib/market-cache";
-import { accountInfos } from "../lib/indexed-accounts";
+import {
+  accountInfos,
+  fromIndexed,
+  usesIndexer,
+} from "../lib/indexed-accounts";
 import { LegacyRecovery } from "./legacy-recovery";
 import { SharedMarket } from "./shared-market";
 import { PredictionSettlement } from "./prediction-settlement";
@@ -71,6 +77,53 @@ type Record = {
 };
 
 /** Public discovery and account inspection; RPC failure never becomes an empty book. */
+const marketListQuery = createOptionalQuery();
+
+/** Every prediction market with its metadata from the indexer's joined
+ * query, page by page; restarts if the index moves between pages. */
+async function indexedMarketList(): Promise<
+  {
+    publicKey: PublicKey;
+    account: PredictionMarketAccount;
+    metadata: MarketMetadataAccount | null;
+  }[]
+> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const out: Awaited<ReturnType<typeof indexedMarketList>> = [];
+    let after: string | null = null;
+    let revision: string | null = null;
+    let moved = false;
+    for (let page = 0; page < 100; page++) {
+      const result = await getMarketsWithMetadata("PredictionMarket", after);
+      revision ??= result.sync.revision;
+      if (result.sync.revision !== revision) {
+        moved = true;
+        break;
+      }
+      for (const node of result.nodes)
+        out.push({
+          publicKey: new PublicKey(node.market.address),
+          account: fromIndexed<PredictionMarketAccount>(
+            "PredictionMarket",
+            node.market,
+          ),
+          metadata: node.metadata
+            ? fromIndexed<MarketMetadataAccount>(
+                "MarketMetadata",
+                node.metadata,
+              )
+            : null,
+        });
+      if (!result.hasNextPage) return out;
+      if (!result.endCursor || result.endCursor === after)
+        throw new Error("Indexed pagination did not advance");
+      after = result.endCursor;
+    }
+    if (!moved) throw new Error("Indexed market list limit exceeded");
+  }
+  throw new Error("Indexed market list kept changing");
+}
+
 /** The server's market list as list rows, or null when it is missing or
  * fails any check (the client then reads markets as before). */
 function decodeServerSnapshot(
@@ -201,6 +254,8 @@ export function PredictionMarkets({
           publicKey: PublicKey;
           account: PredictionMarketAccount;
         }>;
+        // Metadata already joined by the indexer, when it served the list.
+        let joined: (MarketMetadataAccount | null)[] | null = null;
         if (address) {
           const key = new PublicKey(address);
           const account = await accounts.predictionMarket.fetchNullable(key);
@@ -220,25 +275,41 @@ export function PredictionMarkets({
           }
           markets = [{ publicKey: key, account }];
         } else {
+          // One joined indexed query when the indexer serves it; otherwise
+          // the market scan here and one batched metadata read below.
+          const listed = usesIndexer(program)
+            ? await marketListQuery(
+                () => indexedMarketList(),
+                async () => null,
+              )
+            : null;
+          const all = listed
+            ? listed.map(({ publicKey, account }) => ({ publicKey, account }))
+            : await accounts.predictionMarket.all();
           // Club markets share this account type; never list them publicly.
-          markets = (await accounts.predictionMarket.all()).filter(
-            ({ publicKey, account }) =>
-              isPublicPredictionMarket(publicKey, account.marketId),
-          );
+          const visible = all
+            .map((entry, index) => ({ entry, index }))
+            .filter(({ entry }) =>
+              isPublicPredictionMarket(entry.publicKey, entry.account.marketId),
+            );
+          markets = visible.map(({ entry }) => entry);
+          if (listed) joined = visible.map(({ index }) => listed[index].metadata);
         }
         // Every market's metadata in one batched read (100 keys per call),
         // not one paced read per market. Detail subpanels load their own
         // books only when needed.
-        const labels = await fetchDecodedMany(
-          (keys) => accountInfos(connection, keys),
-          (data) =>
-            program.coder.accounts.decode<MarketMetadataAccount>(
-              "marketMetadata",
-              data,
-            ),
-          program.programId,
-          markets.map(({ account }) => account.metadata),
-        );
+        const labels =
+          joined ??
+          (await fetchDecodedMany(
+            (keys) => accountInfos(connection, keys),
+            (data) =>
+              program.coder.accounts.decode<MarketMetadataAccount>(
+                "marketMetadata",
+                data,
+              ),
+            program.programId,
+            markets.map(({ account }) => account.metadata),
+          ));
         const rows = markets.map(({ publicKey, account }, index) => {
           const metadata = labels[index];
           if (metadata && !metadata.market.equals(publicKey))
