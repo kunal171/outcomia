@@ -1,6 +1,6 @@
 import { CANTON_ENABLED } from "@/lib/canton-enabled";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Instrument_Sans, Instrument_Serif } from "next/font/google";
 import { cookies } from "next/headers";
 import { isLocale, isTheme } from "../i18n/config";
 import { PreferencesProvider } from "../components/preferences-provider";
@@ -25,8 +25,18 @@ import "./transactions.css";
 import { TransactionStatusPanel } from "@/components/transaction-status";
 import "./site.css";
 import { SiteFooter } from "@/components/site/site-footer";
+import { GoogleAnalytics } from "@/components/google-analytics";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
+const instrumentSans = Instrument_Sans({
+  subsets: ["latin"],
+  variable: "--font-instrument-sans",
+});
+const instrumentSerif = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-instrument-serif",
+});
 const geistMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-geist-mono",
@@ -57,9 +67,10 @@ export default async function RootLayout({
     <html
       lang={locale}
       data-theme={theme}
-      className={`${geist.variable} ${geistMono.variable}`}
+      className={`${instrumentSans.variable} ${instrumentSerif.variable} ${geistMono.variable}`}
     >
       <body>
+        <GoogleAnalytics />
         <PreferencesProvider initialLocale={locale} initialTheme={theme}>
           <SolanaProvider>
             <CantonWalletProvider>

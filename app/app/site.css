@@ -4,33 +4,44 @@
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-4) var(--space-7);
+  gap: var(--space-5) var(--space-7);
   width: min(1180px, calc(100% - 40px));
   margin: var(--space-9) auto 0;
   padding: var(--space-6) 0 var(--space-7);
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-small);
   letter-spacing: normal;
   text-transform: none;
 }
+/* Broadsheet footer: serif wordmark, muted link row, micro uppercase legal lines. */
 .site-footer-brand {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
+  align-content: start;
 }
 .site-footer-name {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-2);
   color: var(--ink);
-  font-size: 15px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: var(--tracking-display);
 }
-.site-footer-name svg {
+.site-footer-name .brand-mark {
   width: 22px;
   height: 22px;
+}
+.site-footer-brand small {
+  font-size: var(--text-micro);
+  letter-spacing: var(--tracking-caps);
+  line-height: 1.6;
+  text-transform: uppercase;
 }
 .site-footer nav {
   display: flex;
@@ -40,10 +51,17 @@
 .site-footer a {
   color: var(--muted);
   text-decoration: none;
+  text-underline-offset: 3px;
 }
 .site-footer a:hover,
 .site-footer a:focus-visible {
   color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+}
+.site-footer a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 /* The landing page keeps its own width. */
 body:has(.lp) .site-footer {
@@ -66,10 +84,17 @@ body:has(.lp) .site-footer {
 .site-head p {
   margin: 0;
 }
+.site-head h1 {
+  font-family: var(--font-display);
+  font-size: var(--text-h1);
+  font-weight: 400;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.02;
+}
 .site-note {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
   line-height: 1.5;
 }
 
@@ -90,11 +115,23 @@ body:has(.lp) .site-footer {
 }
 .site-terms a {
   color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+.site-terms a:hover {
+  text-decoration-color: var(--accent);
+}
+.site-terms a:focus-visible,
+.site-toc a:focus-visible,
+.site-contact a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .site-toc {
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--surface-1);
 }
 .site-toc ol {
@@ -106,12 +143,17 @@ body:has(.lp) .site-footer {
   font-size: 14px;
   line-height: 1.9;
 }
+.site-toc li {
+  break-inside: avoid;
+}
 .site-toc a {
   color: var(--ink);
   text-decoration: none;
 }
 .site-toc a:hover {
   text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
 }
 
 /* Contact */
@@ -129,16 +171,17 @@ body:has(.lp) .site-footer {
 .site-form label {
   display: grid;
   gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 500;
 }
 .site-form :is(input, select, textarea) {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface-0);
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
   color: var(--ink);
   font: inherit;
   font-weight: 400;
@@ -146,9 +189,10 @@ body:has(.lp) .site-footer {
 .site-form textarea {
   resize: vertical;
 }
+/* globals.css removes the outline on text fields; the accent border and glow carry focus. */
 .site-form :is(input, select, textarea):focus-visible {
-  outline: 2px solid rgb(var(--accent-rgb) / 0.6);
-  outline-offset: 1px;
+  border-color: var(--accent);
+  box-shadow: var(--glow);
 }
 .site-count {
   justify-self: end;
@@ -157,7 +201,7 @@ body:has(.lp) .site-footer {
 }
 .site-sent {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .site-aside h2 {
   margin: 0;
@@ -170,6 +214,9 @@ body:has(.lp) .site-footer {
 }
 
 @media (max-width: 800px) {
+  .site-footer {
+    flex-direction: column;
+  }
   .site-contact {
     grid-template-columns: minmax(0, 1fr);
   }

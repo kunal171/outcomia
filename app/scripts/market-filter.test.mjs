@@ -101,3 +101,25 @@ test("filters survive the address; bad values fall back", () => {
   );
   assert.equal(m.writeFilters("", m.DEFAULT_FILTERS), "");
 });
+test("closeCountdown: compact time to close, closed once trading is over", () => {
+  const { closeCountdown } = loadTypeScript(
+    new URL("../lib/market-countdown.ts", import.meta.url),
+  );
+  const HOUR = 3_600;
+  const MINUTE = 60;
+  // Spread: results come from the loader's VM realm, which deepEqual rejects by prototype.
+  const at = (seconds) => ({ ...closeCountdown(NOW + seconds, NOW, "en") });
+  assert.deepEqual(at(DAY + 4 * HOUR), { closed: false, text: "1d 4h" });
+  assert.deepEqual(at(2 * DAY), { closed: false, text: "2d" });
+  assert.deepEqual(at(3 * HOUR + 12 * MINUTE), { closed: false, text: "3h 12m" });
+  assert.deepEqual(at(5 * HOUR), { closed: false, text: "5h" });
+  assert.deepEqual(at(45 * MINUTE), { closed: false, text: "45m" });
+  assert.deepEqual(at(30), { closed: false, text: "<1m" });
+  // Under a minute uses the locale's own unit, like every other span.
+  const minute = new Intl.NumberFormat("hi", { style: "unit", unit: "minute", unitDisplay: "narrow" }).format(1);
+  assert.equal(closeCountdown(NOW + 30, NOW, "hi").text, `<${minute}`);
+  assert.deepEqual(at(0), { closed: true });
+  assert.deepEqual(at(-60), { closed: true });
+  assert.equal(closeCountdown(Number.NaN, NOW, "en"), null);
+  assert.equal(closeCountdown(NOW + DAY, Number.POSITIVE_INFINITY, "en"), null);
+});

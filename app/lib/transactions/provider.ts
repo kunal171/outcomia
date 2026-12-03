@@ -13,6 +13,7 @@ import {
   beginTransaction,
   updateTransaction,
 } from "./status";
+import { transactionKind } from "./tracking";
 import { INDEXER_ENABLED } from "../graphql/client";
 import {
   rememberBroadcast,
@@ -28,7 +29,7 @@ export function createGuardedProvider(connection: Connection, wallet: Wallet) {
   const provider = buildProvider(connection, watchSigning(wallet));
   const send = provider.sendAndConfirm.bind(provider);
   provider.sendAndConfirm = async (transaction, signers, opts) => {
-    const id = beginTransaction();
+    const id = beginTransaction(transactionKind(transaction));
     try {
       await preflight(connection, wallet.publicKey, transaction, signers);
       const signature = await send(transaction, signers, opts);

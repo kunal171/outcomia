@@ -4,19 +4,21 @@
 .multi-outcome {
   max-width: var(--page-width);
 }
+/* Page titles use the display serif, like every app page title. */
 .multi-outcome h1 {
   margin: var(--space-2) 0 var(--space-4);
+  font-family: var(--font-display);
   font-size: var(--text-h1);
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
+  font-weight: 400;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.02;
   overflow-wrap: anywhere;
 }
 .multi-outcome h2 {
   margin: 0 0 var(--space-4);
   font-size: var(--text-h2);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--tracking-tight);
 }
 .multi-outcome h3 {
   margin: 0 0 var(--space-3);
@@ -49,20 +51,19 @@
   gap: var(--space-5);
   align-items: start;
 }
+/* Cards: panel, hairline, md radius, no shadow. */
 .multi-outcome .multi-card {
   padding: var(--space-5);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background:
-    linear-gradient(180deg, rgb(var(--ink-rgb) / 0.025), transparent 40%),
-    var(--surface-1);
+  border-radius: var(--radius-md);
+  background: var(--panel);
   overflow-wrap: anywhere;
   min-width: 0;
 }
-/* The order entry card is the one actionable surface in the trade section. */
+/* The order entry card is the one raised, actionable surface in the trade section. */
 .multi-outcome .multi-grid > .multi-card:last-child:has(form) {
-  box-shadow: var(--glow);
-  border-color: transparent;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
 }
 .multi-outcome form {
   display: grid;
@@ -81,18 +82,24 @@
   width: 100%;
   min-height: 44px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface-0);
+  background: var(--surface-inset);
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--text-body);
   transition: border-color var(--dur-fast) var(--ease-out);
 }
 .multi-outcome input:hover,
 .multi-outcome select:hover,
 .multi-outcome textarea:hover {
-  border-color: var(--line-strong);
+  border-color: var(--muted);
+}
+/* Text fields: accent border and ring on focus, instead of an outline. */
+.multi-outcome :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: var(--glow);
 }
 .multi-outcome input[inputmode="decimal"],
 .multi-outcome input[inputmode="numeric"],
@@ -104,6 +111,7 @@
   min-height: 7rem;
   padding-block: var(--space-3);
 }
+/* Ghost buttons: transparent, hairline, ink text, ink border on hover. */
 .multi-outcome button {
   display: inline-flex;
   align-items: center;
@@ -112,46 +120,47 @@
   min-height: 40px;
   padding: 0 var(--space-4);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   font: inherit;
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 500;
   cursor: pointer;
   transition:
-    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
     transform var(--dur-fast) var(--ease-out);
 }
 .multi-outcome button:hover:enabled {
-  background: rgb(var(--ink-rgb) / 0.06);
+  border-color: var(--ink);
 }
 .multi-outcome button:active:enabled {
   transform: translateY(1px);
 }
-/* Submit buttons are the primary action of their form. */
+/* Submit buttons are the primary action of their form: inverse ink, accent on hover. */
 .multi-outcome form button[type="submit"],
 .multi-outcome form button:not([type]) {
-  min-height: 48px;
+  min-height: 40px;
   border-color: transparent;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--ink);
+  color: var(--bg);
   font-size: 15px;
   font-weight: 600;
 }
 .multi-outcome form button[type="submit"]:hover:enabled,
 .multi-outcome form button:not([type]):hover:enabled {
-  background: var(--accent-strong);
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .multi-outcome button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 .multi-outcome button:focus-visible,
-.multi-outcome input:focus-visible,
-.multi-outcome select:focus-visible,
-.multi-outcome textarea:focus-visible,
-.multi-outcome summary:focus-visible {
+.multi-outcome summary:focus-visible,
+.multi-outcome :is(input, select, textarea):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -166,11 +175,13 @@
   border-bottom: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
 }
+/* Table headers are eyebrows. */
 .multi-outcome th {
   color: var(--muted);
+  font-family: var(--font-sans);
   font-size: var(--text-micro);
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
 .multi-outcome tbody th {
@@ -183,6 +194,12 @@
 .multi-outcome tbody tr:hover {
   background: rgb(var(--ink-rgb) / 0.03);
 }
+/* Inside the market tabs, multi-outcome tables keep their own cell padding instead of the binary 40px rows. */
+.prediction-workspace .multi-outcome :is(th, td) {
+  height: auto;
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
 .multi-outcome .multi-scroll {
   overflow-x: auto;
 }
@@ -190,12 +207,12 @@
   margin: var(--space-3) 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface-1);
+  background: var(--panel);
 }
 .multi-outcome summary {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  font-weight: 550;
+  font-weight: 500;
   cursor: pointer;
 }
 .multi-outcome summary:hover {
@@ -295,19 +312,20 @@
 .multi-market-outcomes li:nth-child(6n + 6) {
   --chip-rgb: var(--hue-6-rgb);
 }
+/* Chips are rectangular tags, not pills. */
 .multi-outcome .multi-outcome-chip span {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
   padding: 0 var(--space-4);
   border: 1px solid rgb(var(--chip-rgb, var(--ink-rgb)) / 0.4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   background: rgb(var(--chip-rgb, var(--ink-rgb)) / 0.08);
   color: rgb(var(--chip-rgb, var(--ink-rgb)));
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 500;
   transition:
-    background var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out);
 }
 .multi-outcome .multi-outcome-chip:hover span {
@@ -317,7 +335,6 @@
   border-color: transparent;
   background: rgb(var(--chip-rgb, var(--accent-rgb)));
   color: var(--outcome-ink);
-  box-shadow: 0 10px 24px -10px rgb(var(--chip-rgb, var(--accent-rgb)) / 0.7);
 }
 .multi-outcome .multi-segment {
   display: grid;
@@ -339,32 +356,32 @@
 .multi-outcome .multi-segment input:checked + span {
   background: var(--surface-2);
   color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .multi-outcome .multi-segment [data-side="bid"] input:checked + span {
-  background: var(--buy);
+  background: var(--yes);
   color: var(--outcome-ink);
   box-shadow: none;
 }
 .multi-outcome .multi-segment [data-side="ask"] input:checked + span {
-  background: var(--sell);
+  background: var(--no);
   color: var(--outcome-ink);
   box-shadow: none;
 }
 /* Order book rows tinted by side. */
 .multi-outcome tr[data-side="bid"] td:first-child {
-  color: var(--buy);
-  font-weight: 650;
+  color: var(--yes);
+  font-weight: 600;
 }
 .multi-outcome tr[data-side="ask"] td:first-child {
-  color: var(--sell);
-  font-weight: 650;
+  color: var(--no);
+  font-weight: 600;
 }
 .multi-outcome tr[data-side="bid"] {
-  background: rgb(var(--buy-rgb) / 0.06);
+  background: rgb(var(--yes-rgb) / 0.06);
 }
 .multi-outcome tr[data-side="ask"] {
-  background: rgb(var(--sell-rgb) / 0.06);
+  background: rgb(var(--no-rgb) / 0.06);
 }
 .multi-outcome .multi-outcome-chip input:focus-visible + span,
 .multi-outcome .multi-segment input:focus-visible + span {
@@ -372,82 +389,17 @@
   outline-offset: 2px;
 }
 
-/* Multi-outcome market cards (multi list and the main predictions list). */
+/* Multi-outcome market cards are styled in components/market-card.css. */
 .multi-market-grid {
   margin-top: var(--space-5);
-}
-.multi-market-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  color: inherit;
-  text-decoration: none;
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out);
-}
-.multi-market-card:hover {
-  border-color: rgb(var(--accent-rgb) / 0.45);
-  transform: translateY(-1px);
-}
-.multi-market-card h3 {
-  margin: 0;
-  font-size: var(--text-h3);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-}
-.multi-market-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.multi-market-outcomes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.multi-market-outcomes li {
-  padding: 4px 10px;
-  border: 1px solid rgb(var(--chip-rgb, var(--ink-rgb)) / 0.25);
-  border-radius: var(--radius-pill);
-  background: rgb(var(--chip-rgb, var(--ink-rgb)) / 0.1);
-  color: rgb(var(--chip-rgb, var(--ink-rgb)));
-  font-size: var(--text-small);
-  font-weight: 550;
-}
-.multi-market-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-top: auto;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--text-small);
-}
-.multi-market-open {
-  color: var(--accent);
-  font-weight: 550;
 }
 .multi-list-head {
   margin-top: var(--space-4);
 }
 
-/* Market page title in the same ink → accent → violet as the list titles. */
+/* The market title is the display serif in ink, with no gradient. */
 .multi-outcome h1.multi-detail-title {
-  background: linear-gradient(
-    100deg,
-    var(--ink) 15%,
-    var(--accent) 60%,
-    var(--multi) 95%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--ink);
 }
 .multi-outcome .multi-orders-title {
   margin-top: var(--space-6);
@@ -463,7 +415,7 @@
   margin: var(--space-5) 0;
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg, 16px);
+  border-radius: var(--radius-md);
   background: var(--panel);
 }
 .multi-outcome .multi-balance.multi-balance-empty {
@@ -476,24 +428,28 @@
 }
 .multi-outcome .multi-balance-label {
   color: var(--muted);
-  font-size: var(--text-small);
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
+/* Balances are mono, tabular figures. */
 .multi-outcome .multi-balance-amount {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   color: var(--ink);
+  font-family: var(--font-mono);
   font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 500;
+  letter-spacing: var(--tracking-tight);
   font-variant-numeric: tabular-nums;
 }
 .multi-outcome .multi-balance-amount .token-symbol {
+  font-family: var(--font-sans);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0;
 }
 .multi-outcome .multi-balance-hint {
@@ -527,8 +483,11 @@
   color: var(--muted);
   font-size: var(--text-small);
 }
+/* Ids and addresses are mono. */
 .multi-outcome .multi-technical dd {
   margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
   overflow-wrap: anywhere;
 }
 /* Inside the market tabs, headings and notes use the binary page's sizes. */
@@ -537,9 +496,21 @@
   font-size: 18px;
   line-height: 1.4;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--tracking-tight);
 }
 .prediction-workspace .multi-resolution-column section > p {
   color: var(--muted);
   font-size: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .multi-outcome button,
+  .multi-outcome input,
+  .multi-outcome select,
+  .multi-outcome textarea,
+  .multi-outcome .multi-outcome-chip span {
+    transition: none;
+  }
+  .multi-outcome button:active:enabled {
+    transform: none;
+  }
 }

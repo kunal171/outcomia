@@ -15,6 +15,7 @@ import { useCantonWallet } from "./canton-wallet-provider";
 import { useI18n } from "./preferences-provider";
 import { INDEXER_ENABLED } from "../lib/graphql/client";
 import { walletError } from "../lib/console-wallet";
+import { trackEvent } from "../lib/analytics";
 
 type Chain = "solana" | "canton";
 type Selection = {
@@ -54,6 +55,9 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [pendingName, setPendingName] = useState<string | null>(null);
   const operation = useRef(false);
+  // The wallet the user picked, until it connects. Restores never set it, so
+  // a reload is not counted as a new connection.
+  const chosenWallet = useRef<{ network: Chain; wallet: string } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [picked, setNetwork] = useState<Chain | null>(null);
   // With Canton hidden the picker only ever offers Solana wallets.
@@ -146,6 +150,7 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
     void solana
       .connect()
       .catch((cause) => {
+        chosenWallet.current = null;
         remember(null);
         setError(walletError(cause));
       })
@@ -226,6 +231,10 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
       if (canton.requiresDisconnect) await canton.disconnect();
       if (chain === "canton") {
         remember("canton");
+        chosenWallet.current = {
+          network: "canton",
+          wallet: name === "loop" ? "loop" : "console",
+        };
         // Loop mounts its approval dialog outside this picker. Release the
         // native modal first so its QR code and wallet links remain interactive.
         setVisible(false);
@@ -238,10 +247,15 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
         if (!target)
           throw new Error("The selected Solana wallet is unavailable.");
         remember("solana");
+        chosenWallet.current = {
+          network: "solana",
+          wallet: target.adapter.name,
+        };
         setPendingName(target.adapter.name);
       }
       setVisible(false);
     } catch (cause) {
+      chosenWallet.current = null;
       remember(null);
       setError(walletError(cause));
     } finally {
@@ -271,6 +285,17 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
           readyState === "Installed" || readyState === "Loadable",
       )
     : [];
+
+  // One wallet_connected event per connection the user picked.
+  useEffect(() => {
+    const pending = chosenWallet.current;
+    if (!chain || !pending || pending.network !== chain) return;
+    chosenWallet.current = null;
+    trackEvent("wallet_connected", {
+      network: chain,
+      wallet_name: pending.wallet,
+    });
+  }, [chain]);
 
   return (
     <Context.Provider

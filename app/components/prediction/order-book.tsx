@@ -1,4 +1,5 @@
 "use client";
+import type { CSSProperties } from "react";
 import { useI18n } from "../preferences-provider";
 
 import { BN } from "@anchor-lang/core";
@@ -7,6 +8,7 @@ import {
   type SharedSnapshot,
 } from "../../lib/shared";
 import { readableAmount } from "../../lib/market-display";
+import { depthFractions } from "../../lib/prediction-book";
 
 type Outcome = "yes" | "no";
 /** Contracts on every row up to and including `index`. */
@@ -14,6 +16,11 @@ const through = (rows: { quantity: BN }[], index: number) =>
   rows
     .slice(0, index + 1)
     .reduce((sum, row) => sum.add(row.quantity), new BN(0));
+/** Exact bigint contracts per row; BN goes through its string form, never Number. */
+const rowContracts = (rows: readonly { quantity: BN }[]): bigint[] =>
+  rows.map(({ quantity }) => BigInt(quantity.toString()));
+const sumContracts = (values: readonly bigint[]): bigint =>
+  values.reduce((sum, value) => sum + value, BigInt(0));
 interface Props {
   snapshot: SharedSnapshot | null;
   loaded: boolean;
@@ -85,6 +92,14 @@ export function PredictionOrderBook({
       ),
     };
   });
+  // Both sides draw on the larger total, so the thinner side never fills its bar.
+  const depthScale = sides
+    .map(({ rows }) => sumContracts(rowContracts(rows)))
+    .reduce((largest, total) => (total > largest ? total : largest), BigInt(0));
+  const sidesWithDepth = sides.map((entry) => ({
+    ...entry,
+    depth: depthFractions(rowContracts(entry.rows), depthScale),
+  }));
   return (
     <section
       className="prediction-book"
@@ -106,7 +121,7 @@ export function PredictionOrderBook({
         </p>
       ) : (
         <div className="prediction-book-sides">
-          {sides.map(({ side, rows }) => (
+          {sidesWithDepth.map(({ side, rows, depth }) => (
             <div key={side} className={`prediction-book-side book-${side}`}>
               <h3>{side === "bid" ? t("Buy orders") : t("Sell orders")}</h3>
               <div className="prediction-ladder-scroll">
@@ -130,7 +145,11 @@ export function PredictionOrderBook({
                   </thead>
                   <tbody>
                     {rows.map(({ price, quantity, implied }, index) => (
-                      <tr key={price.toString()}>
+                      <tr
+                        key={price.toString()}
+                        className="has-depth"
+                        style={{ "--depth": depth[index] } as CSSProperties}
+                      >
                         <td>
                           <button
                             type="button"

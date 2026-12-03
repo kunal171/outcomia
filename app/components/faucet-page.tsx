@@ -10,6 +10,7 @@ import { TransactionToast } from "./transaction-toast";
 import { accountExplorerUrl, TOKEN_PROGRAM_ID } from "../lib/outcomia";
 import { knownTokenSymbol, readableAmount } from "../lib/market-display";
 import { TEST_USDC_SYMBOL } from "../lib/collateral-display";
+import { trackEvent } from "../lib/analytics";
 
 type Config = {
   enabled: boolean;
@@ -244,6 +245,7 @@ function ClaimCard({
             : (body.error ?? t("The faucet could not complete this claim")),
         );
       setSignature(body.signature);
+      trackEvent("faucet_claimed", { network: "solana" });
       onClaimed();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));

@@ -1,5 +1,13 @@
-/* Outcomia primitives (docs/design-system.md). Pages compose these; page CSS
- * only adds layout that is unique to that page. */
+/* Outcomia primitives (docs/design-system.md). Ink & Paper: pages stay flat and
+ * are structured by hairline rules. Raised surfaces are reserved for things the
+ * reader acts on: the order ticket, dialogs and forms. Pages compose these; page
+ * CSS only adds layout unique to that page. Colours come from theme.css tokens. */
+
+/* ---------- Type defaults ---------- */
+/* Browsers render strong and b at 700, outside the 400/500/600 scale. */
+:where(strong, b) {
+  font-weight: 600;
+}
 
 /* ---------- Page frame ---------- */
 /* Standalone pages (landing, gate, design) have no app sidebar. */
@@ -32,24 +40,18 @@ body:has(.ui-standalone) {
   margin: 0 0 var(--space-3);
   color: var(--muted);
   font-size: var(--text-micro);
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
-.ui-eyebrow::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.8);
-}
+/* Instrument Serif ships at 400 only, so the weight is pinned here. */
 .ui-title {
   margin: 0;
+  font-family: var(--font-display);
   font-size: var(--text-h1);
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
+  font-weight: 400;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.04;
   overflow-wrap: anywhere;
 }
 .ui-lead {
@@ -80,7 +82,7 @@ body:has(.ui-standalone) {
   margin: 0;
   font-size: var(--text-h2);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--tracking-tight);
 }
 .ui-h3 {
   margin: 0 0 var(--space-3);
@@ -114,19 +116,39 @@ body:has(.ui-standalone) {
 }
 
 /* ---------- Surfaces ---------- */
+/* Flat by default: a hairline border and the panel colour, no shadow. */
 .ui-card {
   position: relative;
+  min-width: 0;
   padding: var(--space-5);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background:
-    linear-gradient(180deg, rgb(var(--ink-rgb) / 0.025), transparent 40%),
-    var(--surface-1);
-  min-width: 0;
+  border-radius: var(--radius-md);
+  background: var(--panel);
 }
+/* The raised variant is for the thing the reader acts on (the order ticket). */
 .ui-card-accent {
-  box-shadow: var(--glow);
-  border-color: transparent;
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-1);
+}
+a.ui-card,
+button.ui-card {
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
+}
+a.ui-card:hover,
+button.ui-card:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+a.ui-card:focus-visible,
+button.ui-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .ui-list {
   margin: 0;
@@ -149,11 +171,14 @@ body:has(.ui-standalone) {
 }
 a.ui-row:hover,
 button.ui-row:hover {
-  background: rgb(var(--accent-rgb) / 0.06);
+  background: var(--surface-2);
+}
+a.ui-row:hover .ui-row-title {
+  color: var(--accent);
 }
 .ui-row-title {
   margin: 0;
-  font-weight: 550;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 .ui-row-meta {
@@ -182,68 +207,85 @@ button.ui-row:hover {
 }
 
 /* ---------- Controls ---------- */
-.ui-btn {
+/* Hover rules exclude disabled controls. Each variant declares its own hover
+ * after the base one, so the base hover never overrides a variant's colours. */
+.ui-btn,
+.ui-btn-ghost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 44px;
-  padding: 0 var(--space-5);
+  min-height: 40px;
+  padding: 0 var(--space-4);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-weight: 550;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
   transition:
     background var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-base) var(--ease-out);
+    color var(--dur-fast) var(--ease-out);
 }
-.ui-btn:hover {
-  background: rgb(var(--ink-rgb) / 0.06);
-}
-.ui-btn:active {
-  transform: translateY(1px);
+.ui-btn:hover:where(:not(:disabled, [aria-disabled="true"])),
+.ui-btn-ghost:hover:where(:not(:disabled, [aria-disabled="true"])) {
+  border-color: var(--ink);
 }
 .ui-btn:disabled,
 .ui-btn[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
-  transform: none;
 }
+/* Primary is inverse ink: paper on ink, flipping to the accent on hover. */
 .ui-btn-primary {
-  border-color: transparent;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
+.ui-btn-primary:hover:where(:not(:disabled, [aria-disabled="true"])) {
+  border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: var(--glow);
 }
-.ui-btn-primary:hover {
-  background: var(--accent-strong);
-}
-.ui-btn-ghost {
-  border-color: transparent;
-}
+/* YES and NO are tinted at rest and solid once pressed (selected). */
 .ui-btn-yes {
-  border-color: transparent;
+  border-color: rgb(var(--yes-rgb) / 0.35);
+  background: rgb(var(--yes-rgb) / 0.12);
+  color: var(--yes);
+}
+.ui-btn-yes:hover:where(:not(:disabled, [aria-disabled="true"])) {
+  border-color: rgb(var(--yes-rgb) / 0.6);
+  background: rgb(var(--yes-rgb) / 0.2);
+}
+.ui-btn-yes[aria-pressed="true"],
+.ui-btn-yes[aria-pressed="true"]:hover:where(:not(:disabled, [aria-disabled="true"])) {
+  border-color: var(--yes);
   background: var(--yes);
   color: var(--outcome-ink);
 }
 .ui-btn-no {
-  border-color: transparent;
+  border-color: rgb(var(--no-rgb) / 0.35);
+  background: rgb(var(--no-rgb) / 0.12);
+  color: var(--no);
+}
+.ui-btn-no:hover:where(:not(:disabled, [aria-disabled="true"])) {
+  border-color: rgb(var(--no-rgb) / 0.6);
+  background: rgb(var(--no-rgb) / 0.2);
+}
+.ui-btn-no[aria-pressed="true"],
+.ui-btn-no[aria-pressed="true"]:hover:where(:not(:disabled, [aria-disabled="true"])) {
+  border-color: var(--no);
   background: var(--no);
   color: var(--outcome-ink);
 }
-.ui-btn-yes:hover,
-.ui-btn-no:hover {
-  filter: brightness(1.06);
-}
+/* Compact controls are 32px tall; the default is 40px. */
 .ui-btn-sm {
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 var(--space-3);
   font-size: var(--text-small);
 }
@@ -259,17 +301,20 @@ button.ui-row:hover {
   color: var(--muted);
   font-size: var(--text-small);
 }
+/* Inputs sit on the inset surface, so they read as wells to type into. */
 .ui-input,
 .ui-select {
   width: 100%;
-  min-height: 44px;
+  min-height: 40px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface-0);
+  background: var(--surface-inset);
   color: var(--ink);
   font: inherit;
-  transition: border-color var(--dur-fast) var(--ease-out);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 textarea.ui-input {
   min-height: 96px;
@@ -278,49 +323,64 @@ textarea.ui-input {
 }
 .ui-input:hover,
 .ui-select:hover {
-  border-color: var(--line-strong);
+  border-color: var(--muted);
+}
+.ui-input:focus,
+.ui-select:focus {
+  border-color: var(--accent);
+  box-shadow: var(--glow);
 }
 .ui-btn:focus-visible,
 .ui-input:focus-visible,
 .ui-select:focus-visible,
-.ui-row:focus-visible,
-.ui-tabs a:focus-visible,
-.ui-tabs button:focus-visible {
+.ui-row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* Tab rows clip overflow, so their focus ring is drawn inside the tab. */
+.ui-tabs a:focus-visible,
+.ui-tabs button:focus-visible,
+.gd-tabs a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* Text tabs: the active tab gets a 2px accent underline, no pill background.
+ * The underline is drawn inside each tab because the row clips overflow. */
 .ui-tabs {
-  display: inline-flex;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-0);
+  display: flex;
+  gap: var(--space-5);
   max-width: 100%;
   overflow-x: auto;
+  border-bottom: 1px solid var(--line);
 }
 .ui-tabs a,
 .ui-tabs button {
-  min-height: 36px;
-  padding: 0 var(--space-4);
   display: inline-flex;
   align-items: center;
+  min-height: 40px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: var(--text-small);
-  font-weight: 550;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.ui-tabs a:hover,
+.ui-tabs button:hover {
+  color: var(--ink);
 }
 .ui-tabs [aria-current="page"],
 .ui-tabs [aria-selected="true"] {
-  background: var(--surface-2);
+  border-bottom-color: var(--accent);
   color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 /* ---------- Data ---------- */
@@ -329,36 +389,40 @@ textarea.ui-input {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
+/* Tags are rectangular micro caps. The pill radius is kept for status dots. */
 .ui-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 24px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
+  gap: var(--space-1);
+  min-height: 22px;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 550;
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  line-height: 1.2;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 .ui-badge-accent {
-  border-color: rgb(var(--accent-rgb) / 0.35);
+  border-color: rgb(var(--accent-rgb) / 0.4);
   color: var(--accent);
   background: rgb(var(--accent-rgb) / 0.08);
 }
 .ui-badge-yes {
-  border-color: rgb(var(--yes-rgb) / 0.35);
+  border-color: rgb(var(--yes-rgb) / 0.4);
   color: var(--yes);
   background: rgb(var(--yes-rgb) / 0.08);
 }
 .ui-badge-no {
-  border-color: rgb(var(--no-rgb) / 0.35);
+  border-color: rgb(var(--no-rgb) / 0.4);
   color: var(--no);
   background: rgb(var(--no-rgb) / 0.08);
 }
 .ui-badge-warn {
-  border-color: rgb(var(--warn-rgb) / 0.35);
+  border-color: rgb(var(--warn-rgb) / 0.4);
   color: var(--warn);
   background: rgb(var(--warn-rgb) / 0.08);
 }
@@ -369,20 +433,20 @@ textarea.ui-input {
 .ui-stat > span:first-child {
   color: var(--muted);
   font-size: var(--text-micro);
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
 .ui-stat > strong {
   font-family: var(--font-mono);
-  font-size: 24px;
+  font-size: var(--text-h2);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .ui-empty {
   padding: var(--space-7) var(--space-5);
   border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   color: var(--muted);
   text-align: center;
 }
@@ -441,18 +505,97 @@ textarea.ui-input {
   width: 44px;
   height: 44px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xs);
 }
 .design-swatch code {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-micro);
+}
+.design-group {
+  margin: var(--space-5) 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
 }
 .design-display {
   margin: 0 0 var(--space-5);
+  font-family: var(--font-display);
   font-size: var(--text-display);
-  font-weight: 600;
-  letter-spacing: -0.05em;
+  font-weight: 400;
+  letter-spacing: var(--tracking-display);
   line-height: 0.95;
+}
+.design-scale-sample {
+  font-family: var(--font-sans);
+}
+.design-scale-sample[data-face="display"] {
+  font-family: var(--font-display);
+}
+.design-face-sample {
+  color: var(--ink);
+  font-size: var(--text-h3);
+  font-weight: 400;
+}
+.design-face[data-face="display"] .design-face-sample {
+  font-family: var(--font-display);
+  font-size: var(--text-h2);
+}
+.design-face[data-face="sans"] .design-face-sample {
+  font-family: var(--font-sans);
+}
+.design-face[data-face="mono"] .design-face-sample {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.design-radii {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: var(--space-4);
+}
+.design-radius {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.design-radius > span {
+  width: 100%;
+  height: 56px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+}
+.design-radius code {
+  color: var(--ink);
+  font-size: var(--text-micro);
+}
+.design-radius small {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.design-motion-track {
+  position: relative;
+  display: block;
+  width: min(240px, 100%);
+  height: 4px;
+  background: var(--surface-2);
+}
+.design-motion-bar {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(0.2);
+  transform-origin: left;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.design-motion-row[data-dur="fast"] .design-motion-bar {
+  transition-duration: var(--dur-fast);
+}
+.design-motion-row[data-dur="slow"] .design-motion-bar {
+  transition-duration: var(--dur-slow);
+}
+.design-motion-row:hover .design-motion-bar {
+  transform: scaleX(1);
 }
 .design-stack {
   display: grid;
@@ -478,11 +621,10 @@ textarea.ui-input {
 .rules-dialog[open] {
   display: flex;
   flex-direction: column;
-  animation: lp-rise 320ms var(--ease-out) both;
+  animation: lp-rise var(--dur-slow) var(--ease-out) both;
 }
 .rules-dialog::backdrop {
-  background: rgb(var(--background-rgb) / 0.6);
-  backdrop-filter: blur(4px);
+  background: rgb(var(--background-rgb) / 0.7);
 }
 .rules-dialog-head {
   display: flex;
@@ -505,8 +647,8 @@ textarea.ui-input {
   flex-shrink: 0;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   font-size: 22px;
@@ -515,6 +657,11 @@ textarea.ui-input {
 }
 .rules-dialog-close:hover {
   color: var(--ink);
+  border-color: var(--ink);
+}
+.rules-dialog-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .rules-dialog-body {
   display: grid;
@@ -612,13 +759,18 @@ textarea.ui-input {
 }
 .trading-setup div > p {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-small);
 }
 .trading-setup > [role="alert"] {
   flex-basis: 100%;
 }
 .trading-setup.trading-setup .ui-btn-primary {
-  border-color: transparent;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+.trading-setup.trading-setup .ui-btn-primary:hover:where(:not(:disabled, [aria-disabled="true"])) {
+  border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
 }
@@ -642,7 +794,9 @@ textarea.ui-input {
 }
 .callout-question {
   margin: 0;
+  font-family: var(--font-display);
   font-size: clamp(1.4rem, 4.5vw, 1.9rem);
+  font-weight: 400;
   line-height: 1.2;
 }
 .callout-claim {
@@ -669,12 +823,12 @@ textarea.ui-input {
 }
 .callout-terms dt {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
 }
 .callout-terms dd {
   margin: var(--space-1) 0 0;
   font-size: 1.05rem;
-  font-weight: 650;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .callout-note,
@@ -684,7 +838,7 @@ textarea.ui-input {
 }
 .callout-fine,
 .callout-meta {
-  font-size: 0.85rem;
+  font-size: var(--text-small);
 }
 .callout-action.callout-action {
   width: 100%;
@@ -707,15 +861,15 @@ textarea.ui-input {
   display: grid;
   gap: var(--space-1);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-small);
 }
 .callout-fields input,
 .callout-link input {
-  min-height: 44px;
+  min-height: 40px;
   padding: 0 var(--space-3);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
   color: var(--ink);
   font: inherit;
   font-size: 1rem;
@@ -752,11 +906,11 @@ textarea.ui-input {
 }
 .callout-entry {
   margin: 0 0 var(--space-3);
-  font-size: 0.9rem;
+  font-size: var(--text-small);
 }
 .gd-live-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: var(--space-4);
 }
 .gd-fixture h3,
@@ -806,7 +960,7 @@ textarea.ui-input {
 .callout-who legend {
   margin-bottom: var(--space-2);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-small);
 }
 .callout-who label {
   display: flex;
@@ -833,38 +987,44 @@ textarea.ui-input {
   accent-color: var(--accent);
 }
 .callout-address {
-  min-height: 44px;
+  min-height: 40px;
   padding: 0 var(--space-3);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
   color: var(--ink);
   font: inherit;
   min-width: 0;
 }
 
 /* ---------- GameDay tabs and the callouts hub ---------- */
+/* GameDay sections use the same text tabs as .ui-tabs: an accent underline. */
 .gd-tabs {
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-5);
   margin-bottom: var(--space-5);
-  padding: var(--space-1);
-  width: fit-content;
   max-width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
   overflow-x: auto;
+  border-bottom: 1px solid var(--line);
 }
 .gd-tabs a {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  border-bottom: 2px solid transparent;
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.gd-tabs a:hover {
+  color: var(--ink);
 }
 .gd-tabs a[aria-current="page"] {
-  background: rgb(var(--accent-rgb) / 0.14);
+  border-bottom-color: var(--accent);
   color: var(--ink);
 }
 .callout-page.callout-page-wide {
@@ -873,88 +1033,35 @@ textarea.ui-input {
   width: min(100%, 1080px);
   margin-inline: auto;
 }
-.callouts-head {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
-  margin-bottom: var(--space-5);
-}
-.callouts-head h1,
-.callouts-head p {
-  margin: 0;
-}
-.callouts-filters {
-  display: flex;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-.callouts-filters button {
-  min-height: 40px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-}
-.callouts-filters button[aria-pressed="true"] {
-  border-color: rgb(var(--accent-rgb) / 0.6);
-  background: rgb(var(--accent-rgb) / 0.14);
-}
-.callouts-filters small {
-  color: var(--muted);
-}
-.callouts-markets {
-  display: grid;
-  width: 100%;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.callouts-markets li {
-  display: grid;
-  gap: var(--space-2);
-  align-content: start;
-}
-.callouts-markets h3,
-.callouts-markets p {
-  margin: 0;
-}
-.callouts-markets h3 {
-  font-size: 1.05rem;
-  line-height: 1.3;
-}
 .callouts-mine {
   width: 100%;
   margin-bottom: var(--space-5);
 }
 .callouts-mine ul {
   display: grid;
-  gap: var(--space-2);
   margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
+  border-top: 1px solid var(--line);
 }
 .callouts-mine a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
   color: inherit;
   text-decoration: none;
+}
+.callouts-mine a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .callouts-mine small {
   color: var(--muted);
 }
 .callouts-mine .ui-badge[data-incoming="true"] {
   border-color: rgb(var(--accent-rgb) / 0.6);
-  color: var(--ink);
+  color: var(--accent);
 }

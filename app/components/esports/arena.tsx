@@ -361,8 +361,8 @@ export function EsportsArena() {
               <stop offset="1" stopColor="var(--es-beam)" stopOpacity="0" />
             </linearGradient>
             <radialGradient id={`${id}s`} cx="0.5" cy="0.5" r="0.7">
-              <stop offset="0" stopColor="#1b1f4d" />
-              <stop offset="1" stopColor="#0a0b22" />
+              <stop offset="0" stopColor="var(--es-stage)" />
+              <stop offset="1" stopColor="var(--es-stage)" />
             </radialGradient>
             <clipPath id={`${id}l`}>
               <rect x="120" y="318" width="480" height="20" />

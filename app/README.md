@@ -17,7 +17,7 @@ Checks:
 ```bash
 npm run typecheck
 npm run build
-for t in prediction shared wallet clubs spot rpc-proxy canton multi-outcome indexer i18n theme setup; do npm run test:$t; done
+for t in prediction shared wallet clubs spot rpc-proxy canton multi-outcome indexer i18n theme setup analytics; do npm run test:$t; done
 ```
 
 Unit tests never send transactions. The `scripts/devnet-*.mjs` smoke scripts and
@@ -43,6 +43,7 @@ change them, both locally and on Vercel. Server-only values must never be public
 | `CANTON_*` | Canton catalog, registry context and trading gate; see [frontend](../docs/frontend.md#canton-trading) |
 | `PYTH_API_KEY` | Hermes prices for combined P&L |
 | `FAUCET_*`, `UPSTASH_REDIS_REST_*` | Test faucet; see [deployment](../docs/deployment.md#test-tokens) |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Google Analytics 4 ID (`G-…`); empty turns analytics off. See [analytics](../docs/analytics.md) |
 
 **Defaults.**
 - **Configured devnet program:** the feature gates default to on.

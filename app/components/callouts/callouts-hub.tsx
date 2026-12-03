@@ -52,12 +52,13 @@ const CLOSING_SECONDS: Record<Closing, number> = {
   week: 7 * 86_400,
   month: 31 * 86_400,
 };
+/** Full colours read from the outcome-hue tokens in theme.css. */
 const CATEGORY_COLORS: Record<Category, string> = {
-  football: "#6fe3bc",
-  crypto: "#f2b84b",
-  economy: "#46b6ff",
-  sports: "#ff7a3d",
-  other: "#a78bfa",
+  football: "rgb(var(--hue-3-rgb))",
+  crypto: "rgb(var(--hue-4-rgb))",
+  economy: "rgb(var(--hue-2-rgb))",
+  sports: "rgb(var(--hue-1-rgb))",
+  other: "rgb(var(--hue-6-rgb))",
 };
 
 

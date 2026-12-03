@@ -46,10 +46,10 @@ export function ContactPage() {
 
   return (
     <PageShell>
-      <div className="site-doc">
-        <header className="site-head">
+      <div className="site-doc legal-doc legal-contact">
+        <header className="site-head legal-head">
           <p className="ui-eyebrow">{t("Contact us")}</p>
-          <h1 className="ui-h1">{t("Talk to the Outcomia team")}</h1>
+          <h1 className="ui-h1 legal-title">{t("Talk to the Outcomia team")}</h1>
           <p className="ui-lead">
             {t(
               "Questions, feedback, partnerships or a bug to report: write to us and we will reply by email.",
@@ -57,7 +57,7 @@ export function ContactPage() {
           </p>
         </header>
         <div className="site-contact">
-          <form className="ui-card site-form" onSubmit={send}>
+          <form className="ui-card site-form legal-form" onSubmit={send}>
             <label>
               {t("Your name")}
               <input
@@ -130,7 +130,7 @@ export function ContactPage() {
               </p>
             )}
           </form>
-          <aside className="ui-card site-aside">
+          <aside className="ui-card site-aside legal-aside">
             <h2 className="ui-h3">{t("Email us directly")}</h2>
             <a className="site-email" href={`mailto:${CONTACT_EMAIL}`}>
               {CONTACT_EMAIL}

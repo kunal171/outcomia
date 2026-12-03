@@ -2,25 +2,93 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Outcomia | Design system" };
 
-const colors = [
-  ["--bg", "Page"],
-  ["--surface-0", "Inset"],
-  ["--surface-1", "Surface"],
-  ["--surface-2", "Raised"],
-  ["--ink", "Text"],
-  ["--muted", "Secondary"],
-  ["--accent", "Accent"],
-  ["--yes", "YES"],
-  ["--no", "NO"],
-  ["--warn", "Warning"],
+/** Swatches read their colour from theme.css through var(), so this page never
+ * copies a value: a token change shows up here on its own. */
+const palette = [
+  {
+    group: "Surfaces",
+    tokens: [
+      ["--bg", "Page"],
+      ["--surface-0", "Inset"],
+      ["--surface-1", "Panel"],
+      ["--surface-2", "Raised"],
+    ],
+  },
+  {
+    group: "Text and rules",
+    tokens: [
+      ["--ink", "Text"],
+      ["--muted", "Secondary"],
+      ["--faint", "Tertiary"],
+      ["--line", "Hairline"],
+      ["--line-strong", "Control border"],
+    ],
+  },
+  {
+    group: "Accent",
+    tokens: [
+      ["--accent", "Signal"],
+      ["--accent-strong", "Accent hover"],
+    ],
+  },
+  {
+    group: "Outcomes",
+    tokens: [
+      ["--yes", "YES"],
+      ["--no", "NO"],
+      ["--warn", "Warning"],
+      ["--multi", "Multi-outcome"],
+    ],
+  },
 ] as const;
 
-const type = [
-  ["--text-h1", "Page title", 600],
-  ["--text-h2", "Section title", 600],
-  ["--text-h3", "Group title", 600],
-  ["--text-body", "Body text keeps a calm 1.55 line height.", 400],
-  ["--text-small", "Labels and meta", 400],
+/** Outcome hues are channel triplets, so they render through rgb(). */
+const hues = [1, 2, 3, 4, 5, 6] as const;
+
+const faces = [
+  {
+    face: "display",
+    name: "Instrument Serif",
+    role: "Page titles and display headlines",
+    token: "--font-display",
+    sample: "Call it. Send it.",
+  },
+  {
+    face: "sans",
+    name: "Instrument Sans",
+    role: "Interface text, labels and buttons",
+    token: "--font-sans",
+    sample: "Place order · Positions · Rules",
+  },
+  {
+    face: "mono",
+    name: "Geist Mono",
+    role: "Prices, odds, balances and countdowns",
+    token: "--font-mono",
+    sample: "0.62 · 1,250.00 USDC",
+  },
+] as const;
+
+const scale = [
+  ["--text-h1", "Page title", 400, "display"],
+  ["--text-h2", "Section title", 600, "sans"],
+  ["--text-h3", "Group title", 600, "sans"],
+  ["--text-body", "Body text keeps a calm 1.55 line height.", 400, "sans"],
+  ["--text-small", "Labels and meta", 400, "sans"],
+] as const;
+
+const radii = [
+  ["--radius-xs", "4px · tags, micro badges, chart chips"],
+  ["--radius-sm", "6px · buttons, inputs, selects"],
+  ["--radius-md", "10px · cards, rows, list items"],
+  ["--radius-lg", "16px · panels, dialogs, hero blocks"],
+  ["--radius-pill", "Live and status dots with text only"],
+] as const;
+
+const motion = [
+  ["--dur-fast", "fast", "120ms · hover, focus and colour"],
+  ["--dur-base", "base", "200ms · card lift and popovers"],
+  ["--dur-slow", "slow", "360ms · reveals and page entry"],
 ] as const;
 
 /** Living reference for the design system in docs/frontend.md: every token and primitive. */
@@ -47,12 +115,27 @@ export default function DesignPage() {
           <h2>Color</h2>
           <span className="ui-badge">AA checked</span>
         </div>
+        {palette.map(({ group, tokens }) => (
+          <div key={group}>
+            <p className="design-group">{group}</p>
+            <div className="ui-grid design-swatches">
+              {tokens.map(([token, label]) => (
+                <div key={token} className="design-swatch">
+                  <span style={{ background: `var(${token})` }} />
+                  <strong>{label}</strong>
+                  <code className="ui-num">{token}</code>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+        <p className="design-group">Outcome hues</p>
         <div className="ui-grid design-swatches">
-          {colors.map(([token, label]) => (
-            <div key={token} className="design-swatch">
-              <span style={{ background: `var(${token})` }} />
-              <strong>{label}</strong>
-              <code className="ui-num">{token}</code>
+          {hues.map((n) => (
+            <div key={n} className="design-swatch">
+              <span style={{ background: `rgb(var(--hue-${n}-rgb))` }} />
+              <strong>Hue {n}</strong>
+              <code className="ui-num">{`--hue-${n}-rgb`}</code>
             </div>
           ))}
         </div>
@@ -60,23 +143,88 @@ export default function DesignPage() {
 
       <section className="ui-section">
         <div className="ui-section-head">
-          <h2>Type</h2>
+          <h2>Typefaces</h2>
         </div>
         <p className="design-display">Every outcome.</p>
         <ul className="ui-list">
-          {type.map(([token, sample, weight]) => (
+          {faces.map((f) => (
+            <li key={f.token} className="ui-row design-face" data-face={f.face}>
+              <div>
+                <p className="ui-row-title">{f.name}</p>
+                <p className="ui-row-meta">{f.role}</p>
+              </div>
+              <span className="design-face-sample">{f.sample}</span>
+              <code className="ui-num ui-row-meta">{f.token}</code>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="ui-section">
+        <div className="ui-section-head">
+          <h2>Type scale</h2>
+        </div>
+        <ul className="ui-list">
+          {scale.map(([token, sample, weight, face]) => (
             <li key={token} className="ui-row">
-              <span style={{ fontSize: `var(${token})`, fontWeight: weight }}>
+              <span
+                className="design-scale-sample"
+                data-face={face}
+                style={{ fontSize: `var(${token})`, fontWeight: weight }}
+              >
                 {sample}
               </span>
               <code className="ui-num ui-row-meta">{token}</code>
             </li>
           ))}
           <li className="ui-row">
+            <span className="ui-eyebrow">Eyebrow and table header</span>
+            <code className="ui-num ui-row-meta">.ui-eyebrow</code>
+          </li>
+          <li className="ui-row">
             <span className="ui-num">0.62 · 1,250.00 USDC</span>
             <code className="ui-num ui-row-meta">.ui-num</code>
           </li>
         </ul>
+      </section>
+
+      <section className="ui-section">
+        <div className="ui-section-head">
+          <h2>Radius by role</h2>
+        </div>
+        <div className="design-radii">
+          {radii.map(([token, role]) => (
+            <div key={token} className="design-radius">
+              <span style={{ borderRadius: `var(${token})` }} />
+              <code>{token}</code>
+              <small>{role}</small>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="ui-section">
+        <div className="ui-section-head">
+          <h2>Motion</h2>
+        </div>
+        <ul className="ui-list">
+          {motion.map(([token, dur, role]) => (
+            <li key={token} className="ui-row design-motion-row" data-dur={dur}>
+              <div>
+                <p className="ui-row-title">
+                  <code>{token}</code>
+                </p>
+                <p className="ui-row-meta">{role}</p>
+              </div>
+              <span className="design-motion-track">
+                <span className="design-motion-bar" />
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="ui-row-meta">
+          Easing is --ease-out: crisp, no bounce. Hover a row to feel its duration.
+        </p>
       </section>
 
       <section className="ui-section">
@@ -151,6 +299,34 @@ export default function DesignPage() {
               </div>
             </div>
           </aside>
+        </div>
+      </section>
+
+      <section className="ui-section">
+        <div className="ui-section-head">
+          <h2>Controls</h2>
+        </div>
+        <div className="design-stack">
+          <div className="ui-actions">
+            <button className="ui-btn ui-btn-primary">Primary</button>
+            <button className="ui-btn">Secondary</button>
+            <button className="ui-btn ui-btn-sm">Compact</button>
+            <button className="ui-btn" disabled>
+              Disabled
+            </button>
+          </div>
+          <div className="design-pair">
+            <button className="ui-btn ui-btn-yes" aria-pressed="true">
+              YES selected
+            </button>
+            <button className="ui-btn ui-btn-no" aria-pressed="true">
+              NO selected
+            </button>
+          </div>
+          <label className="ui-field">
+            <span>Search markets</span>
+            <input className="ui-input" placeholder="Type a market" />
+          </label>
         </div>
       </section>
 

@@ -33,14 +33,14 @@ export function TokenIcon({ symbol }: { symbol: string }) {
   const letter = symbol.replace(/^[^A-Za-z]*t?(?=[A-Z])/, "").charAt(0) || "?";
   return (
     <svg className="token-icon" viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="16" fill="var(--accent, #4f6bff)" />
+      <circle cx="16" cy="16" r="16" style={{ fill: "var(--accent)" }} />
       <text
         x="16"
         y="21.5"
         textAnchor="middle"
         fontSize="15"
         fontWeight="700"
-        fill="#fff"
+        style={{ fill: "var(--accent-ink)" }}
       >
         {letter.toUpperCase()}
       </text>

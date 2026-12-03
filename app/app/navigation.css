@@ -1,4 +1,5 @@
-/* Fixed workspace navigation on desktop; native modal drawer on smaller screens. */
+/* Fixed workspace navigation on desktop; native modal drawer on smaller screens.
+   A flat rail: hairline right rule, muted links, and an ink item marked by a 2px accent bar. */
 :root {
   --sidebar-width: 224px;
 }
@@ -7,16 +8,11 @@ body {
 }
 .app-sidebar,
 .sidebar-drawer {
+  --sidebar-gutter: 16px;
   flex-direction: column;
   gap: 0;
-  padding: 30px 16px 22px;
-  background:
-    linear-gradient(
-      160deg,
-      rgb(var(--background-rgb) / 0.333),
-      transparent 60%
-    ),
-    var(--background);
+  padding: var(--space-5) var(--sidebar-gutter) var(--space-4);
+  background: var(--surface-0);
   color: var(--ink);
   border: 0;
   border-right: 1px solid var(--line);
@@ -30,60 +26,54 @@ body {
   display: flex;
   z-index: 40;
 }
-.app-sidebar > .brand {
-  padding: 0 10px;
-  min-height: 40px;
-}
 .sidebar-section-label {
   display: block;
-  margin: 42px 14px 14px;
+  margin: var(--space-7) var(--space-3) var(--space-3);
   color: var(--muted);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
 }
 .sidebar-nav a {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 42px;
+  gap: var(--space-3);
+  min-height: 40px;
   padding: 0 var(--space-3);
   color: var(--muted);
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   font-size: 14px;
   font-weight: 500;
   text-decoration: none;
   transition:
-    color 180ms ease,
-    background 180ms ease,
-    border-color 180ms ease;
+    color var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) var(--ease-out);
 }
 .sidebar-nav a > svg {
   flex-shrink: 0;
   color: var(--muted);
-  transition: color 180ms ease;
+  transition: color var(--dur-base) var(--ease-out);
 }
 .sidebar-link-arrow {
   margin-left: auto;
   opacity: 0;
   color: var(--accent);
   transition:
-    opacity 180ms ease,
-    transform 180ms ease;
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
   transform: translate(-3px, 3px);
 }
 .sidebar-nav a:hover,
 .sidebar-nav a:focus-visible {
   color: var(--ink);
-  background: rgb(var(--accent-rgb) / 0.07);
+  background: rgb(var(--ink-rgb) / 0.04);
 }
 .sidebar-nav a:hover .sidebar-link-arrow,
 .sidebar-nav a:focus-visible .sidebar-link-arrow {
@@ -92,49 +82,57 @@ body {
 }
 .sidebar-nav a[aria-current="page"] {
   color: var(--ink);
-  background: var(--surface-2);
-  border-color: var(--line);
 }
+/* The bar sits on the sidebar's own left edge: the link is inset by the gutter. */
 .sidebar-nav a[aria-current="page"]::before {
   content: "";
   position: absolute;
-  left: -1px;
-  top: 13px;
-  bottom: 13px;
-  width: 3px;
-  border-radius: 3px;
+  left: calc(-1 * var(--sidebar-gutter));
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
   background: var(--accent);
-  box-shadow: 0 0 12px var(--accent);
 }
 .sidebar-nav a[aria-current="page"] > svg,
 .sidebar-nav a:hover > svg {
-  color: var(--accent);
+  color: var(--ink);
+}
+/* gameday.css styles the Soon tag too; this selector is more specific so the
+   tag reads as a quiet uppercase micro label. */
+.sidebar-nav .sidebar-soon {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  line-height: 16px;
+  text-transform: uppercase;
 }
 .sidebar-footer {
   margin-top: auto;
-  padding: 32px 14px 0;
+  padding: var(--space-5) 0 0;
+  border-top: 1px solid var(--line);
 }
 .sidebar-footer > span {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--ink);
-  text-transform: capitalize;
-}
-.sidebar-footer small {
-  display: block;
-  margin-top: 10px;
-  font-size: 10px;
+  gap: var(--space-2);
   color: var(--muted);
-  line-height: 1.6;
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
 }
 .topbar {
   flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  min-height: 88px;
-  padding: 24px 0;
+  min-height: 64px;
+  padding-block: var(--space-3);
 }
 .mobile-brand-row {
   display: none;
@@ -144,27 +142,28 @@ body {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--ink);
   cursor: pointer;
   transition:
-    background 180ms ease,
-    border-color 180ms ease;
+    border-color var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) var(--ease-out);
 }
 .sidebar-menu-toggle:hover,
 .sidebar-close:hover {
-  background: rgb(var(--accent-rgb) / 0.14);
-  border-color: rgb(var(--accent-rgb) / 0.4);
+  border-color: var(--ink);
 }
 .sidebar-close {
   font-size: 24px;
+  line-height: 1;
 }
 .sidebar-drawer {
+  --sidebar-gutter: 18px;
   position: fixed;
   inset: 0 auto 0 0;
   margin: 0;
@@ -172,22 +171,24 @@ body {
   height: 100dvh;
   max-height: 100dvh;
   max-width: none;
-  padding: 24px 18px;
+  padding: var(--space-5) var(--sidebar-gutter);
   overflow-y: auto;
-  box-shadow: 20px 0 100px rgb(var(--shadow-rgb) / 0.333);
+  box-shadow: var(--shadow-2);
 }
 .sidebar-drawer[open] {
   display: flex;
 }
 .sidebar-drawer::backdrop {
-  background: rgb(var(--background-rgb) / 0.722);
-  backdrop-filter: blur(5px);
+  background: rgb(var(--background-rgb) / 0.72);
 }
 .sidebar-drawer-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
 }
 body:has(.sidebar-drawer[open]) {
   overflow: hidden;
@@ -202,39 +203,41 @@ body:has(.sidebar-drawer[open]) {
   .mobile-brand-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
     min-width: 0;
+  }
+  .mobile-brand-row .brand {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 400;
+    letter-spacing: var(--tracking-display);
+    line-height: 1;
   }
   .topbar {
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--space-3);
   }
 }
 @media (max-width: 600px) {
   .topbar {
-    gap: 8px;
-    padding: 20px 0;
-    min-height: 80px;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+    min-height: 56px;
   }
   .mobile-brand-row {
-    gap: 8px;
+    gap: var(--space-2);
   }
   .mobile-brand-row .brand {
-    gap: 8px;
-    margin: 0;
-    font-size: 15px;
+    gap: var(--space-2);
+    font-size: 20px;
   }
   .mobile-brand-row .brand-mark {
     width: 28px;
-  }
-  .mobile-brand-row .brand-mark i {
-    width: 28px;
-  }
-  .mobile-brand-row .brand-mark i:nth-child(2) {
-    width: 20px;
+    height: 28px;
   }
   .topbar-actions {
-    gap: 8px;
+    gap: var(--space-2);
   }
   .topbar-actions .role-badge {
     display: none;
@@ -250,15 +253,41 @@ body:has(.sidebar-drawer[open]) {
   .sidebar-nav a > svg,
   .sidebar-link-arrow,
   .sidebar-menu-toggle,
-  .sidebar-close {
+  .sidebar-close,
+  .sidebar-brand-toggle {
     transition: none;
   }
+}
+
+/* Topbar status tags: rectangular, with a live dot in the yes colour. Only
+   spacing, border and radius change here; display is left to globals.css, which
+   hides these tags on narrow screens. */
+.topbar-actions .network-pill {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border-color: var(--line-strong);
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  letter-spacing: var(--tracking-caps);
+}
+.topbar-actions .network-pill .network-dot,
+.sidebar-footer .network-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--yes);
+  box-shadow: none;
+}
+.topbar-actions .role-badge {
+  min-height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-xs);
+  letter-spacing: var(--tracking-caps);
 }
 
 .sidebar-brand-heading {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 40px;
 }
 .sidebar-brand-toggle {
@@ -269,22 +298,31 @@ body:has(.sidebar-drawer[open]) {
   padding: 0;
   flex-shrink: 0;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   cursor: pointer;
+  transition: border-color var(--dur-base) var(--ease-out);
 }
 .sidebar-brand-toggle:hover {
-  border-color: var(--line);
-  background: rgb(var(--accent-rgb) / 0.08);
+  border-color: var(--line-strong);
 }
 .sidebar-brand-name {
   color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: 18px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: var(--tracking-display);
   text-decoration: none;
-  letter-spacing: -0.03em;
+}
+.sidebar-nav a:focus-visible,
+.sidebar-brand-toggle:focus-visible,
+.sidebar-brand-name:focus-visible,
+.sidebar-menu-toggle:focus-visible,
+.sidebar-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 html[data-sidebar-collapsed="true"] {
   --sidebar-width: 76px;
@@ -297,11 +335,11 @@ html[data-sidebar-collapsed="true"] {
     display: none;
   }
   html[data-sidebar-collapsed="true"] .app-sidebar .sidebar-nav {
-    margin-top: 32px;
+    margin-top: var(--space-6);
   }
   html[data-sidebar-collapsed="true"] .app-sidebar .sidebar-nav a {
     width: 44px;
-    padding: 12px 0;
+    padding: var(--space-3) 0;
     justify-content: center;
     gap: 0;
   }
