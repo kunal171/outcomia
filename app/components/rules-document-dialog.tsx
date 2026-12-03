@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { useI18n } from "./preferences-provider";
 import { rulesDocumentUrl } from "../lib/prediction-display";
+import { loadRulesDocument, RULES_TOO_LARGE } from "../lib/rules-document";
 
 type RulesDoc = {
   question?: string;
@@ -27,9 +28,6 @@ type Loaded =
   | { state: "error"; message: string }
   | { state: "ready"; doc: RulesDoc; verified: boolean };
 
-const hex = (bytes: ArrayLike<number>) =>
-  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-
 /** Reads a market's published rules in place. The document is fetched on
  * open and compared with the on-chain SHA-256, so readers see whether what
  * they read is exactly what the market committed to. */
@@ -53,26 +51,17 @@ export function RulesDocumentDialog({
     if (loaded.state === "ready" || loaded.state === "loading") return;
     setLoaded({ state: "loading" });
     try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.byteLength > 128 * 1024)
-        throw new Error(t("The rules document is too large to display."));
-      const digest = new Uint8Array(
-        await crypto.subtle.digest("SHA-256", bytes),
-      );
-      const doc = JSON.parse(
-        new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-      ) as RulesDoc;
-      setLoaded({
-        state: "ready",
-        doc,
-        verified: hex(digest) === hex(rulesHash),
-      });
+      const { doc, verified } = await loadRulesDocument(uri, rulesHash);
+      setLoaded({ state: "ready", doc: doc as RulesDoc, verified });
     } catch (cause) {
       setLoaded({
         state: "error",
-        message: cause instanceof Error ? cause.message : String(cause),
+        message:
+          cause instanceof Error && cause.message === RULES_TOO_LARGE
+            ? t("The rules document is too large to display.")
+            : cause instanceof Error
+              ? cause.message
+              : String(cause),
       });
     }
   };

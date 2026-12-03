@@ -14,6 +14,8 @@ import { PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import { AppHeader } from "./app-header";
 import { useProtocolRole } from "./protocol-role-provider";
 import { PredictionRulesEditor } from "./prediction-rules-editor";
+import { PriceMarketBuilder } from "./price-reference/price-market-builder";
+import { applyPriceTerms } from "../lib/coingecko/builder";
 import {
   initialPredictionRulesDraft,
   serializePredictionRulesDraft,
@@ -441,6 +443,15 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
                 <h2>{t("Market details")}</h2>
               </div>
             </div>
+            <PriceMarketBuilder
+              disabled={pending}
+              onApply={(reference) => {
+                const terms = applyPriceTerms(draft, reference);
+                setName(terms.name);
+                setDraft(terms.draft);
+                setReviewedContent(null);
+              }}
+            />
             <label>
               {t("Short display name")}
               <input

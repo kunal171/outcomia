@@ -4,6 +4,7 @@
 | --- | --- |
 | [Architecture](architecture.md) | Roles, accounts, custody, order book and matching, fees, events, errors, tests |
 | [Prediction markets](prediction-markets.md) | Binary and multi-outcome markets, complete sets, trading, resolution |
+| [Price markets](price-markets.md) | CoinGecko-settled price markets: settlement rules, data flow, configuration |
 | [Clubs and disputes](clubs.md) | Membership, club markets, fees, club rules, deposits, disputes, penalties |
 | [Profiles](profiles.md) | One profile across Solana and Canton, sign-in, combined P&L |
 | [Frontend](frontend.md) | Networks and wallets (CIP-0103), Canton trading, design system, pages, i18n |

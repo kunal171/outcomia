@@ -35,6 +35,11 @@ Outcomia runs on devnet only, with test tokens.
   - **Lifecycle:** switching type, settling markets and closing the club.
 - **Disputes:** a bonded dispute window on every market, ruled by an independent
   admin.
+- **Price markets (CoinGecko):** "Will SOL trade above $150 at 00:00 UTC on
+  31 Dec?" for any CoinGecko coin or long-tail Solana token. The rules name one
+  exact CoinGecko data point, and the market page shows the live price against
+  the strike, then the settlement price. See
+  [price markets](docs/price-markets.md).
 - **Profiles:** one profile across Solana and Canton, with combined USD P&L.
 - **Indexer:** finalized history, candles, sign-in and an RPC fallback in the app.
 
