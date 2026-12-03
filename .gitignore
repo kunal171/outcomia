@@ -33,3 +33,6 @@ terraform.tfvars
 terraform.tfvars.json
 *.auto.tfvars
 *.auto.tfvars.json
+
+# Local brand bundles; the individual files are committed.
+brand/*.zip
