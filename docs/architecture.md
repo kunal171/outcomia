@@ -127,8 +127,10 @@ book that earned them and can never be withdrawn as user cash.
 
 - **Taker fee:** a global rate set by the super admin and charged in quote or
   collateral.
-- **Fee quote:** multi-outcome matches carry the fee rate the taker accepted and
-  fail with `MultiOutcomeFeeQuoteChanged` if the rate changed in the meantime.
+- **Fee quote:** every match carries the fee rate the taker was quoted
+  (`expected_fee_bps`) and fails if the rate changed in the meantime:
+  `MultiOutcomeFeeQuoteChanged` for multi-outcome, `FeeQuoteChanged` for the
+  rest. The app reads the rate with the book snapshot.
 - **Club markets:** they split fees between the protocol and the club; see
   [clubs](clubs.md#fees).
 - **Withdrawal:** `withdraw_shared_fees` (super admin) withdraws only the fees a

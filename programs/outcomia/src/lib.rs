@@ -395,12 +395,14 @@ pub mod outcomia {
     }
 
     /// Fills the best maker of the same outcome on a club book.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_club_order(
         ctx: Context<MatchClubOrder>,
         outcome: SharedOutcome,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         crate::instructions::club_matching::handle_match_club_order(
             ctx,
@@ -408,16 +410,19 @@ pub mod outcomia {
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 
     /// Fills the best maker of the other outcome on a club book through the complete set.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_club_complement(
         ctx: Context<MatchClubComplement>,
         outcome: SharedOutcome,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         crate::instructions::club_matching::handle_match_club_complement(
             ctx,
@@ -425,6 +430,7 @@ pub mod outcomia {
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 
@@ -687,12 +693,14 @@ pub mod outcomia {
 
     /// Fills one shared-wallet maker. Inputs: taker/book/config, both users' claims, FIFO hints
     /// and exact order units. Errors: priority/funds/accounts/overflow. Returns: atomic maker-price fill.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_shared_order(
         ctx: Context<MatchSharedOrder>,
         outcome: SharedOutcome,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         instructions::shared_match::handle_match_shared_order(
             ctx,
@@ -700,6 +708,7 @@ pub mod outcomia {
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 
@@ -707,12 +716,14 @@ pub mod outcomia {
     /// two buys mint a YES+NO pair into the reserve, two sells merge one out of it.
     /// Inputs: taker outcome/side/limit/contracts and the maker's FIFO hints.
     /// Errors: priority/crossing/funds/accounts/overflow. Returns: atomic maker-price fill.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_shared_complement(
         ctx: Context<MatchSharedComplement>,
         outcome: SharedOutcome,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         instructions::shared_complement::handle_match_shared_complement(
             ctx,
@@ -720,6 +731,7 @@ pub mod outcomia {
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 
@@ -805,12 +817,14 @@ pub mod outcomia {
     /// # Returns
     /// `Ok(())` after up to one maker fills at its resting price; excess stays unposted and next
     /// order ID is unchanged.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_prediction_order(
         ctx: Context<MatchPredictionOrder>,
         outcome: PredictionOutcome,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         instructions::match_prediction_order::handle_match_prediction_order(
             ctx,
@@ -818,6 +832,7 @@ pub mod outcomia {
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 
@@ -1475,17 +1490,20 @@ pub mod outcomia {
     /// # Returns
     /// `Ok(())` after one maker-price fill and fee accrual; partial priority is preserved and
     /// excess taker quantity is not posted.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_limit_order(
         ctx: Context<MatchLimitOrder>,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         crate::instructions::match_limit_order::handle_match_limit_order(
             ctx,
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 }

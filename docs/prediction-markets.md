@@ -89,8 +89,9 @@ never changes supply or backing.
   the best bid of every other outcome when `L + Σ bids ≥ P`. This mints sets.
   Sells merge sets when `L + Σ asks ≤ P`.
   - **Prices:** makers trade at their own prices.
-  - **Fee quote:** the taker's fee quote must still hold, or the match fails with
-    `MultiOutcomeFeeQuoteChanged`.
+- **Fee quote:** every match carries the taker's fee quote, which must still
+  hold, or the match fails (`FeeQuoteChanged`, or `MultiOutcomeFeeQuoteChanged`
+  for multi-outcome).
 - **Batching:** the client packs up to three maker fills per transaction, then a
   resting remainder only when no crossing maker is left.
   - **Unsent quantity:** quantity that wasn't sent is shown for a retry, and the

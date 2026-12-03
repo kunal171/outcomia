@@ -92,6 +92,7 @@ function fixture(prediction = false) {
     },
     orders: [],
     levels: [],
+    takerFeeBps: 25,
   };
 }
 function add(
@@ -260,6 +261,12 @@ test("crossing three-maker cap never posts an unsafe remainder", async () => {
   assert.equal(r.instructions.length, 3);
   assert(r.remaining.eqn(1));
   assert(r.instructions.every((i) => name(i) === "matchSharedOrder"));
+  // Every fill quotes the snapshot's fee, so a later fee change is refused.
+  assert(
+    r.instructions.every(
+      (i) => p.coder.instruction.decode(i.data).data.expectedFeeBps === 25,
+    ),
+  );
 });
 test("prediction trades bind global collateral and question-specific positions", async () => {
   const f = fixture(true);

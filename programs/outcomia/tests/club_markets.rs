@@ -328,6 +328,11 @@ impl Fixture {
             "expected {error}: {logs:#?}"
         );
     }
+    /// The taker fee currently stored in the protocol config, as a client would quote it.
+    fn taker_fee(&self) -> u16 {
+        self.load::<outcomia::state::ProtocolConfig>(&pda(PROTOCOL_CONFIG_SEED, &[]))
+            .map_or(0, |c| c.taker_fee_bps)
+    }
     fn load<T: AccountDeserialize>(&self, address: &Pubkey) -> Option<T> {
         let account = self.svm.get_account(address)?;
         (!account.data.is_empty())
@@ -740,6 +745,7 @@ impl Fixture {
                     taker_side: side,
                     limit_price: limit,
                     quantity,
+                    expected_fee_bps: self.taker_fee(),
                 },
             )
         } else {
@@ -770,6 +776,7 @@ impl Fixture {
                     taker_side: side,
                     limit_price: limit,
                     quantity,
+                    expected_fee_bps: self.taker_fee(),
                 },
             )
         }

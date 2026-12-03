@@ -624,4 +624,6 @@ pub enum OutcomiaError {
     ChallengeSelfAccept = 234,
     #[msg("Only the creator can cancel a challenge while its market is still trading")]
     ChallengeStillOpen = 235,
+    #[msg("The taker fee changed after your quote; check the new fee and try again")]
+    FeeQuoteChanged = 236,
 }

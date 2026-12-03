@@ -124,7 +124,10 @@ test("new markets need a schedule that ends", () => {
     fallback:
       available === null
         ? null
-        : { availableTs: new BN(available), deadlineTs: deadline === null ? null : new BN(deadline) },
+        : {
+            availableTs: new BN(available),
+            deadlineTs: deadline === null ? null : new BN(deadline),
+          },
   });
   assert.equal(scheduleIssue(rules(200 + month, 200 + 2 * month)), null);
   assert.equal(scheduleIssue(rules(null, null), true), null);
@@ -1396,12 +1399,14 @@ test("matching IDL encodes one taker signature, optional removal accounts and a 
         { bid: {} },
         new BN(600000),
         new BN("9007199254740993"),
+        25,
       )
       .accountsStrict(accounts)
       .instruction();
     const decoded = program.coder.instruction.decode(ix.data);
     assert.equal(decoded.name, "matchPredictionOrder");
     assert.equal(decoded.data.quantity.toString(), "9007199254740993");
+    assert.equal(decoded.data.expectedFeeBps, 25);
     assert.equal(ix.keys.filter((k) => k.isSigner).length, 1);
     assert.equal(ix.keys[3].isWritable, false);
     assert.equal(ix.keys[4].isWritable, true);

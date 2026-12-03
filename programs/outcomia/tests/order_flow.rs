@@ -66,6 +66,14 @@ const TEST_QUANTITY_LOT_SIZE: u64 = 1_000_000;
 const TEST_ORDER_PRICE: u64 = 100_000_000;
 const TEST_ORDER_QUANTITY: u64 = 5_000_000;
 
+/// The taker fee currently stored in the protocol config, as a client would quote it.
+fn configured_fee(svm: &LiteSVM) -> u16 {
+    let data = svm.get_account(&protocol_config_address()).unwrap().data;
+    outcomia::state::ProtocolConfig::try_deserialize(&mut data.as_slice())
+        .unwrap()
+        .taker_fee_bps
+}
+
 fn protocol_config_address() -> Pubkey {
     Pubkey::find_program_address(
         &[outcomia::constants::PROTOCOL_CONFIG_SEED],
@@ -938,6 +946,7 @@ fn send_match_limit_order_with_removal_accounts(
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps: configured_fee(svm),
         }
         .data(),
         outcomia::accounts::MatchLimitOrder {
@@ -1005,6 +1014,7 @@ fn send_match_limit_order_batch(
                     taker_side: step.taker_side,
                     limit_price: step.limit_price,
                     quantity: step.quantity,
+                    expected_fee_bps: configured_fee(svm),
                 }
                 .data(),
                 outcomia::accounts::MatchLimitOrder {
@@ -4962,6 +4972,7 @@ fn build_atomic_match_instruction(
             taker_side: step.taker_side,
             limit_price: step.limit_price,
             quantity: step.quantity,
+            expected_fee_bps: configured_fee(svm),
         }
         .data(),
         outcomia::accounts::MatchLimitOrder {

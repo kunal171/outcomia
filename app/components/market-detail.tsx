@@ -683,7 +683,12 @@ export function MarketDetail({ address }: { address: string }) {
         const transaction = new Transaction();
         for (const step of plan.steps) {
           const instruction = await signedProgram.methods
-            .matchLimitOrder(orderSide, rawPrice, step.takerQuantityBeforeFill)
+            .matchLimitOrder(
+              orderSide,
+              rawPrice,
+              step.takerQuantityBeforeFill,
+              protocolConfig.takerFeeBps,
+            )
             .accountsPartial({
               taker: wallet.publicKey,
               market: marketAddress,

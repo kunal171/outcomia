@@ -9,7 +9,7 @@
 use crate::{
     constants::*,
     errors::{balance, fee, matching, prediction, shared},
-    fees::calculate_taker_fee,
+    fees::{calculate_taker_fee, quoted_fee},
     matching::calculate_complement,
     shared_trading as rules,
     state::*,
@@ -138,6 +138,7 @@ pub fn handle_match_shared_complement(
     taker_side: OrderSide,
     limit_price: u64,
     quantity: u64,
+    expected_fee_bps: u16,
 ) -> Result<()> {
     rules::trading_open(&ctx.accounts.book, &ctx.accounts.market.to_account_info())?;
     let accounts = &mut *ctx.accounts;
@@ -156,7 +157,7 @@ pub fn handle_match_shared_complement(
     match_complement(
         &mut ComplementAccounts {
             taker: accounts.taker.key(),
-            taker_fee_bps: accounts.protocol_config.taker_fee_bps,
+            taker_fee_bps: quoted_fee(accounts.protocol_config.taker_fee_bps, expected_fee_bps)?,
             market: &mut accounts.market,
             book: &mut accounts.book,
             maker_order: &mut accounts.maker_order,

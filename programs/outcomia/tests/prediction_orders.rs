@@ -178,6 +178,15 @@ impl Fixture {
                 taker_side,
                 limit_price,
                 quantity,
+                expected_fee_bps: read::<ProtocolConfig>(
+                    &self.svm,
+                    Pubkey::find_program_address(
+                        &[outcomia::constants::PROTOCOL_CONFIG_SEED],
+                        &outcomia::ID,
+                    )
+                    .0,
+                )
+                .taker_fee_bps,
             }
             .data(),
             outcomia::accounts::MatchPredictionOrder {

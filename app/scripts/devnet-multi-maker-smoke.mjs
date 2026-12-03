@@ -5,8 +5,7 @@ import web3 from "@solana/web3.js";
 const { AnchorProvider, BN, Program, Wallet } = anchor;
 const { Connection, Keypair, PublicKey, SystemProgram, Transaction } = web3;
 
-const RPC_URL =
-  process.env.SOLANA_RPC_URL ?? "https://api.devnet.solana.com";
+const RPC_URL = process.env.SOLANA_RPC_URL ?? "https://api.devnet.solana.com";
 const TOKEN_PROGRAM_ID = new PublicKey(
   "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
 );
@@ -258,8 +257,11 @@ const secondPlacementSignature = await secondMakerProgram.methods
   })
   .rpc();
 
+// Matches quote the current taker fee; the program refuses a different one.
+const { takerFeeBps: quotedFee } =
+  await takerProgram.account.protocolConfig.fetch(protocolConfig);
 const firstMatchInstruction = await takerProgram.methods
-  .matchLimitOrder({ bid: {} }, PRICE, TAKER_QUANTITY)
+  .matchLimitOrder({ bid: {} }, PRICE, TAKER_QUANTITY, quotedFee)
   .accountsPartial({
     taker: taker.publicKey,
     market,
@@ -275,7 +277,7 @@ const firstMatchInstruction = await takerProgram.methods
   })
   .instruction();
 const secondMatchInstruction = await takerProgram.methods
-  .matchLimitOrder({ bid: {} }, PRICE, SECOND_FILL_QUANTITY)
+  .matchLimitOrder({ bid: {} }, PRICE, SECOND_FILL_QUANTITY, quotedFee)
   .accountsPartial({
     taker: taker.publicKey,
     market,
@@ -345,7 +347,11 @@ if (await connection.getAccountInfo(priceLevel, "confirmed")) {
 }
 assertBn(finalMarket.openOrderCount, new BN(0), "market open order count");
 assertBn(firstMakerLedger.baseLocked, new BN(0), "first maker base locked");
-assertBn(firstMakerLedger.quoteFree, new BN("100000"), "first maker quote free");
+assertBn(
+  firstMakerLedger.quoteFree,
+  new BN("100000"),
+  "first maker quote free",
+);
 assertBn(secondMakerLedger.baseLocked, new BN(0), "second maker base locked");
 assertBn(
   secondMakerLedger.quoteFree,
