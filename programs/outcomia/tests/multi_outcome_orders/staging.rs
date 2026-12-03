@@ -24,6 +24,7 @@ fn maximum_terms_stage_with_hash_binding_owner_checks_and_rent_recovery() {
             .data(),
             outcomia::accounts::WriteMultiOutcomeTerms {
                 authority,
+                admin_record: pda(ADMIN_SEED, &[authority.as_ref()]),
                 buffer,
                 system_program: system_program::ID,
             }
@@ -41,6 +42,29 @@ fn maximum_terms_stage_with_hash_binding_owner_checks_and_rent_recovery() {
     let mut foreign = write(600, bytes[600..].to_vec());
     foreign.accounts[0].pubkey = f.attacker.pubkey();
     assert!(f.send(foreign).is_err());
+    // A wallet that isn't an admin can't stage terms, even into its own buffer.
+    let attacker = f.attacker.pubkey();
+    let own = pda(MULTI_TERMS_SEED, &[attacker.as_ref(), market_id.as_ref()]);
+    f.reject(
+        Instruction::new_with_bytes(
+            outcomia::ID,
+            &outcomia::instruction::WriteMultiOutcomeTerms {
+                market_id,
+                offset: 0,
+                bytes: vec![1],
+            }
+            .data(),
+            outcomia::accounts::WriteMultiOutcomeTerms {
+                authority: attacker,
+                admin_record: pda(ADMIN_SEED, &[attacker.as_ref()]),
+                buffer: own,
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        ),
+        Some("AccountNotInitialized"),
+    );
+    assert!(f.svm.get_account(&own).is_none_or(|a| a.lamports == 0));
     assert!(f.send(write(599, bytes[600..].to_vec())).is_err());
     for (i, chunk) in bytes.chunks(600).enumerate().skip(1) {
         f.send(write((i * 600) as u32, chunk.to_vec())).unwrap();
