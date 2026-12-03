@@ -161,6 +161,7 @@ export async function creationTransactions(
           )
           .accountsStrict({
             authority: owner,
+            adminRecord: deriveAdminRecordPda(owner),
             buffer,
             systemProgram: SystemProgram.programId,
           })

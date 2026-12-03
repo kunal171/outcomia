@@ -3,7 +3,11 @@
 use super::multi_outcome_market::{
     handle_initialize_multi_outcome_market, InitializeMultiOutcomeMarket,
 };
-use crate::{errors::multi_outcome as multi, state::MultiOutcomeTerms};
+use crate::{
+    constants::ADMIN_SEED,
+    errors::{admin, multi_outcome as multi},
+    state::{AdminRecord, AdminStatus, MultiOutcomeTerms},
+};
 use anchor_lang::prelude::*;
 pub const MULTI_TERMS_SEED: &[u8] = b"multi_terms";
 pub const MAX_STAGED_TERMS: usize = 2048;
@@ -22,6 +26,12 @@ pub struct MultiOutcomeTermsBuffer {
 pub struct WriteMultiOutcomeTerms<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
+    /// Only active admins create multi-outcome markets, so only they may stage
+    /// terms. Otherwise anyone could fill the program with cheap buffers.
+    #[account(seeds = [ADMIN_SEED, authority.key().as_ref()], bump = admin_record.bump,
+        has_one = authority @ admin::UnauthorizedAdmin,
+        constraint = admin_record.status == AdminStatus::Active @ admin::AdminDisabled)]
+    pub admin_record: Account<'info, AdminRecord>,
     #[account(init_if_needed, payer=authority, space=8+MultiOutcomeTermsBuffer::INIT_SPACE,
         seeds=[MULTI_TERMS_SEED, authority.key().as_ref(), market_id.as_ref()], bump)]
     pub buffer: Account<'info, MultiOutcomeTermsBuffer>,

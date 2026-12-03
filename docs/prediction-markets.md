@@ -73,6 +73,8 @@ never changes supply or backing.
   - **Short labels:** creation fits in one 1,232-byte transaction.
   - **Larger terms:** they are uploaded in chunks of at most 600 bytes to a buffer
     owned by the creator. Creation then binds the buffer's SHA-256.
+  - **Who:** only active admins may write a buffer, as only they create
+    multi-outcome markets. Closing a buffer needs only its owner.
   - **Rent:** the app closes the buffer after creation and also finds abandoned
     buffers to reclaim rent.
 - **Compatibility:** binary enums and accounts are untouched. Multi-outcome
