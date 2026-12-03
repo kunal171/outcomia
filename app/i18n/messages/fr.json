@@ -2177,5 +2177,8 @@
   "Loading the SOL price…": "Chargement du prix du SOL…",
   "≈ {value0} at {value1} per SOL": "≈ {value0} à {value1} par SOL",
   "After this payment: {value0} of {value1} needed": "Après ce paiement : {value0} sur {value1} requis",
-  "Couldn't read the SOL price. Trying again shortly.": "Impossible de lire le prix du SOL. Nouvel essai sous peu."
+  "Couldn't read the SOL price. Trying again shortly.": "Impossible de lire le prix du SOL. Nouvel essai sous peu.",
+  "Unlinking a Canton party also signs it out everywhere. Lost a device? Sign out of every session at once.": "Dissocier une partie Canton la déconnecte aussi partout. Appareil perdu ? Déconnectez toutes les sessions d’un coup.",
+  "Sign out on all devices": "Se déconnecter de tous les appareils",
+  "Couldn't sign out everywhere. Try again.": "Impossible de se déconnecter partout. Réessayez."
 }

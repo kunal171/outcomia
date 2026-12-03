@@ -36,7 +36,10 @@ both chains have history, a combined USD total.
      party, wallet, nonce and age (at most 10 minutes) (`/auth/canton/verify`).
   4. It starts a session, or links the party to the signed-in user.
 - **Unlinking:** a signed-in Solana action (`/auth/canton/unlink`), with no
-  ledger transaction.
+  ledger transaction. It also ends every session that party signed in
+  (sessions record their party), in the same transaction.
+- **Sign out everywhere:** `/auth/logout-all` ends all of the user's sessions;
+  the Linked accounts card has a button for it.
 - **Indexer settings:** `CANTON_JSON_API_URL`, `CANTON_READ_TOKEN` and
   `CANTON_PROFILES_PACKAGE_ID`. Without them, Canton sign-in is off.
 
