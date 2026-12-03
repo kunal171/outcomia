@@ -9,7 +9,14 @@ import {
   obj,
   templateId,
 } from "../lib/canton/model.ts";
-import { catalog, registryContext, deployment } from "../lib/canton/server.ts";
+import {
+  catalog,
+  catalogCache,
+  readJson,
+  registryContext,
+  deployment,
+  CATALOG_MAX_PAGES,
+} from "../lib/canton/server.ts";
 import { selectInputs } from "../lib/canton/holdings.ts";
 import { executeWallet } from "../lib/canton/wallet-flow.ts";
 import {
@@ -206,7 +213,11 @@ test("public catalog queries a fixed operator and redacts private contracts", as
     return Response.json(
       String(url).endsWith("ledger-end")
         ? { offset: "100" }
-        : [...snapshot.contracts, balance, position].map(event),
+        : {
+            activeContracts: [...snapshot.contracts, balance, position].map(
+              event,
+            ),
+          },
     );
   });
   assert.ok(out);
@@ -695,7 +706,7 @@ test("catalog publishes party-free multi-outcome fill history, newest first", as
     Response.json(
       String(url).endsWith("ledger-end")
         ? { offset: "100" }
-        : [...snapshot.contracts, ...rows].map(event),
+        : { activeContracts: [...snapshot.contracts, ...rows].map(event) },
     ),
   );
   assert.deepEqual(
@@ -708,4 +719,133 @@ test("catalog publishes party-free multi-outcome fill history, newest first", as
   );
   assert.ok(!JSON.stringify(out.fills).includes("alice"));
   assert.ok(!out.contracts.some((c) => c.kind.endsWith("Fill")));
+});
+
+test("catalog reads every page of one snapshot at a fixed offset", async () => {
+  const rows = [...snapshot.contracts].map(event);
+  const bodies = [];
+  const out = await catalog(env, async (url, init) => {
+    if (String(url).endsWith("ledger-end"))
+      return Response.json({ offset: 100 });
+    assert.ok(String(url).endsWith("/v2/state/active-contracts-page"));
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    return Response.json(
+      body.pageToken
+        ? { activeContracts: rows.slice(3), activeAtOffset: 100 }
+        : {
+            activeContracts: rows.slice(0, 3),
+            activeAtOffset: 100,
+            nextPageToken: "next",
+          },
+    );
+  });
+  assert.equal(bodies.length, 2);
+  assert.deepEqual(
+    bodies.map((b) => [b.activeAtOffset, b.maxPageSize, b.pageToken]),
+    [
+      [100, 200, undefined],
+      [100, 200, "next"],
+    ],
+  );
+  assert.deepEqual(
+    out.contracts.map((c) => c.id).sort(),
+    snapshot.contracts.map((c) => c.id).sort(),
+  );
+});
+test("catalog stops after the page limit", async () => {
+  let pages = 0;
+  await assert.rejects(
+    catalog(env, async (url) => {
+      if (String(url).endsWith("ledger-end"))
+        return Response.json({ offset: 1 });
+      pages++;
+      return Response.json({ activeContracts: [], nextPageToken: "again" });
+    }),
+    /too many contracts/,
+  );
+  assert.equal(pages, CATALOG_MAX_PAGES);
+});
+test("a JSON body over the limit is refused while it streams", async () => {
+  let sent = 0;
+  const body = new ReadableStream({
+    pull(controller) {
+      sent++;
+      controller.enqueue(new Uint8Array(64 * 1024).fill(32));
+    },
+  });
+  await assert.rejects(readJson(new Response(body), 1024 * 1024), /too large/);
+  assert.ok(sent <= 18, `read ${sent} chunks`);
+  await assert.rejects(
+    readJson(
+      new Response("{}", { headers: { "content-length": "9999999" } }),
+      1000,
+    ),
+    /too large/,
+  );
+  assert.deepEqual(await readJson(Response.json({ a: 1 }), 100), { a: 1 });
+});
+test("a book with a missing order hides only its own market", async () => {
+  const key2 = { ...key, marketId: "2" };
+  const market2 = c("BinaryMarket", "market2", { ...market.data, ...key2 });
+  const book2 = c("OrderBook", "book2", {
+    ...book.data,
+    key: key2,
+    orders: [{ order: "gone" }],
+  });
+  const warn = console.warn;
+  const warnings = [];
+  console.warn = (m) => warnings.push(m);
+  try {
+    const out = await catalog(env, async (url) =>
+      Response.json(
+        String(url).endsWith("ledger-end")
+          ? { offset: 1 }
+          : {
+              activeContracts: [...snapshot.contracts, market2, book2].map(
+                event,
+              ),
+            },
+      ),
+    );
+    const ids = out.contracts.map((x) => x.id);
+    assert.ok(ids.includes("market") && ids.includes("book"));
+    assert.ok(!ids.includes("market2") && !ids.includes("book2"));
+    assert.equal(warnings.length, 1);
+  } finally {
+    console.warn = warn;
+  }
+});
+test("catalog cache reuses fresh reads and serves the last good one on failure", async () => {
+  let clock = 0,
+    reads = 0,
+    fail = false;
+  const good = { contracts: [] };
+  const read = catalogCache(
+    async () => {
+      reads++;
+      if (fail) throw new Error("ledger down");
+      return good;
+    },
+    { freshMs: 1000, staleMs: 5000, now: () => clock },
+  );
+  const error = console.error;
+  console.error = () => {};
+  try {
+    assert.equal(await read(), good);
+    await Promise.all([read(), read()]);
+    assert.equal(reads, 1, "fresh result reused");
+    clock = 2000;
+    fail = true;
+    assert.equal(await read(), good, "stale result served on failure");
+    clock = 9000;
+    await assert.rejects(read(), /ledger down/);
+  } finally {
+    console.error = error;
+  }
+  fail = false;
+  clock = 20000;
+  const before = reads;
+  await Promise.all([read(), read(), read()]);
+  assert.equal(reads, before + 1, "concurrent reads share one ledger request");
 });
