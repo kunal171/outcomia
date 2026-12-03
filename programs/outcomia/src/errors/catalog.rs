@@ -630,4 +630,6 @@ pub enum OutcomiaError {
     OrderStillOpen = 237,
     #[msg("This token isn't on the protocol's list of club market collateral")]
     CollateralMintNotAllowed = 238,
+    #[msg("The club deposit token can't change once set: clubs hold deposits in it")]
+    ClubDepositMintLocked = 239,
 }

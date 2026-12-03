@@ -22604,6 +22604,11 @@
       "code": 6238,
       "name": "CollateralMintNotAllowed",
       "msg": "This token isn't on the protocol's list of club market collateral"
+    },
+    {
+      "code": 6239,
+      "name": "ClubDepositMintLocked",
+      "msg": "The club deposit token can't change once set: clubs hold deposits in it"
     }
   ],
   "types": [

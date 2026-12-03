@@ -448,7 +448,7 @@ export function PlatformConfig() {
         <p>
           {depositsConfigured(rules)
             ? t(
-                "Applies to new deposits and market checks. Deposits already paid are unchanged.",
+                "Applies to new deposits and market checks. Deposits already paid are unchanged. The USDC mint can't change.",
               )
             : t(
                 "Not set yet. No club can create or open markets until you save these rules.",
@@ -467,7 +467,11 @@ export function PlatformConfig() {
                   }))
                 }
                 aria-invalid={!deposit}
-                disabled={pending !== null}
+                disabled={
+                  pending !== null ||
+                  // The program refuses a new token once one is set.
+                  (f.key === "mint" && depositsConfigured(rules))
+                }
               />
             </label>
           ))}

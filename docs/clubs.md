@@ -164,6 +164,8 @@ Platform config). Changes apply to new actions.
 **Paying.**
 - **One token:** a club pays in one token. The first deposit fixes which.
   - **USDC:** tUSDC on devnet, held in `["club_deposit_vault", club]`.
+    The super admin sets the USDC mint once; after that only the amounts and
+    price rules can change (`ClubDepositMintLocked`).
   - **SOL:** held in the club account, above its rent.
 - **Top-ups:** the owner can top up at any time.
 
