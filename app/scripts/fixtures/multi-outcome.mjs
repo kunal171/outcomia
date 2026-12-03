@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { loadTypeScript } from "../support/typescript.mjs";
 const require = createRequire(import.meta.url),
-  { BN, Program } = require("@anchor-lang/core"),
+  { BN, Program, utils } = require("@anchor-lang/core"),
   { PublicKey, Keypair, Transaction } = require("@solana/web3.js"),
-  bs58 = require("bs58");
+  bs58 = utils.bytes.bs58;
 const m = loadTypeScript(
     new URL("../../lib/multi-outcome.ts", import.meta.url),
   ),
