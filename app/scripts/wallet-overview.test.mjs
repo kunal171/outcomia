@@ -11,7 +11,8 @@ const req = createRequire(path.join(root, "app/package.json"));
 const ts = req("typescript");
 const { PublicKey, Connection } = req("@solana/web3.js");
 const { Program, BN } = req("@anchor-lang/core");
-const bs58 = req("bs58");
+// bs58 through Anchor, a direct dependency, not whatever npm hoists.
+const bs58 = req("@anchor-lang/core").utils.bytes.bs58;
 const idl = require(path.join(root, "app/idl/outcomia.json"));
 const programId = new PublicKey(idl.address);
 const cache = new Map();

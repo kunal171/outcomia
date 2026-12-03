@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
     useTypeScriptCli: false,
   },
   reactStrictMode: true,
+  // turbo-sdk lazily imports x402-fetch for paid uploads, which the app never
+  // makes; see lib/x402-fetch-disabled.ts.
+  turbopack: {
+    resolveAlias: { "x402-fetch": "./lib/x402-fetch-disabled.ts" },
+  },
   poweredByHeader: false,
   headers: async () => [
     { source: "/:path*", headers: securityHeaders(process.env) },
