@@ -83,6 +83,29 @@ test("tab counts are what each tab would show", () => {
     assert.equal(names({ ...f, kind }).length, n, kind);
   assert.equal(all[0].name, "Beta"); // input order untouched
 });
+const USDC = "FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd";
+const BTC = "FggaZG7eJ5tpr2vmpNMbMCHkWkcw9n2Nhmf54g3wQwGk";
+test("payment token filter: list, counts, and a picked token with no markets", () => {
+  const paid = all.map((i, n) => ({ ...i, token: n % 3 === 0 ? BTC : USDC }));
+  const pick = (over) =>
+    m.filterMarkets(paid, { ...m.DEFAULT_FILTERS, ...over }, NOW);
+  // Live: alpha 10 (USDC), Beta (BTC), alpha 2 (USDC).
+  assert.deepEqual([...pick({ token: USDC }).list].map((i) => i.name), ["alpha 10", "alpha 2"]);
+  assert.deepEqual([...pick({ token: BTC }).list].map((i) => i.name), ["Beta"]);
+  const r = pick({});
+  assert.deepEqual(Array.from(r.tokens, (t) => [...t]), [["all", 3], [USDC, 2], [BTC, 1]]);
+  // Tabs and types count within the picked token.
+  const usdc = pick({ token: USDC });
+  for (const [stage, n] of usdc.stages)
+    assert.equal(pick({ token: USDC, stage }).list.length, n, stage);
+  for (const [kind, n] of usdc.kinds)
+    assert.equal(pick({ token: USDC, kind }).list.length, n, kind);
+  // A token from a shared link that matches nothing stays listed, so it can be cleared.
+  const other = "So11111111111111111111111111111111111111112";
+  const none = pick({ token: other });
+  assert.equal(none.list.length, 0);
+  assert.ok(none.tokens.some(([t, n]) => t === other && n === 0));
+});
 test("filters survive the address; bad values fall back", () => {
   const f = {
     stage: "expired",
@@ -90,13 +113,14 @@ test("filters survive the address; bad values fall back", () => {
     sort: "popular",
     range: "7",
     query: "btc & eth",
+    token: USDC,
   };
   const search = m.writeFilters("?market=1", f);
   assert.ok(search.includes("market=1"));
   assert.deepEqual({ ...m.readFilters(search) }, f);
   assert.equal(m.writeFilters(search, m.DEFAULT_FILTERS), "?market=1");
   assert.deepEqual(
-    { ...m.readFilters("?status=x&sort=__proto__&days=9&type=") },
+    { ...m.readFilters("?status=x&sort=__proto__&days=9&type=&token=<script>") },
     { ...m.DEFAULT_FILTERS },
   );
   assert.equal(m.writeFilters("", m.DEFAULT_FILTERS), "");

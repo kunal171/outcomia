@@ -30,7 +30,7 @@ export function useMultiOutcomeMarkets(enabled = true) {
   const { connection } = useConnection();
   const p = useMemo(() => getOutcomiaReadProgram(connection), [connection]);
   const [rows, setRows] = useState<
-    { address: string; name: string; market: MultiMarket }[]
+    { address: string; name: string; symbol?: string; market: MultiMarket }[]
   >([]);
   const [error, setError] = useState("");
   const active = MULTI_OUTCOME_ENABLED && enabled;
@@ -65,6 +65,7 @@ export function useMultiOutcomeMarkets(enabled = true) {
             return {
               address: r.publicKey.toBase58(),
               name: metadata?.displayName ?? r.publicKey.toBase58(),
+              symbol: metadata?.quoteSymbol,
               market: r.account,
             };
           }),
