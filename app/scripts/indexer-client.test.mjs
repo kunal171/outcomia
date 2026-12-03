@@ -368,7 +368,13 @@ test("preflight rejection releases the guard and confirmation retry never rebroa
   const storage = new Map();
   const rejected = load(() => ({ data: { transaction: { status: "CONFIRMED_INDEXED" } } }), storage);
   const preflight = realSigningFixture(rejected, async () => { throw new SendTransactionError({ action: "simulate", signature: "", transactionMessage: "Insufficient funds" }); });
-  await assert.rejects(preflight.program.provider.sendAndConfirm(preflight.transaction()), /Simulation failed/);
+  // The user sees a plain message; the raw preflight error stays as the cause.
+  await assert.rejects(preflight.program.provider.sendAndConfirm(preflight.transaction()), (error) => {
+    assert.equal(error.name, "FriendlyError");
+    assert.match(error.message, /Nothing was changed/);
+    assert.match(String(error.cause?.message), /Simulation failed/);
+    return true;
+  });
   assert.equal(storage.size, 0);
   let sends = 0, confirmations = 0;
   const successful = realSigningFixture(rejected, async raw => {
