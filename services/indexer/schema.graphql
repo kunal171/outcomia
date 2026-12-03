@@ -181,6 +181,21 @@ type MarketTraderRow {
 	profit: String
 }
 
+"""
+A market and its `MarketMetadata` account, when one is indexed.
+"""
+type MarketWithMetadata {
+	market: IndexedAccount!
+	metadata: IndexedAccount
+}
+
+type MarketWithMetadataPage {
+	nodes: [MarketWithMetadata!]!
+	sync: SyncInfo!
+	hasNextPage: Boolean!
+	endCursor: String
+}
+
 input Memcmp {
 	offset: Int!
 	bytes: String!
@@ -324,6 +339,17 @@ type Query {
 	account(address: String!, commitment: String): IndexedAccount
 	accounts(accountType: String!, filters: [Memcmp!], after: String, first: Int, commitment: String, revision: String): AccountPage!
 	rawAccounts(addresses: [String!]!): JSON!
+	"""
+	One page of prediction or multi-outcome markets. Each market carries its
+	`MarketMetadata`, or null when none is indexed for it.
+	"""
+	marketsWithMetadata(accountType: String!, commitment: String, first: Int, after: String): MarketWithMetadataPage!
+	"""
+	One shared order book: its SharedBook account (null if there is none),
+	with the orders and price levels that name it, read in one transaction.
+	Each list holds up to 2000 accounts; a larger book is an error.
+	"""
+	sharedBookSnapshot(book: String!, commitment: String): SharedBookSnapshot!
 	latestTrade(market: String!, engine: String!): JSON
 	me: JSON
 	walletAssets(owner: String!, commitment: String): JSON!
@@ -425,6 +451,16 @@ type SettledMarket {
 	title: String
 	mint: String!
 	profit: String!
+}
+
+type SharedBookSnapshot {
+	"""
+	The SharedBook account at the address, or null if there is none.
+	"""
+	book: IndexedAccount
+	orders: [IndexedAccount!]!
+	levels: [IndexedAccount!]!
+	sync: SyncInfo!
 }
 
 type SyncInfo {
