@@ -6,9 +6,11 @@ import { useConnection } from "@solana/wallet-adapter-react";
 import { AppHeader } from "../app-header";
 import { Pagination, usePage } from "../pagination";
 import {
-  getOutcomiaAccounts,
   getOutcomiaReadProgram,
+  type MarketMetadataAccount,
 } from "../../lib/outcomia";
+import { fetchDecodedMany } from "../../lib/batched-accounts";
+import { accountInfos } from "../../lib/indexed-accounts";
 import {
   MULTI_OUTCOME_ENABLED,
   multiAccounts,
@@ -49,26 +51,34 @@ export function useMultiOutcomeMarkets(enabled = true) {
     void (async () => {
       try {
         const records = await multiAccounts(p).multiOutcomeMarket.all();
-        const result = await Promise.all(
-          records.map(async (r) => {
-            if (
-              !multiMarketPda(Uint8Array.from(r.account.marketId)).equals(
-                r.publicKey,
-              )
+        for (const r of records)
+          if (
+            !multiMarketPda(Uint8Array.from(r.account.marketId)).equals(
+              r.publicKey,
             )
-              throw new Error("Invalid market identity.");
-            const metadata = await getOutcomiaAccounts(
-              p,
-            ).marketMetadata.fetchNullable(r.account.metadata);
-            if (metadata && !metadata.market.equals(r.publicKey))
-              throw new Error("Invalid market metadata.");
-            return {
-              address: r.publicKey.toBase58(),
-              name: metadata?.displayName ?? r.publicKey.toBase58(),
-              market: r.account,
-            };
-          }),
+          )
+            throw new Error("Invalid market identity.");
+        // Every market's metadata in one batched read, not one per market.
+        const labels = await fetchDecodedMany(
+          (keys) => accountInfos(connection, keys),
+          (data) =>
+            p.coder.accounts.decode<MarketMetadataAccount>(
+              "marketMetadata",
+              data,
+            ),
+          p.programId,
+          records.map((r) => r.account.metadata),
         );
+        const result = records.map((r, index) => {
+          const metadata = labels[index];
+          if (metadata && !metadata.market.equals(r.publicKey))
+            throw new Error("Invalid market metadata.");
+          return {
+            address: r.publicKey.toBase58(),
+            name: metadata?.displayName ?? r.publicKey.toBase58(),
+            market: r.account,
+          };
+        });
         if (live)
           setRows(result.filter((r) => visibleMarket(r.address, r.name)));
       } catch (e) {
@@ -80,7 +90,7 @@ export function useMultiOutcomeMarkets(enabled = true) {
     return () => {
       live = false;
     };
-  }, [p, revision, active]);
+  }, [p, connection, revision, active]);
   return {
     rows,
     error,

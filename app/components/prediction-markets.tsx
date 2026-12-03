@@ -26,6 +26,9 @@ import {
 
 import { PREDICTION_RESOLUTION_ENABLED } from "../lib/shared";
 import { PredictionDetailLayout } from "./prediction-detail-layout";
+import { fetchDecodedMany } from "../lib/batched-accounts";
+import { forgetMarkets, recentMarket, rememberMarkets } from "../lib/market-cache";
+import { accountInfos } from "../lib/indexed-accounts";
 import { LegacyRecovery } from "./legacy-recovery";
 import { SharedMarket } from "./shared-market";
 import { PredictionSettlement } from "./prediction-settlement";
@@ -67,6 +70,13 @@ type Record = {
 };
 
 /** Public discovery and account inspection; RPC failure never becomes an empty book. */
+/** The list's recent row for `address`, as a one-row list, or an empty list. */
+function cachedRow(address: string | undefined): Record[] {
+  if (!address) return [];
+  const row = recentMarket<Record>(address);
+  return row ? [row] : [];
+}
+
 export function PredictionMarkets({ address }: { address?: string }) {
   const { t } = useI18n();
 
@@ -76,7 +86,9 @@ export function PredictionMarkets({ address }: { address?: string }) {
     () => getOutcomiaReadProgram(connection),
     [connection],
   );
-  const [records, setRecords] = useState<Record[]>([]);
+  // A market opened from the list starts from the row the list just loaded,
+  // so its header shows at once; the fresh read below replaces it.
+  const [records, setRecords] = useState<Record[]>(() => cachedRow(address));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -131,11 +143,14 @@ export function PredictionMarkets({ address }: { address?: string }) {
       setError(null);
       shown.current = "";
       // Keep the current detail mounted during refresh so forms and confirmations survive.
-      setRecords((current) =>
-        networkChanged
-          ? []
-          : current.filter((row) => row.address.toBase58() === address),
-      );
+      if (networkChanged) forgetMarkets();
+      setRecords((current) => {
+        if (networkChanged) return [];
+        const kept = current.filter(
+          (row) => row.address.toBase58() === address,
+        );
+        return kept.length ? kept : cachedRow(address);
+      });
     }
     async function load() {
       if (!quiet) setClubHref(null);
@@ -170,24 +185,33 @@ export function PredictionMarkets({ address }: { address?: string }) {
               isPublicPredictionMarket(publicKey, account.marketId),
           );
         }
-        const rows = await Promise.all(
-          markets.map(async ({ publicKey, account }) => {
-            // Detail subpanels load their own books only when needed.
-            const metadata = await accounts.marketMetadata.fetchNullable(
-              account.metadata,
-            );
-            if (metadata && !metadata.market.equals(publicKey))
-              throw new Error("Metadata belongs to a different market");
-            return {
-              address: publicKey,
-              market: account,
-              metadata,
-            };
-          }),
+        // Every market's metadata in one batched read (100 keys per call),
+        // not one paced read per market. Detail subpanels load their own
+        // books only when needed.
+        const labels = await fetchDecodedMany(
+          (keys) => accountInfos(connection, keys),
+          (data) =>
+            program.coder.accounts.decode<MarketMetadataAccount>(
+              "marketMetadata",
+              data,
+            ),
+          program.programId,
+          markets.map(({ account }) => account.metadata),
         );
+        const rows = markets.map(({ publicKey, account }, index) => {
+          const metadata = labels[index];
+          if (metadata && !metadata.market.equals(publicKey))
+            throw new Error("Metadata belongs to a different market");
+          return {
+            address: publicKey,
+            market: account,
+            metadata,
+          };
+        });
         rows.sort((a, b) =>
           a.address.toBase58().localeCompare(b.address.toBase58()),
         );
+        if (!address) rememberMarkets(rows);
         // BN and PublicKey serialize to stable strings, so equal JSON means
         // equal accounts: skip the state update and its re-render.
         const signature = JSON.stringify(rows);

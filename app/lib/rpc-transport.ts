@@ -33,48 +33,136 @@ export function rpcErrorMessage(
  * reads are not served from a TTL cache. Discovery/history use short caches.
  * WebSocket subscriptions use the provider's separate public devnet WS endpoint.
  */
+/** How hard one endpoint may be read: the gap between request starts and the
+ * most requests in flight at once. */
+export interface PacingPolicy {
+  spacingMs: number;
+  maxInFlight: number;
+}
+/** Public RPCs answer bursts with HTTP 429, so reads are spaced out. */
+export const PUBLIC_RPC_PACING: Readonly<PacingPolicy> = Object.freeze({
+  spacingMs: 300,
+  maxInFlight: 3,
+});
+/** This deployment's own /api/solana proxy forwards to a keyed provider and
+ * enforces its own limits, so the browser does not space reads to it. */
+export const PROXY_RPC_PACING: Readonly<PacingPolicy> = Object.freeze({
+  spacingMs: 0,
+  maxInFlight: 6,
+});
+/** The same-origin RPC proxy route (see lib/solana.ts). */
+export const RPC_PROXY_PATH = "/api/solana";
+
+/** The pacing for `url`: the proxy policy only for this page's own origin and
+ * proxy route; anything else, or anything unparseable, is a public RPC. */
+export function pacingFor(
+  url: string,
+  origin: string | undefined,
+): Readonly<PacingPolicy> {
+  if (!origin) return PUBLIC_RPC_PACING;
+  try {
+    const parsed = new URL(url);
+    return parsed.origin === origin && parsed.pathname === RPC_PROXY_PATH
+      ? PROXY_RPC_PACING
+      : PUBLIC_RPC_PACING;
+  } catch {
+    return PUBLIC_RPC_PACING;
+  }
+}
+
+/** Just the Storage calls the cluster check needs. */
+export type GenesisStore = Pick<Storage, "getItem" | "setItem">;
+
+export interface RpcFetchOptions {
+  /** This page's origin, to recognise the same-origin proxy. */
+  origin?: string;
+  /** Where verified cluster checks are remembered for the tab session;
+   * null disables remembering. Defaults to sessionStorage in a browser. */
+  storage?: GenesisStore | null;
+}
+
+const genesisKey = (url: string) => `outcomia:rpc-genesis:${url}`;
+
+function browserOrigin(): string | undefined {
+  try {
+    return typeof window === "undefined" ? undefined : window.location.origin;
+  } catch {
+    return undefined;
+  }
+}
+function browserStorage(): GenesisStore | null {
+  try {
+    return typeof window === "undefined" ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 export function createRpcFetch(
   endpoints: string[],
   baseFetch: RpcFetch = globalThis.fetch,
+  options: RpcFetchOptions = {},
 ): RpcFetch {
   const urls = [...new Set(endpoints)];
   if (!urls.length)
     throw new Error("Configure at least one devnet RPC endpoint");
-  const states = urls.map(() => ({
+  const origin = "origin" in options ? options.origin : browserOrigin();
+  const store = "storage" in options ? options.storage : browserStorage();
+  const states = urls.map((url) => ({
     until: 0,
     wrongCluster: false,
     verified: false,
     probe: null as Promise<void> | null,
+    policy: pacingFor(url, origin),
+    active: 0,
+    waiters: [] as Array<() => void>,
+    nextStart: 0,
+    pacing: Promise.resolve(),
   }));
   const pending = new Map<string, Promise<RpcReply>>();
   const cache = new Map<string, { until: number; reply: RpcReply }>();
   let preferred = 0;
   let generation = 0;
-  let active = 0;
-  const waiters: Array<() => void> = [];
-  let nextStart = 0;
-  let pacing = Promise.resolve();
 
-  async function acquire() {
-    if (active < 3) {
-      active++;
+  async function acquire(index: number) {
+    const state = states[index];
+    if (state.active < state.policy.maxInFlight) {
+      state.active++;
       return;
     }
-    await new Promise<void>((resolve) => waiters.push(resolve));
+    await new Promise<void>((resolve) => state.waiters.push(resolve));
   }
-  function release() {
-    const next = waiters.shift();
+  function release(index: number) {
+    const state = states[index];
+    const next = state.waiters.shift();
     if (next) next();
-    else active--;
+    else state.active--;
   }
-  async function pace() {
-    const turn = pacing.then(async () => {
-      const delay = Math.max(0, nextStart - Date.now());
+  async function pace(index: number) {
+    const state = states[index];
+    if (!state.policy.spacingMs) return;
+    const turn = state.pacing.then(async () => {
+      const delay = Math.max(0, state.nextStart - Date.now());
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-      nextStart = Date.now() + 300;
+      state.nextStart = Date.now() + state.policy.spacingMs;
     });
-    pacing = turn.catch(() => {});
+    state.pacing = turn.catch(() => {});
     await turn;
+  }
+  /** Whether this tab already verified `url` as devnet. */
+  function rememberedDevnet(url: string): boolean {
+    try {
+      return store?.getItem(genesisKey(url)) === DEVNET_GENESIS;
+    } catch {
+      return false;
+    }
+  }
+  function rememberDevnet(url: string) {
+    try {
+      store?.setItem(genesisKey(url), DEVNET_GENESIS);
+    } catch {
+      /* Private mode or blocked storage: the next page load probes again. */
+    }
   }
 
   async function request(
@@ -82,12 +170,12 @@ export function createRpcFetch(
     message: RpcMessage,
     init?: Parameters<RpcFetch>[1],
   ): Promise<RpcReply> {
-    await acquire();
+    await acquire(index);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const controller = new AbortController();
     const abort = () => controller.abort();
     try {
-      await pace();
+      await pace(index);
       if (states[index].until > Date.now())
         throw new Error("RPC providers are busy");
       if (init?.signal?.aborted) throw new Error("RPC request cancelled");
@@ -136,7 +224,7 @@ export function createRpcFetch(
     } finally {
       clearTimeout(timer);
       init?.signal?.removeEventListener("abort", abort);
-      release();
+      release(index);
     }
   }
 
@@ -145,6 +233,10 @@ export function createRpcFetch(
     if (state.verified) return;
     if (state.wrongCluster)
       throw new Error("RPC endpoint is not Solana devnet");
+    if (rememberedDevnet(urls[index])) {
+      state.verified = true;
+      return;
+    }
     if (!state.probe)
       state.probe = request(
         index,
@@ -162,6 +254,7 @@ export function createRpcFetch(
             throw new Error("RPC endpoint is not Solana devnet");
           }
           state.verified = true;
+          rememberDevnet(urls[index]);
         })
         .finally(() => {
           state.probe = null;
