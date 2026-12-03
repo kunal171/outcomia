@@ -3,7 +3,8 @@ import { useI18n } from "./preferences-provider";
 
 import { useCallback, useEffect, useState } from "react";
 import { BN } from "@anchor-lang/core";
-import { useAnchorWallet } from "@solana/wallet-adapter-react";
+import { useAnchorWallet, useWallet } from "@solana/wallet-adapter-react";
+import { sendFaucetClaim } from "../lib/faucet-claim";
 import { PublicKey } from "@solana/web3.js";
 
 import { formatAtomicAmount, transactionExplorerUrl } from "../lib/outcomia";
@@ -42,6 +43,7 @@ export function ServerTestFaucet({
   const { t } = useI18n();
 
   const wallet = useAnchorWallet();
+  const { signMessage } = useWallet();
   const [configuration, setConfiguration] =
     useState<FaucetConfiguration | null>(null);
   const [pending, setPending] = useState(false);
@@ -84,16 +86,11 @@ export function ServerTestFaucet({
     setError(null);
     setSignature(null);
     try {
-      const response = await fetch("/api/faucet", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ wallet: wallet.publicKey.toBase58() }),
-      });
-      const result = (await response.json()) as {
-        error?: string;
-        signature?: string;
-        retryAfter?: number;
-      };
+      const { response, body: result } = await sendFaucetClaim(
+        wallet.publicKey.toBase58(),
+        "test-pair",
+        signMessage,
+      );
 
       if (!response.ok || !result.signature) {
         const retry = result.retryAfter
