@@ -27,11 +27,21 @@ and [prediction-market-architecture.drawio](diagrams/prediction-market-architect
 The protocol config is initialized by the program upgrade authority. Admin
 records are separate PDAs, so each can be disabled or removed on its own.
 
+**Super admin handover.** The super admin proposes a wallet
+(`propose_super_admin`), and the role moves only when that wallet signs
+`accept_super_admin`. Until then the proposal can be replaced or cancelled
+(`cancel_super_admin_transfer`). Admin records don't move: the new super admin
+adds their own and can disable the old one. The dispute treasury is a separate
+setting (`set_dispute_config`), so it doesn't have to be the super admin's
+wallet.
+
 ## Accounts
 
 **Protocol**
 - **`ProtocolConfig`** `["protocol_config"]`: the super admin and the taker fee rate.
 - **`AdminRecord`** `["admin", wallet]`: an admin and whether they're active.
+- **`SuperAdminTransfer`** `["super_admin_transfer"]`: a pending handover, closed
+  when it is accepted or cancelled.
 - **`TestFaucet`**: opt-in for fresh, zero-supply test mints, with fixed claim
   amounts. The app also has a server-backed faucet.
 

@@ -2194,5 +2194,13 @@
   "Token mint": "Token mint",
   "Label": "Label",
   "Add or update token": "Add or update token",
-  "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}": "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}"
+  "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}": "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}",
+  "Governance": "Governance",
+  "Super admin handover": "Super admin handover",
+  "This wallet was proposed as the super admin. Accepting moves every super admin power to it.": "This wallet was proposed as the super admin. Accepting moves every super admin power to it.",
+  "Accept the super admin role": "Accept the super admin role",
+  "The role moves only when the proposed wallet accepts. Until then you can replace or cancel the proposal.": "The role moves only when the proposed wallet accepts. Until then you can replace or cancel the proposal.",
+  "Proposed:": "Proposed:",
+  "New super admin wallet": "New super admin wallet",
+  "Propose": "Propose"
 }

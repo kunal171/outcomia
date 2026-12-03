@@ -133,4 +133,6 @@ pub use multi_outcome_resolution::*;
 
 pub mod multi_outcome_staging;
 pub mod order_cleanup;
+pub mod super_admin_transfer;
 pub use multi_outcome_staging::*;
+pub use super_admin_transfer::*;

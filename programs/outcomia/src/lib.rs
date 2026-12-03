@@ -313,6 +313,25 @@ pub mod outcomia {
         )
     }
 
+    /// Super admin: proposes a wallet to take over the role. Replaces any
+    /// earlier proposal.
+    pub fn propose_super_admin(
+        ctx: Context<ProposeSuperAdmin>,
+        new_super_admin: Pubkey,
+    ) -> Result<()> {
+        crate::instructions::super_admin_transfer::handle_propose_super_admin(ctx, new_super_admin)
+    }
+
+    /// Super admin: cancels a pending handover.
+    pub fn cancel_super_admin_transfer(ctx: Context<CancelSuperAdminTransfer>) -> Result<()> {
+        crate::instructions::super_admin_transfer::handle_cancel_super_admin_transfer(ctx)
+    }
+
+    /// The proposed wallet takes the super admin role.
+    pub fn accept_super_admin(ctx: Context<AcceptSuperAdmin>) -> Result<()> {
+        crate::instructions::super_admin_transfer::handle_accept_super_admin(ctx)
+    }
+
     /// Super admin: adds a club collateral token, or changes its label or
     /// whether new club markets may use it.
     pub fn set_collateral_mint(

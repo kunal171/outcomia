@@ -2194,5 +2194,13 @@
   "Token mint": "Mint du jeton",
   "Label": "Libellé",
   "Add or update token": "Ajouter ou mettre à jour le jeton",
-  "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}": "Le jeton de ce marché n'est pas sur la liste du protocole : son libellé « {value0} » a été choisi par le club et peut être inexact. Jeton : {value1}"
+  "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}": "Le jeton de ce marché n'est pas sur la liste du protocole : son libellé « {value0} » a été choisi par le club et peut être inexact. Jeton : {value1}",
+  "Governance": "Gouvernance",
+  "Super admin handover": "Transfert du super administrateur",
+  "This wallet was proposed as the super admin. Accepting moves every super admin power to it.": "Ce portefeuille a été proposé comme super administrateur. En acceptant, il reçoit tous les pouvoirs du super administrateur.",
+  "Accept the super admin role": "Accepter le rôle de super administrateur",
+  "The role moves only when the proposed wallet accepts. Until then you can replace or cancel the proposal.": "Le rôle ne change que lorsque le portefeuille proposé accepte. D'ici là, vous pouvez remplacer ou annuler la proposition.",
+  "Proposed:": "Proposé :",
+  "New super admin wallet": "Portefeuille du nouveau super administrateur",
+  "Propose": "Proposer"
 }

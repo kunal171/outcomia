@@ -69,6 +69,13 @@ export type MarketKind = "spot" | "prediction" | "other";
 export type OrderSide = "bid" | "ask";
 export type OrderStatus = "open" | "filled" | "canceled";
 
+/** A pending super admin handover (`["super_admin_transfer"]`). */
+export interface SuperAdminTransferAccount {
+  proposer: PublicKey;
+  newSuperAdmin: PublicKey;
+  bump: number;
+}
+
 export interface ProtocolConfigAccount {
   superAdmin: PublicKey;
   takerFeeBps: number;
@@ -216,6 +223,7 @@ interface OutcomiaAccounts {
   predictionPriceLevel: AccountClient<PredictionPriceLevelAccount>;
   protocolConfig: AccountClient<ProtocolConfigAccount>;
   adminRecord: AccountClient<AdminRecordAccount>;
+  superAdminTransfer: AccountClient<SuperAdminTransferAccount>;
   market: AccountClient<MarketAccount>;
   marketMetadata: AccountClient<MarketMetadataAccount>;
   marketFees: AccountClient<MarketFeesAccount>;
@@ -263,6 +271,13 @@ export function getOutcomiaAccounts(program: Program): OutcomiaAccounts {
 export function deriveProtocolConfigPda() {
   return PublicKey.findProgramAddressSync(
     [Buffer.from(PROTOCOL_CONFIG_SEED)],
+    PROGRAM_ID,
+  )[0];
+}
+
+export function deriveSuperAdminTransferPda() {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("super_admin_transfer")],
     PROGRAM_ID,
   )[0];
 }
