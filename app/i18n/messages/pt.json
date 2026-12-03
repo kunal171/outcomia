@@ -1590,7 +1590,7 @@
   "A SOL/USD price is required.": "É necessário um preço SOL/USD.",
   "Amount (SOL)": "Valor (SOL)",
   "Amount (USDC)": "Valor (USDC)",
-  "Applies to new deposits and market checks. Deposits already paid are unchanged.": "Aplica-se a novos depósitos e às verificações de mercados. Os depósitos já pagos não mudam.",
+  "Applies to new deposits and market checks. Deposits already paid are unchanged. The USDC mint can't change.": "Aplica-se a novos depósitos e às verificações de mercados. Os depósitos já pagos não mudam. O mint de USDC não pode mudar.",
   "At minimum": "No mínimo",
   "Below minimum": "Abaixo do mínimo",
   "Checking price…": "Verificando o preço…",

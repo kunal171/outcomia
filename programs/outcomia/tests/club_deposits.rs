@@ -54,6 +54,32 @@ fn only_the_super_admin_sets_valid_deposit_rules() {
 }
 
 #[test]
+fn the_deposit_token_is_fixed_once_set() {
+    let mut f = Fixture::new();
+    f.configure();
+    let sa = f.super_admin.insecure_clone();
+    // A second 6-decimal mint, a copy of the first.
+    let first = f.mint;
+    let other = Pubkey::new_unique();
+    let account = f.svm.get_account(&first).unwrap();
+    f.svm.set_account(other, account).unwrap();
+    f.mint = other;
+    f.fails(
+        &sa,
+        f.set_deposit_rules(&sa.pubkey(), deposit_rules()),
+        "ClubDepositMintLocked",
+    );
+    // The same token with new limits still works.
+    f.mint = first;
+    let mut rules = deposit_rules();
+    rules.public_min_deposit_usd = 300_000_000;
+    f.ok(&sa, f.set_deposit_rules(&sa.pubkey(), rules));
+    let saved: ClubRulesConfig = f.load(&rules_pda());
+    assert_eq!(saved.deposit_mint, first);
+    assert_eq!(saved.public_min_deposit_usd, 300_000_000);
+}
+
+#[test]
 fn usdc_deposits_must_reach_the_minimum_and_land_in_the_club_vault() {
     let mut f = Fixture::new();
     let club = f.create_club(1, ClubKind::Public);

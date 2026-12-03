@@ -1590,7 +1590,7 @@
   "A SOL/USD price is required.": "SOL/USD मूल्य आवश्यक है।",
   "Amount (SOL)": "राशि (SOL)",
   "Amount (USDC)": "राशि (USDC)",
-  "Applies to new deposits and market checks. Deposits already paid are unchanged.": "नई जमाओं और मार्केट जाँचों पर लागू होता है। पहले से जमा राशियाँ नहीं बदलतीं।",
+  "Applies to new deposits and market checks. Deposits already paid are unchanged. The USDC mint can't change.": "नई जमाओं और मार्केट जाँचों पर लागू होता है। पहले से जमा राशियाँ नहीं बदलतीं। USDC मिंट नहीं बदल सकता।",
   "At minimum": "न्यूनतम पर",
   "Below minimum": "न्यूनतम से कम",
   "Checking price…": "मूल्य जाँचा जा रहा है…",
