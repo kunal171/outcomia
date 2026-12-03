@@ -2147,5 +2147,6 @@
   "Oops, that didn't go through.": "उफ़, यह नहीं हो पाया।",
   "Solana devnet preview. Markets use test tokens.": "Solana Devnet पर प्रीव्यू। बाज़ार टेस्ट टोकन इस्तेमाल करते हैं।",
   "Questions about these terms?": "इन शर्तों के बारे में कोई सवाल?",
-  "Contact page": "संपर्क पेज"
+  "Contact page": "संपर्क पेज",
+  "View {value0} in the explorer": "{value0} को एक्सप्लोरर में देखें"
 }

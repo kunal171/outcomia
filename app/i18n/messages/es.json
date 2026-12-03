@@ -2147,5 +2147,6 @@
   "Oops, that didn't go through.": "Vaya, no se completó.",
   "Solana devnet preview. Markets use test tokens.": "Vista previa en Devnet de Solana. Los mercados usan tokens de prueba.",
   "Questions about these terms?": "¿Preguntas sobre estos términos?",
-  "Contact page": "Página de contacto"
+  "Contact page": "Página de contacto",
+  "View {value0} in the explorer": "Ver {value0} en el explorador"
 }
