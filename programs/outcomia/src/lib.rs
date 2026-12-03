@@ -761,6 +761,20 @@ pub mod outcomia {
         instructions::shared_book::handle_close_shared_book(ctx)
     }
 
+    /// Closes a filled or cancelled shared or club order. Anyone may call it;
+    /// the rent always goes to the order's owner.
+    pub fn close_finished_shared_order(_ctx: Context<CloseFinishedSharedOrder>) -> Result<()> {
+        Ok(())
+    }
+
+    /// Closes a filled or cancelled multi-outcome order. Anyone may call it;
+    /// the rent always goes to the order's owner.
+    pub fn close_finished_multi_outcome_order(
+        _ctx: Context<CloseFinishedMultiOutcomeOrder>,
+    ) -> Result<()> {
+        Ok(())
+    }
+
     /// Creates an admin-owned shared execution book. Inputs: creator, source market and kind.
     /// Errors: role/binding/duplicate/rent. Returns: empty namespaced book and zero fee claim.
     pub fn initialize_shared_book(

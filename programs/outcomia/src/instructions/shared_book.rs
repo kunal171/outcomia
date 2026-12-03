@@ -2,7 +2,7 @@
 //! A distinct namespace preserves legacy queues and their original backing.
 use crate::{
     constants::*,
-    errors::{admin, balance, shared},
+    errors::{admin, balance, order, shared},
     matching::validate_spot_increments,
     shared_trading,
     state::*,
@@ -27,6 +27,19 @@ pub struct InitializeSharedBook<'info> {
     pub system_program: Program<'info, System>,
 }
 
+/// The first order ID of a book created at `slot`.
+///
+/// A closed book can be created again at the same address, and its old order
+/// accounts may still exist. IDs therefore start at `slot * 2^20`: a book can't
+/// place 2^20 orders in one slot (each costs far more than 1/2^20 of a block's
+/// compute), so every ID of an earlier book stays below this start. Books
+/// created before this rule started at 1, which is also below it.
+pub fn first_order_id(slot: u64) -> Result<u64> {
+    slot.checked_mul(1 << 20)
+        .and_then(|id| id.checked_add(1))
+        .ok_or_else(|| error!(order::OrderIdOverflow))
+}
+
 /// Creates a separate shared-wallet book without moving legacy funds or queues.
 ///
 /// # Inputs
@@ -34,7 +47,7 @@ pub struct InitializeSharedBook<'info> {
 /// # Errors
 /// Foreign creator, wrong kind/PDA, duplicate root, malformed terms or account rent failure.
 /// # Returns
-/// Empty four-head index with next ID 1, zero fees and immutable mint/grid bindings.
+/// Empty four-head index with next ID `first_order_id`, zero fees and immutable mint/grid bindings.
 pub fn handle_initialize_shared_book(
     ctx: Context<InitializeSharedBook>,
     kind: MarketKind,
@@ -63,7 +76,7 @@ pub fn handle_initialize_shared_book(
         quantity_lot: value.lot,
         payout_per_contract: value.payout,
         best_prices: [None; 4],
-        next_order_id: 1,
+        next_order_id: first_order_id(Clock::get()?.slot)?,
         open_order_count: 0,
         accrued_quote_fees: 0,
         bump: ctx.bumps.book,
@@ -150,7 +163,8 @@ pub struct CloseSharedBook<'info> {
 /// # Errors
 /// Nonempty orders/fees/index, foreign creator, or source still trading/unresolved.
 /// # Returns
-/// Root rent to creator. Historical orders remain and must never be overwritten on root recreation.
+/// Root rent to creator. Old orders may remain; a recreated root starts its IDs
+/// above theirs (see `first_order_id`).
 pub fn handle_close_shared_book(ctx: Context<CloseSharedBook>) -> Result<()> {
     let b = &ctx.accounts.book;
     require!(

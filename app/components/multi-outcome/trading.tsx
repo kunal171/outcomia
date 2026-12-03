@@ -556,6 +556,14 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                         next: r.account.next ?? PROGRAM_ID,
                       })
                       .instruction(),
+                    // Return the order's rent in the same transaction.
+                    await s.signed.methods
+                      .closeFinishedMultiOutcomeOrder()
+                      .accountsStrict({
+                        order: r.publicKey,
+                        owner: s.wallet.publicKey,
+                      })
+                      .instruction(),
                   );
                 })
               }

@@ -15,6 +15,7 @@ import {
   sharedOrderPda,
   readSharedBook,
   cancelShared,
+  closeFinishedShared,
   clubBookPda,
   type ClubTrading,
   type SharedOrder,
@@ -149,6 +150,7 @@ function OwnerOrders() {
       await (signed.provider as AnchorProvider).sendAndConfirm(
         new Transaction().add(
           await cancelShared(signed, current, wallet.publicKey, address, club),
+          await closeFinishedShared(signed, current, address),
         ),
       );
       setRevision((v) => v + 1);

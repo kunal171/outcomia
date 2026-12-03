@@ -1145,6 +1145,55 @@ fn cancel_bid_and_ask_orders_refunds_escrow_correctly() {
     let pos_after = f.position(&taker_key);
     assert_eq!(pos_after.free[0], 3);
     assert_eq!(pos_after.locked[0], 0);
+
+    // 7. Finished orders close to their owner, and only to their owner.
+    let close = |f: &Fixture, id: u64, owner: Pubkey| {
+        Instruction::new_with_bytes(
+            outcomia::ID,
+            &outcomia::instruction::CloseFinishedMultiOutcomeOrder {}.data(),
+            outcomia::accounts::CloseFinishedMultiOutcomeOrder {
+                order: f.order_key(id),
+                owner,
+            }
+            .to_account_metas(None),
+        )
+    };
+    f.reject(close(&f, 1, attacker_key), Some("UnauthorizedOrderOwner"));
+    let rent = f.svm.get_account(&f.order_key(1)).unwrap().lamports;
+    let before = f.svm.get_account(&owner_key).unwrap().lamports;
+    f.send(close(&f, 1, owner_key)).expect("close order 1");
+    assert!(f
+        .svm
+        .get_account(&f.order_key(1))
+        .is_none_or(|a| a.lamports == 0));
+    assert_eq!(
+        f.svm.get_account(&owner_key).unwrap().lamports,
+        before + rent
+    );
+    f.send(close(&f, 2, taker_key)).expect("close order 2");
+}
+
+/// An open multi-outcome order can't be closed.
+#[test]
+fn open_multi_outcome_order_cannot_be_closed() {
+    let mut f = Fixture::new();
+    f.setup_active_market(3);
+    let owner_key = f.owner.pubkey();
+    let outcome0 = OutcomeId::new(0, 3).unwrap();
+    f.send(f.place_order(&owner_key, outcome0, OrderSide::Bid, 400_000, 3, 1))
+        .expect("bid");
+    f.reject(
+        Instruction::new_with_bytes(
+            outcomia::ID,
+            &outcomia::instruction::CloseFinishedMultiOutcomeOrder {}.data(),
+            outcomia::accounts::CloseFinishedMultiOutcomeOrder {
+                order: f.order_key(1),
+                owner: owner_key,
+            }
+            .to_account_metas(None),
+        ),
+        Some("OrderStillOpen"),
+    );
 }
 
 /// Tests `MatchMultiOutcomeOrder` (Bid taker vs Ask maker):

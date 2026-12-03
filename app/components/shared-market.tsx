@@ -26,6 +26,7 @@ import {
   assertSharedTransactionFits,
   buildSharedTrade,
   cancelShared,
+  closeFinishedShared,
   sharedBookPda,
   sharedAccounts,
   SHARED_BALANCES_ENABLED,
@@ -210,6 +211,7 @@ function Market(props: Props) {
               order!,
               props.club,
             ),
+            await closeFinishedShared(p, current, order!),
           );
         else {
           // Initialize each mint ledger once; it is reused across every subsequent market.

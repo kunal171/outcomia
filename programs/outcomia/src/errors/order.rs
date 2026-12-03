@@ -6,7 +6,7 @@ pub use super::OutcomiaError::{
     InvalidPriceLevelEndpoints, InvalidPriceLevelNeighbors, InvalidPriceLevelOrdering,
     InvalidPriceLevelRentRecipient, InvalidPriceLevelTail, InvalidQuantity, NoncanonicalOrder,
     NoncanonicalPriceLevel, OrderIdOverflow, OrderMarketMismatch, OrderNotOpen,
-    OrderNotionalOverflow, OrderNotionalTooSmall, OrderPriceLevelMismatch,
+    OrderNotionalOverflow, OrderNotionalTooSmall, OrderPriceLevelMismatch, OrderStillOpen,
     PriceLevelMarketMismatch, PriceLevelOrderCountOverflow, PriceLevelOrderCountUnderflow,
     PriceLevelPriceMismatch, PriceLevelQuantityOverflow, PriceLevelQuantityUnderflow,
     PriceLevelSideMismatch, PriceNotOnTick, QuantityNotOnLot, UnauthorizedOrderOwner,

@@ -626,4 +626,6 @@ pub enum OutcomiaError {
     ChallengeStillOpen = 235,
     #[msg("The taker fee changed after your quote; check the new fee and try again")]
     FeeQuoteChanged = 236,
+    #[msg("Only a filled or cancelled order can be closed")]
+    OrderStillOpen = 237,
 }
