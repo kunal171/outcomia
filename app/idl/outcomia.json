@@ -4051,7 +4051,8 @@
     {
       "name": "create_club_prediction_market",
       "docs": [
-        "Creates a draft binary market in a club, members-only or public."
+        "Creates a draft binary market in a club, members-only or public. The",
+        "collateral token must be on the protocol's list, which also sets its label."
       ],
       "discriminator": [
         246,
@@ -4173,6 +4174,40 @@
         },
         {
           "name": "collateral_mint"
+        },
+        {
+          "name": "collateral",
+          "docs": [
+            "The token must be on the protocol's list; its label comes from there."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  108,
+                  108,
+                  97,
+                  116,
+                  101,
+                  114,
+                  97,
+                  108,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "collateral_mint"
+              }
+            ]
+          }
         },
         {
           "name": "vault_authority",
@@ -4328,10 +4363,6 @@
         },
         {
           "name": "display_name",
-          "type": "string"
-        },
-        {
-          "name": "collateral_symbol",
           "type": "string"
         },
         {
@@ -20359,6 +20390,109 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "set_collateral_mint",
+      "docs": [
+        "Super admin: adds a club collateral token, or changes its label or",
+        "whether new club markets may use it."
+      ],
+      "discriminator": [
+        0,
+        165,
+        24,
+        3,
+        127,
+        196,
+        123,
+        7
+      ],
+      "accounts": [
+        {
+          "name": "super_admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "protocol_config"
+          ]
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "entry",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  108,
+                  108,
+                  97,
+                  116,
+                  101,
+                  114,
+                  97,
+                  108,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "symbol",
+          "type": "string"
+        },
+        {
+          "name": "enabled",
+          "type": "bool"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -20855,6 +20989,19 @@
         22,
         208
       ]
+    },
+    {
+      "name": "CollateralMint",
+      "discriminator": [
+        23,
+        108,
+        66,
+        172,
+        255,
+        130,
+        141,
+        197
+      ]
     }
   ],
   "events": [
@@ -21246,6 +21393,19 @@
         254,
         54,
         165
+      ]
+    },
+    {
+      "name": "CollateralMintSetEvent",
+      "discriminator": [
+        14,
+        220,
+        229,
+        97,
+        75,
+        62,
+        125,
+        187
       ]
     }
   ],
@@ -22439,6 +22599,11 @@
       "code": 6237,
       "name": "OrderStillOpen",
       "msg": "Only a filled or cancelled order can be closed"
+    },
+    {
+      "code": 6238,
+      "name": "CollateralMintNotAllowed",
+      "msg": "This token isn't on the protocol's list of club market collateral"
     }
   ],
   "types": [
@@ -27051,6 +27216,66 @@
           {
             "name": "bump",
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CollateralMint",
+      "docs": [
+        "One allowed collateral token: [\"collateral_mint\", mint]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "symbol",
+            "docs": [
+              "The label every new club market on this token shows."
+            ],
+            "type": "string"
+          },
+          {
+            "name": "enabled",
+            "docs": [
+              "Off: no new club market may use the token. Existing markets are not affected."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CollateralMintSetEvent",
+      "docs": [
+        "The super admin added a collateral token, or changed its label or whether it is allowed."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "symbol",
+            "type": "string"
+          },
+          {
+            "name": "enabled",
+            "type": "bool"
+          },
+          {
+            "name": "super_admin",
+            "type": "pubkey"
           }
         ]
       }

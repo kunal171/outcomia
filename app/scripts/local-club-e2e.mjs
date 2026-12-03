@@ -256,6 +256,10 @@ if (!DEVNET) {
   ]);
   log("USDC deposit rules set with the test mint ($100 private minimum)");
 }
+// Club markets may use only listed collateral.
+await send(admin, [
+  await c.setCollateralMintInstruction(P, admin.publicKey, usd, "USD", true),
+]);
 const depositRules = await c.readClubRules(P);
 assert(dep.depositsConfigured(depositRules), "club deposit rules are not set");
 /** Pyth's shared SOL/USD account when it is fresh (devnet SOL deposits). */
@@ -316,7 +320,12 @@ const created = await c.createClubInstruction(
 );
 const club = created.club;
 await send(admin, [
-  await c.grantClubCreatorInstruction(P, admin.publicKey, owner.publicKey, "official"),
+  await c.grantClubCreatorInstruction(
+    P,
+    admin.publicKey,
+    owner.publicKey,
+    "official",
+  ),
 ]);
 await send(owner, [created.instruction]);
 // The security deposit: USDC (the test mint) locally, SOL on devnet, where the
@@ -325,7 +334,9 @@ let ownerDeposit;
 if (DEVNET) {
   const read = await solPrice();
   const lamports =
-    (dep.depositShortfall(depositRules, "private", "sol", 0n, read.price) * 101n) / 100n;
+    (dep.depositShortfall(depositRules, "private", "sol", 0n, read.price) *
+      101n) /
+    100n;
   await send(admin, [
     SystemProgram.transfer({
       fromPubkey: admin.publicKey,
@@ -334,14 +345,27 @@ if (DEVNET) {
     }),
   ]);
   await send(owner, [
-    await dep.depositClubSolInstruction(P, owner.publicKey, club, read.address, lamports),
+    await dep.depositClubSolInstruction(
+      P,
+      owner.publicKey,
+      club,
+      read.address,
+      lamports,
+    ),
   ]);
   ownerDeposit = { asset: "sol", amount: lamports };
 } else {
   const ata = spl.getAssociatedTokenAddressSync(usd, owner.publicKey);
   await retry(() => spl.mintTo(conn, admin, usd, ata, admin, 100_000_000));
   await send(owner, [
-    await dep.depositClubUsdcInstruction(P, owner.publicKey, club, usd, ata, 100_000_000n),
+    await dep.depositClubUsdcInstruction(
+      P,
+      owner.publicKey,
+      club,
+      usd,
+      ata,
+      100_000_000n,
+    ),
   ]);
   ownerDeposit = { asset: "usdc", amount: 100_000_000n };
 }
@@ -391,7 +415,6 @@ const { market, instructions } = await c.createClubMarketInstructions(
   DEVNET
     ? "Smoke test - club market"
     : "Will the local club market resolve YES?",
-  "USD",
   false,
   DEVNET ? (await solPrice()).address : null,
 );
@@ -562,7 +585,15 @@ const proposedAt = (
 const aliceToken = spl.getAssociatedTokenAddressSync(usd, alice.publicKey);
 await retry(() => spl.mintTo(conn, admin, usd, aliceToken, admin, 1_000_000));
 await send(alice, [
-  await dis.openDisputeInstruction(P, "binary", alice.publicKey, market, usd, aliceToken, club),
+  await dis.openDisputeInstruction(
+    P,
+    "binary",
+    alice.publicKey,
+    market,
+    usd,
+    aliceToken,
+    club,
+  ),
 ]);
 while ((await chainNow()) < proposedAt + 21) await sleep(1000);
 await rejects(
@@ -570,7 +601,11 @@ await rejects(
   /DisputeOpen|0x184a/,
 );
 const disputeConfig = await dis.readDisputeConfig(P);
-const treasuryToken = spl.getAssociatedTokenAddressSync(usd, disputeConfig.treasury, true);
+const treasuryToken = spl.getAssociatedTokenAddressSync(
+  usd,
+  disputeConfig.treasury,
+  true,
+);
 await send(admin, [
   spl.createAssociatedTokenAccountIdempotentInstruction(
     admin.publicKey,
@@ -592,7 +627,9 @@ await send(admin, [
 assert.equal((await spl.getAccount(conn, treasuryToken)).amount, 1_000_000n);
 const dispute = await dis.readMarketDispute(P, market);
 assert.equal(dis.disputeState(dispute), "upheld");
-log("alice disputed; the protocol admin upheld YES and the bond went to the treasury");
+log(
+  "alice disputed; the protocol admin upheld YES and the bond went to the treasury",
+);
 const aliceCash = (
   await sh
     .sharedAccounts(P)
@@ -641,7 +678,9 @@ if (clubFee > 0) {
 } else log("no club fee share is configured, so there is nothing to withdraw");
 
 // ----- Settle the market and close the club with its deposit refunded -----
-await send(carol, [await life.settleClubMarketInstruction(P, carol.publicKey, club, market)]);
+await send(carol, [
+  await life.settleClubMarketInstruction(P, carol.publicKey, club, market),
+]);
 assert.equal((await c.clubAccounts(P).club.fetchNullable(club)).liveMarkets, 0);
 const usdcRefund =
   ownerDeposit.asset === "usdc"
@@ -650,7 +689,9 @@ const usdcRefund =
 const before = usdcRefund
   ? (await spl.getAccount(conn, usdcRefund.ownerToken)).amount
   : BigInt(await conn.getBalance(owner.publicKey, "confirmed"));
-await send(owner, [await life.closeClubInstruction(P, owner.publicKey, club, usdcRefund)]);
+await send(owner, [
+  await life.closeClubInstruction(P, owner.publicKey, club, usdcRefund),
+]);
 const after = usdcRefund
   ? (await spl.getAccount(conn, usdcRefund.ownerToken)).amount
   : BigInt(await conn.getBalance(owner.publicKey, "confirmed"));
@@ -660,7 +701,12 @@ const closed = await c.clubAccounts(P).club.fetchNullable(club);
 assert(closed.closed && closed.depositAmount.isZero());
 await rejects(
   send(owner, [
-    await c.inviteClubMemberInstruction(P, owner.publicKey, club, carol.publicKey),
+    await c.inviteClubMemberInstruction(
+      P,
+      owner.publicKey,
+      club,
+      carol.publicKey,
+    ),
   ]),
   /./,
 );

@@ -2180,5 +2180,19 @@
   "Couldn't read the SOL price. Trying again shortly.": "No se pudo leer el precio de SOL. Se reintentará en breve.",
   "Unlinking a Canton party also signs it out everywhere. Lost a device? Sign out of every session at once.": "Desvincular una parte de Canton también cierra su sesión en todas partes. ¿Perdiste un dispositivo? Cierra todas las sesiones a la vez.",
   "Sign out on all devices": "Cerrar sesión en todos los dispositivos",
-  "Couldn't sign out everywhere. Try again.": "No se pudo cerrar sesión en todas partes. Inténtalo de nuevo."
+  "Couldn't sign out everywhere. Try again.": "No se pudo cerrar sesión en todas partes. Inténtalo de nuevo.",
+  "Collateral token": "Token de garantía",
+  "Choose a token": "Elige un token",
+  "No tokens are listed for club markets yet. Ask the protocol admin to add one.": "Aún no hay tokens para mercados de club. Pide al administrador del protocolo que añada uno.",
+  "Club collateral tokens": "Tokens de garantía de clubes",
+  "Club markets can use only these tokens, and show the label set here. Turning one off stops new markets; existing ones keep working.": "Los mercados de club solo pueden usar estos tokens y muestran la etiqueta definida aquí. Desactivar uno impide nuevos mercados; los existentes siguen funcionando.",
+  "No tokens yet. Club creators can't make markets until you add one.": "Aún no hay tokens. Los creadores de clubes no pueden crear mercados hasta que añadas uno.",
+  "Allowed": "Permitido",
+  "Off": "Desactivado",
+  "Turn off": "Desactivar",
+  "Turn on": "Activar",
+  "Token mint": "Mint del token",
+  "Label": "Etiqueta",
+  "Add or update token": "Añadir o actualizar token",
+  "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}": "El token de este mercado no está en la lista del protocolo, así que su etiqueta \"{value0}\" la puso el club y puede no ser correcta. Token: {value1}"
 }

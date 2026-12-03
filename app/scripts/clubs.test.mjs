@@ -166,7 +166,13 @@ test("administration instructions bind the signer's own membership", async () =>
   );
   assert(account(revoke, "closer_member").equals(c.clubMemberPda(club, owner)));
   const exit = derive("club_admin_exit", club.toBuffer(), wallet.toBuffer());
-  const remove = await c.removeClubMemberInstruction(p, owner, club, wallet, true);
+  const remove = await c.removeClubMemberInstruction(
+    p,
+    owner,
+    club,
+    wallet,
+    true,
+  );
   assert(account(remove, "admin_exit").equals(exit));
   for (const ix of [
     await c.leaveClubInstruction(p, wallet, club, true),
@@ -205,7 +211,6 @@ test("club market creation opens the market and its book in one packet", async (
       rulesHash: Array(32).fill(2),
     },
     "Will it rain tomorrow in the city centre?",
-    "tUSDC",
     false,
     null,
     id,
@@ -216,6 +221,11 @@ test("club market creation opens the market and its book in one packet", async (
     assert(account(i, "price_update").equals(programId));
   }
   assert(account(instructions[1], "club").equals(club));
+  assert(
+    account(instructions[0], "collateral").equals(
+      derive("collateral_mint", mint.toBuffer()),
+    ),
+  );
   assert.deepEqual(Array.from(instructions, name), [
     "createClubPredictionMarket",
     "openClubPredictionMarket",

@@ -38,6 +38,12 @@ pub const PRICE_150: i64 = 15_000_000_000;
 pub fn pda(parts: &[&[u8]]) -> Pubkey {
     Pubkey::find_program_address(parts, &outcomia::ID).0
 }
+pub fn collateral_pda(mint: &Pubkey) -> Pubkey {
+    pda(&[
+        outcomia::instructions::collateral_mints::COLLATERAL_MINT_SEED,
+        mint.as_ref(),
+    ])
+}
 pub fn rules_pda() -> Pubkey {
     pda(&[CLUB_RULES_CONFIG_SEED])
 }
@@ -76,7 +82,7 @@ pub struct Fixture {
 
 impl Fixture {
     /// Protocol config, club rules (no deposit rules yet), a 6-decimal mint
-    /// and a funded owner.
+    /// allowed as club collateral, and a funded owner.
     pub fn new() -> Self {
         let mut svm = LiteSVM::new();
         svm.add_program(outcomia::ID, PROGRAM_BYTES).unwrap();
@@ -116,6 +122,7 @@ impl Fixture {
         .unwrap();
         f.store(address, data, outcomia::ID);
         let sa = f.super_admin.insecure_clone();
+        f.ok(&sa, f.set_collateral(&sa.pubkey(), "USDC", true));
         f.ok(
             &sa,
             ix(
@@ -203,6 +210,22 @@ impl Fixture {
     pub fn configure(&mut self) {
         let sa = self.super_admin.insecure_clone();
         self.ok(&sa, self.set_deposit_rules(&sa.pubkey(), deposit_rules()));
+    }
+    /// The super admin's entry that lets club markets use `self.mint`.
+    pub fn set_collateral(&self, signer: &Pubkey, symbol: &str, enabled: bool) -> Instruction {
+        ix(
+            outcomia::accounts::SetCollateralMint {
+                super_admin: *signer,
+                protocol_config: pda(&[PROTOCOL_CONFIG_SEED]),
+                mint: self.mint,
+                entry: collateral_pda(&self.mint),
+                system_program: system_program::ID,
+            },
+            outcomia::instruction::SetCollateralMint {
+                symbol: symbol.into(),
+                enabled,
+            },
+        )
     }
     pub fn create_club(&mut self, id: u8, kind: ClubKind) -> Pubkey {
         let owner = self.owner.insecure_clone();
@@ -335,6 +358,7 @@ impl Fixture {
                 market,
                 club_market: pda(&[CLUB_MARKET_SEED, market.as_ref()]),
                 collateral_mint: self.mint,
+                collateral: collateral_pda(&self.mint),
                 vault_authority: pda(&[VAULT_AUTHORITY_SEED, market.as_ref()]),
                 collateral_vault: pda(&[VAULT_SEED, market.as_ref(), self.mint.as_ref()]),
                 market_metadata: pda(&[MARKET_METADATA_SEED, market.as_ref()]),
@@ -358,7 +382,6 @@ impl Fixture {
                     rules_hash: [2; 32],
                 },
                 display_name: "Will it rain?".into(),
-                collateral_symbol: "USDC".into(),
                 access: ClubMarketAccess::MembersOnly,
             },
         )

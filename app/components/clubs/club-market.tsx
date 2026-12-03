@@ -35,6 +35,7 @@ import {
   membersOnly,
   proposeClubPredictionInstruction,
   readClub,
+  readCollateralTokens,
   redeemClubPredictionInstruction,
   type ClubSnapshot,
 } from "../../lib/clubs";
@@ -103,6 +104,23 @@ export function ClubMarket({
   }, [program, club, market, wallet, revision]);
 
   const row = snapshot?.markets.find((m) => m.address.equals(market));
+  // Markets made before the collateral list may use any token: say so.
+  const collateralMint = row?.market.collateralMint.toBase58();
+  const [listed, setListed] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!collateralMint) return;
+    let dead = false;
+    readCollateralTokens(program)
+      .then(
+        (rows) =>
+          !dead &&
+          setListed(rows.some((x) => x.mint.toBase58() === collateralMint)),
+      )
+      .catch(() => !dead && setListed(null));
+    return () => {
+      dead = true;
+    };
+  }, [program, collateralMint]);
   const gate = useFinalizeGate(
     row ? market : null,
     row?.market.proposal,
@@ -222,6 +240,14 @@ export function ClubMarket({
           </div>
         </div>
       </header>
+      {listed === false && (
+        <div className="ui-notice" role="note">
+          {t(
+            "This market's token isn't on the protocol's list, so its label \"{value0}\" was set by the club and may not be accurate. Token: {value1}",
+            { value0: symbol, value1: m.collateralMint.toBase58() },
+          )}
+        </div>
+      )}
       {restricted && !me && (
         <div className="ui-notice">
           {t(

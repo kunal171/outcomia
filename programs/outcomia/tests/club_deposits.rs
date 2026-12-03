@@ -299,3 +299,59 @@ fn the_super_admin_backfills_the_market_count_once() {
     f.ok(&owner, f.create_market(club, 1, None));
     assert_eq!(f.club(1).live_markets, 4);
 }
+
+/// Club markets may use only tokens the super admin listed, and their label
+/// comes from the list rather than from the creator.
+#[test]
+fn club_markets_use_only_listed_collateral_with_its_label() {
+    let mut f = Fixture::new();
+    f.configure();
+    let owner = f.owner.insecure_clone();
+    let sa = f.super_admin.insecure_clone();
+    let club = f.create_club(1, ClubKind::Private);
+    f.fund_usdc(club, 100_000_000);
+    // Only the super admin manages the list, and only with a valid label.
+    f.fails(
+        &owner,
+        f.set_collateral(&owner.pubkey(), "USDC", true),
+        "UnauthorizedSuperAdmin",
+    );
+    f.fails(
+        &sa,
+        f.set_collateral(&sa.pubkey(), "not valid", true),
+        "InvalidMarketSymbol",
+    );
+    // A token that isn't listed at all.
+    let listed = f.mint;
+    let other = Pubkey::new_unique();
+    let mut data = vec![0; Mint::LEN];
+    Mint::pack(
+        Mint {
+            mint_authority: Some(owner.pubkey()).into(),
+            supply: 0,
+            decimals: 6,
+            is_initialized: true,
+            freeze_authority: Some(owner.pubkey()).into(),
+        },
+        &mut data,
+    )
+    .unwrap();
+    f.store(other, data, anchor_spl::token::ID);
+    f.mint = other;
+    let unlisted = f.create_market(club, 1, None);
+    f.mint = listed;
+    f.fails(&owner, unlisted, "AccountNotInitialized");
+    // A listed token that is turned off.
+    f.ok(&sa, f.set_collateral(&sa.pubkey(), "tUSDC", false));
+    f.fails(
+        &owner,
+        f.create_market(club, 1, None),
+        "CollateralMintNotAllowed",
+    );
+    // Turned on: the market shows the listed label.
+    f.ok(&sa, f.set_collateral(&sa.pubkey(), "tUSDC", true));
+    f.ok(&owner, f.create_market(club, 1, None));
+    let market = market_pda(&[1; 32]);
+    let metadata: MarketMetadata = f.load(&pda(&[MARKET_METADATA_SEED, market.as_ref()]));
+    assert_eq!(metadata.quote_symbol, "tUSDC");
+}

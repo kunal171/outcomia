@@ -19,6 +19,7 @@ use crate::{
         MARKET_METADATA_SEED, PREDICTION_POSITION_SEED, VAULT_AUTHORITY_SEED, VAULT_SEED,
     },
     errors::{club, prediction},
+    instructions::collateral_mints::{CollateralMint, COLLATERAL_MINT_SEED},
     prediction_config::{validate_prediction_market_config, PredictionMarketConfig},
     state::*,
 };
@@ -40,6 +41,10 @@ pub struct CreateClubPredictionMarket<'info> {
         seeds = [CLUB_MARKET_SEED, market.key().as_ref()], bump)]
     pub club_market: Box<Account<'info, ClubMarket>>,
     pub collateral_mint: Box<Account<'info, Mint>>,
+    /// The token must be on the protocol's list; its label comes from there.
+    #[account(seeds = [COLLATERAL_MINT_SEED, collateral_mint.key().as_ref()], bump = collateral.bump,
+        constraint = collateral.enabled @ club::CollateralMintNotAllowed)]
+    pub collateral: Box<Account<'info, CollateralMint>>,
     /// CHECK: Stateless authority constrained to this market's signing PDA.
     #[account(seeds = [VAULT_AUTHORITY_SEED, market.key().as_ref()], bump)]
     pub vault_authority: UncheckedAccount<'info>,
@@ -151,9 +156,9 @@ pub fn handle_create_club_prediction_market(
     market_id: [u8; 32],
     config: PredictionMarketConfig,
     display_name: String,
-    collateral_symbol: String,
     access: ClubMarketAccess,
 ) -> Result<()> {
+    let collateral_symbol = ctx.accounts.collateral.symbol.clone();
     require!(
         ctx.accounts.creator_member.role == ClubRole::Admin
             || ctx.accounts.club.market_policy == ClubMarketPolicy::AnyMember,
