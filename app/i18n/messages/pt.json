@@ -2169,5 +2169,12 @@
   "Friend's username or Solana wallet address": "Nome de usuário ou endereço de carteira Solana do seu amigo",
   "Sending to @{value0} · {value1}": "Enviando para @{value0} · {value1}",
   "No Outcomia user matches that. Paste their wallet address instead.": "Nenhum usuário da Outcomia corresponde. Cole o endereço da carteira.",
-  "Pick your friend by username or paste their Solana wallet address.": "Escolha seu amigo pelo nome de usuário ou cole o endereço da carteira Solana."
+  "Pick your friend by username or paste their Solana wallet address.": "Escolha seu amigo pelo nome de usuário ou cole o endereço da carteira Solana.",
+  "Pays in": "Pago em",
+  "All tokens": "Todos os tokens",
+  "Enter the amount in": "Inserir o valor em",
+  "Amount (USD)": "Valor (USD)",
+  "Loading the SOL price…": "Carregando o preço do SOL…",
+  "≈ {value0} at {value1} per SOL": "≈ {value0} a {value1} por SOL",
+  "After this payment: {value0} of {value1} needed": "Após este pagamento: {value0} de {value1} necessários"
 }

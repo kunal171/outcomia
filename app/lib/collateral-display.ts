@@ -60,3 +60,10 @@ export function withDisplaySymbols<T extends { coder: { accounts: unknown } }>(
   accounts.__displaySymbols = true;
   return program;
 }
+
+/** A short name for the token a market pays in: the test mint's display
+ * name, else the market's quote symbol, else the shortened mint address. */
+export function tokenLabel(mint: string, symbol?: string | null): string {
+  if (mint === TEST_USDC_MINT) return TEST_USDC_SYMBOL;
+  return symbol?.trim() || `${mint.slice(0, 4)}…${mint.slice(-4)}`;
+}

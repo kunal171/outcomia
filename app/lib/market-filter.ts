@@ -1,4 +1,5 @@
-/** Search, status tabs, date range and sorting for the prediction market list. */
+/** Search, status tabs, type, payment token, date range and sorting for the
+ * prediction market list. */
 export const STAGES = ["live", "expired", "resolved", "all"] as const;
 export type StageTab = (typeof STAGES)[number];
 export const SORTS = [
@@ -21,10 +22,13 @@ export type Filters = {
   sort: MarketSort;
   range: MarketRange;
   query: string;
+  /** Collateral mint address, or "all". */
+  token: string;
 };
 export const DEFAULT_FILTERS: Filters = {
   stage: "live",
   kind: "all",
+  token: "all",
   sort: "closing",
   range: "any",
   query: "",
@@ -41,6 +45,8 @@ export type Listed = {
   text: string;
   /** Contracts outstanding: what "popular" ranks by. */
   contracts: number;
+  /** Collateral mint address: the token the market pays in. */
+  token?: string;
 };
 
 /** A market whose trading is over but has no final outcome is "expired", even
@@ -82,8 +88,19 @@ export function filterMarkets<T extends Listed>(
     stage === "all" || stageOf(item, now) === stage;
   const inKind = (item: T, kind: MarketKind) =>
     kind === "all" || item.kind === kind;
-  const count = (stage: StageTab, kind: MarketKind) =>
-    base.filter((i) => inStage(i, stage) && inKind(i, kind)).length;
+  const inToken = (item: T, token: string) =>
+    token === "all" || item.token === token;
+  const count = (stage: StageTab, kind: MarketKind, token = f.token) =>
+    base.filter(
+      (i) => inStage(i, stage) && inKind(i, kind) && inToken(i, token),
+    ).length;
+  // Every token in the current tab and type, most markets first. A token
+  // picked from a shared link still shows, with 0, so it can be cleared.
+  const tokenCounts = new Map<string, number>();
+  if (f.token !== "all") tokenCounts.set(f.token, 0);
+  for (const i of base)
+    if (i.token && inStage(i, f.stage) && inKind(i, f.kind))
+      tokenCounts.set(i.token, (tokenCounts.get(i.token) ?? 0) + 1);
   // Past markets read newest first; live ones soonest first.
   const past = f.stage === "expired" || f.stage === "resolved";
   const byName = (a: T, b: T) =>
@@ -101,10 +118,18 @@ export function filterMarkets<T extends Listed>(
   };
   return {
     list: base
-      .filter((i) => inStage(i, f.stage) && inKind(i, f.kind))
+      .filter(
+        (i) => inStage(i, f.stage) && inKind(i, f.kind) && inToken(i, f.token),
+      )
       .sort((a, b) => order[f.sort](a, b) || byName(a, b)),
     stages: STAGES.map((s) => [s, count(s, f.kind)] as const),
     kinds: KINDS.map((k) => [k, count(f.stage, k)] as const),
+    tokens: [
+      ["all", count(f.stage, f.kind, "all")] as const,
+      ...[...tokenCounts]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([token, n]) => [token, n] as const),
+    ],
   };
 }
 
@@ -123,6 +148,9 @@ export function readFilters(search: string): Filters {
     sort: one(SORTS, p.get("sort"), DEFAULT_FILTERS.sort),
     range: one(RANGES, p.get("days"), DEFAULT_FILTERS.range),
     query: (p.get("q") ?? "").slice(0, 100),
+    token: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(p.get("token") ?? "")
+      ? p.get("token")!
+      : DEFAULT_FILTERS.token,
   };
 }
 
@@ -134,6 +162,7 @@ export function writeFilters(search: string, f: Filters): string {
     ["type", f.kind, DEFAULT_FILTERS.kind],
     ["sort", f.sort, DEFAULT_FILTERS.sort],
     ["days", f.range, DEFAULT_FILTERS.range],
+    ["token", f.token, DEFAULT_FILTERS.token],
     ["q", f.query.trim(), ""],
   ] as const)
     if (value === unset) p.delete(key);

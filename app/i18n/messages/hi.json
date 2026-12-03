@@ -2169,5 +2169,12 @@
   "Friend's username or Solana wallet address": "दोस्त का यूज़रनेम या Solana वॉलेट पता",
   "Sending to @{value0} · {value1}": "@{value0} को भेज रहे हैं · {value1}",
   "No Outcomia user matches that. Paste their wallet address instead.": "कोई Outcomia यूज़र मेल नहीं खाता। उनका वॉलेट पता पेस्ट करें।",
-  "Pick your friend by username or paste their Solana wallet address.": "यूज़रनेम से दोस्त चुनें या उनका Solana वॉलेट पता पेस्ट करें।"
+  "Pick your friend by username or paste their Solana wallet address.": "यूज़रनेम से दोस्त चुनें या उनका Solana वॉलेट पता पेस्ट करें।",
+  "Pays in": "भुगतान टोकन",
+  "All tokens": "सभी टोकन",
+  "Enter the amount in": "राशि इसमें दर्ज करें",
+  "Amount (USD)": "राशि (USD)",
+  "Loading the SOL price…": "SOL की कीमत लोड हो रही है…",
+  "≈ {value0} at {value1} per SOL": "≈ {value0}, {value1} प्रति SOL की दर पर",
+  "After this payment: {value0} of {value1} needed": "इस भुगतान के बाद: आवश्यक {value1} में से {value0}"
 }

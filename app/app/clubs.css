@@ -350,3 +350,39 @@
 .club-subhead:first-of-type {
   margin-top: 0;
 }
+.club-unit-toggle {
+  display: inline-flex;
+  justify-self: start;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.club-unit-toggle button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+.club-unit-toggle button[aria-pressed="true"] {
+  background: rgb(var(--accent-rgb) / 0.16);
+  color: var(--ink);
+}
+.club-conversion {
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+.club-conversion p {
+  margin: 0;
+}
+.club-conversion-short {
+  color: var(--warn);
+}
