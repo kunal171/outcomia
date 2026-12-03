@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { CANTON_ENABLED } from "./lib/canton-enabled";
+import { securityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   agentRules: false,
@@ -9,6 +10,10 @@ const nextConfig: NextConfig = {
     useTypeScriptCli: false,
   },
   reactStrictMode: true,
+  poweredByHeader: false,
+  headers: async () => [
+    { source: "/:path*", headers: securityHeaders(process.env) },
+  ],
   redirects: async () =>
     CANTON_ENABLED
       ? []
