@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=block" rel="stylesheet">
+<style>
+  :root {
+    --ink-bg: #0a0a0b; --panel: #141415; --surface-2: #1c1c1e;
+    --ink: #f6f4ef; --muted: #a6a29a; --line: rgb(246 244 239 / 0.1);
+    --accent: #ff6b2c; --yes: #2fe39a; --no: #ff5468; --warn: #ffc53d;
+    --paper: #f7f6f2; --paper-ink: #111111;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #333; font-family: "Instrument Sans", sans-serif; }
+  .asset { position: relative; overflow: hidden; }
+  /* Shared mark: circle + arrow, as in components/workspace-brand.tsx */
+
+  /* 1. App mark, square tile */
+  #mark { width: 1024px; height: 1024px; background: var(--accent); border-radius: 0; display: grid; place-items: center; }
+  #mark svg { width: 66%; height: 66%; }
+
+  /* 2/3. Horizontal lockups */
+  .lockup { width: 2400px; height: 800px; display: flex; align-items: center; justify-content: center; gap: 72px; }
+  .lockup .tile { width: 360px; height: 360px; border-radius: 96px; background: var(--accent); display: grid; place-items: center; }
+  .lockup .tile svg { width: 68%; height: 68%; }
+  .lockup .word { font-family: "Instrument Serif", serif; font-size: 300px; line-height: 1; letter-spacing: -0.03em; }
+  #lockup-dark { background: var(--ink-bg); color: var(--ink); }
+  #lockup-light { background: var(--paper); color: var(--paper-ink); }
+
+  /* 4. Twitter / X header: 1500x500 */
+  #banner { width: 1500px; height: 500px; background: var(--ink-bg); color: var(--ink); }
+  #banner .grid { position: absolute; inset: 0; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 50px 50px; mask-image: linear-gradient(90deg, transparent 0%, black 55%, black 100%); opacity: 0.55; }
+  #banner .copy { position: absolute; left: 96px; top: 70px; width: 760px; }
+  #banner .eyebrow { display: flex; align-items: center; gap: 14px; font-size: 15px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  #banner .eyebrow .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  #banner h1 { margin-top: 22px; font-family: "Instrument Serif", serif; font-weight: 400; font-size: 104px; line-height: 0.95; letter-spacing: -0.035em; }
+  #banner h1 em { font-style: italic; }
+  #banner .sub { margin-top: 26px; font-size: 22px; color: var(--muted); }
+  #banner .brand { position: absolute; right: 64px; bottom: 40px; display: flex; align-items: center; gap: 12px; font-family: "Instrument Serif", serif; font-size: 34px; color: var(--ink); }
+  #banner .brand .tile { width: 40px; height: 40px; border-radius: 11px; background: var(--accent); display: grid; place-items: center; }
+  #banner .brand .tile svg { width: 70%; height: 70%; }
+  /* Market card stack */
+  #banner .deck { position: absolute; right: 120px; top: 64px; width: 470px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px 28px; }
+  .card.back { position: absolute; inset: 0; transform: rotate(-4deg) translate(-26px, 6px); opacity: 0.5; }
+  .card.back2 { position: absolute; inset: 0; transform: rotate(3deg) translate(22px, 10px); opacity: 0.35; }
+  .card.front { position: relative; box-shadow: 0 30px 70px -30px rgb(0 0 0 / 0.8); }
+  .meta { display: flex; align-items: center; gap: 10px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .tag { border: 1px solid rgb(246 244 239 / 0.18); border-radius: 4px; padding: 3px 7px; }
+  .open { color: var(--yes); display: flex; align-items: center; gap: 6px; }
+  .open::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--yes); }
+  .closes { margin-left: auto; font-family: "Geist Mono", monospace; letter-spacing: 0; text-transform: none; font-size: 13px; }
+  .q { margin-top: 16px; font-family: "Instrument Serif", serif; font-size: 30px; line-height: 1.08; letter-spacing: -0.015em; }
+  .prob { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 14px; }
+  .prob .pct { font-family: "Geist Mono", monospace; font-size: 54px; font-weight: 500; letter-spacing: -0.04em; line-height: 1; }
+  .prob .lbl { font-size: 12px; letter-spacing: 0.1em; color: var(--yes); margin-bottom: 6px; }
+  .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 16px; }
+  .bar .y { width: 62%; background: var(--yes); } .bar .n { flex: 1; background: var(--no); margin-left: 3px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .btn { border-radius: 8px; padding: 11px; text-align: center; font-family: "Geist Mono", monospace; font-size: 17px; font-weight: 500; }
+  .btn.y { background: rgb(47 227 154 / 0.12); color: var(--yes); border: 1px solid rgb(47 227 154 / 0.35); }
+  .btn.n { background: rgb(255 84 104 / 0.12); color: var(--no); border: 1px solid rgb(255 84 104 / 0.35); }
+</style>
+</head>
+<body>
+<template id="mark-svg">
+  <svg viewBox="0 0 36 36" fill="none">
+    <circle cx="17" cy="19" r="11" stroke="currentColor" stroke-width="3.5"/>
+    <path d="M19 17 29 7m-7 0h7v7" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</template>
+
+<div id="mark" class="asset" style="color:#0a0a0b"><i data-mark></i></div>
+<br>
+<div id="lockup-dark" class="asset lockup"><div class="tile" style="color:#0a0a0b"><i data-mark></i></div><div class="word">Outcomia</div></div>
+<br>
+<div id="lockup-light" class="asset lockup"><div class="tile" style="color:#0a0a0b"><i data-mark></i></div><div class="word">Outcomia</div></div>
+<br>
+<div id="banner" class="asset">
+  <div class="grid"></div>
+  <div class="copy">
+    <div class="eyebrow"><span class="dot"></span>Prediction markets on Solana</div>
+    <h1>Every outcome<br><em>has a market.</em></h1>
+    <p class="sub">Trade what you believe. Get paid when you're right.</p>
+  </div>
+  <div class="deck">
+    <div class="card back2"></div>
+    <div class="card back"></div>
+    <div class="card front">
+      <div class="meta"><span class="tag">Binary</span><span class="open">Open</span><span class="closes">Closes in 2d 4h</span></div>
+      <div class="q">Will the same rocket booster launch twice in 24 hours?</div>
+      <div class="prob"><div><div class="lbl">YES</div><div class="pct">62%</div></div>
+        <svg width="170" height="46" viewBox="0 0 170 46"><path d="M0 40 L20 34 L38 37 L58 26 L76 29 L96 19 L116 22 L136 12 L152 15 L170 5 L170 46 L0 46Z" fill="rgb(47 227 154 / 0.12)"/><path d="M0 40 L20 34 L38 37 L58 26 L76 29 L96 19 L116 22 L136 12 L152 15 L170 5" fill="none" stroke="#2fe39a" stroke-width="2.5" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="bar"><span class="y"></span><span class="n"></span></div>
+      <div class="btns"><div class="btn y">YES 62¢</div><div class="btn n">NO 38¢</div></div>
+    </div>
+  </div>
+  <div class="brand"><span class="tile" style="color:#0a0a0b"><i data-mark></i></span>Outcomia</div>
+</div>
+<script>
+  const svg = document.getElementById("mark-svg").innerHTML;
+  document.querySelectorAll("[data-mark]").forEach((el) => (el.outerHTML = svg));
+  const only = location.hash.slice(1);
+  if (only) {
+    document.body.style.background = "transparent";
+    document.querySelectorAll("body > .asset, body > br").forEach((el) => {
+      el.style.display = el.id === only ? "" : "none";
+    });
+  }
+</script>
+</body>
+</html>

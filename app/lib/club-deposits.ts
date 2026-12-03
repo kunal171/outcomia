@@ -379,3 +379,48 @@ export async function clubMarketPriceAccount(
     );
   return priceAccount;
 }
+
+/** The dollar value a club needs in `asset`: the minimum, plus the buffer
+ * for SOL (6 decimals, rounded up). */
+export function requiredDepositUsd(
+  rules: ClubDepositRulesAccount,
+  kind: "public" | "private",
+  asset: Exclude<DepositAsset, "none">,
+) {
+  const minimum = minimumDepositUsd(rules, kind);
+  return asset === "usdc"
+    ? minimum
+    : (minimum * BigInt(rules.solBufferBps) + BigInt(9_999)) / BigInt(10_000);
+}
+
+/** Reads a payment the owner typed, in the token or in dollars.
+ * Returns the base units to send and their dollar value (6 decimals; null
+ * for SOL without a price), or null when the text is not a valid amount.
+ * Dollars become lamports rounded up, so the payment is never worth less. */
+export function depositPayment(
+  text: string,
+  asset: Exclude<DepositAsset, "none">,
+  unit: "token" | "usd",
+  decimals: number,
+  price: Pick<PythPrice, "price" | "exponent"> | null,
+): { units: bigint; usd: bigint | null } | null {
+  if (asset === "usdc") {
+    const units = parseUnits(text, decimals);
+    if (units === null) return null;
+    const shift = USD_DECIMALS - decimals;
+    const usd =
+      shift >= 0
+        ? units * BigInt(10) ** BigInt(shift)
+        : units / BigInt(10) ** BigInt(-shift);
+    return { units, usd };
+  }
+  if (unit === "token") {
+    const units = parseUnits(text, 9);
+    if (units === null) return null;
+    return { units, usd: price ? lamportsToUsd(units, price) : null };
+  }
+  const usd = parseUnits(text, 2);
+  if (usd === null || !price) return null;
+  const micro = usd * BigInt(10_000);
+  return { units: usdToLamports(micro, price), usd: micro };
+}

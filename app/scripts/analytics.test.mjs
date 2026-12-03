@@ -52,6 +52,17 @@ test("sanitizeParams drops keys that name identifiers or contact details", () =>
   assert.deepEqual(plain(clean), { kind: "place_prediction_order" });
 });
 
+test("sanitizeParams drops values holding a Canton party ID or an email", () => {
+  const clean = a.sanitizeParams({
+    party_label: "alice::12200a0b1c2d3e4f5a6b7c8d9e0f",
+    note: "write to someone@example.com today",
+    kind: "trade",
+  });
+  assert.equal(clean.party_label, undefined, "a party ID must be dropped");
+  assert.equal(clean.note, undefined, "an email must be dropped");
+  assert.equal(clean.kind, "trade", "ordinary values are kept");
+});
+
 test("sanitizeParams drops values that are addresses or signatures wherever they sit", () => {
   const clean = a.sanitizeParams({
     location: base58(44),

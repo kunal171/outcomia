@@ -2,8 +2,13 @@
 import Link from "next/link";
 import { useI18n } from "../preferences-provider";
 
-/** The two GameDay pages: real matches, and callouts on any market. */
-export function GameDayTabs({ active }: { active: "live" | "callouts" }) {
+/** The GameDay pages: real matches, callouts on any market, and your
+ * challenges. */
+export function GameDayTabs({
+  active,
+}: {
+  active: "live" | "callouts" | "challenges";
+}) {
   const { t } = useI18n();
   return (
     <nav className="gd-tabs" aria-label={t("GameDay sections")}>
@@ -11,6 +16,7 @@ export function GameDayTabs({ active }: { active: "live" | "callouts" }) {
         [
           ["live", "/gameday/live", "GameDay live"],
           ["callouts", "/gameday/callouts", "Callouts"],
+          ["challenges", "/gameday/challenges", "My challenges"],
         ] as const
       ).map(([id, href, label]) => (
         <Link

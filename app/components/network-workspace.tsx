@@ -45,6 +45,7 @@ const OPEN_ROUTES = new Set([
   "/gameday",
   "/gameday/live",
   "/gameday/callouts",
+  "/gameday/challenges",
   "/esports",
   "/terms",
   "/contact",

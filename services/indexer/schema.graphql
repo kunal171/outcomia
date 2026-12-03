@@ -45,6 +45,25 @@ type CandleSeries {
 	candles: [Candle!]!
 }
 
+type ChallengeEvent {
+	"""
+	The challenge account address.
+	"""
+	challenge: String!
+	"""
+	`create_challenge`, `accept_challenge` or `cancel_challenge`.
+	"""
+	instruction: String!
+	signature: String!
+	slot: String!
+	"""
+	Unix seconds, when the block time is known.
+	"""
+	blockTime: String
+	arguments: JSON!
+	accounts: JSON!
+}
+
 type Changes {
 	revisions(commitment: String, owner: String): Revision!
 }
@@ -339,6 +358,12 @@ type Query {
 	"""
 	profiles(wallets: [String!]!): [Profile!]!
 	"""
+	Profiles with a Solana wallet whose username starts with `query`, or
+	whose display name contains it; an exact username comes first. A
+	leading `@` is ignored. At most `first` (up to 10) results.
+	"""
+	searchProfiles(query: String!, first: Int): [Profile!]!
+	"""
 	The profile linked to each of up to 100 Canton parties, in request
 	order; parties without a profile are left out.
 	"""
@@ -398,6 +423,10 @@ type Query {
 	grant yet, best season rank first.
 	"""
 	qualifiedClubWallets: [ClubProgress!]!
+	"""
+	Every challenge event for `wallet`, oldest first.
+	"""
+	walletChallenges(wallet: String!): [ChallengeEvent!]!
 }
 
 enum ReviewedTrack {
