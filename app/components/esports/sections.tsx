@@ -29,14 +29,14 @@ import { GameArt } from "./game-art";
 const vars = (values: Record<string, string | number>) =>
   values as CSSProperties;
 const ACCENTS = [
-  "#f2b84b",
-  "#ff5d73",
-  "#c0392b",
-  "#46b6ff",
-  "#ff7a3d",
-  "#7c5cff",
-  "#3dd6ff",
-  "#e8e6df",
+  "var(--warn)",
+  "var(--no)",
+  "rgb(var(--hue-5-rgb))",
+  "rgb(var(--hue-2-rgb))",
+  "var(--accent)",
+  "rgb(var(--hue-6-rgb))",
+  "rgb(var(--hue-3-rgb))",
+  "var(--ink)",
 ];
 
 /** Runs `tick` every `ms` while `node` is on screen and motion is allowed. */

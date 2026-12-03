@@ -4,6 +4,7 @@ import { useAnchorWallet } from "@solana/wallet-adapter-react";
 import type { PublicKey } from "@solana/web3.js";
 import { useI18n } from "./preferences-provider";
 import { transactionExplorerUrl } from "../lib/outcomia";
+import { trackEvent } from "../lib/analytics";
 import { TEST_USDC_MINT, TEST_USDC_SYMBOL } from "../lib/collateral-display";
 
 /** One rate-limited claim of valueless outcomia-tUSDC for the demo markets.
@@ -68,6 +69,7 @@ export function TestUsdcFaucet({
             : (body.error ?? t("The faucet could not complete this claim")),
         );
       setSignature(body.signature);
+      trackEvent("faucet_claimed", { network: "solana" });
       onClaimed?.();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));

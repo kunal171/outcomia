@@ -8,6 +8,7 @@ import { useI18n } from "../preferences-provider";
 import { StadiumArt } from "../gameday/stadium";
 import { useReveal } from "../ui/use-reveal";
 import { APP_HOME } from "../network-workspace";
+import { trackCta } from "../../lib/analytics";
 
 const topics = [
   "Elections",
@@ -30,12 +31,19 @@ type Feature = {
   soon?: boolean;
 };
 
-function LaunchButton({ large = false }: { large?: boolean }) {
+interface LaunchButtonProps {
+  /** Where the button sits, reported with the cta_clicked event. */
+  location: "landing_nav" | "landing_hero" | "landing_final";
+  large?: boolean;
+}
+
+function LaunchButton({ location, large = false }: LaunchButtonProps) {
   const { t } = useI18n();
   return (
     <Link
       className={`ui-btn ui-btn-primary lp-launch${large ? " lp-launch-lg" : ""}`}
       href={APP_HOME}
+      onClick={() => trackCta(location)}
     >
       {t("Launch app")}
       <span aria-hidden="true">→</span>
@@ -43,24 +51,64 @@ function LaunchButton({ large = false }: { large?: boolean }) {
   );
 }
 
-/** Decorative: YES and NO orders converge on one dollar. */
+/** Section kicker: a hairline rule, a mono index and the section label. */
+function Kicker({ index, children }: { index: string; children: ReactNode }) {
+  return (
+    <div className="lp-kicker">
+      <span className="lp-index ui-num" aria-hidden="true">
+        {index}
+      </span>
+      <p className="ui-eyebrow">{children}</p>
+    </div>
+  );
+}
+
+/** Decorative order ticket: a YES order at 62 cents and a NO order at 38 cents
+ * fill one dollar together. The figures are illustrative. */
 function HeroArt() {
   const { t } = useI18n();
   return (
     <div
-      className="lp-hero-art"
+      className="lp-ticket"
       role="img"
       aria-label={t(
         "Illustration: a YES order and a NO order meet at one dollar",
       )}
     >
-      <div className="lp-ring" aria-hidden="true" />
-      <div className="lp-ring lp-ring-2" aria-hidden="true" />
-      <div className="lp-meet" aria-hidden="true">
-        <span className="lp-bar lp-bar-yes">YES</span>
-        <span className="lp-dollar">$1</span>
-        <span className="lp-bar lp-bar-no">NO</span>
+      <div className="lp-ticket-head" aria-hidden="true">
+        <span>{t("Order book")}</span>
+        <span className="ui-badge ui-badge-warn">{t("Devnet")}</span>
       </div>
+      <ul className="lp-ticket-orders" aria-hidden="true">
+        <li className="lp-order lp-order-yes">
+          <span className="lp-side">YES</span>
+          <span className="lp-action">{t("Buy")}</span>
+          <span className="lp-price ui-num">62¢</span>
+        </li>
+        <li className="lp-order lp-order-no">
+          <span className="lp-side">NO</span>
+          <span className="lp-action">{t("Buy")}</span>
+          <span className="lp-price ui-num">38¢</span>
+        </li>
+      </ul>
+      <div className="lp-ticket-bar" aria-hidden="true">
+        <span
+          className="lp-bar-yes ui-num"
+          style={{ "--w": "62%" } as CSSProperties}
+        >
+          62¢
+        </span>
+        <span
+          className="lp-bar-no ui-num"
+          style={{ "--w": "38%" } as CSSProperties}
+        >
+          38¢
+        </span>
+      </div>
+      <p className="lp-ticket-sum ui-num" aria-hidden="true">
+        <span>62¢ + 38¢</span>
+        <strong>$1.00</strong>
+      </p>
     </div>
   );
 }
@@ -256,19 +304,13 @@ export function Landing() {
           </nav>
           <div className="lp-nav-actions">
             <DisplayPreferences />
-            <LaunchButton />
+            <LaunchButton location="landing_nav" />
           </div>
         </div>
       </header>
 
       <main id="lp-main">
         <section className="lp-hero" aria-labelledby="lp-title">
-          <div className="lp-aurora" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
-          <div className="lp-grid-bg" aria-hidden="true" />
           <div className="lp-hero-inner">
             <div className="lp-hero-copy">
               <p
@@ -280,14 +322,17 @@ export function Landing() {
                   : t("Prediction markets on Solana")}
               </p>
               <h1 id="lp-title" className="lp-display">
-                <span className="lp-in" style={{ "--d": 1 } as CSSProperties}>
-                  {t("Every outcome")}
-                </span>
                 <span
-                  className="lp-in lp-gradient"
+                  className="lp-line lp-in"
+                  style={{ "--d": 1 } as CSSProperties}
+                >
+                  {t("Every outcome")}
+                </span>{" "}
+                <span
+                  className="lp-line lp-line-em lp-in"
                   style={{ "--d": 2 } as CSSProperties}
                 >
-                  {t("has a market.")}
+                  <em>{t("has a market.")}</em>
                 </span>
               </h1>
               <p className="lp-sub lp-in" style={{ "--d": 3 } as CSSProperties}>
@@ -297,20 +342,23 @@ export function Landing() {
                 className="lp-cta lp-in"
                 style={{ "--d": 4 } as CSSProperties}
               >
-                <LaunchButton large />
+                <LaunchButton location="landing_hero" large />
                 <a
-                  className="ui-btn ui-btn-ghost lp-launch-lg"
+                  className="ui-btn ui-btn-ghost lp-ghost lp-launch-lg"
                   href="#features"
                 >
                   {t("Explore features")}
                 </a>
               </div>
+              <p className="lp-note lp-in" style={{ "--d": 5 } as CSSProperties}>
+                {t("Solana devnet preview. Markets use test tokens.")}
+              </p>
             </div>
             <HeroArt />
           </div>
         </section>
 
-        <div className="lp-marquee" aria-label={t("Market topics")}>
+        <div className="lp-marquee" role="group" aria-label={t("Market topics")}>
           <div className="lp-marquee-track">
             {[0, 1].map((copy) => (
               <ul key={copy} aria-hidden={copy === 1 || undefined}>
@@ -324,65 +372,79 @@ export function Landing() {
 
         <section
           id="features"
-          className="lp-section"
+          className="lp-section lp-features-layout"
           aria-labelledby="features-title"
         >
           <div className="lp-section-head" data-reveal>
-            <p className="ui-eyebrow">{t("Features")}</p>
+            <Kicker index="01">{t("Features")}</Kicker>
             <h2 id="features-title" className="lp-h2">
               {t("Everything a market needs.")}
             </h2>
           </div>
-          <div className="lp-bento">
+          <ul className="lp-feature-list">
             {features.map((f, i) => (
-              <article
-                key={f.title}
-                className={`lp-card${f.wide ? " lp-card-wide" : ""}`}
-                data-reveal
-                style={{ "--reveal-index": i % 3 } as CSSProperties}
-              >
-                <div className="lp-card-art">{f.art}</div>
-                <h3>{f.title}</h3>
-                <p>{f.body}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section id="how" className="lp-section" aria-labelledby="how-title">
-          <div className="lp-section-head" data-reveal>
-            <p className="ui-eyebrow">{t("How it works")}</p>
-            <h2 id="how-title" className="lp-h2">
-              {t("Three steps. No house.")}
-            </h2>
-          </div>
-          <ol className="lp-steps">
-            {steps.map(([title, body], i) => (
               <li
-                key={title}
+                key={f.title}
+                className={`lp-feature${f.wide ? " lp-feature-wide" : ""}`}
                 data-reveal
                 style={{ "--reveal-index": i } as CSSProperties}
               >
-                <span className="lp-step-n ui-num">0{i + 1}</span>
-                <h3>{title}</h3>
-                <p>{body}</p>
+                <span className="lp-feature-n ui-num" aria-hidden="true">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div className="lp-feature-copy">
+                  <h3>
+                    {f.title}
+                    {f.soon ? (
+                      <span className="ui-badge ui-badge-accent lp-soon">
+                        {t("Coming soon")}
+                      </span>
+                    ) : null}
+                  </h3>
+                  <p>{f.body}</p>
+                </div>
+                <div className="lp-feature-art">{f.art}</div>
               </li>
             ))}
-          </ol>
+          </ul>
+        </section>
+
+        <section id="how" className="lp-band" aria-labelledby="how-title">
+          <div className="lp-band-inner">
+            <div className="lp-section-head" data-reveal>
+              <Kicker index="02">{t("How it works")}</Kicker>
+              <h2 id="how-title" className="lp-h2">
+                {t("Three steps. No house.")}
+              </h2>
+            </div>
+            <ol className="lp-steps">
+              {steps.map(([title, body], i) => (
+                <li
+                  key={title}
+                  data-reveal
+                  style={{ "--reveal-index": i } as CSSProperties}
+                >
+                  <span className="lp-step-n ui-num">0{i + 1}</span>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
         </section>
 
         <section
           id="creator-clubs"
-          className="lp-section lp-creator"
+          className="lp-section lp-split"
           aria-labelledby="creator-title"
         >
-          <div className="lp-creator-copy" data-reveal>
-            <p className="ui-eyebrow">
+          <div className="lp-split-copy" data-reveal>
+            <Kicker index="03">
               {t("Creator Clubs")}{" "}
               <span className="ui-badge ui-badge-accent">
                 {t("Coming soon")}
               </span>
-            </p>
+            </Kicker>
             <h2 id="creator-title" className="lp-h2">
               {t("Build a community. Earn from its markets.")}
             </h2>
@@ -394,7 +456,7 @@ export function Landing() {
             </ul>
           </div>
           <div
-            className="lp-creator-art"
+            className="lp-split-art"
             data-reveal
             style={{ "--reveal-index": 1 } as CSSProperties}
           >
@@ -404,23 +466,23 @@ export function Landing() {
 
         <section
           id="gameday"
-          className="lp-section lp-creator lp-gameday"
+          className="lp-section lp-split"
           aria-labelledby="gameday-title"
         >
-          <div data-reveal>
+          <div className="lp-split-art" data-reveal>
             <StadiumArt />
           </div>
           <div
-            className="lp-creator-copy"
+            className="lp-split-copy"
             data-reveal
             style={{ "--reveal-index": 1 } as CSSProperties}
           >
-            <p className="ui-eyebrow">
+            <Kicker index="04">
               {t("GameDay")}{" "}
               <span className="ui-badge ui-badge-accent">
                 {t("Coming soon")}
               </span>
-            </p>
+            </Kicker>
             <h2 id="gameday-title" className="lp-h2">
               {t("Match day, on the order book.")}
             </h2>
@@ -437,18 +499,20 @@ export function Landing() {
           </div>
         </section>
 
-        <section className="lp-final" aria-labelledby="final-title" data-reveal>
-          <div className="lp-aurora lp-aurora-final" aria-hidden="true">
-            <span />
-            <span />
+        <section className="lp-final" aria-labelledby="final-title">
+          <div className="lp-final-inner" data-reveal>
+            <h2 id="final-title" className="lp-h2 lp-final-title">
+              {t("Your view. Your market.")}
+            </h2>
+            <div className="lp-final-side">
+              <p className="lp-final-sub">
+                {t("Trade what you believe. Get paid when you're right.")}
+              </p>
+              <LaunchButton location="landing_final" large />
+            </div>
           </div>
-          <h2 id="final-title" className="lp-h2 lp-final-title">
-            {t("Your view. Your market.")}
-          </h2>
-          <LaunchButton large />
         </section>
       </main>
-
     </div>
   );
 }

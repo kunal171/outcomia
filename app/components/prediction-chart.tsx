@@ -200,7 +200,7 @@ export function PredictionChart(props: Props) {
     label: props.binary ? "Yes" : props.outcomes[i],
     line,
     color: props.binary
-      ? "var(--accent)"
+      ? "var(--yes)"
       : `rgb(var(--hue-${(i % 6) + 1}-rgb))`,
   }));
   const traded = series.filter((s) => s.line.length > 0);

@@ -2142,5 +2142,8 @@
   "Your turn: approve it in your wallet.": "Your turn: approve it in your wallet.",
   "Sending it to Solana…": "Sending it to Solana…",
   "Done! It's on chain.": "Done! It's on chain.",
-  "Oops, that didn't go through.": "Oops, that didn't go through."
+  "Oops, that didn't go through.": "Oops, that didn't go through.",
+  "Solana devnet preview. Markets use test tokens.": "Solana devnet preview. Markets use test tokens.",
+  "Questions about these terms?": "Questions about these terms?",
+  "Contact page": "Contact page"
 }

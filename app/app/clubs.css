@@ -8,7 +8,7 @@
   margin-bottom: var(--space-4);
   color: var(--muted);
   font-size: var(--text-small);
-  font-weight: 550;
+  font-weight: 500;
   text-decoration: none;
 }
 .club-back:hover {
@@ -16,6 +16,13 @@
 }
 
 /* ---------- Header ---------- */
+/* Club page titles are serif display headlines; Instrument Serif ships at 400. */
+.club-page h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.04;
+}
 .club-head .ui-actions {
   align-items: center;
 }
@@ -172,8 +179,8 @@
   flex-direction: column;
   gap: var(--space-3);
   transition:
-    border-color var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out);
+    border-color var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
 }
 .club-card:hover {
   border-color: var(--line-strong);
@@ -183,7 +190,7 @@
   margin: 0;
   font-size: var(--text-h3);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--tracking-tight);
 }
 .club-card-title a {
   color: inherit;
@@ -226,9 +233,9 @@
   gap: var(--space-2);
 }
 .club-field-label small {
+  color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
-  opacity: 0.8;
+  font-size: var(--text-micro);
 }
 .club-help {
   margin: 0;
@@ -306,11 +313,20 @@
 /* Security deposit card. */
 .club-deposit-facts {
   display: grid;
-  gap: var(--space-3);
+  gap: 0 var(--space-4);
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0 0 var(--space-3);
 }
+/* Each fact is a wrapper div holding one dt and dd: the hairline sits on the
+ * wrapper, so a label and its value are never separated by a rule. */
+.club-deposit-facts > div {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
 .club-deposit-facts dt {
+  margin: 0;
   color: var(--muted);
   font-size: var(--text-small);
 }

@@ -2142,5 +2142,8 @@
   "Your turn: approve it in your wallet.": "Tu turno: apruébala en tu billetera.",
   "Sending it to Solana…": "Enviándola a Solana…",
   "Done! It's on chain.": "¡Listo! Ya está en la cadena.",
-  "Oops, that didn't go through.": "Vaya, no se completó."
+  "Oops, that didn't go through.": "Vaya, no se completó.",
+  "Solana devnet preview. Markets use test tokens.": "Vista previa en Devnet de Solana. Los mercados usan tokens de prueba.",
+  "Questions about these terms?": "¿Preguntas sobre estos términos?",
+  "Contact page": "Página de contacto"
 }

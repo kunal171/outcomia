@@ -34,10 +34,6 @@ export function Dashboard() {
   ];
   return (
     <div className="entry ui-standalone">
-      <div className="lp-aurora" aria-hidden="true">
-        <span />
-        <span />
-      </div>
       <div className="entry-shell">
         <NetworkHeader />
         <main className="entry-main" aria-labelledby="entry-title">

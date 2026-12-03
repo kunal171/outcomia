@@ -2142,5 +2142,8 @@
   "Your turn: approve it in your wallet.": "आपकी बारी: वॉलेट में मंज़ूर करें।",
   "Sending it to Solana…": "Solana को भेजा जा रहा है…",
   "Done! It's on chain.": "हो गया! यह चेन पर है।",
-  "Oops, that didn't go through.": "उफ़, यह नहीं हो पाया।"
+  "Oops, that didn't go through.": "उफ़, यह नहीं हो पाया।",
+  "Solana devnet preview. Markets use test tokens.": "Solana Devnet पर प्रीव्यू। बाज़ार टेस्ट टोकन इस्तेमाल करते हैं।",
+  "Questions about these terms?": "इन शर्तों के बारे में कोई सवाल?",
+  "Contact page": "संपर्क पेज"
 }

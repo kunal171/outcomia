@@ -168,16 +168,40 @@ function Zap() {
   );
 }
 
+/** Shade = the body colour pulled toward black, so it stays darker in both themes. */
+const SHADE = "color-mix(in srgb, var(--m-main) 72%, rgb(var(--shadow-rgb)))";
+
+/** Body, shade and accent are theme tokens, so each mascot flips with the theme. */
 const MASCOTS: {
   name: string;
   colors: [string, string, string];
   draw: () => ReactNode;
 }[] = [
-  { name: "orbi", colors: ["#7c8cff", "#5a63d6", "#6fe3bc"], draw: Orbi },
-  { name: "pip", colors: ["#f2b84b", "#c98a2b", "#fff2d1"], draw: Pip },
-  { name: "blip", colors: ["#c7b8ff", "#9f8cf0", "#ff9ec4"], draw: Blip },
-  { name: "cubo", colors: ["#6fe3bc", "#3fb38e", "#dffcf2"], draw: Cubo },
-  { name: "zap", colors: ["#ff7a7a", "#d9545b", "#dff3ff"], draw: Zap },
+  {
+    name: "orbi",
+    colors: ["rgb(var(--hue-2-rgb))", SHADE, "rgb(var(--hue-3-rgb))"],
+    draw: Orbi,
+  },
+  {
+    name: "pip",
+    colors: ["rgb(var(--hue-4-rgb))", SHADE, "var(--hero-ink)"],
+    draw: Pip,
+  },
+  {
+    name: "blip",
+    colors: ["rgb(var(--hue-6-rgb))", SHADE, "rgb(var(--hue-5-rgb))"],
+    draw: Blip,
+  },
+  {
+    name: "cubo",
+    colors: ["rgb(var(--hue-3-rgb))", SHADE, "var(--accent)"],
+    draw: Cubo,
+  },
+  {
+    name: "zap",
+    colors: ["rgb(var(--hue-5-rgb))", SHADE, "var(--hero-ink)"],
+    draw: Zap,
+  },
 ];
 
 export function TxMascot({

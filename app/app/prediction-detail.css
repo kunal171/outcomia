@@ -8,7 +8,7 @@ body:has(.prediction-workspace) {
 }
 .prediction-detail-route > .text-button {
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--muted);
 }
 .prediction-workspace {
@@ -23,14 +23,20 @@ body:has(.prediction-workspace) {
 }
 .prediction-workspace :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 4px;
+  outline-offset: 2px;
+}
+/* Focus rings inside scroll wrappers sit inside the box, or the wrapper clips them. */
+.prediction-task-tabs :focus-visible,
+.prediction-ladder-scroll :focus-visible,
+.prediction-table-scroll :focus-visible {
+  outline-offset: -2px;
 }
 .prediction-workspace h2 {
   margin: 0;
   font-size: 18px;
   line-height: 1.4;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--tracking-tight);
 }
 .prediction-workspace p {
   line-height: 1.6;
@@ -60,8 +66,17 @@ body:has(.prediction-workspace) {
 }
 .prediction-workspace th {
   color: var(--muted);
-  font-size: 12px;
   font-weight: 400;
+}
+/* Table headers are eyebrows. Row headers in tbody keep their own styling. */
+.prediction-workspace thead th {
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  vertical-align: bottom;
 }
 .prediction-workspace td {
   font-size: 14px;
@@ -73,7 +88,7 @@ body:has(.prediction-workspace) {
 }
 .prediction-workspace summary {
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--text-small);
   font-weight: 500;
 }
 .prediction-section-title {
@@ -84,13 +99,17 @@ body:has(.prediction-workspace) {
   margin-bottom: 24px;
 }
 .prediction-section-title > a {
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--accent);
   text-decoration: none;
 }
+.prediction-section-title > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .prediction-empty-copy {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 
 /* The question is the page title. Status and utilities carry less visual weight. */
@@ -115,10 +134,11 @@ body:has(.prediction-workspace) {
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-family: inherit;
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
   font-weight: 500;
-  text-transform: none;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
 }
 .prediction-overview .role-badge::before {
   content: "";
@@ -127,22 +147,28 @@ body:has(.prediction-workspace) {
   border-radius: 50%;
   background: var(--muted);
 }
+/* A live market shows its dot in the accent: the one signal colour on the page. */
 .prediction-overview .role-badge[data-live="true"]::before {
-  background: var(--buy);
+  background: var(--accent);
 }
 .prediction-network {
   color: var(--muted);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
   padding-left: 16px;
   border-left: 1px solid var(--line);
 }
 .prediction-overview h1 {
   max-width: 32ch;
   margin: 24px 0;
-  font-size: clamp(26px, 3.3vw, 40px);
-  line-height: 1.2;
-  letter-spacing: -0.035em;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: var(--text-h1);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: var(--tracking-display);
   overflow-wrap: anywhere;
 }
 .prediction-overview .help-trigger,
@@ -155,13 +181,13 @@ body:has(.prediction-workspace) {
   justify-content: center;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
 }
 .prediction-overview .help-trigger:hover,
 .prediction-refresh:hover {
-  background: rgb(var(--accent-rgb) / 0.08);
+  background: rgb(var(--ink-rgb) / 0.06);
   color: var(--ink);
 }
 .prediction-overview .help-trigger > span {
@@ -170,7 +196,7 @@ body:has(.prediction-workspace) {
   border: 1px solid var(--muted);
   background: transparent;
   color: inherit;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .prediction-refresh {
   font-size: 24px !important;
@@ -196,12 +222,17 @@ body:has(.prediction-workspace) {
   gap: 8px;
 }
 .prediction-facts dt {
-  font-size: 12px;
   color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
 }
 .prediction-facts dd {
   margin: 0;
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -210,34 +241,31 @@ body:has(.prediction-workspace) {
   font-weight: 400;
 }
 
-/* Section navigation is a segmented control (design system tabs). */
+/* Section navigation: text tabs with a 2px accent underline on the active one. */
 .prediction-task-tabs {
-  display: inline-flex;
-  gap: var(--space-1);
+  display: flex;
+  gap: var(--space-5);
   max-width: 100%;
   margin: var(--space-6) 0;
-  padding: var(--space-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-0);
+  border-bottom: 1px solid var(--line);
   overflow-x: auto;
 }
 .prediction-task-tabs button {
   flex: 0 0 auto;
-  min-height: 36px;
-  padding: 0 var(--space-4);
+  min-height: 40px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   background: transparent;
   color: var(--muted);
   font-size: var(--text-small);
-  font-weight: 550;
+  font-weight: 500;
   white-space: nowrap;
 }
 .prediction-task-tabs button[aria-selected="true"] {
-  background: var(--surface-2);
+  border-bottom-color: var(--accent);
   color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 .prediction-task-tabs button:hover {
   color: var(--ink);
@@ -259,10 +287,10 @@ body:has(.prediction-workspace) {
   font-weight: 500;
 }
 .outcome-yes {
-  color: var(--buy);
+  color: var(--yes);
 }
 .outcome-no {
-  color: var(--sell);
+  color: var(--no);
 }
 .prediction-book-sides {
   display: grid;
@@ -276,7 +304,7 @@ body:has(.prediction-workspace) {
 .resolution-policy {
   margin-top: 12px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .resolution-policy summary {
   cursor: pointer;
@@ -288,7 +316,7 @@ body:has(.prediction-workspace) {
 /* Liquidity reachable through the other outcome's complete-set match. */
 .prediction-book-implied {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-micro);
   white-space: nowrap;
 }
 .prediction-book-note {
@@ -298,15 +326,15 @@ body:has(.prediction-workspace) {
 }
 .prediction-book-side h3 {
   margin: 0 0 12px;
-  font-size: 13px;
-  font-weight: 500;
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 600;
 }
 .prediction-book-side th:last-child,
 .prediction-book-side td:last-child {
   text-align: right;
 }
 .prediction-book-side th {
-  font-size: 11px;
   line-height: 1.3;
   vertical-align: bottom;
   /* Long collateral symbols (outcomia-tUSDC) wrap instead of overlapping. */
@@ -319,8 +347,14 @@ body:has(.prediction-workspace) {
   max-height: 480px;
   overflow-y: auto;
 }
+/* Mono, right-aligned figures; the hairline rows come from the shared table rule. */
+.prediction-book-side td {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
 .prediction-book-side tbody tr:hover {
-  background: rgb(var(--accent-rgb) / 0.04);
+  background: rgb(var(--ink-rgb) / 0.03);
 }
 .prediction-book-side button {
   min-height: 28px;
@@ -328,29 +362,31 @@ body:has(.prediction-workspace) {
   border: 0;
   background: transparent;
   color: inherit;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .book-bid td:first-child {
-  color: var(--buy);
+  color: var(--yes);
 }
 .book-ask td:first-child {
-  color: var(--sell);
+  color: var(--no);
 }
 
-/* The ticket is the only elevated surface in the trading view. */
+/* The ticket is the one raised surface in the trading view: hairline, panel, lg radius. */
 .prediction-ticket {
   position: sticky;
   top: 24px;
   min-width: 0;
   padding: var(--space-5);
-  border: 1px solid transparent;
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--surface-1);
-  box-shadow: var(--glow);
+  background: var(--panel);
+  box-shadow: var(--shadow-1);
 }
 .prediction-ticket h2 {
-  font-size: 17px;
+  font-size: var(--text-h3);
 }
+/* YES / NO: tinted when idle, solid with outcome ink when chosen. */
 .prediction-choice {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -362,29 +398,52 @@ body:has(.prediction-workspace) {
   gap: 6px;
   min-height: 66px;
   padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   text-align: left;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 .prediction-choice button > span {
-  font-size: 15px;
+  font-size: var(--text-body);
   font-weight: 600;
 }
 .prediction-choice button > small {
-  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.prediction-choice button[data-outcome="yes"] {
+  border-color: rgb(var(--yes-rgb) / 0.35);
+  background: rgb(var(--yes-rgb) / 0.12);
+  color: var(--yes);
+}
+.prediction-choice button[data-outcome="no"] {
+  border-color: rgb(var(--no-rgb) / 0.35);
+  background: rgb(var(--no-rgb) / 0.12);
+  color: var(--no);
+}
+.prediction-choice button:hover:not(:disabled, [aria-pressed="true"]) {
+  border-color: currentColor;
 }
 .prediction-choice button[aria-pressed="true"][data-outcome="yes"] {
-  color: var(--buy);
-  border-color: rgb(var(--buy-rgb) / 0.5);
-  background: rgb(var(--buy-rgb) / 0.05);
+  border-color: var(--yes);
+  background: var(--yes);
+  color: var(--outcome-ink);
 }
 .prediction-choice button[aria-pressed="true"][data-outcome="no"] {
-  color: var(--sell);
-  border-color: rgb(var(--sell-rgb) / 0.5);
-  background: rgb(var(--sell-rgb) / 0.05);
+  border-color: var(--no);
+  background: var(--no);
+  color: var(--outcome-ink);
+}
+.prediction-choice button[aria-pressed="true"] > small {
+  color: var(--outcome-ink);
 }
 .prediction-action-choice {
   display: grid;
@@ -409,7 +468,7 @@ body:has(.prediction-workspace) {
 .prediction-action-choice button[aria-pressed="true"] {
   background: var(--surface-2);
   color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .prediction-entry-fields {
   display: grid;
@@ -421,27 +480,34 @@ body:has(.prediction-workspace) {
   gap: 8px;
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-small);
 }
+/* Inputs: inset surface, strong hairline, and an accent ring on focus. */
 .prediction-entry-fields input {
   width: 100%;
   min-width: 0;
   height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
   background: var(--surface-inset);
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
   font-variant-numeric: tabular-nums;
 }
+.prediction-entry-fields input:focus {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: var(--glow);
+}
 .prediction-entry-fields input[aria-invalid="true"] {
-  border-color: var(--sell);
+  border-color: var(--no);
 }
 .prediction-field-error,
 .prediction-feedback [role="alert"] {
-  color: var(--sell);
+  color: var(--no);
   font-size: 12px;
 }
 .prediction-order-estimate {
@@ -463,45 +529,53 @@ body:has(.prediction-workspace) {
 .prediction-order-estimate dt small {
   display: block;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--text-micro);
 }
 .prediction-order-estimate dd {
   flex-shrink: 1;
   min-width: 0;
   margin: 0;
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
   font-weight: 500;
   text-align: right;
   overflow-wrap: anywhere;
 }
+/* The submit takes its side's solid colour, so it keeps the side's ink. */
 .prediction-submit {
   width: 100%;
-  min-height: 48px;
+  min-height: 40px;
   border: 0;
-  border-radius: var(--radius-md);
-  background: var(--buy);
+  border-radius: var(--radius-sm);
+  background: var(--yes);
   color: var(--outcome-ink);
   font-weight: 600 !important;
   font-size: 14px !important;
 }
 .prediction-ticket[data-outcome="no"] .prediction-submit {
-  background: var(--sell);
+  background: var(--no);
 }
 .prediction-submit:hover:not(:disabled) {
   filter: brightness(1.08);
 }
 .prediction-ticket-unavailable {
   margin-bottom: 16px;
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--muted);
 }
+/* Primary action without a side colour: inverse ink, accent on hover. */
 .prediction-ticket-unavailable button {
   min-height: 40px;
   padding: 8px 12px;
-  background: var(--accent);
-  color: var(--background);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
+.prediction-ticket-unavailable button:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .prediction-feedback {
   overflow-wrap: anywhere;
@@ -540,7 +614,7 @@ body:has(.prediction-workspace) {
   display: flex;
   justify-content: flex-end;
   margin-bottom: 16px;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .prediction-contract-balances {
   display: grid;
@@ -556,19 +630,24 @@ body:has(.prediction-workspace) {
 }
 .prediction-contract-balances span {
   color: var(--muted);
-  font-size: 13px;
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
 }
 .prediction-contract-balances strong {
+  font-family: var(--font-mono);
   font-size: clamp(20px, 4vw, 32px);
   overflow-wrap: anywhere;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .prediction-contract-balances > div:first-child strong {
-  color: var(--buy);
+  color: var(--yes);
 }
 .prediction-contract-balances > div:last-child strong {
-  color: var(--sell);
+  color: var(--no);
 }
 .prediction-contract-balances small {
   color: var(--muted);
@@ -591,7 +670,7 @@ body:has(.prediction-workspace) {
   color: var(--muted);
 }
 .prediction-workspace .prediction-settlement > p {
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--muted);
 }
 .shared-orders-view {
@@ -612,6 +691,9 @@ body:has(.prediction-workspace) {
   font-size: 12px;
   font-weight: 400;
   color: var(--muted);
+}
+.shared-orders-toolbar button:hover {
+  color: var(--ink);
 }
 .shared-open-orders h2 {
   margin-bottom: 16px;
@@ -635,7 +717,7 @@ body:has(.prediction-workspace) {
   font-weight: 400;
 }
 .prediction-workspace .shared-open-orders button:hover {
-  color: var(--sell);
+  color: var(--no);
   background: transparent;
 }
 .prediction-rules-layout {
@@ -666,15 +748,19 @@ body:has(.prediction-workspace) {
 .prediction-payout-table :is(th, td):not(:first-child) {
   text-align: right;
 }
+.prediction-payout-table td {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
 .prediction-payout-table tbody th {
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--ink);
 }
 .prediction-rule-facts {
   margin: 24px 0;
   display: grid;
   gap: 16px;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .prediction-rule-facts > div {
   display: grid;
@@ -682,15 +768,20 @@ body:has(.prediction-workspace) {
 }
 .prediction-rule-facts dt {
   color: var(--muted);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
 }
 .prediction-rule-facts dd {
   margin: 0;
 }
+/* A risk note is a warning, not an error: amber rule, muted copy. */
 .prediction-risk-note {
   margin: 24px 0;
   padding-left: 12px;
-  border-left: 2px solid var(--sell);
+  border-left: 2px solid var(--warn);
   color: var(--muted);
   font-size: 12px;
 }
@@ -698,7 +789,7 @@ body:has(.prediction-workspace) {
   padding: 32px 0;
 }
 .prediction-empty-state h2 {
-  font-size: 22px;
+  font-size: var(--text-h2);
 }
 .prediction-empty-state p {
   max-width: 58ch;
@@ -708,7 +799,7 @@ body:has(.prediction-workspace) {
 .prediction-empty-state > .text-button {
   display: inline-block;
   margin-left: 20px;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 @media (max-width: 1050px) {
   .prediction-trading-layout {
@@ -787,6 +878,10 @@ body:has(.prediction-workspace) {
   .prediction-refreshing {
     animation: none;
   }
+  .prediction-choice button,
+  .prediction-book-side button.prediction-book-take {
+    transition: none;
+  }
 }
 
 .prediction-claim-value {
@@ -794,31 +889,38 @@ body:has(.prediction-workspace) {
 }
 .prediction-claim-value dt {
   color: var(--muted);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
 }
 .prediction-claim-value dd {
   margin: 8px 0 0;
   color: var(--ink);
+  font-family: var(--font-mono);
   font-size: 28px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .prediction-workspace .prediction-claim-button {
   padding-inline: 20px;
-  min-height: 44px;
-  border-radius: 6px;
+  min-height: 40px;
+  border-radius: var(--radius-sm);
   border: 0;
-  background: var(--accent);
-  color: var(--background);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
 }
 .prediction-workspace .prediction-claim-button:hover:not(:disabled) {
   background: var(--accent);
-  filter: brightness(1.08);
+  color: var(--accent-ink);
 }
 .prediction-proposal-summary code {
   display: block;
   margin-top: 16px;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
 }
 .prediction-entry-fields .prediction-total-field {
   grid-column: 1 / -1;
@@ -836,30 +938,32 @@ body:has(.prediction-workspace) {
 .prediction-book-side button.prediction-book-take {
   min-height: 26px;
   padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
   color: var(--muted);
+  font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   transition:
-    color 140ms ease,
-    border-color 140ms ease,
-    background-color 140ms ease;
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
 }
-.book-ask button.prediction-book-take:is(:hover, :focus-visible) {
-  border-color: var(--buy);
-  background: color-mix(in srgb, var(--buy) 14%, transparent);
-  color: var(--buy);
-}
-.book-bid button.prediction-book-take:is(:hover, :focus-visible) {
-  border-color: var(--sell);
-  background: color-mix(in srgb, var(--sell) 14%, transparent);
-  color: var(--sell);
-}
+/* Row hover comes first so the button's own hover tint wins where both apply. */
 .prediction-book-side tbody tr:hover .prediction-book-take {
   border-color: var(--line-strong);
   color: var(--ink);
+}
+.book-ask button.prediction-book-take:is(:hover, :focus-visible) {
+  border-color: rgb(var(--yes-rgb) / 0.35);
+  background: rgb(var(--yes-rgb) / 0.12);
+  color: var(--yes);
+}
+.book-bid button.prediction-book-take:is(:hover, :focus-visible) {
+  border-color: rgb(var(--no-rgb) / 0.35);
+  background: rgb(var(--no-rgb) / 0.12);
+  color: var(--no);
 }
 /* With the take buttons, two ladders no longer fit side by side on a phone. */
 @media (max-width: 600px) {
@@ -871,6 +975,6 @@ body:has(.prediction-workspace) {
 .prediction-take-note {
   margin: 12px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
   line-height: 1.45;
 }

@@ -54,22 +54,20 @@
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface-1);
+  border-radius: var(--radius-md);
+  background: var(--panel);
   color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  animation: ct-in 420ms ease-out backwards;
+  animation: ct-in var(--dur-slow) var(--ease-out) backwards;
   transition:
-    transform 200ms ease-out,
-    border-color 200ms ease-out,
-    box-shadow 200ms ease-out;
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out);
 }
 .ct-card:hover {
-  transform: translateY(-4px);
-  border-color: rgb(var(--track) / 0.6);
-  box-shadow: 0 18px 44px -20px rgb(var(--track) / 0.6);
+  transform: translateY(-1px);
+  border-color: var(--line-strong);
 }
 .ct-card:focus-visible {
   outline: 2px solid var(--accent);
@@ -78,13 +76,7 @@
 .ct-stage {
   position: relative;
   display: block;
-  background:
-    radial-gradient(
-      circle at 50% 45%,
-      rgb(var(--track) / 0.24),
-      transparent 68%
-    ),
-    var(--surface-0);
+  background: var(--surface-0);
 }
 .ct-art {
   display: block;
@@ -93,7 +85,7 @@
   overflow: hidden;
 }
 .ct-card .ct-art {
-  transition: transform 320ms ease-out;
+  transition: transform var(--dur-slow) var(--ease-out);
 }
 .ct-card:hover .ct-art {
   transform: scale(1.05);
@@ -125,7 +117,7 @@
 }
 .ct-more span {
   display: inline-block;
-  transition: transform 200ms ease-out;
+  transition: transform var(--dur-base) var(--ease-out);
 }
 .ct-card:hover .ct-more span {
   transform: translateX(4px);
@@ -144,12 +136,11 @@
   box-shadow: var(--shadow-2);
 }
 .ct-dialog[open] {
-  animation: ct-pop 260ms ease-out;
+  animation: ct-pop var(--dur-base) var(--ease-out);
 }
 .ct-dialog::backdrop {
-  background: rgb(0 0 0 / 0.65);
-  backdrop-filter: blur(4px);
-  animation: ct-fade 200ms ease-out;
+  background: rgb(var(--shadow-rgb) / 0.65);
+  animation: ct-fade var(--dur-base) var(--ease-out);
 }
 .ct-dialog .ct-stage .ct-art {
   max-height: 250px;
@@ -166,10 +157,10 @@
   position: absolute;
   top: var(--space-3);
   right: var(--space-3);
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--line-strong);
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   background: var(--surface-1);
   color: var(--ink);
   font-size: 22px;
@@ -284,11 +275,11 @@
   animation: ct-wave 1.8s ease-in-out infinite;
 }
 .ct-drop {
-  animation: ct-drop 420ms ease-out backwards;
+  animation: ct-drop var(--dur-slow) var(--ease-out) backwards;
 }
 .ct-art .ct-rise {
   transform-origin: bottom;
-  animation: ct-rise 420ms ease-out backwards;
+  animation: ct-rise var(--dur-slow) var(--ease-out) backwards;
 }
 .ct-d1 {
   animation-delay: 160ms;
@@ -462,11 +453,34 @@
   margin: 0;
 }
 .ct-progress > div {
+  position: relative;
   display: flex;
   justify-content: space-between;
   gap: var(--space-4);
-  padding-block: var(--space-3);
+  padding-block: var(--space-3) var(--space-4);
   border-top: 1px solid var(--line);
+}
+/* Thin progress bar under each requirement: a surface-2 track and an accent
+ * fill. The fill follows --p when the row sets it, and is full once met. */
+.ct-progress > div::before,
+.ct-progress > div::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: var(--space-2);
+  height: 4px;
+}
+.ct-progress > div::before {
+  right: 0;
+  background: var(--surface-2);
+}
+.ct-progress > div::after {
+  width: var(--p, 0%);
+  background: var(--accent);
+  transition: width var(--dur-slow) var(--ease-out);
+}
+.ct-progress > div[data-done="true"]::after {
+  width: 100%;
 }
 .ct-progress dt {
   color: var(--muted);

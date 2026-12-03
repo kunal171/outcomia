@@ -89,17 +89,17 @@ export function TermsPage() {
   const { t } = useI18n();
   return (
     <PageShell>
-      <article className="site-doc site-terms">
-        <header className="site-head">
+      <article className="site-doc site-terms legal-doc">
+        <header className="site-head legal-head">
           <p className="ui-eyebrow">{t("Legal")}</p>
-          <h1 className="ui-h1">{t("Terms and conditions")}</h1>
+          <h1 className="ui-h1 legal-title">{t("Terms and conditions")}</h1>
           <p className="site-note">
             {t("Last updated {value0}", { value0: UPDATED })}
             {" · "}
             {t("The English text is the official version.")}
           </p>
         </header>
-        <nav className="site-toc" aria-label={t("On this page")}>
+        <nav className="site-toc legal-toc" aria-label={t("On this page")}>
           <ol>
             {SECTIONS.map((s, i) => (
               <li key={s.title}>
@@ -107,26 +107,37 @@ export function TermsPage() {
               </li>
             ))}
             <li>
-              <a href={`#terms-${SECTIONS.length + 1}`}>Contact</a>
+              <a href={`#terms-${SECTIONS.length + 1}`}>{t("Contact")}</a>
             </li>
           </ol>
         </nav>
         {SECTIONS.map((s, i) => (
-          <section key={s.title} id={`terms-${i + 1}`}>
-            <h2 className="ui-h3">
-              {i + 1}. {s.title}
+          <section
+            key={s.title}
+            id={`terms-${i + 1}`}
+            className="legal-section"
+          >
+            <h2 className="ui-h3 legal-heading">
+              <span className="legal-num">{i + 1}.</span> {s.title}
             </h2>
             {s.body.map((p) => (
               <p key={p.slice(0, 24)}>{p}</p>
             ))}
           </section>
         ))}
-        <section id={`terms-${SECTIONS.length + 1}`}>
-          <h2 className="ui-h3">{SECTIONS.length + 1}. Contact</h2>
+        <section
+          id={`terms-${SECTIONS.length + 1}`}
+          className="legal-section"
+        >
+          <h2 className="ui-h3 legal-heading">
+            <span className="legal-num">{SECTIONS.length + 1}.</span>{" "}
+            {t("Contact")}
+          </h2>
           <p>
-            Questions about these terms:{" "}
-            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> or the{" "}
-            <Link href="/contact">contact page</Link>.
+            {t("Questions about these terms?")}{" "}
+            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            {" · "}
+            <Link href="/contact">{t("Contact page")}</Link>
           </p>
         </section>
       </article>

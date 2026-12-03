@@ -92,30 +92,38 @@ network's rules (`components/resolution-policy.tsx`, with the text in
 
 - **Where it lives:** tokens are in `app/app/theme.css` and primitives in
   `app/app/design.css`. The live reference is the `/design` route.
+- **Direction:** "Ink & Paper" — an editorial broadsheet crossed with a trading
+  workstation. Warm near-black ink (dark) and warm paper (light), hairline rules
+  instead of boxes, serif display headlines, mono numbers.
 - **Principles:**
-  1. **Dark first:** cobalt is the only brand colour, used as light (glow, focus,
-     primary action). A light theme mirrors every token.
+  1. **One accent:** signal orange marks focus, links, the active nav item and the
+     landing CTA hover. Primary buttons are inverse ink. No decorative gradients,
+     glows or blur.
   2. **Structure, not boxes:** group with spacing, type and hairlines. Raise only
      surfaces you act on (ticket, dialogs, forms).
-  3. **Numbers are the interface:** mono tabular figures. YES is mint and NO is
-     rose, and both always carry a text label.
-  4. **Motion explains:** 120–420 ms, ease-out, never blocks input, and is removed
-     under `prefers-reduced-motion`.
+  3. **Numbers are the interface:** Geist Mono tabular figures. YES is green and
+     NO is red, and both always carry a text label.
+  4. **Motion explains:** 120–360 ms, custom ease-out, entry slower than exit,
+     never blocks input, and is removed under `prefers-reduced-motion`.
   5. **Little text:** one headline and one supporting line. Mechanics go in help
      dialogs.
 
 | Token | Dark | Light |
 | --- | --- | --- |
-| `--bg` | `#070A12` | `#F5F7FC` |
-| `--surface-1` / `-0` / `-2` | `#0E1422` / `#0A0F1A` / `#151D30` | `#FFFFFF` / `#EDF1F9` / `#F8FAFE` |
-| `--ink` / `--muted` | `#EEF2FF` / `#A0ABC8` | `#0D1326` / `#4D5A75` |
-| `--accent` | `#8FA8FF` | `#2B4FD8` |
-| `--yes` / `--no` | `#6FE3BC` / `#FF8FAB` | `#07704F` / `#B0305A` |
-| `--warn` | `#F2CB76` | `#7A5508` |
+| `--bg` | `#0D0C0A` | `#F4F1EA` |
+| `--surface-1` / `-0` / `-2` | `#181612` / `#12110E` / `#201D18` | `#FBFAF6` / `#ECE8DF` / `#F7F5EF` |
+| `--ink` / `--muted` | `#F3EFE6` / `#A8A194` | `#15130F` / `#5B5549` |
+| `--accent` | `#FF7A3D` | `#B83D0A` |
+| `--yes` / `--no` | `#4FD69E` / `#FF6B78` | `#0B6E47` / `#B02234` |
+| `--warn` | `#F0C24B` | `#7A5508` |
+| `--multi` | `#8AB4FF` | `#2950B8` |
 
-- **Type:** Geist and Geist Mono, from `--text-display` down to `--text-micro`.
+- **Type:** Instrument Serif for display headlines (`--font-display`),
+  Instrument Sans for UI (`--font-sans`, weights 400/500/600), Geist Mono for
+  figures (`--font-mono`), from `--text-display` down to `--text-micro`.
 - **Space:** a 4 px grid (`--space-1` to `--space-10`).
-- **Radius:** 8, 12, 20 and pill.
+- **Radius by role:** 4 tags, 6 controls, 10 cards, 16 panels and dialogs, pill
+  for status only.
 - **Old token names:** older names (`--panel`, `--buy`, ...) stay as aliases.
 - **Contrast:** `npm run test:theme` checks every text and surface pair for WCAG
   AA. That check is not a full accessibility audit.

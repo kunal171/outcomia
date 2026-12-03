@@ -21,6 +21,7 @@
     "devnet:shared-smoke": "node scripts/devnet-shared-smoke.mjs",
     "test:rpc-proxy": "node scripts/rpc-proxy.test.mjs",
     "test:theme": "node scripts/theme.test.mjs",
+    "test:analytics": "node scripts/analytics.test.mjs",
     "test:market-filter": "node scripts/market-filter.test.mjs",
     "test:gameday": "node scripts/gameday.test.mjs",
     "test:esports": "node scripts/esports.test.mjs",

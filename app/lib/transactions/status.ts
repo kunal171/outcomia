@@ -2,6 +2,7 @@
  * panel can follow it: checking → approving in the wallet → sending →
  * confirmed, or failed with a plain reason. */
 import { FriendlyError, type ExplainedError } from "./errors";
+import { trackTransactionChange } from "./tracking";
 
 export type TransactionStage =
   "checking" | "signing" | "sending" | "confirmed" | "failed";
@@ -13,6 +14,8 @@ export interface TransactionStatus {
   error?: ExplainedError;
   /** Which mascot keeps the trader company, picked per transaction. */
   mascot: number;
+  /** The Outcomia instruction being sent, for analytics only. */
+  kind?: string;
 }
 
 /** How many mascots exist; components/tx-mascots.tsx draws them. */
@@ -38,9 +41,9 @@ export function subscribeTransactions(listener: () => void) {
 }
 export const currentTransaction = () => current;
 
-export function beginTransaction() {
+export function beginTransaction(kind?: string) {
   lastMascot = pickMascot(lastMascot);
-  current = { id: next++, stage: "checking", mascot: lastMascot };
+  current = { id: next++, stage: "checking", mascot: lastMascot, kind };
   emit();
   return current.id;
 }
@@ -52,8 +55,10 @@ export function updateTransaction(
   change: Partial<Omit<TransactionStatus, "id">>,
 ) {
   if (!current || current.id !== id) return;
+  const before = current;
   current = { ...current, ...change };
   emit();
+  trackTransactionChange(before, current);
 }
 
 /** The id of the transaction being signed right now, if any. */

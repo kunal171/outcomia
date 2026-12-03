@@ -8,6 +8,7 @@
 | [Profiles](profiles.md) | One profile across Solana and Canton, sign-in, combined P&L |
 | [Frontend](frontend.md) | Networks and wallets (CIP-0103), Canton trading, design system, pages, i18n |
 | [Deployment](deployment.md) | Devnet addresses, settings, upgrade procedure, release history |
+| [Analytics](analytics.md) | GA4 events, PII rules, consent mode, DebugView checks |
 | [Roadmap](roadmap.md) | Planned work |
 
 Elsewhere:

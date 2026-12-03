@@ -7,6 +7,7 @@ import { useAnchorWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 
 import { formatAtomicAmount, transactionExplorerUrl } from "../lib/outcomia";
+import { trackEvent } from "../lib/analytics";
 
 type FaucetConfiguration = {
   enabled: boolean;
@@ -102,6 +103,7 @@ export function ServerTestFaucet({
       }
 
       setSignature(result.signature);
+      trackEvent("faucet_claimed", { network: "solana" });
       await onClaimed();
     } catch (cause) {
       setError(errorMessage(cause));

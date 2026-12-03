@@ -1,34 +1,17 @@
-/* Callouts hub: hero, filter bar, category chips and market cards. */
+/* Callouts hub: editorial header with hairline stats, a search and two selects,
+ * text-tab categories and flat market cards. Colours come from theme tokens. The
+ * --c custom property is set inline per category by callouts-hub.tsx and is a
+ * full colour, so it is used directly. */
+
+/* ---------- Header ---------- */
 .cx-hero {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-6);
   margin-bottom: var(--space-6);
-  padding: clamp(20px, 4vw, 40px);
-  overflow: hidden;
-  border: 1px solid rgb(var(--accent-rgb) / 0.3);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(
-      circle at 12% 20%,
-      rgb(111 227 188 / 0.18),
-      transparent 40%
-    ),
-    radial-gradient(
-      circle at 85% 15%,
-      rgb(167 139 250 / 0.22),
-      transparent 45%
-    ),
-    radial-gradient(
-      circle at 70% 100%,
-      rgb(242 184 75 / 0.14),
-      transparent 45%
-    ),
-    var(--surface-1);
-  background-size: 140% 140%;
-  animation: cx-mesh 14s ease-in-out infinite alternate;
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--line);
 }
 .cx-hero-copy {
   display: grid;
@@ -37,51 +20,52 @@
 .cx-hero-copy p {
   margin: 0;
 }
+/* Serif display headline. Instrument Serif ships at 400, so the weight is pinned.
+ * The italic word is the one emphasis, set in ink rather than a colour. */
 .cx-title {
   margin: 0;
-  font-size: clamp(32px, 4.4vw, 54px);
-  font-weight: 650;
-  line-height: 1.02;
-  letter-spacing: -0.04em;
+  font-family: var(--font-display);
+  font-size: var(--text-h1);
+  font-weight: 400;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.04;
+  text-wrap: balance;
 }
 .cx-title span {
-  background: linear-gradient(90deg, #6fe3bc, #a78bfa, #f2b84b, #6fe3bc);
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: cx-shimmer 8s linear infinite;
+  font-style: italic;
 }
 .cx-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-5);
   margin: var(--space-2) 0 0;
 }
 .cx-stats div {
-  min-width: 110px;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgb(var(--background-rgb, 8 10 24) / 0.45);
-  backdrop-filter: blur(6px);
+  min-width: 96px;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-strong);
 }
 .cx-stats dt {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
 }
 .cx-stats dd {
-  margin: 2px 0 0;
-  font-size: 24px;
-  font-weight: 700;
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-h2);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
-/* Chat bubbles drifting in, joined by a drawn thread. */
+/* Chat bubbles in the hero stay still. The thread is drawn in full (no dash
+ * animation), and its fill is none so the path never paints black. */
 .cx-bubbles {
   position: relative;
   display: grid;
-  gap: 14px;
+  gap: var(--space-3);
   min-height: 220px;
   align-content: center;
 }
@@ -93,58 +77,57 @@
 }
 .cx-thread path {
   fill: none;
-  stroke: rgb(var(--accent-rgb) / 0.35);
-  stroke-width: 2;
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
   stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: cx-draw 6s ease-in-out infinite;
+  stroke-dashoffset: 0;
 }
 .cx-bubble {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   width: fit-content;
   max-width: 100%;
-  padding: 10px 14px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line-strong);
-  border-radius: 18px 18px 18px 6px;
+  border-radius: var(--radius-md) var(--radius-md) var(--radius-md) var(--radius-xs);
   background: var(--surface-2);
-  box-shadow: 0 14px 30px -18px rgb(0 0 0 / 0.8);
-  font-size: 14px;
-  font-weight: 600;
-  animation: cx-bubble 6s ease-in-out infinite;
-  animation-delay: calc(var(--i) * 0.9s);
+  font-size: var(--text-small);
+  font-weight: 500;
+  animation: cx-rise var(--dur-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 120ms);
 }
 .cx-bubble:nth-child(odd) {
   justify-self: end;
-  border-radius: 18px 18px 6px 18px;
+  border-radius: var(--radius-md) var(--radius-md) var(--radius-xs) var(--radius-md);
 }
 .cx-avatar {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
+  background: var(--muted);
 }
 .cx-bubble-yes .cx-avatar {
-  background: linear-gradient(135deg, #6fe3bc, #2bb98a);
+  background: var(--yes);
 }
 .cx-bubble-no .cx-avatar {
-  background: linear-gradient(135deg, #ff8fab, #e0456b);
+  background: var(--no);
 }
 .cx-bubble-won {
-  border-color: rgb(242 184 75 / 0.6);
+  border-color: rgb(var(--warn-rgb) / 0.6);
 }
 .cx-bubble-won .cx-avatar {
-  background: linear-gradient(135deg, #f2cb76, #e09b2d);
+  background: var(--warn);
 }
 
-/* Filter bar */
+/* ---------- Search and selects ---------- */
 .cx-bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--space-3);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 .cx-search {
   position: relative;
@@ -153,7 +136,7 @@
 }
 .cx-search svg {
   position: absolute;
-  left: 14px;
+  left: var(--space-3);
   width: 18px;
   fill: none;
   stroke: var(--muted);
@@ -164,91 +147,109 @@
 .cx-search input,
 .cx-select select {
   width: 100%;
-  min-height: 44px;
+  min-height: 40px;
   border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
   color: var(--ink);
   font: inherit;
   transition:
-    border-color 160ms,
-    box-shadow 160ms;
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 .cx-search input {
-  padding: 0 16px 0 42px;
+  padding: 0 var(--space-3) 0 40px;
+}
+.cx-select select {
+  padding: 0 var(--space-3);
+}
+.cx-search input:hover,
+.cx-select select:hover {
+  border-color: var(--muted);
+}
+.cx-search input:focus,
+.cx-select select:focus {
+  border-color: var(--accent);
+  box-shadow: var(--glow);
 }
 .cx-search input:focus-visible,
 .cx-select select:focus-visible {
-  outline: none;
-  border-color: rgb(var(--accent-rgb) / 0.7);
-  box-shadow: 0 0 0 4px rgb(var(--accent-rgb) / 0.15);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .cx-select {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
+  min-width: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
   white-space: nowrap;
 }
-.cx-select select {
-  padding: 0 14px;
-}
 
-/* Category chips */
+/* ---------- Category text tabs ---------- */
+/* Text tabs with a 2px accent underline drawn inside each button, sitting on
+ * the hairline. No pill backgrounds. */
 .cx-chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-5);
   margin-bottom: var(--space-5);
+  border-bottom: 1px solid var(--line);
 }
 .cx-chips > button {
   --c: rgb(var(--accent-rgb));
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
   background: transparent;
-  color: var(--ink);
+  color: var(--muted);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-small);
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition:
-    border-color 160ms,
-    background-color 160ms,
-    transform 160ms;
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 .cx-chips > button:hover {
-  transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--c) 55%, transparent);
+  color: var(--ink);
 }
 .cx-chips > button[aria-pressed="true"] {
-  border-color: var(--c);
-  background: color-mix(in srgb, var(--c) 16%, transparent);
-  box-shadow: 0 0 18px -6px var(--c);
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+.cx-chips > button:focus-visible,
+.cx-clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .cx-chips i,
 .cx-cat i {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--c);
-  box-shadow: 0 0 8px var(--c);
 }
 .cx-chips small {
   color: var(--muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .cx-result {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
   margin-left: auto;
+  padding-bottom: var(--space-2);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .cx-clear {
   padding: 0;
@@ -259,12 +260,17 @@
   text-decoration: underline;
   cursor: pointer;
 }
+.cx-clear:hover {
+  color: var(--accent);
+}
 
-/* Market cards */
+/* ---------- Market cards ---------- */
+/* Flat cards: panel colour, hairline border, no shadow, no hover lift (the card
+ * itself is not a link; its buttons are). */
 .cx-grid {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: var(--space-4);
   margin: 0 0 var(--space-5);
   padding: 0;
@@ -272,127 +278,101 @@
 }
 .cx-card {
   --c: rgb(var(--accent-rgb));
-  position: relative;
   display: grid;
   gap: var(--space-3);
   align-content: start;
   padding: var(--space-5);
-  overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(
-      circle at 100% 0%,
-      color-mix(in srgb, var(--c) 14%, transparent),
-      transparent 55%
-    ),
-    var(--surface-1);
-  transition:
-    transform 200ms ease-out,
-    border-color 200ms,
-    box-shadow 200ms;
-  animation: cx-card-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  animation: cx-rise var(--dur-slow) var(--ease-out) backwards;
   animation-delay: calc(var(--i, 0) * 45ms);
-}
-.cx-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: linear-gradient(90deg, var(--c), transparent);
-}
-.cx-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--c) 55%, transparent);
-  box-shadow: 0 20px 40px -24px color-mix(in srgb, var(--c) 80%, transparent);
 }
 .cx-card-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .cx-cat {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   color: color-mix(in srgb, var(--c) 80%, var(--ink));
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
+/* Countdown tag: rectangular, micro, tabular mono. Urgent means under 24 hours. */
 .cx-clock {
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
   color: var(--muted);
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
   font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
 }
 .cx-clock[data-urgent] {
-  border-color: rgb(255 122 61 / 0.6);
-  color: #ffb08a;
-  animation: cx-urgent 1.8s ease-in-out infinite;
+  border-color: rgb(var(--accent-rgb) / 0.6);
+  color: var(--accent);
 }
 .cx-card h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--text-h3);
+  font-weight: 600;
   line-height: 1.35;
 }
 .cx-odds {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .cx-odds-labels {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .cx-yes {
-  color: var(--buy);
+  color: var(--yes);
 }
 .cx-no {
-  color: var(--sell);
+  color: var(--no);
 }
+/* Thin probability meter: a YES fill over a NO-tinted track. */
 .cx-meter {
-  height: 6px;
+  height: 4px;
   overflow: hidden;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--sell) 35%, transparent);
+  background: rgb(var(--no-rgb) / 0.3);
 }
 .cx-meter span {
   display: block;
   width: var(--p);
   height: 100%;
-  border-radius: inherit;
-  background: var(--buy);
+  background: var(--yes);
   transform-origin: left;
-  animation: cx-meter 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  animation: cx-meter var(--dur-slow) var(--ease-out) backwards;
   animation-delay: calc(0.2s + var(--i, 0) * 45ms);
 }
 .cx-quiet {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .cx-actions {
   margin-top: auto;
 }
 .cx-skeleton {
   min-height: 200px;
-  background: linear-gradient(
-    90deg,
-    var(--surface-1),
-    var(--surface-2),
-    var(--surface-1)
-  );
-  background-size: 200% 100%;
-  animation: cx-skeleton 1.3s linear infinite;
+  background: var(--surface-1);
+  animation: cx-pulse 1.2s var(--ease-in-out) infinite alternate;
 }
 .cx-empty {
   display: grid;
@@ -400,7 +380,7 @@
   gap: var(--space-3);
   padding: var(--space-7) var(--space-4);
   border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   color: var(--muted);
   text-align: center;
 }
@@ -424,50 +404,37 @@
   .cx-search {
     grid-column: 1 / -1;
   }
-  .cx-select select {
-    min-width: 0;
-  }
+  /* The count takes its own line above the tabs, so the hairline sits under
+   * the tabs and their active underline. */
   .cx-result {
+    order: -1;
     width: 100%;
     margin-left: 0;
   }
 }
+@media (max-width: 600px) {
+  /* Labels stack above their selects so two fit side by side at 360px. */
+  .cx-select {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .cx-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .cx-stats div {
+    min-width: 0;
+  }
+  .cx-stats dd {
+    font-size: var(--text-h3);
+  }
+}
 
-@keyframes cx-mesh {
-  to {
-    background-position: 100% 100%;
-  }
-}
-@keyframes cx-shimmer {
-  to {
-    background-position: 300% 0;
-  }
-}
-@keyframes cx-draw {
-  0% {
-    stroke-dashoffset: 1;
-  }
-  45%,
-  70% {
-    stroke-dashoffset: 0;
-  }
-  100% {
-    stroke-dashoffset: -1;
-  }
-}
-@keyframes cx-bubble {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-@keyframes cx-card-in {
+@keyframes cx-rise {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(0.98);
+    transform: translateY(8px);
   }
 }
 @keyframes cx-meter {
@@ -475,25 +442,17 @@
     transform: scaleX(0);
   }
 }
-@keyframes cx-urgent {
-  50% {
-    box-shadow: 0 0 14px -2px rgb(255 122 61 / 0.6);
-  }
-}
-@keyframes cx-skeleton {
+@keyframes cx-pulse {
   to {
-    background-position: -200% 0;
+    opacity: 0.55;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cx-hero,
-  .cx-hero *,
+  .cx-bubble,
   .cx-card,
-  .cx-card * {
+  .cx-meter span,
+  .cx-skeleton {
     animation: none !important;
-  }
-  .cx-thread path {
-    stroke-dashoffset: 0;
   }
 }
 
@@ -504,25 +463,4 @@
 .cx-grid,
 .cx-empty {
   width: 100%;
-}
-.cx-title {
-  font-size: clamp(30px, 3.8vw, 50px);
-  text-wrap: balance;
-}
-@media (max-width: 600px) {
-  .cx-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .cx-stats div {
-    min-width: 0;
-    padding: 8px 10px;
-  }
-  .cx-stats dt {
-    font-size: 11px;
-  }
-  .cx-stats dd {
-    font-size: 20px;
-  }
 }
