@@ -6,6 +6,7 @@ const paths = new Set([
   "auth/verify",
   "auth/me",
   "auth/logout",
+  "auth/logout-all",
   "auth/solana/link",
   // See lib/canton-enabled.ts.
   ...(process.env.NEXT_PUBLIC_CANTON_ENABLED === "true"
@@ -58,7 +59,7 @@ export async function proxyIndexerRequest(
     origin = source.origin;
   }
   const finish = (response: Response) => {
-    if (path === "auth/logout")
+    if (path === "auth/logout" || path === "auth/logout-all")
       for (const name of ["outcomia_session", "outcomia_challenge"])
         response.headers.append(
           "Set-Cookie",

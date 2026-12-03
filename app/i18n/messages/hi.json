@@ -2177,5 +2177,8 @@
   "Loading the SOL price…": "SOL की कीमत लोड हो रही है…",
   "≈ {value0} at {value1} per SOL": "≈ {value0}, {value1} प्रति SOL की दर पर",
   "After this payment: {value0} of {value1} needed": "इस भुगतान के बाद: आवश्यक {value1} में से {value0}",
-  "Couldn't read the SOL price. Trying again shortly.": "SOL की कीमत नहीं पढ़ी जा सकी। थोड़ी देर में फिर कोशिश होगी।"
+  "Couldn't read the SOL price. Trying again shortly.": "SOL की कीमत नहीं पढ़ी जा सकी। थोड़ी देर में फिर कोशिश होगी।",
+  "Unlinking a Canton party also signs it out everywhere. Lost a device? Sign out of every session at once.": "Canton पार्टी को अनलिंक करने से वह हर जगह से साइन आउट हो जाती है। डिवाइस खो गया? सभी सेशन से एक साथ साइन आउट करें।",
+  "Sign out on all devices": "सभी डिवाइस से साइन आउट करें",
+  "Couldn't sign out everywhere. Try again.": "हर जगह से साइन आउट नहीं हो सका। फिर से कोशिश करें।"
 }
