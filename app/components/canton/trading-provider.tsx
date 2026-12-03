@@ -163,8 +163,19 @@ export function CantonTradingProvider({ children }: { children: ReactNode }) {
               command: plan.command,
             }),
           });
-          if (!response.ok)
-            throw new Error("Current registry context is unavailable.");
+          if (!response.ok) {
+            // Sign-in and rate-limit refusals say what to do; keep them.
+            const reason = (await response.json().catch(() => null)) as {
+              error?: unknown;
+            } | null;
+            throw new Error(
+              response.status === 401 ||
+                response.status === 403 ||
+                response.status === 429
+                ? String(reason?.error ?? "Current registry context is unavailable.")
+                : "Current registry context is unavailable.",
+            );
+          }
           const context = obj(await response.json());
           if (
             context.party !== session.partyId ||

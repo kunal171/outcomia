@@ -73,6 +73,11 @@ dApp Standard provider (`request`, `on`, `removeListener`).
   prerequisites come from `CANTON_REGISTRY_CONTEXT_URL`, a read-only adapter that
   must return the real `ExtraArgs` and disclosures. A mock provider is used in
   tests.
+  - **Who may ask:** `/api/canton/context` needs an indexer session linked to
+    the requested party (checked through `/auth/me`), and allows 30 requests
+    per party per minute (`lib/canton/context-auth.ts`).
+  - **Provider duty:** the adapter must refuse contract IDs that the requested
+    party can't see. The app can't check this itself.
 - **Gate:** `CANTON_TRADING_ENABLED` stays `false` until the DAR is deployed and a
   live wallet smoke test passes. The server variables are in `app/.env.example`.
 
