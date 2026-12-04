@@ -147,6 +147,12 @@ export function priceMarketName(reference: PriceReference): string {
     .trim();
 }
 
+/** Whether a market name has priceMarketName's shape. Lists use it to skip
+ * loading rules for markets that can't be price markets; the rules hash
+ * still decides. */
+export const looksLikePriceMarketName = (name: string | null | undefined) =>
+  !!name && /^\S+ (above|below) \$\d+(\.\d+)? on /.test(name);
+
 /** The public URL a reader can open to check the price by hand. */
 export function referencePageUrl(asset: PriceSource): string {
   return asset.kind === "coin"

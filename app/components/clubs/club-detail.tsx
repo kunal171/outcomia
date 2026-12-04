@@ -1,5 +1,6 @@
 "use client";
 /** One club: markets, members, roles, invitations, policy, ownership and fees. */
+import { PriceTicker } from "../price-reference/price-ticker";
 import { Pagination, usePage } from "../pagination";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -494,6 +495,11 @@ export function ClubDetail({ address }: { address: string }) {
                               </span>
                             </div>
                           </Link>
+                          <PriceTicker
+                            name={row.metadata?.displayName}
+                            rulesUri={row.market.rulesUri}
+                            rulesHash={row.market.rulesHash}
+                          />
                           {owner && !row.binding.accruedClubFees.isZero() && (
                             <button
                               type="button"

@@ -11,6 +11,7 @@ import { AppHeader } from "../app-header";
 import { useI18n } from "../preferences-provider";
 import { SharedMarket } from "../shared-market";
 import { PredictionChart } from "../prediction-chart";
+import { PriceReferencePanel } from "../price-reference/price-reference-panel";
 import {
   getOutcomiaAccounts,
   getOutcomiaReadProgram,
@@ -255,6 +256,7 @@ export function ClubMarket({
           )}
         </div>
       )}
+      <PriceReferencePanel rulesUri={m.rulesUri} rulesHash={m.rulesHash} />
       {/* Club fills replay into the shared binary history (indexer). */}
       <PredictionChart
         market={marketAddress}

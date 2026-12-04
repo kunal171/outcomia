@@ -21,6 +21,8 @@ export type MarketCardProps = {
   /** Unix seconds for the countdown. Omit to show no countdown. */
   now?: number;
   result: ReactNode;
+  /** Optional line under the result, e.g. a price market's live price. */
+  live?: ReactNode;
   facts: readonly MarketCardFact[];
   chips?: ReactNode;
   /** Explorer link for the market account. */
@@ -41,6 +43,7 @@ export function MarketCard({
   closeTs,
   now,
   result,
+  live,
   facts,
   chips,
   account,
@@ -75,6 +78,7 @@ export function MarketCard({
         </Link>
       </h3>
       {result}
+      {live}
       <dl className="market-card-facts">
         {facts.map((fact) => (
           <div key={fact.label}>

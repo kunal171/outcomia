@@ -16,6 +16,7 @@ Solana program, the order book or resolution.
 | Create form, "Start from a price" | Find a coin by name or symbol | `/search` |
 | Create form | Find a Solana token by mint. A token with a CoinGecko coin id settles on that coin; a long-tail token settles on its deepest pool. | `/onchain/networks/solana/tokens/{mint}` and `/onchain/networks/solana/tokens/{mint}/pools` |
 | Create form and market page | Live price, 24h change and a 7-day hourly chart against the strike | `/coins/{id}/market_chart` (`days=7`), or `/onchain/networks/solana/pools/{pool}/ohlcv/hour` |
+| Market lists (public and club) | The live price and its distance from the strike, on each price market's card | `/coins/{id}/market_chart` (`days=7`), or the pool's hourly OHLCV, shared with the market page through the cache |
 | Market page, after the observation time | The settlement price the rules name, and the outcome it implies | `/coins/{id}/market_chart/range`, or the pool's hourly OHLCV |
 
 The data drives the product: the strike suggestion, the market name and rules,
@@ -24,7 +25,12 @@ CoinGecko. Every place that shows the data carries CoinGecko's attribution,
 next to the data: "Price data provided by CoinGecko" for coins, and "On-chain
 data provided by GeckoTerminal" for pool prices. Both are links, as the
 [attribution guide](https://brand.coingecko.com/resources/attribution-guide)
-asks.
+asks. The market page panel and every list card also carry a "Powered by
+CoinGecko API" link.
+
+A list card loads a market's rules only when its name has the price-market
+shape (`SOL above $150 on …`), and shows the price only when the rules match
+the on-chain hash, so other markets cost nothing.
 
 ### Settlement rules
 
@@ -79,7 +85,7 @@ tested in `app/scripts/coingecko.test.mjs`.
 | `app/lib/coingecko/server.ts` | Server-only client: plan, key header, cache, dedupe |
 | `app/lib/coingecko/budget.ts` | Caps on calls that reach CoinGecko |
 | `app/lib/coingecko/routes.ts` | `/api/market-data/{search,quote,settlement}`: validation, per-client limit, caching |
-| `app/components/price-reference/` | Builder, market-page panel, sparkline |
+| `app/components/price-reference/` | Builder, market-page panel, list-card price line, sparkline |
 
 The browser never sees the API key. It calls the app's routes, which accept only
 a coin id or a Solana mint and pool address, checked against strict patterns.
