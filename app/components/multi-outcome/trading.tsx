@@ -147,6 +147,9 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
     "open" in d.market.status && now < d.market.terms.closeTs.toNumber();
   const rows =
     d.book?.rows.filter((r) => r.account.outcome[0] === outcome) ?? [];
+  const mine = rows.filter((r) =>
+    r.account.owner.equals(s.wallet?.publicKey ?? PROGRAM_ID),
+  );
   const sorted = [...rows].sort(
     (a, b) =>
       sideOf(a.account).localeCompare(sideOf(b.account)) ||
@@ -204,7 +207,12 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
       </div>
       <div className="multi-grid">
         <div className="multi-card">
-          <h3>{t("Order book")}</h3>
+          <h3>
+            {t("Order book")}
+            {!trading && (
+              <span className="ui-badge multi-book-closed">{t("Closed")}</span>
+            )}
+          </h3>
           <div className="multi-scroll">
             <table>
               <thead>
@@ -231,8 +239,10 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
           {rows.length === 0 && (
             <p>{t("No resting orders for this outcome.")}</p>
           )}
-          {fullSetText && <p className="multi-full-set">{fullSetText}</p>}
-          {tableState === "missing" && (
+          {trading && fullSetText && (
+            <p className="multi-full-set">{fullSetText}</p>
+          )}
+          {trading && tableState === "missing" && (
             <p className="multi-full-set">
               {t(
                 "Full sets across this many outcomes need a one-time lookup table for this market (about 0.003 SOL rent, never refunded).",
@@ -478,7 +488,9 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
           )}
         </div>
       </div>
-      {/* What the trader can spend, with the way to add more right beside it. */}
+      {/* What the trader can spend, with the way to add more right beside it.
+          Hidden once trading has closed: there is nothing left to spend on. */}
+      {trading && (
       <div
         className={`multi-balance${d.cash && d.cash.free.isZero() ? " multi-balance-empty" : ""}`}
       >
@@ -523,12 +535,11 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
           </Link>
         </div>
       </div>
-      <h3 className="multi-orders-title">{t("Your open orders")}</h3>
-      {rows
-        .filter((r) =>
-          r.account.owner.equals(s.wallet?.publicKey ?? PROGRAM_ID),
-        )
-        .map((r) => (
+      )}
+      {mine.length > 0 && (
+        <h3 className="multi-orders-title">{t("Your open orders")}</h3>
+      )}
+      {mine.map((r) => (
           <p key={r.publicKey.toBase58()}>
             {t(
               sideOf(r.account) === "bid"
