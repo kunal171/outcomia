@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "../preferences-provider";
 import { PriceSparkline } from "./price-sparkline";
+import { PoweredByCoinGecko } from "./price-ticker";
 import { loadRulesDocument } from "../../lib/rules-document";
 import {
   outcomeFor,
@@ -260,6 +261,9 @@ export function PriceReferenceView({ reference }: { reference: PriceReference })
           {settlementRequest(reference)}
         </code>
       </details>
+      <p className="price-reference-powered">
+        <PoweredByCoinGecko />
+      </p>
     </section>
   );
 }

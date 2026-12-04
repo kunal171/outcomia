@@ -2253,5 +2253,8 @@
   "The role moves only when the proposed wallet accepts. Until then you can replace or cancel the proposal.": "भूमिका तभी बदलती है जब प्रस्तावित वॉलेट स्वीकार करता है। तब तक आप प्रस्ताव बदल या रद्द कर सकते हैं।",
   "Proposed:": "प्रस्तावित:",
   "New super admin wallet": "नए सुपर एडमिन का वॉलेट",
-  "Propose": "प्रस्तावित करें"
+  "Propose": "प्रस्तावित करें",
+  "{value0} now": "{value0} अभी",
+  "{value0} from the {value1} strike": "{value1} स्ट्राइक से {value0}",
+  "Powered by CoinGecko API": "CoinGecko API द्वारा संचालित"
 }

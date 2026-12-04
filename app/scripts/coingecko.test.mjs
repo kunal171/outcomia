@@ -212,6 +212,17 @@ test("a long-tail Solana mint uses its deepest pool", async () => {
   assert.ok(calls.every((c) => c.url.startsWith("https://api.geckoterminal.com/api/v2/networks/solana/")));
 });
 
+test("generated price-market names are recognised; others are not", () => {
+  for (const reference of [
+    coinRef,
+    { ...coinRef, comparator: "below", strikeUsd: "0.0000025" },
+    { ...coinRef, asset: { ...coinRef.asset, symbol: "Ünïcode" } },
+  ])
+    assert.ok(ref.looksLikePriceMarketName(ref.priceMarketName(reference)), ref.priceMarketName(reference));
+  for (const name of ["Will SOL be above $150?", "SOL above 150 on Friday", "", null])
+    assert.equal(ref.looksLikePriceMarketName(name), false, String(name));
+});
+
 const budget = loadTypeScript(new URL("../lib/coingecko/budget.ts", import.meta.url));
 
 test("the per-instance budget allows a fixed number of upstream calls a minute", () => {

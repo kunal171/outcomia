@@ -2253,5 +2253,8 @@
   "The role moves only when the proposed wallet accepts. Until then you can replace or cancel the proposal.": "O papel só muda quando a carteira proposta aceita. Até lá, você pode substituir ou cancelar a proposta.",
   "Proposed:": "Proposta:",
   "New super admin wallet": "Carteira do novo superadministrador",
-  "Propose": "Propor"
+  "Propose": "Propor",
+  "{value0} now": "{value0} agora",
+  "{value0} from the {value1} strike": "{value0} em relação ao strike de {value1}",
+  "Powered by CoinGecko API": "Com tecnologia da API da CoinGecko"
 }

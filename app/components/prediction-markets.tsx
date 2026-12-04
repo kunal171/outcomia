@@ -41,6 +41,7 @@ import { LegacyRecovery } from "./legacy-recovery";
 import { SharedMarket } from "./shared-market";
 import { PredictionSettlement } from "./prediction-settlement";
 import { MarketCard } from "./market-card";
+import { PriceTicker } from "./price-reference/price-ticker";
 
 import { useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
@@ -604,6 +605,13 @@ export function PredictionMarkets({
           <MarketResult
             final={market.finalOutcome}
             proposed={market.proposal?.outcome}
+          />
+        }
+        live={
+          <PriceTicker
+            name={metadata?.displayName}
+            rulesUri={market.rulesUri}
+            rulesHash={market.rulesHash}
           />
         }
         facts={[

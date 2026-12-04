@@ -335,3 +335,48 @@
 .market-create-form .price-builder-results button {
   font-size: 14px;
 }
+
+/* Live price line on market cards and club market rows. */
+.price-ticker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 8px 0;
+  font-size: var(--text-small);
+}
+.price-ticker-label {
+  color: var(--muted);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+.price-ticker-price {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.price-ticker .price-change-up,
+.price-ticker .price-change-down {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.price-powered-by {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-micro);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.price-powered-by:hover {
+  color: var(--ink);
+}
+.price-reference-powered {
+  margin: 16px 0 0;
+  text-align: right;
+}
+.club-market-row .price-ticker {
+  flex-basis: 100%;
+  margin: 0;
+}
