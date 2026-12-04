@@ -113,6 +113,15 @@ pub mod outcomia {
         )
     }
 
+    /// Lets an active admin give a public binary market a shorter dispute
+    /// window (15 minutes up to the regular one) before its first proposal.
+    pub fn set_market_dispute_window(
+        ctx: Context<SetMarketDisputeWindow>,
+        window_seconds: u64,
+    ) -> Result<()> {
+        crate::instructions::disputes::handle_set_market_dispute_window(ctx, window_seconds)
+    }
+
     /// Lets a holder dispute a binary market's proposal during its window, with a bond.
     pub fn open_prediction_dispute(ctx: Context<OpenPredictionDispute>) -> Result<()> {
         crate::instructions::disputes::handle_open_prediction_dispute(ctx)

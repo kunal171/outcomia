@@ -59,7 +59,21 @@ tested in `app/scripts/coingecko.test.mjs`.
   price is nearly known by then and late trades would only pick off resting
   orders. The settlement price is read 15 minutes after the observation time,
   which is also the earliest proposal time.
-- **Resolution stays manual.** The resolver proposes as usual. The market page
+- **Final within the hour:** a public price market is created with a 15-minute
+  review delay and its own 30-minute dispute window
+  (`set_market_dispute_window`), so a proposal at +15 minutes is final at +45
+  minutes. Disputes work as usual inside that window.
+
+  | Time | Step |
+  | --- | --- |
+  | T − 1 h | Trading closes |
+  | T + 15 min | The point is final; the outcome is proposed with the evidence |
+  | T + 45 min | The window ends; anyone finalizes and winners redeem |
+- **Settlement runner (devnet):** `app/scripts/devnet-price-markets.mjs settle
+  --send --loop` proposes from the CoinGecko point the rules name (evidence on
+  Arweave) and finalizes when the window ends. `create --send` makes the daily
+  slate.
+- **Resolution follows the normal flow.** The resolver proposes as usual. The market page
   shows the price the rules point to, so the proposal can be checked during the
   review period.
 

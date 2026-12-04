@@ -17,6 +17,11 @@ import { PredictionRulesEditor } from "./prediction-rules-editor";
 import { PriceMarketBuilder } from "./price-reference/price-market-builder";
 import { applyPriceTerms, priceTermsIssue } from "../lib/coingecko/builder";
 import {
+  PRICE_MARKET_DISPUTE_WINDOW_SECONDS,
+  priceReferenceFromRules,
+} from "../lib/coingecko/price-reference";
+import { disputeConfigPda, marketDisputePda } from "../lib/disputes";
+import {
   initialPredictionRulesDraft,
   serializePredictionRulesDraft,
 } from "../lib/prediction-rules-draft";
@@ -374,10 +379,27 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
           systemProgram: SystemProgram.programId,
         })
         .instruction();
+      const transaction = new Transaction().add(instruction);
+      // A price market settles on a public data point, so it gets a short
+      // dispute window and can be final within an hour of the observation.
+      if (priceReferenceFromRules(JSON.parse(content)))
+        transaction.add(
+          await program.methods
+            .setMarketDisputeWindow(new BN(PRICE_MARKET_DISPUTE_WINDOW_SECONDS))
+            .accountsStrict({
+              admin: wallet.publicKey,
+              adminRecord: deriveAdminRecordPda(wallet.publicKey),
+              market,
+              disputeConfig: disputeConfigPda(),
+              dispute: marketDisputePda(market),
+              systemProgram: SystemProgram.programId,
+            })
+            .instruction(),
+        );
       setStage("Approve market creation in your wallet…");
       const signature = await (
         program.provider as AnchorProvider
-      ).sendAndConfirm(new Transaction().add(instruction));
+      ).sendAndConfirm(transaction);
       setResult({ market: `/predictions/${market.toBase58()}`, signature });
     } catch (cause) {
       setError(

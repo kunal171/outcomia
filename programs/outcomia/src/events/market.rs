@@ -40,3 +40,13 @@ pub struct MarketClosedEvent {
     pub base_vault: Pubkey,
     pub quote_vault: Pubkey,
 }
+
+/// An admin gave one binary market a shorter dispute window before its first
+/// proposal (for example a price market that settles on a public data point).
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct MarketDisputeWindowSetEvent {
+    pub market: Pubkey,
+    pub window_seconds: u64,
+    pub admin: Pubkey,
+}

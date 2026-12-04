@@ -438,6 +438,7 @@ test("generated terms survive the real rules serializer and read back", () => {
   assert.deepEqual(plain(ref.priceReferenceFromRules(doc)), coinRef);
   assert.equal(doc.closeTimestamp, OBS - 3600);
   assert.equal(doc.earliestResolutionTimestamp, OBS + 900);
+  assert.equal(doc.resolutionDelaySeconds, 900, "15-minute review, so it can be final within the hour");
   assert.equal(doc.additionalRules.note, "keep me");
   assert.match(doc.resolutionRules.yesCriteria, /strictly above 150 USD/);
 });

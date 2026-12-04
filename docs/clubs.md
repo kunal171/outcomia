@@ -233,6 +233,10 @@ Markets can't receive proposals until these settings exist.
   a dispute is open.
 - **Older markets:** markets proposed before M3 have no record and keep the old
   rule.
+- **A market's own window:** before the first proposal, an active admin can give
+  a public binary market a shorter window, from 15 minutes up to the regular one
+  (`set_market_dispute_window`). It creates the record early, so the proposal
+  keeps that window. Price markets use 30 minutes. Club markets can't.
 
 **Opening.**
 - **Who:** a holder of the market's contracts.

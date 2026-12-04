@@ -634,4 +634,6 @@ pub enum OutcomiaError {
     ClubDepositMintLocked = 239,
     #[msg("Only the proposed wallet can accept the super admin role")]
     NotProposedSuperAdmin = 240,
+    #[msg("A market's own dispute window must be 15 minutes to the regular window, set before any proposal")]
+    InvalidMarketDisputeWindow = 241,
 }

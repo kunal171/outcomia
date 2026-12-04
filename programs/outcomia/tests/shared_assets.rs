@@ -2554,3 +2554,86 @@ fn recreated_book_never_reuses_order_ids() {
     )]));
     assert_eq!(load::<SharedOrder>(&f, old).status, OrderStatus::Canceled);
 }
+
+fn set_market_window(f: &Fixture, market: Pubkey, window_seconds: u64) -> Instruction {
+    ix(
+        outcomia::accounts::SetMarketDisputeWindow {
+            admin: f.owner.pubkey(),
+            admin_record: pda(ADMIN_SEED, &[f.owner.pubkey().as_ref()]),
+            market,
+            dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+            dispute: pda(MARKET_DISPUTE_SEED, &[market.as_ref()]),
+            system_program: system_program::ID,
+        },
+        outcomia::instruction::SetMarketDisputeWindow { window_seconds },
+    )
+}
+
+/// A price market can be final within the hour: an admin gives it a short
+/// window before the first proposal, and the proposal keeps it.
+#[test]
+fn an_admin_gives_one_market_a_short_dispute_window_before_its_proposal() {
+    let mut f = Fixture::new();
+    clock(&mut f, 1);
+    let (market, _) = prediction(&mut f);
+    let config_address = pda(DISPUTE_CONFIG_SEED, &[]);
+    let mut config: DisputeConfig = load(&f, config_address);
+    config.regular_window_seconds = 3 * 24 * 60 * 60;
+    store(&mut f.svm, config_address, &config);
+
+    // Under 15 minutes, or over the regular window, is refused.
+    assert!(!f.send(&[set_market_window(&f, market, 899)]));
+    assert!(!f.send(&[set_market_window(&f, market, 3 * 24 * 60 * 60 + 1)]));
+    // Only an active admin may set it.
+    let admin = pda(ADMIN_SEED, &[f.owner.pubkey().as_ref()]);
+    let mut record: AdminRecord = load(&f, admin);
+    record.status = AdminStatus::Disabled;
+    store(&mut f.svm, admin, &record);
+    assert!(!f.send(&[set_market_window(&f, market, 1_800)]));
+    record.status = AdminStatus::Active;
+    store(&mut f.svm, admin, &record);
+
+    assert!(f.send(&[set_market_window(&f, market, 1_800)]));
+    // Once only.
+    assert!(!f.send(&[set_market_window(&f, market, 900)]));
+
+    clock(&mut f, 100);
+    assert!(f.send(&[propose(&f, market, PredictionResolution::Yes, false)]));
+    let dispute: MarketDispute = load(&f, pda(MARKET_DISPUTE_SEED, &[market.as_ref()]));
+    assert_eq!(
+        (
+            dispute.market,
+            dispute.window_seconds,
+            dispute.club_market,
+            dispute.state
+        ),
+        (market, 1_800, false, DisputeState::None)
+    );
+    // The 10-second review delay is over, the 30-minute window is not.
+    clock(&mut f, 1_899);
+    assert!(!f.send(&[advance(market, 2)]));
+    clock(&mut f, 1_900);
+    assert!(f.send(&[advance(market, 2)]));
+    let m: PredictionMarket = load(&f, market);
+    assert_eq!(m.final_outcome, Some(PredictionResolution::Yes));
+}
+
+/// Without the instruction, a proposal still takes the regular window.
+#[test]
+fn markets_without_their_own_window_keep_the_regular_one() {
+    let mut f = Fixture::new();
+    clock(&mut f, 1);
+    let (market, _) = prediction(&mut f);
+    let config_address = pda(DISPUTE_CONFIG_SEED, &[]);
+    let mut config: DisputeConfig = load(&f, config_address);
+    config.regular_window_seconds = 86_400;
+    store(&mut f.svm, config_address, &config);
+    clock(&mut f, 100);
+    assert!(f.send(&[propose(&f, market, PredictionResolution::No, false)]));
+    // A window can't be set after the first proposal.
+    assert!(!f.send(&[set_market_window(&f, market, 1_800)]));
+    clock(&mut f, 1_900);
+    assert!(!f.send(&[advance(market, 2)]));
+    clock(&mut f, 86_500);
+    assert!(f.send(&[advance(market, 2)]));
+}

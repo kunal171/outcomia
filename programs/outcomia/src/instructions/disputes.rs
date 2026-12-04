@@ -27,6 +27,63 @@ use crate::{
 // ----- Settings -----
 
 #[derive(Accounts)]
+pub struct SetMarketDisputeWindow<'info> {
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    #[account(seeds = [ADMIN_SEED, admin.key().as_ref()], bump = admin_record.bump,
+        constraint = admin_record.authority == admin.key() @ admin::UnauthorizedAdmin,
+        constraint = admin_record.status == AdminStatus::Active @ admin::AdminDisabled)]
+    pub admin_record: Account<'info, AdminRecord>,
+    /// A public binary market; club markets live under another seed and keep
+    /// the club window.
+    #[account(seeds = [PREDICTION_MARKET_SEED, market.market_id.as_ref()], bump = market.bump)]
+    pub market: Box<Account<'info, PredictionMarket>>,
+    #[account(seeds = [DISPUTE_CONFIG_SEED], bump = dispute_config.bump)]
+    pub dispute_config: Box<Account<'info, DisputeConfig>>,
+    /// Created here, before any proposal, so the first proposal keeps this
+    /// window instead of taking the regular one.
+    #[account(init, payer = admin, space = 8 + MarketDispute::INIT_SPACE,
+        seeds = [MARKET_DISPUTE_SEED, market.key().as_ref()], bump)]
+    pub dispute: Box<Account<'info, MarketDispute>>,
+    pub system_program: Program<'info, System>,
+}
+
+/// Gives one public binary market a shorter dispute window, for markets whose
+/// outcome anyone can check quickly (a price at a set time). Disputes work as
+/// usual, only sooner. It can be set once, before the first proposal.
+///
+/// # Errors
+/// Not an active admin; a market that has a proposal or a result; a window
+/// under 15 minutes or over the regular window; or a dispute record that
+/// already exists.
+pub fn handle_set_market_dispute_window(
+    ctx: Context<SetMarketDisputeWindow>,
+    window_seconds: u64,
+) -> Result<()> {
+    let market = &ctx.accounts.market;
+    require!(
+        market.proposal().is_none()
+            && market.final_outcome().is_none()
+            && (MIN_MARKET_DISPUTE_WINDOW_SECONDS
+                ..=ctx.accounts.dispute_config.regular_window_seconds)
+                .contains(&window_seconds),
+        dispute::InvalidMarketDisputeWindow
+    );
+    let record = &mut ctx.accounts.dispute;
+    record.market = market.key();
+    record.window_seconds = window_seconds;
+    record.club_market = false;
+    record.state = DisputeState::None;
+    record.bump = ctx.bumps.dispute;
+    emit!(crate::events::MarketDisputeWindowSetEvent {
+        market: market.key(),
+        window_seconds,
+        admin: ctx.accounts.admin.key(),
+    });
+    Ok(())
+}
+
+#[derive(Accounts)]
 pub struct SetDisputeConfig<'info> {
     #[account(mut)]
     pub super_admin: Signer<'info>,
