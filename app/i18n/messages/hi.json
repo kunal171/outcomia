@@ -2276,5 +2276,6 @@
   "Low – high": "न्यूनतम – अधिकतम",
   "30-day change": "30 दिन का बदलाव",
   "Past the strike in {value0} of {value1}": "{value1} में से {value0} बार स्ट्राइक के पार",
-  "View result": "नतीजा देखें"
+  "View result": "नतीजा देखें",
+  "Trading closes in": "ट्रेडिंग बंद होने में"
 }

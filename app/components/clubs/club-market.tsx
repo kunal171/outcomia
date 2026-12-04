@@ -11,6 +11,7 @@ import { AppHeader } from "../app-header";
 import { useI18n } from "../preferences-provider";
 import { SharedMarket } from "../shared-market";
 import { PredictionChart } from "../prediction-chart";
+import { TradingCountdown } from "../trading-countdown";
 import { PriceReferencePanel } from "../price-reference/price-reference-panel";
 import {
   getOutcomiaAccounts,
@@ -238,6 +239,9 @@ export function ClubMarket({
             <span>
               {t("Trading close")}: {predictionTime(m.closeTs)}
             </span>
+            {status === "open" && (
+              <TradingCountdown closeTs={m.closeTs.toNumber()} />
+            )}
           </div>
         </div>
       </header>

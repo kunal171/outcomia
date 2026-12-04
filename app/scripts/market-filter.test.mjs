@@ -147,3 +147,16 @@ test("closeCountdown: compact time to close, closed once trading is over", () =>
   assert.equal(closeCountdown(Number.NaN, NOW, "en"), null);
   assert.equal(closeCountdown(NOW + DAY, Number.POSITIVE_INFINITY, "en"), null);
 });
+
+test("clockCountdown: a ticking countdown with seconds", () => {
+  const { clockCountdown } = loadTypeScript(
+    new URL("../lib/market-countdown.ts", import.meta.url),
+  );
+  assert.equal(clockCountdown(5), "0m 05s");
+  assert.equal(clockCountdown(3 * 3600 + 12 * 60 + 5), "3h 12m 05s");
+  assert.equal(clockCountdown(2 * 86400 + 4 * 3600 + 12 * 60 + 5), "2d 04h 12m 05s");
+  assert.equal(clockCountdown(59.9), "0m 59s");
+  assert.equal(clockCountdown(0), null);
+  assert.equal(clockCountdown(-1), null);
+  assert.equal(clockCountdown(Number.NaN), null);
+});

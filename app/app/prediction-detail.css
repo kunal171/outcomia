@@ -1012,3 +1012,21 @@ body:has(.prediction-workspace) {
   font-size: var(--text-small);
   line-height: 1.45;
 }
+
+/* Live "Trading closes in" countdown on market pages. */
+.trading-countdown {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.trading-countdown-clock {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.prediction-countdown {
+  margin: 4px 0 12px;
+}
