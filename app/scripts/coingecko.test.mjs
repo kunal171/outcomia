@@ -263,6 +263,29 @@ test("history: base rate counts windows that end past the needed move", () => {
   assert.equal(history.daysLeft(10, 10), null);
 });
 
+test("history: move spread and the last 30 days", () => {
+  // Up 10% one day, down 10% the next, from 100.
+  const series = [];
+  let price = 100;
+  for (let i = 0; i < 200; i++) {
+    series.push([utc(2025, 1, 1) + i * DAY_S, price]);
+    price = i % 2 === 0 ? price * 1.1 : price / 1.1;
+  }
+  const one = history.moveStats(series, 1);
+  assert.equal(one.samples, 199);
+  assert.ok(Math.abs(one.typicalPct - 10) < 1e-9 || Math.abs(one.typicalPct - 9.0909) < 1e-3);
+  assert.ok(one.lowPct < 0 && one.highPct > 0);
+  assert.ok(Math.abs(one.upShare - 0.5) < 0.01);
+  const two = history.moveStats(series, 2);
+  assert.ok(Math.abs(two.typicalPct) < 1e-9, "every 2-day window ends where it started");
+  assert.equal(history.moveStats(series, 1, 500), null);
+  const recent = history.recentStats(series, 120, 30);
+  assert.equal(recent.highUsd, 120, "the live price counts");
+  assert.ok(Math.abs(recent.lowUsd - 100) < 1e-9);
+  assert.ok(recent.changePct > 0);
+  assert.equal(history.recentStats(series.slice(0, 3), 100, 30), null);
+});
+
 test("history: coins read since 2013 once a day; pools by daily candle", async () => {
   const { transport, calls } = fakeTransport([
     [/market_chart\/range/, [200, { prices: [[utc(2013, 4, 28) * 1000, 135.3], [utc(2013, 4, 29) * 1000, 141.96]] }]],

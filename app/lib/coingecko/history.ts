@@ -139,3 +139,78 @@ export function daysLeft(now: number, observation: number): number | null {
   if (observation <= now) return null;
   return Math.max(1, Math.round((observation - now) / DAY));
 }
+
+export interface MoveStats {
+  horizonDays: number;
+  samples: number;
+  /** Median size of a move, in percent, ignoring direction. */
+  typicalPct: number;
+  /** 10th and 90th percentile moves, in percent: 80% of moves fall between. */
+  lowPct: number;
+  highPct: number;
+  /** Share of moves that ended higher, 0 to 1. */
+  upShare: number;
+}
+
+const percentile = (sorted: number[], q: number) =>
+  sorted[
+    Math.min(
+      sorted.length - 1,
+      Math.max(0, Math.round(q * (sorted.length - 1))),
+    )
+  ];
+
+/** How far the price moved over every past window of `horizonDays` days.
+ * Null with fewer than `minSamples` windows. */
+export function moveStats(
+  series: DailySeries,
+  horizonDays: number,
+  minSamples = 60,
+): MoveStats | null {
+  if (!Number.isInteger(horizonDays) || horizonDays < 1) return null;
+  const byDay = new Map(series.map(([ts, price]) => [dayOf(ts), price]));
+  const moves: number[] = [];
+  for (const [ts, start] of series) {
+    const end = byDay.get(dayOf(ts) + horizonDays);
+    if (end !== undefined) moves.push((end / start - 1) * 100);
+  }
+  if (moves.length < minSamples) return null;
+  const sorted = [...moves].sort((a, b) => a - b);
+  const sizes = moves.map(Math.abs).sort((a, b) => a - b);
+  return {
+    horizonDays,
+    samples: moves.length,
+    typicalPct: percentile(sizes, 0.5),
+    lowPct: percentile(sorted, 0.1),
+    highPct: percentile(sorted, 0.9),
+    upShare: moves.filter((m) => m > 0).length / moves.length,
+  };
+}
+
+export interface RecentStats {
+  days: number;
+  lowUsd: number;
+  highUsd: number;
+  /** Change from the first day in the period to `currentUsd`, in percent. */
+  changePct: number;
+}
+
+/** Low, high and change over the last `days` days of the series, ending at
+ * the current price. Null without enough data. */
+export function recentStats(
+  series: DailySeries,
+  currentUsd: number,
+  days = 30,
+): RecentStats | null {
+  if (series.length < 2 || !(currentUsd > 0)) return null;
+  const last = dayOf(series[series.length - 1][0]);
+  const window = series.filter(([ts]) => dayOf(ts) > last - days);
+  if (window.length < Math.min(days, 7)) return null;
+  const prices = [...window.map(([, p]) => p), currentUsd];
+  return {
+    days,
+    lowUsd: Math.min(...prices),
+    highUsd: Math.max(...prices),
+    changePct: (currentUsd / window[0][1] - 1) * 100,
+  };
+}

@@ -263,6 +263,11 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
         </div>
         <div className="multi-card">
           <h3>{t("Limit order")}</h3>
+          {!trading ? (
+            <p className="multi-closed-note">
+              {t("Trading has closed. You can still cancel open orders.")}
+            </p>
+          ) : (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -470,6 +475,7 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
             </button>
             {left && s.signature && <p role="status">{left}</p>}
           </form>
+          )}
         </div>
       </div>
       {/* What the trader can spend, with the way to add more right beside it. */}
