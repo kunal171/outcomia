@@ -18581,6 +18581,32 @@
           }
         },
         {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "book",
           "writable": true,
           "pda": {
@@ -18898,6 +18924,32 @@
                   99,
                   111,
                   108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
                   95,
                   99,
                   111,
@@ -19433,10 +19485,6 @@
     },
     {
       "name": "withdraw_shared_fees",
-      "docs": [
-        "Withdraws book-earned shared fees. Inputs: super-admin/config, book/vault and raw amount.",
-        "Errors: ownership, amount or CPI. Returns: equal fee/custody debit, no trader claim change."
-      ],
       "discriminator": [
         12,
         107,
@@ -19470,6 +19518,32 @@
                   99,
                   111,
                   108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
                   95,
                   99,
                   111,
@@ -19587,6 +19661,10 @@
           "name": "amount",
           "type": "u64"
         }
+      ],
+      "docs": [
+        "Withdraws book-earned shared fees. Inputs: super-admin/config, book/vault and raw amount.",
+        "Errors: ownership, amount or CPI. Returns: equal fee/custody debit, no trader claim change."
       ]
     },
     {
@@ -24361,198 +24439,6 @@
       "args": []
     },
     {
-      "name": "withdraw_club_multi_outcome_book_fees",
-      "docs": [
-        "The super admin withdraws the protocol's fees from a club multi-outcome book."
-      ],
-      "discriminator": [
-        194,
-        242,
-        112,
-        14,
-        138,
-        28,
-        72,
-        170
-      ],
-      "accounts": [
-        {
-          "name": "super_admin",
-          "signer": true,
-          "relations": [
-            "protocol_config"
-          ]
-        },
-        {
-          "name": "protocol_config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  114,
-                  111,
-                  116,
-                  111,
-                  99,
-                  111,
-                  108,
-                  95,
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "market",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  108,
-                  117,
-                  98,
-                  95,
-                  109,
-                  117,
-                  108,
-                  116,
-                  105,
-                  95,
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market.market_id",
-                "account": "MultiOutcomeMarket"
-              }
-            ]
-          },
-          "relations": [
-            "book"
-          ]
-        },
-        {
-          "name": "book",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  117,
-                  108,
-                  116,
-                  105,
-                  95,
-                  98,
-                  111,
-                  111,
-                  107
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              }
-            ]
-          }
-        },
-        {
-          "name": "mint"
-        },
-        {
-          "name": "destination",
-          "writable": true
-        },
-        {
-          "name": "vault_authority",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  115,
-                  115,
-                  101,
-                  116,
-                  95,
-                  97,
-                  117,
-                  116,
-                  104,
-                  111,
-                  114,
-                  105,
-                  116,
-                  121
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "mint"
-              }
-            ]
-          }
-        },
-        {
-          "name": "asset_vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  115,
-                  115,
-                  101,
-                  116,
-                  95,
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "mint"
-              }
-            ]
-          }
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        }
-      ],
-      "args": [
-        {
-          "name": "amount",
-          "type": "u64"
-        }
-      ]
-    },
-    {
       "name": "withdraw_club_multi_outcome_fees",
       "docs": [
         "The club owner withdraws the club's fee share from a club multi-outcome market."
@@ -24723,6 +24609,283 @@
           "type": "u64"
         }
       ]
+    },
+    {
+      "name": "sweep_book_fees",
+      "docs": [
+        "Withdraws book-earned shared fees. Inputs: super-admin/config, book/vault and raw amount.",
+        "Errors: ownership, amount or CPI. Returns: equal fee/custody debit, no trader claim change.",
+        "Sweeps a shared or club book's earned fees to the protocol treasury.",
+        "Anyone may call: the destination must belong to the treasury."
+      ],
+      "discriminator": [
+        84,
+        120,
+        236,
+        102,
+        114,
+        227,
+        210,
+        100
+      ],
+      "accounts": [
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "book",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "destination",
+          "docs": [
+            "Must belong to the protocol treasury."
+          ],
+          "writable": true
+        },
+        {
+          "name": "vault_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "asset_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "sweep_multi_outcome_fees",
+      "docs": [
+        "Sweeps a multi-outcome book's earned fees (public or club) to the",
+        "protocol treasury. Anyone may call."
+      ],
+      "discriminator": [
+        47,
+        187,
+        170,
+        234,
+        26,
+        188,
+        254,
+        152
+      ],
+      "accounts": [
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "relations": [
+            "book"
+          ]
+        },
+        {
+          "name": "book",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  117,
+                  108,
+                  116,
+                  105,
+                  95,
+                  98,
+                  111,
+                  111,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "destination",
+          "docs": [
+            "Must belong to the protocol treasury."
+          ],
+          "writable": true
+        },
+        {
+          "name": "vault_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "asset_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
     }
   ],
   "accounts": [
@@ -25701,6 +25864,19 @@
         40,
         192,
         99
+      ]
+    },
+    {
+      "name": "FeesSweptEvent",
+      "discriminator": [
+        176,
+        158,
+        209,
+        67,
+        245,
+        224,
+        61,
+        65
       ]
     }
   ],
@@ -31704,6 +31880,41 @@
           },
           {
             "name": "admin",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeesSweptEvent",
+      "docs": [
+        "A book's earned fees were swept to the protocol treasury."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "book",
+            "type": "pubkey"
+          },
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "treasury",
+            "type": "pubkey"
+          },
+          {
+            "name": "destination",
             "type": "pubkey"
           }
         ]

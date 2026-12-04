@@ -49,6 +49,7 @@ const ref = lib("coingecko/price-reference.ts");
 const builder = lib("coingecko/builder.ts");
 const history = lib("coingecko/history.ts");
 const server = lib("coingecko/server.ts");
+const feeSweep = lib("fee-sweep.ts");
 
 const [mode, ...flags] = process.argv.slice(2);
 assert.ok(["create", "settle"].includes(mode), "create or settle");
@@ -386,11 +387,18 @@ async function settleOnce() {
     const proposedAt = m.proposal.proposedAt.toNumber();
     const end = proposedAt + Math.max(m.resolutionDelaySeconds.toNumber(), record ? Number(record.windowSeconds) : 0);
     if (now < end || (record && "open" in record.state)) continue;
-    await sendTx(`${rec.slug}: finalize`, [
+    // Finalizing also sweeps the market's earned fees to the treasury.
+    const book = await P.account.sharedBook.fetchNullable(sh.sharedBookPda(market));
+    const sweep =
+      book && !book.accruedQuoteFees.isZero()
+        ? await feeSweep.sweepBookInstructions(P, admin.publicKey, sh.sharedBookPda(market), book.quoteMint)
+        : [];
+    await sendTx(`${rec.slug}: finalize${sweep.length ? " and sweep fees" : ""}`, [
       await P.methods
         .advancePrediction(2)
         .accountsPartial({ market, dispute: disputes.marketDisputePda(market) })
         .instruction(),
+      ...sweep,
     ]);
   }
 }

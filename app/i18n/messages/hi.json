@@ -2381,5 +2381,14 @@
   "Proposed result: {value0}. These amounts become final if it stands after the review and dispute window.": "प्रस्तावित नतीजा: {value0}। समीक्षा और विवाद अवधि के बाद यह बना रहा तो ये रकम अंतिम हो जाएगी।",
   "Won": "जीता",
   "Would win": "जीतेगा",
-  "Would net": "शुद्ध नतीजा"
+  "Would net": "शुद्ध नतीजा",
+  "Sweep fees to treasury": "फ़ीस ट्रेज़री में भेजें",
+  "{value0} earned. Sweeping sends it to the protocol treasury.": "{value0} कमाया गया। भेजने पर यह प्रोटोकॉल ट्रेज़री में जाता है।",
+  "Fees": "फ़ीस",
+  "Treasury": "ट्रेज़री",
+  "No fees to sweep.": "भेजने के लिए कोई फ़ीस नहीं।",
+  "{value0} markets with fees.": "फ़ीस वाले {value0} मार्केट।",
+  "Sweep all to treasury": "सब ट्रेज़री में भेजें",
+  "Sweeping {value0} of {value1}…": "{value1} में से {value0} भेजे जा रहे हैं…",
+  "Fees stay with the market that earned them until swept. A sweep sends them to the protocol treasury, the only destination the program allows.": "फ़ीस भेजे जाने तक उसी मार्केट में रहती है जिसने कमाई। भेजने पर यह प्रोटोकॉल ट्रेज़री में जाती है, जो प्रोग्राम द्वारा अनुमत एकमात्र गंतव्य है।"
 }

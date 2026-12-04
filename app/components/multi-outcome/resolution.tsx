@@ -1,4 +1,5 @@
 "use client";
+import { sweepMultiOutcomeInstructions } from "../../lib/fee-sweep";
 import { StrandedMarket } from "../stranded-market";
 import { useState } from "react";
 import { Transaction, SystemProgram } from "@solana/web3.js";
@@ -58,8 +59,8 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
     readyAt = availability.matureAt?.toNumber() ?? null;
   const advance = (action: number) =>
     void s.send(async () => {
-      if (!s.signed) throw new Error("Connect a wallet.");
-      return new Transaction().add(
+      if (!s.signed || !s.wallet) throw new Error("Connect a wallet.");
+      const tx = new Transaction().add(
         club
           ? await clubAdvanceInstruction(s.signed, d.key, action)
           : await s.signed.methods
@@ -70,6 +71,21 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
               })
               .instruction(),
       );
+      // Finalizing also sweeps the market's earned fees to the treasury.
+      if (
+        (action === 2 || action === 3) &&
+        d.book &&
+        !d.book.book.accruedCollateralFees.isZero()
+      )
+        tx.add(
+          ...(await sweepMultiOutcomeInstructions(
+            s.signed,
+            s.wallet.publicKey,
+            d.key,
+            d.market.collateralMint,
+          )),
+        );
+      return tx;
     });
   const manage = (action: "open" | "close" | "book") =>
     void s.send(async () => {
