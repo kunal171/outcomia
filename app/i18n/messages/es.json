@@ -2256,5 +2256,15 @@
   "Propose": "Proponer",
   "{value0} now": "{value0} ahora",
   "{value0} from the {value1} strike": "{value0} respecto al strike de {value1}",
-  "Powered by CoinGecko API": "Con la tecnología de la API de CoinGecko"
+  "Powered by CoinGecko API": "Con la tecnología de la API de CoinGecko",
+  "Price history": "Historial de precios",
+  "From CoinGecko's daily prices. History, not a forecast.": "Según los precios diarios de CoinGecko. Es historial, no un pronóstico.",
+  "of past {days}-day periods since {year}, {asset} rose more than {move}. That is the rise it needs now to finish above the strike.": "de los periodos pasados de {days} días desde {year}, {asset} subió más de {move}. Es la subida que necesita ahora para terminar por encima del strike.",
+  "of past {days}-day periods since {year}, {asset} fell less than {move} or rose. It can fall at most that much now and still finish above the strike.": "de los periodos pasados de {days} días desde {year}, {asset} cayó menos de {move} o subió. Ahora puede caer como mucho eso y aun así terminar por encima del strike.",
+  "of past {days}-day periods since {year}, {asset} fell more than {move}. That is the fall it needs now to finish below the strike.": "de los periodos pasados de {days} días desde {year}, {asset} cayó más de {move}. Es la caída que necesita ahora para terminar por debajo del strike.",
+  "of past {days}-day periods since {year}, {asset} rose less than {move} or fell. It can rise at most that much now and still finish below the strike.": "de los periodos pasados de {days} días desde {year}, {asset} subió menos de {move} o cayó. Ahora puede subir como mucho eso y aun así terminar por debajo del strike.",
+  "{value0} in past years": "{value0} en años anteriores",
+  "{value0} in past years: low – high": "{value0} en años anteriores: mínimo – máximo",
+  "Past the strike": "Más allá del strike",
+  "Short of the strike": "Sin llegar al strike"
 }
