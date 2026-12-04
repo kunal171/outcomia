@@ -19,9 +19,9 @@ addresses and signatures here: never keys, seed phrases or keypair contents.
 | --- | --- |
 | Taker fee | 10 bps |
 | Club rules | 100,000 / 1,000 members, 2 clubs per owner, 5 admins |
-| Club collateral | tUSDC `FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd` (set after the 2026-12 upgrade) |
+| Club collateral | tUSDC `FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd`, label `tUSDC` (set 2026-12-04) |
 | Deposit rules | tUSDC `FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd`, $100 / $200, 120% SOL buffer, Pyth SOL/USD, 60 s, 1% |
-| Disputes | 5 days club / 3 days other, bond 1 token, 7-day ruling deadline, treasury `BX6R…Wngq` |
+| Disputes | 5 days club / 3 days other, bond 1 token, 7-day ruling deadline, treasury `BX6R…Wngq`. Price markets get their own 30-minute window (`set_market_dispute_window`) |
 
 ## Test tokens
 
@@ -72,6 +72,13 @@ solana program deploy target/deploy/outcomia.so \
 ```
 
 **Rules.**
+- **Build:** release builds come from `anchor build`, which makes SBPF v3.
+  Plain `cargo build-sbf` makes SBPF v0, which devnet refuses ("sbpf_version
+  required by the executable which are not enabled"). CI uses it only for
+  tests.
+- **Account size:** after an upgrade the program account can shrink back to the
+  program's size, so check `solana program show` before every upgrade instead
+  of relying on the last extension.
 - **Program ID:** always pass `--program-id`. In a fresh checkout, `anchor build`
   makes a random `target/deploy/outcomia-keypair.json`, and a bare
   `anchor deploy` would deploy to a new address. Don't run `anchor keys sync`.
@@ -90,6 +97,14 @@ solana program deploy target/deploy/outcomia.so \
   1. **Indexer first:** back up its database, then merge. Northflank builds
      `master` on every merge; confirm the new version is running. It keeps older
      IDLs, so it decodes both versions.
+     - **IDL history:** before merging a program change, copy the deployed
+       `app/idl/outcomia.json` to `app/idl/history/outcomia-<date>.json` and add
+       it to `IDL_HISTORY` in `account_codec.rs`.
+     - **One build:** merge a stack as one change, or pause Northflank's
+       auto-deploy. A build from the middle of a stack moves the database's IDL
+       hash to its own IDL, and the final build then stops with "identity
+       mismatch". The fix is to set `indexer_identity.idl_hash` back to the
+       deployed IDL's SHA-256 and restart.
   2. **Program:** upgrade it.
   3. **Settings:** set any new ones in Admin → Platform config.
   4. **App:** Vercel deploys `master` on merge, so the app can go live before
@@ -99,6 +114,8 @@ solana program deploy target/deploy/outcomia.so \
 
 | Date | Release | Size | Notes |
 | --- | --- | --- | --- |
+| 2026-12-04 | Per-market dispute window (#194) | 2,994,656 B (account extended by 50,000) | Slot 529436663; sha `98d19ff6…`; byte-identical; all 2,052 accounts unchanged; 30-minute window set on the 7 devnet price markets; settlement runner started |
+| 2026-12-03 | Security batch (#184–#189): fee quote, closing finished orders, admin-only term buffers, club collateral list, fixed deposit token, two-step super-admin handover | 2,978,296 B (account extended by 250,000) | Slot 529113387; sha `f23c30e1…`; byte-identical; all 1,927 accounts unchanged. First attempt refused: the buffer was an SBPF v0 build. On 2026-12-04 tUSDC was listed and 823 finished orders were closed |
 | 2026-12-02 | Direct challenges | 2,907,800 B (account 2,913,192 B, extended by 70,000) | Slot 528574765; byte-identical; existing instructions unchanged; app and indexer need no settings |
 | 2026-11-29 | Club creator grants (#114) | 2,760,168 B (account 2,843,192 B, extended by 100,000) | Slot 527547461; byte-identical; all 1,651 accounts unchanged; program upgraded before the indexer; no wallets granted |
 | 2026-11-28 | Club deposits, lifecycle, disputes (M2a, M2b, M3) | 2,743,192 B (extended by 340,000) | Slot 527209470; byte-identical; settings above applied; counts recorded for the 6 existing clubs |
