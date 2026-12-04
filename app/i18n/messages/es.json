@@ -2276,5 +2276,6 @@
   "Low – high": "Mínimo – máximo",
   "30-day change": "Cambio en 30 días",
   "Past the strike in {value0} of {value1}": "Más allá del strike en {value0} de {value1}",
-  "View result": "Ver resultado"
+  "View result": "Ver resultado",
+  "Trading closes in": "El trading cierra en"
 }

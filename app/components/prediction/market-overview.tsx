@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { BN } from "@anchor-lang/core";
 import { predictionTime } from "../../lib/prediction";
 import { predictionCloseLabel } from "../../lib/prediction-display";
+import { TradingCountdown } from "../trading-countdown";
 
 /** The question leads; status, settlement unit and deadline share one quiet
  * header. Shared by binary and multi-outcome markets so both pages match. */
@@ -72,6 +73,12 @@ export function PredictionMarketOverview({
         </div>
       </div>
       <h1>{name}</h1>
+      {status === "Open for trading" && (
+        <TradingCountdown
+          className="prediction-countdown"
+          closeTs={closeTs.toNumber()}
+        />
+      )}
       <dl className="prediction-facts">
         <div>
           <dt>{t("Winning payout")}</dt>

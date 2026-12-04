@@ -53,3 +53,18 @@ export function closeCountdown(
   if (remaining <= 0) return { closed: true };
   return { closed: false, text: span(remaining, locale) };
 }
+
+/** A live countdown with seconds, such as "2d 04h 12m 05s" or "12m 05s".
+ * Null once `seconds` is not positive. */
+export function clockCountdown(seconds: number): string | null {
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  const s = Math.floor(seconds);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const days = Math.floor(s / DAY);
+  const hours = Math.floor((s % DAY) / HOUR);
+  const minutes = Math.floor((s % HOUR) / MINUTE);
+  const rest = s % MINUTE;
+  if (days > 0) return `${days}d ${pad(hours)}h ${pad(minutes)}m ${pad(rest)}s`;
+  if (hours > 0) return `${hours}h ${pad(minutes)}m ${pad(rest)}s`;
+  return `${minutes}m ${pad(rest)}s`;
+}
