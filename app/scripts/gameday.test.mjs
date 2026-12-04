@@ -44,3 +44,69 @@ test("every scene locks its questions before the next shot", () => {
   assert.equal(seen[seen.indexOf("0:ask") + 1], "1:lock");
   assert.equal(seen[seen.indexOf("1:lock") + 1], "1:shot");
 });
+
+const tp = loadTypeScript(new URL("../lib/team-pick.ts", import.meta.url));
+const plain = (v) => JSON.parse(JSON.stringify(v));
+
+test("team picks: 22 starters, 11 per club with one keeper each", () => {
+  assert.equal(tp.DEMO_LINEUPS.length, 22);
+  for (const club of ["home", "away"]) {
+    const xi = tp.DEMO_LINEUPS.filter((p) => p.club === club);
+    assert.equal(xi.length, 11);
+    assert.equal(xi.filter((p) => p.position === "GK").length, 1);
+  }
+  assert.equal(new Set(tp.DEMO_LINEUPS.map((p) => p.id)).size, 22);
+});
+
+test("team picks: formation rules, captain and every demo team is legal", () => {
+  for (const team of tp.DEMO_POSTED)
+    assert.deepEqual(plain(tp.teamIssues(team.players, team.captain)), [], team.name);
+  const t1 = tp.DEMO_POSTED[0];
+  assert.equal(tp.formationLabel(tp.countPositions(t1.players.map((id) => tp.DEMO_LINEUPS.find((p) => p.id === id)))), "4-4-2");
+  assert.deepEqual(plain(tp.teamIssues(t1.players, null).map((i) => i.kind)), ["captain"]);
+  assert.deepEqual(plain(tp.teamIssues(t1.players, "away-1").map((i) => i.kind)), ["captain"], "captain must be picked");
+  assert.deepEqual(plain(tp.teamIssues([...t1.players.slice(0, 10)], t1.captain).map((i) => i.kind)), ["size"], "10 players, still a legal shape");
+  // Two keepers.
+  const twoKeepers = [...t1.players.filter((id) => id !== "home-2"), "away-1"];
+  assert.ok(tp.teamIssues(twoKeepers, t1.captain).some((i) => i.kind === "position" && i.position === "GK"));
+  assert.deepEqual(plain(tp.teamIssues(["nobody"], null)), [{ kind: "unknown" }]);
+  assert.deepEqual(plain(tp.teamIssues([t1.players[0], t1.players[0]], null)), [{ kind: "unknown" }]);
+});
+
+test("team picks: canAdd keeps room for every position's minimum", () => {
+  const byPos = (pos, club = "home") => tp.DEMO_LINEUPS.filter((p) => p.position === pos && p.club === club);
+  const keeper = byPos("GK")[0];
+  assert.equal(tp.canAdd(["home-1"], tp.DEMO_LINEUPS.find((p) => p.id === "away-1")), false, "one keeper");
+  // 5 defenders then a 6th is refused.
+  const five = [...byPos("DEF"), byPos("DEF", "away")[0]].map((p) => p.id);
+  assert.equal(tp.canAdd(five, byPos("DEF", "away")[1]), false);
+  // 4 forwards would leave no room: max 3.
+  const fwd = [...byPos("FWD"), byPos("FWD", "away")[0]].map((p) => p.id);
+  assert.equal(tp.canAdd(fwd.slice(0, 3), byPos("FWD", "away")[0]), false);
+  // Ten outfielders and no keeper: only a keeper fits.
+  const ten = [...byPos("DEF").map((p) => p.id), ...byPos("MID").map((p) => p.id), ...byPos("FWD").map((p) => p.id)];
+  assert.equal(ten.length, 10);
+  assert.equal(tp.canAdd(ten, byPos("MID", "away")[0]), false);
+  assert.equal(tp.canAdd(ten, keeper), true);
+});
+
+test("team picks: points from the demo match, captain double, clean sheets at full time", () => {
+  const p = (id) => tp.DEMO_LINEUPS.find((x) => x.id === id);
+  // Nova striker: played 1 + goal 4 = 5.
+  assert.equal(tp.playerPoints(p("home-9"), tp.DEMO_EVENTS, 90), 5);
+  // Nova defender #4 scored at 77′: 1 + 6, no clean sheet (Vertex scored).
+  assert.equal(tp.playerPoints(p("home-4"), tp.DEMO_EVENTS, 90), 7);
+  assert.equal(tp.playerPoints(p("home-4"), tp.DEMO_EVENTS, 60), 1, "goal not yet scored");
+  // Vertex keeper: 1 + 2 saves.
+  assert.equal(tp.playerPoints(p("away-1"), tp.DEMO_EVENTS, 90), 3);
+  // Booked defender.
+  assert.equal(tp.playerPoints(p("away-4"), tp.DEMO_EVENTS, 90), 0);
+  const team = tp.DEMO_POSTED[0];
+  const plain = tp.teamPoints(team.players, null, tp.DEMO_EVENTS, 90);
+  const captained = tp.teamPoints(team.players, team.captain, tp.DEMO_EVENTS, 90);
+  assert.equal(captained - plain, tp.playerPoints(p(team.captain), tp.DEMO_EVENTS, 90));
+  // A clean sheet: no goals against.
+  const quiet = [{ minute: 10, kind: "goal", player: "home-9" }];
+  assert.equal(tp.playerPoints(p("home-2"), quiet, 90), 1 + tp.POINTS.cleanSheet.DEF);
+  assert.equal(tp.playerPoints(p("home-2"), quiet, 89), 1);
+});

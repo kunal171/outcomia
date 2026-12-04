@@ -6,8 +6,9 @@ settle its permissions, backing, lifecycle and recovery rules.
 
 ## GameDay
 
-Sports markets on the existing contracts. Built: the preview at `/gameday`,
-the list of real devnet matches on it, and
+Sports markets on the existing contracts. Built: the preview at `/gameday`
+(with a penalty game you can play as shooter or goalkeeper), the list of real
+devnet matches on it, and
 [callouts](prediction-markets.md#callouts). Match pages are not built.
 
 - **Lock before the action:** each market closes before the part of the match it
@@ -17,6 +18,15 @@ the list of real devnet matches on it, and
   change.
 - **Before automation:** M4 penalties, closing finished accounts, and an operator
   role narrower than protocol admin.
+- **Team picks (preview at `/gameday/team`):** pick 11 of the 22 confirmed
+  starters (1 goalkeeper, 4–5 defenders, 3–4 midfielders, 2–3 forwards) and a
+  captain who scores double. Teams open when lineups are confirmed, about an
+  hour before kickoff, and lock at kickoff. A team is posted for anyone to
+  answer or sent to a friend; both sides stake the same and the higher points
+  total takes both. The rules and scoring live in `app/lib/team-pick.ts`.
+  - **Needs a contract change:** a head-to-head account holding both stakes and
+    both teams, settled by a proposal of each side's points from the published
+    match report, with the usual review and dispute window.
 - **Later, needing contract changes:** club GameDay
   ([#68](https://github.com/kunal171/outcomia/issues/68)) and in-play trading
   (order delay, pause and resume, order expiry, earlier proposals).
