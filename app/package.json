@@ -46,6 +46,7 @@
     "@solana/wallet-adapter-react": "0.15.40",
     "@solana/wallet-adapter-react-ui": "0.9.40",
     "@solana/web3.js": "1.99.0",
+    "bigint-buffer": "file:./vendor/bigint-buffer",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
@@ -61,11 +62,16 @@
     "ws@^8": "^8.23.1",
     "secp256k1@^5": "^5.0.2",
     "cross-spawn@^6": "^6.0.10",
+    "jayson": "^5.1.0",
+    "toml": "^5.0.1",
+    "elliptic": "^6.6.1",
+    "bigint-buffer": "$bigint-buffer",
     "isows": {
       "ws": "^8.23.1"
     },
     "isomorphic-ws": {
       "ws": "^8.23.1"
-    }
+    },
+    "dompurify": "^3.5.1"
   }
 }

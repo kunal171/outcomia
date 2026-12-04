@@ -1,0 +1,9 @@
+{
+  "name": "bigint-buffer",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Pure-JS stand-in for bigint-buffer 1.1.5 (GHSA-3gc7-fjrx-p6mg: buffer overflow in its native toBigIntLE). Same API, no native binding.",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "license": "Apache-2.0"
+}
