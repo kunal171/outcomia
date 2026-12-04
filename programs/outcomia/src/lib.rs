@@ -351,6 +351,62 @@ pub mod outcomia {
         crate::instructions::collateral_mints::handle_set_collateral_mint(ctx, symbol, enabled)
     }
 
+    /// A member who may create club markets stages a club multi-outcome
+    /// market's terms in chunks.
+    pub fn write_club_multi_outcome_terms(
+        ctx: Context<WriteClubMultiOutcomeTerms>,
+        market_id: [u8; 32],
+        offset: u32,
+        bytes: Vec<u8>,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome::handle_write_club_multi_outcome_terms(
+            ctx, market_id, offset, bytes,
+        )
+    }
+
+    /// Creates a draft multi-outcome market owned by a club from staged terms.
+    pub fn create_club_multi_outcome_market(
+        ctx: Context<CreateClubMultiOutcomeMarket>,
+        market_id: [u8; 32],
+        terms_hash: [u8; 32],
+        display_name: String,
+        access: ClubMarketAccess,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome::handle_create_club_multi_outcome_market(
+            ctx,
+            market_id,
+            terms_hash,
+            display_name,
+            access,
+        )
+    }
+
+    /// Opens a draft club multi-outcome market (club admin or its creator-member).
+    pub fn open_club_multi_outcome_market(ctx: Context<OpenClubMultiOutcomeMarket>) -> Result<()> {
+        crate::instructions::club_multi_outcome::handle_open_club_multi_outcome_market(ctx)
+    }
+
+    /// Stops trading in a club multi-outcome market early.
+    pub fn close_club_multi_outcome_trading(
+        ctx: Context<ManageClubMultiOutcomeMarket>,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome::handle_close_club_multi_outcome_trading(ctx)
+    }
+
+    /// Creates a club multi-outcome market's empty book.
+    pub fn initialize_club_multi_outcome_book(
+        ctx: Context<InitializeClubMultiOutcomeBook>,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome::handle_initialize_club_multi_outcome_book(ctx)
+    }
+
+    /// Creates an empty position in a club multi-outcome market.
+    pub fn initialize_club_multi_outcome_position(
+        ctx: Context<InitializeClubMultiOutcomePosition>,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome::handle_initialize_club_multi_outcome_position(ctx)
+    }
+
     /// Opens a draft club market (club admin or its creator-member).
     pub fn open_club_prediction_market(ctx: Context<OpenClubPredictionMarket>) -> Result<()> {
         crate::instructions::club_markets::handle_open_club_prediction_market(ctx)
