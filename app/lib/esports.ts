@@ -341,3 +341,42 @@ export const targetLife = (elapsed: number) =>
 export const spawnGap = (elapsed: number) =>
   Math.round(620 - 300 * progress(elapsed));
 export const hitPoints = (combo: number) => 100 + Math.min(combo, 10) * 20;
+
+// ----- Tracking: keep the crosshair on a target that drifts and speeds up.
+export const TRACK_ROUND_MS = 15_000;
+/** Target radius, as a share of the screen's shorter side. */
+export const TRACK_RADIUS = 0.07;
+/** Where the target is, in percent of the screen, `ms` into the round. Two
+ * sine waves at unrelated rates; the speed rises through the round. */
+export function trackPoint(ms: number): { x: number; y: number } {
+  const t = ms / 1000;
+  // Phase grows faster over time: speed goes from 1x to about 1.8x.
+  const phase = t + (0.8 * t * t) / (2 * (TRACK_ROUND_MS / 1000));
+  return {
+    x: 50 + 38 * Math.sin(phase * 1.13),
+    y: 52 + 30 * Math.sin(phase * 1.71 + 0.9),
+  };
+}
+/** Whether a pointer at (px, py) percent is on the target, on a screen of
+ * `width` x `height` pixels. */
+export function onTrack(
+  px: number,
+  py: number,
+  target: { x: number; y: number },
+  width: number,
+  height: number,
+): boolean {
+  const dx = ((px - target.x) / 100) * width;
+  const dy = ((py - target.y) / 100) * height;
+  return Math.hypot(dx, dy) <= TRACK_RADIUS * Math.min(width, height);
+}
+
+// ----- Reaction: wait for green, then click.
+export const REACTION_ROUNDS = 5;
+/** A random wait before green, 1.2 to 3.5 seconds. */
+export const reactionDelay = (random: number = Math.random()) =>
+  1200 + Math.round(random * 2300);
+export type ReactionRating = "elite" | "fast" | "good" | "slow";
+/** A rating for an average reaction time in milliseconds. */
+export const reactionRating = (ms: number): ReactionRating =>
+  ms < 200 ? "elite" : ms < 250 ? "fast" : ms < 320 ? "good" : "slow";

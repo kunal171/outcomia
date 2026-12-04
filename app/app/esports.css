@@ -2248,3 +2248,126 @@ li[data-state="settled"] .es-result {
     font-size: 16px;
   }
 }
+
+/* ---------- Mini games: aim, tracking, reaction ---------- */
+.es-mini {
+  display: grid;
+  gap: var(--space-5);
+}
+.es-mini-tabs {
+  display: inline-flex;
+  justify-self: start;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-inset);
+}
+.es-mini-tabs button {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.es-mini-tabs button[aria-selected="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.es-mini-panel {
+  animation: es-mini-in 240ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes es-mini-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+/* Tracking */
+.es-tracking .es-aim-screen {
+  cursor: none;
+  touch-action: none;
+}
+.es-tracking .es-aim-screen[data-phase="idle"],
+.es-tracking .es-aim-screen[data-phase="over"] {
+  cursor: default;
+}
+.es-tracking-target {
+  position: absolute;
+  width: var(--size);
+  aspect-ratio: 1;
+  border: 2px solid rgb(var(--hue-5-rgb));
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--hue-5-rgb) / 0.35) 0 22%, transparent 24%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.es-tracking-target[data-locked] {
+  border-color: var(--yes);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--yes) 25%, transparent);
+}
+
+/* Reaction */
+.es-react-pad {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  width: 100%;
+  padding: var(--space-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-inset);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: background-color 90ms linear, color 90ms linear;
+}
+.es-react-pad[data-phase="wait"] {
+  background: color-mix(in srgb, var(--no) 70%, var(--surface-inset));
+  color: #fff;
+}
+.es-react-pad[data-phase="go"] {
+  background: var(--yes);
+  color: #111;
+}
+.es-react-pad[data-phase="early"] {
+  background: color-mix(in srgb, var(--warn) 55%, var(--surface-inset));
+}
+.es-react-message {
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 4vw, 2.4rem);
+  text-align: center;
+}
+.es-react-rounds {
+  position: absolute;
+  inset: auto 0 var(--space-4);
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.es-react-rounds span {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  height: 26px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  opacity: 0.45;
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+}
+.es-react-rounds span[data-done] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-mini-panel {
+    animation: none;
+  }
+}

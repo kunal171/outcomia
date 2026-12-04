@@ -7,7 +7,7 @@ import { useI18n } from "../preferences-provider";
 export function GameDayTabs({
   active,
 }: {
-  active: "live" | "callouts" | "challenges";
+  active: "live" | "team" | "callouts" | "challenges";
 }) {
   const { t } = useI18n();
   return (
@@ -15,6 +15,7 @@ export function GameDayTabs({
       {(
         [
           ["live", "/gameday/live", "GameDay live"],
+          ["team", "/gameday/team", "Team picks"],
           ["callouts", "/gameday/callouts", "Callouts"],
           ["challenges", "/gameday/challenges", "My challenges"],
         ] as const
@@ -25,6 +26,7 @@ export function GameDayTabs({
           aria-current={active === id ? "page" : undefined}
         >
           {t(label)}
+          {id === "team" && <span className="gd-tab-soon">{t("Soon")}</span>}
         </Link>
       ))}
     </nav>

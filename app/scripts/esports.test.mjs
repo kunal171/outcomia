@@ -119,3 +119,21 @@ test("the aim trainer speeds up over the round and caps streak points", () => {
   assert.equal(e.hitPoints(3), 160);
   assert.equal(e.hitPoints(50), e.hitPoints(10));
 });
+
+test("tracking: the target stays on screen and the hit test uses the radius", () => {
+  for (let ms = 0; ms <= e.TRACK_ROUND_MS; ms += 37) {
+    const p = e.trackPoint(ms);
+    assert.ok(p.x > 5 && p.x < 95 && p.y > 15 && p.y < 90, `${ms}: ${p.x},${p.y}`);
+  }
+  const target = { x: 50, y: 50 };
+  assert.equal(e.onTrack(50, 50, target, 800, 500), true);
+  // Radius 7% of 500 = 35 px; 30 px right is on, 40 px is off.
+  assert.equal(e.onTrack(50 + (30 / 800) * 100, 50, target, 800, 500), true);
+  assert.equal(e.onTrack(50 + (40 / 800) * 100, 50, target, 800, 500), false);
+});
+
+test("reaction: waits 1.2 to 3.5 s and rates the average", () => {
+  assert.equal(e.reactionDelay(0), 1200);
+  assert.equal(e.reactionDelay(1), 3500);
+  assert.deepEqual([180, 230, 300, 400].map(e.reactionRating), ["elite", "fast", "good", "slow"]);
+});
