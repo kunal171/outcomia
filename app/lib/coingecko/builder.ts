@@ -16,6 +16,8 @@ import {
 
 /** The soonest observation time a new market may use. */
 export const MIN_LEAD_SECONDS = 2 * HOUR_SECONDS;
+/** Trading closes this long before the observation time. */
+export const CLOSE_LEAD_SECONDS = HOUR_SECONDS;
 const DAY = 24 * HOUR_SECONDS;
 
 /** A round strike near the current price: three significant digits. */
@@ -47,8 +49,7 @@ export function localInputValue(seconds: number): string {
 }
 
 export type BuildResult =
-  | { ok: true; reference: PriceReference }
-  | { ok: false; error: string };
+  { ok: true; reference: PriceReference } | { ok: false; error: string };
 
 export function buildPriceReference(
   asset: PriceAsset,
@@ -105,12 +106,16 @@ export function applyPriceTerms(
     draft: {
       ...draft,
       ...text,
-      closeTime: localInputValue(at),
+      // Trading stops an hour early: near the observation the price is
+      // almost known, so late trades would only pick off resting orders.
+      closeTime: localInputValue(at - CLOSE_LEAD_SECONDS),
       earliestResolutionTime: localInputValue(at + SETTLEMENT_DELAY_SECONDS),
       fallbackAvailableTime: localInputValue(at + DAY),
       fallbackDeadlineTime: localInputValue(at + 3 * DAY),
       additionalRules: [
-        ...draft.additionalRules.filter((row) => row.key !== PRICE_REFERENCE_KEY),
+        ...draft.additionalRules.filter(
+          (row) => row.key !== PRICE_REFERENCE_KEY,
+        ),
         {
           id: `${PRICE_REFERENCE_KEY}-${at}`,
           key: PRICE_REFERENCE_KEY,
@@ -123,7 +128,7 @@ export function applyPriceTerms(
 }
 
 /** Why a serialized rules document with a price reference cannot be used as
- * is, or null. Trading must stop by the observation time, and nobody may
+ * is, or null. Trading must stop an hour before the observation time, and nobody may
  * propose before the settlement point is final. */
 export function priceTermsIssue(json: string | null): string | null {
   if (!json) return null;
@@ -136,8 +141,11 @@ export function priceTermsIssue(json: string | null): string | null {
   const reference = priceReferenceFromRules(doc);
   if (!reference) return null;
   const at = reference.observationTimestamp;
-  if (typeof doc.closeTimestamp === "number" && doc.closeTimestamp > at)
-    return "Trading must close at or before the price observation time.";
+  if (
+    typeof doc.closeTimestamp === "number" &&
+    doc.closeTimestamp > at - CLOSE_LEAD_SECONDS
+  )
+    return "Trading must close at least an hour before the price observation time.";
   const earliest =
     typeof doc.earliestResolutionTimestamp === "number"
       ? doc.earliestResolutionTimestamp

@@ -48,8 +48,10 @@ tested in `app/scripts/coingecko.test.mjs`.
 - **Strict comparison:** a tie with the strike resolves NO. Prices are compared
   as exact decimal strings. CoinGecko returns long-tail prices such as `2.08e-7`
   as JSON numbers, so they are converted to decimals first.
-- **Timing:** trading closes at the observation time. The settlement price is
-  read 15 minutes later, which is also the earliest proposal time.
+- **Timing:** trading closes an hour before the observation time, because the
+  price is nearly known by then and late trades would only pick off resting
+  orders. The settlement price is read 15 minutes after the observation time,
+  which is also the earliest proposal time.
 - **Resolution stays manual.** The resolver proposes as usual. The market page
   shows the price the rules point to, so the proposal can be checked during the
   review period.
@@ -75,6 +77,7 @@ tested in `app/scripts/coingecko.test.mjs`.
 | `app/lib/coingecko/decimal.ts` | Exact decimals from JSON numbers |
 | `app/lib/coingecko/builder.ts` | Builder choices to a rules draft |
 | `app/lib/coingecko/server.ts` | Server-only client: plan, key header, cache, dedupe |
+| `app/lib/coingecko/budget.ts` | Caps on calls that reach CoinGecko |
 | `app/lib/coingecko/routes.ts` | `/api/market-data/{search,quote,settlement}`: validation, per-client limit, caching |
 | `app/components/price-reference/` | Builder, market-page panel, sparkline |
 
@@ -83,12 +86,21 @@ a coin id or a Solana mint and pool address, checked against strict patterns.
 Settled points are cached for a day. Live quotes are cached for a minute, at the
 edge and on the server.
 
+**Quota.** Requests for many different coins or hours would all miss the cache,
+so calls that reach CoinGecko are capped: 60 a minute per server instance, and
+10,000 a UTC day across all instances (counted in the Upstash store the RPC
+proxy uses; without Upstash only the per-instance cap applies). Over the cap,
+the routes answer "unavailable" like a rate limit. If Redis fails, the
+per-instance cap still applies.
+
 ## Configuration
 
 | Variable | Meaning |
 | --- | --- |
 | `COINGECKO_API_KEY` | Server only. Paid plans such as Analyst use `pro-api.coingecko.com` with `x-cg-pro-api-key`. |
 | `COINGECKO_API_PLAN` | Set to `demo` for a free Demo key (`api.coingecko.com`, `x-cg-demo-api-key`). Leave empty for a paid key. |
+| `COINGECKO_CALLS_PER_MINUTE` | Upstream calls per server instance per minute. Default 60. |
+| `COINGECKO_CALLS_PER_DAY` | Upstream calls per UTC day across instances, with `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Default 10,000 (about 300k a month). |
 
 Without a key, the app uses the public API, with GeckoTerminal's public API for
 onchain data. That works, but it is rate limited, so live prices can show as

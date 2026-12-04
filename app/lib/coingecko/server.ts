@@ -26,6 +26,7 @@ import {
   type PriceSeries,
   type SettlementPoint,
 } from "./settlement";
+import { budgetFromEnv, type UpstreamBudget } from "./budget";
 
 export type CoinGeckoPlan = "pro" | "demo" | "public";
 
@@ -113,6 +114,7 @@ export function createCoinGecko(
   env: Env,
   transport: typeof fetch = fetch,
   now: () => number = Date.now,
+  allowUpstream: UpstreamBudget = budgetFromEnv(env),
 ) {
   const config = coingeckoConfig(env);
   const cache = new Map<string, Entry>();
@@ -123,6 +125,8 @@ export function createCoinGecko(
     const hit = cache.get(url);
     if (hit && hit.until > now()) return hit.value;
     const value = (async () => {
+      // Over budget reads like a rate limit: callers already show "unavailable".
+      if (!(await allowUpstream())) throw new CoinGeckoUnavailable(429);
       let response: Response;
       try {
         response = await transport(url, {
@@ -171,11 +175,16 @@ export function createCoinGecko(
     const attrs = (token as { data?: { attributes?: Record<string, unknown> } })
       ?.data?.attributes;
     if (!attrs) return null;
-    const symbol = String(attrs.symbol ?? "").trim().slice(0, 64);
-    const name = String(attrs.name ?? "").trim().slice(0, 64);
+    const symbol = String(attrs.symbol ?? "")
+      .trim()
+      .slice(0, 64);
+    const name = String(attrs.name ?? "")
+      .trim()
+      .slice(0, 64);
     if (!symbol || !name) return null;
     const image =
-      typeof attrs.image_url === "string" && attrs.image_url.startsWith("https://")
+      typeof attrs.image_url === "string" &&
+      attrs.image_url.startsWith("https://")
         ? attrs.image_url
         : null;
     if (isCoinId(attrs.coingecko_coin_id))
@@ -189,7 +198,8 @@ export function createCoinGecko(
       .map((p) => (p as { attributes?: Record<string, unknown> }).attributes)
       .filter((a) => a && isSolanaAddress(a.address))
       .sort(
-        (a, b) => Number(b!.reserve_in_usd ?? 0) - Number(a!.reserve_in_usd ?? 0),
+        (a, b) =>
+          Number(b!.reserve_in_usd ?? 0) - Number(a!.reserve_in_usd ?? 0),
       )[0];
     if (!top) return null;
     return {

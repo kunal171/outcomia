@@ -2196,7 +2196,7 @@
   "Price data is unavailable right now.": "कीमत डेटा अभी उपलब्ध नहीं है।",
   "Too many requests; try again shortly.": "बहुत ज़्यादा अनुरोध; थोड़ी देर में फिर कोशिश करें।",
   "Search for 2 to 64 characters.": "2 से 64 अक्षरों तक खोजें।",
-  "Trading must close at or before the price observation time.": "ट्रेडिंग कीमत के ऑब्ज़र्वेशन समय पर या उससे पहले बंद होनी चाहिए।",
+  "Trading must close at least an hour before the price observation time.": "ट्रेडिंग कीमत देखे जाने के समय से कम से कम एक घंटा पहले बंद होनी चाहिए।",
   "The earliest resolution must be at least 15 minutes after the price observation time.": "सबसे पहला रिज़ॉल्यूशन कीमत के ऑब्ज़र्वेशन समय के कम से कम 15 मिनट बाद होना चाहिए।",
   "On-chain data provided by GeckoTerminal": "ऑन-चेन डेटा GeckoTerminal द्वारा प्रदान किया गया",
   "View {value0} in the explorer": "{value0} को एक्सप्लोरर में देखें",

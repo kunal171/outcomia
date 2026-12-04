@@ -2534,14 +2534,14 @@ test("CoinGecko price-market terms pass the upload parser and schedule check", a
   const content = draftRules.serializePredictionRulesDraft(draft, rules().primaryResolver);
   assert.equal(builder.priceTermsIssue(content), null);
   const parsed = await parsePredictionRules(new TextEncoder().encode(content).buffer);
-  assert.equal(parsed.closeTs.toNumber(), observation);
+  assert.equal(parsed.closeTs.toNumber(), observation - 3600);
   assert.equal(parsed.earliestResolutionTs.toNumber(), observation + 900);
   assert.equal(parsed.fallback.availableTs.toNumber(), observation + 86400);
   assert.equal(scheduleIssue(parsed), null);
-  // A creator who moves trading close past the observation hour is stopped.
+  // A creator who moves trading close into the last hour is stopped.
   const late = JSON.parse(content);
-  late.closeTimestamp = observation + 3600;
-  assert.match(builder.priceTermsIssue(JSON.stringify(late)), /close at or before/);
+  late.closeTimestamp = observation - 3599;
+  assert.match(builder.priceTermsIssue(JSON.stringify(late)), /an hour before/);
   const early = JSON.parse(content);
   early.earliestResolutionTimestamp = observation;
   assert.match(builder.priceTermsIssue(JSON.stringify(early)), /15 minutes/);

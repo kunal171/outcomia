@@ -212,6 +212,53 @@ test("a long-tail Solana mint uses its deepest pool", async () => {
   assert.ok(calls.every((c) => c.url.startsWith("https://api.geckoterminal.com/api/v2/networks/solana/")));
 });
 
+const budget = loadTypeScript(new URL("../lib/coingecko/budget.ts", import.meta.url));
+
+test("the per-instance budget allows a fixed number of upstream calls a minute", () => {
+  let nowMs = 0;
+  const allow = budget.localBudget(2, () => nowMs);
+  assert.deepEqual([allow(), allow(), allow()], [true, true, false]);
+  nowMs += 60_000;
+  assert.equal(allow(), true);
+});
+
+test("the shared daily budget counts in Upstash and fails open", async () => {
+  let count = 0;
+  let down = false;
+  const bodies = [];
+  const fetcher = async (_url, init) => {
+    if (down) throw new Error("offline");
+    bodies.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ result: ++count }));
+  };
+  const shared = budget.upstashDailyBudget("https://redis", "t", 2, fetcher, () => 86_400_000 * 3);
+  assert.deepEqual([await shared(), await shared(), await shared()], [true, true, false]);
+  assert.equal(bodies[0][3], "outcomia:coingecko:3");
+  down = true;
+  assert.equal(await shared(), null);
+  const combined = budget.upstreamBudget(() => true, shared);
+  assert.equal(await combined(), true, "a Redis outage leaves only the local cap");
+  down = false;
+  assert.equal(await combined(), false, "over the daily budget");
+  assert.equal(await budget.upstreamBudget(() => false, shared)(), false);
+});
+
+test("over budget, a cache miss is unavailable and nothing reaches CoinGecko", async () => {
+  const { transport, calls } = fakeTransport([
+    [/market_chart/, [200, { prices: [[OBS * 1000, 1]] }]],
+  ]);
+  let open = true;
+  const cg = server.createCoinGecko({}, transport, () => OBS * 1000, async () => open);
+  assert.equal((await cg.quote(coinRef.asset)).priceUsd, "1");
+  open = false;
+  assert.equal((await cg.quote(coinRef.asset)).priceUsd, "1", "a cache hit costs nothing");
+  await assert.rejects(
+    cg.quote({ kind: "coin", coinId: "bitcoin" }),
+    (e) => e.name === "CoinGeckoUnavailable" && e.status === 429,
+  );
+  assert.equal(calls.length, 1);
+});
+
 const routes = loadTypeScript(new URL("../lib/coingecko/routes.ts", import.meta.url));
 const req = (path, ip = "1.1.1.1") =>
   new Request(`https://app.test/api/market-data/${path}`, { headers: { "x-real-ip": ip } });
@@ -291,7 +338,7 @@ test("generated terms survive the real rules serializer and read back", () => {
   assert.equal(draft.additionalRules.length, 2, "old reference replaced, other rules kept");
   const doc = JSON.parse(rulesDraft.serializePredictionRulesDraft(draft, "Creator111"));
   assert.deepEqual(plain(ref.priceReferenceFromRules(doc)), coinRef);
-  assert.equal(doc.closeTimestamp, OBS);
+  assert.equal(doc.closeTimestamp, OBS - 3600);
   assert.equal(doc.earliestResolutionTimestamp, OBS + 900);
   assert.equal(doc.additionalRules.note, "keep me");
   assert.match(doc.resolutionRules.yesCriteria, /strictly above 150 USD/);

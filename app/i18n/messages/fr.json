@@ -2196,7 +2196,7 @@
   "Price data is unavailable right now.": "Les données de prix sont indisponibles pour le moment.",
   "Too many requests; try again shortly.": "Trop de requêtes ; réessayez bientôt.",
   "Search for 2 to 64 characters.": "Recherchez entre 2 et 64 caractères.",
-  "Trading must close at or before the price observation time.": "Les échanges doivent se clôturer au plus tard à l’heure d’observation du prix.",
+  "Trading must close at least an hour before the price observation time.": "Le trading doit fermer au moins une heure avant l'heure d'observation du prix.",
   "The earliest resolution must be at least 15 minutes after the price observation time.": "La résolution la plus précoce doit avoir lieu au moins 15 minutes après l’heure d’observation du prix.",
   "On-chain data provided by GeckoTerminal": "Données on-chain fournies par GeckoTerminal",
   "View {value0} in the explorer": "Voir {value0} dans l’explorateur",
