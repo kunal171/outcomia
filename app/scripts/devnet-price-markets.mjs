@@ -395,9 +395,14 @@ async function settleOnce() {
   }
 }
 
-if (mode === "create") await create();
-else if (!loop) await settleOnce();
-else
+// Open RPC and upload clients keep Node alive; leave once the work is done.
+if (mode === "create") {
+  await create();
+  process.exit(0);
+} else if (!loop) {
+  await settleOnce();
+  process.exit(0);
+} else
   for (;;) {
     try {
       await settleOnce();
