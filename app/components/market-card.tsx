@@ -102,7 +102,14 @@ export function MarketCard({
           </a>
         )}
         <span className="market-card-trade" aria-hidden="true">
-          {t("Trade")} <span className="market-card-arrow">→</span>
+          {t(
+            status === "resolved"
+              ? "View result"
+              : OVER.has(status)
+                ? "View market"
+                : "Trade",
+          )}{" "}
+          <span className="market-card-arrow">→</span>
         </span>
       </div>
     </article>
