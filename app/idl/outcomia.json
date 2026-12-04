@@ -20768,6 +20768,160 @@
           "type": "pubkey"
         }
       ]
+    },
+    {
+      "name": "set_market_dispute_window",
+      "docs": [
+        "Lets an active admin give a public binary market a shorter dispute",
+        "window (15 minutes up to the regular one) before its first proposal."
+      ],
+      "discriminator": [
+        92,
+        87,
+        80,
+        68,
+        116,
+        57,
+        151,
+        194
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "docs": [
+            "A public binary market; club markets live under another seed and keep",
+            "the club window."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  101,
+                  100,
+                  105,
+                  99,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "PredictionMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute",
+          "docs": [
+            "Created here, before any proposal, so the first proposal keeps this",
+            "window instead of taking the regular one."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "window_seconds",
+          "type": "u64"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -21733,6 +21887,19 @@
         200,
         155,
         240
+      ]
+    },
+    {
+      "name": "MarketDisputeWindowSetEvent",
+      "discriminator": [
+        248,
+        157,
+        185,
+        171,
+        14,
+        40,
+        192,
+        99
       ]
     }
   ],
@@ -22941,6 +23108,11 @@
       "code": 6240,
       "name": "NotProposedSuperAdmin",
       "msg": "Only the proposed wallet can accept the super admin role"
+    },
+    {
+      "code": 6241,
+      "name": "InvalidMarketDisputeWindow",
+      "msg": "A market's own dispute window must be 15 minutes to the regular window, set before any proposal"
     }
   ],
   "types": [
@@ -27707,6 +27879,30 @@
           },
           {
             "name": "new_super_admin",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarketDisputeWindowSetEvent",
+      "docs": [
+        "An admin gave one binary market a shorter dispute window before its first",
+        "proposal (for example a price market that settles on a public data point)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "window_seconds",
+            "type": "u64"
+          },
+          {
+            "name": "admin",
             "type": "pubkey"
           }
         ]

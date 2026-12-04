@@ -1163,3 +1163,25 @@ fn conflicted_or_disabled_admins_cannot_void_a_market() {
     let ix = d.void(&disabled.pubkey());
     d.f.fails(&disabled, ix, "AdminDisabled");
 }
+
+/// A club market keeps the club window: the instruction only takes public
+/// binary markets.
+#[test]
+fn a_club_market_cannot_get_its_own_window() {
+    let mut d = Disputes::new();
+    let admin = d.admin(false);
+    let ix = ix(
+        outcomia::accounts::SetMarketDisputeWindow {
+            admin: admin.pubkey(),
+            admin_record: pda(&[ADMIN_SEED, admin.pubkey().as_ref()]),
+            market: market(),
+            dispute_config: pda(&[DISPUTE_CONFIG_SEED]),
+            dispute: record_pda(),
+            system_program: system_program::ID,
+        },
+        outcomia::instruction::SetMarketDisputeWindow {
+            window_seconds: 900,
+        },
+    );
+    d.f.fails(&admin, ix, "ConstraintSeeds");
+}

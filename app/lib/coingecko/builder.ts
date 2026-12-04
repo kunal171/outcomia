@@ -4,6 +4,7 @@ import type { PredictionRulesDraft } from "../prediction-rules-draft";
 import { compareDecimal, decimalFromNumber, isDecimal } from "./decimal";
 import {
   HOUR_SECONDS,
+  PRICE_MARKET_REVIEW_SECONDS,
   PRICE_REFERENCE_KEY,
   priceReferenceFromRules,
   priceMarketName,
@@ -109,6 +110,7 @@ export function applyPriceTerms(
       // Trading stops an hour early: near the observation the price is
       // almost known, so late trades would only pick off resting orders.
       closeTime: localInputValue(at - CLOSE_LEAD_SECONDS),
+      resolutionDelaySeconds: String(PRICE_MARKET_REVIEW_SECONDS),
       earliestResolutionTime: localInputValue(at + SETTLEMENT_DELAY_SECONDS),
       fallbackAvailableTime: localInputValue(at + DAY),
       fallbackDeadlineTime: localInputValue(at + 3 * DAY),

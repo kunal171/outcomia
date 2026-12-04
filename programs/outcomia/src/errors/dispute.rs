@@ -2,5 +2,5 @@
 pub use super::OutcomiaError::{
     DisputeOpen, DisputeRulingExpired, DisputeRulingNotExpired, DisputeUnavailable,
     DisputeWindowOpen, DisputerHoldsNothing, IneligibleDisputeRuler, InvalidBondRecipient,
-    InvalidDisputeConfig, InvalidDisputeRuling, NoOpenDispute,
+    InvalidDisputeConfig, InvalidDisputeRuling, InvalidMarketDisputeWindow, NoOpenDispute,
 };

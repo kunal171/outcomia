@@ -16,6 +16,12 @@ export const POOL_LOOKBACK_SECONDS = 24 * HOUR_SECONDS;
 /** Wait this long after the observation time before reading the settlement
  * price, so the hourly point or candle is final. */
 export const SETTLEMENT_DELAY_SECONDS = 15 * 60;
+/** A public price market's review delay after the proposal. */
+export const PRICE_MARKET_REVIEW_SECONDS = 15 * 60;
+/** A public price market's own dispute window, set when it is created, so a
+ * proposal made 15 minutes after the observation is final 30 minutes later:
+ * within an hour of the observation time. */
+export const PRICE_MARKET_DISPUTE_WINDOW_SECONDS = 30 * 60;
 
 const COIN_ID = /^[a-z0-9][a-z0-9-]{0,99}$/;
 const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
