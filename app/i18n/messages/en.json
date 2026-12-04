@@ -2256,5 +2256,15 @@
   "Propose": "Propose",
   "{value0} now": "{value0} now",
   "{value0} from the {value1} strike": "{value0} from the {value1} strike",
-  "Powered by CoinGecko API": "Powered by CoinGecko API"
+  "Powered by CoinGecko API": "Powered by CoinGecko API",
+  "Price history": "Price history",
+  "From CoinGecko's daily prices. History, not a forecast.": "From CoinGecko's daily prices. History, not a forecast.",
+  "of past {days}-day periods since {year}, {asset} rose more than {move}. That is the rise it needs now to finish above the strike.": "of past {days}-day periods since {year}, {asset} rose more than {move}. That is the rise it needs now to finish above the strike.",
+  "of past {days}-day periods since {year}, {asset} fell less than {move} or rose. It can fall at most that much now and still finish above the strike.": "of past {days}-day periods since {year}, {asset} fell less than {move} or rose. It can fall at most that much now and still finish above the strike.",
+  "of past {days}-day periods since {year}, {asset} fell more than {move}. That is the fall it needs now to finish below the strike.": "of past {days}-day periods since {year}, {asset} fell more than {move}. That is the fall it needs now to finish below the strike.",
+  "of past {days}-day periods since {year}, {asset} rose less than {move} or fell. It can rise at most that much now and still finish below the strike.": "of past {days}-day periods since {year}, {asset} rose less than {move} or fell. It can rise at most that much now and still finish below the strike.",
+  "{value0} in past years": "{value0} in past years",
+  "{value0} in past years: low – high": "{value0} in past years: low – high",
+  "Past the strike": "Past the strike",
+  "Short of the strike": "Short of the strike"
 }

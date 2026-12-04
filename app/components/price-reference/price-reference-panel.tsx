@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../preferences-provider";
 import { PriceSparkline } from "./price-sparkline";
 import { PoweredByCoinGecko } from "./price-ticker";
+import { PriceHistory } from "./price-history";
 import { loadRulesDocument } from "../../lib/rules-document";
 import {
   outcomeFor,
@@ -244,6 +245,12 @@ export function PriceReferenceView({ reference }: { reference: PriceReference })
                 ? t("Live price unavailable right now. The market itself is unaffected.")
                 : t("Live reading, not the result. The price at the observation time decides.")}
       </p>
+
+      <PriceHistory
+        reference={reference}
+        currentUsd={quote?.priceUsd ?? null}
+        now={now}
+      />
 
       <details className="price-reference-method">
         <summary>{t("How this market settles")}</summary>

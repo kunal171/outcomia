@@ -223,6 +223,62 @@ test("generated price-market names are recognised; others are not", () => {
     assert.equal(ref.looksLikePriceMarketName(name), false, String(name));
 });
 
+const history = loadTypeScript(new URL("../lib/coingecko/history.ts", import.meta.url));
+const DAY_S = 86_400;
+const utc = (y, m, d) => Date.UTC(y, m - 1, d) / 1000;
+
+test("history: one price a day, same date and month range in past years", () => {
+  const raw = [];
+  for (let t = utc(2020, 12, 1); t < utc(2024, 1, 5); t += DAY_S) raw.push([t, 100 + (t - utc(2020, 12, 1)) / DAY_S]);
+  raw.push([utc(2023, 12, 31) + 3600, 1], [Number.NaN, 5], [utc(2021, 1, 1), -1]);
+  const daily = history.normalizeDaily(raw);
+  assert.equal(daily.length, raw.length - 3, "one point per day, bad rows dropped");
+  const observation = utc(2024, 12, 31);
+  assert.deepEqual(plain(history.sameDatePastYears(daily, observation)).map((r) => r.year), [2023, 2022, 2021, 2020]);
+  const month = plain(history.monthRangePastYears(daily, observation));
+  assert.deepEqual(month.map((r) => r.year), [2023, 2022, 2021, 2020]);
+  assert.equal(month[0].days, 31);
+  assert.equal(month[0].highUsd - month[0].lowUsd, 30);
+  assert.deepEqual(plain(history.monthRangePastYears(daily, observation, 32)), [], "short months are left out");
+  // 29 February matches leap years only.
+  assert.deepEqual(plain(history.sameDatePastYears(daily, utc(2028, 2, 29))).map((r) => r.year), []);
+});
+
+test("history: base rate counts windows that end past the needed move", () => {
+  // Doubles every 10 days, then halves for the next 10, repeating.
+  const series = [];
+  for (let i = 0; i < 400; i++) series.push([utc(2022, 1, 1) + i * DAY_S, Math.floor(i / 10) % 2 === 0 ? 100 : 200]);
+  const up = history.baseRate(series, 100, 150, "above", 10);
+  assert.equal(up.samples, 390);
+  assert.ok(Math.abs(up.rate - 0.5) < 0.05, String(up.rate));
+  assert.equal(up.sinceYear, 2022);
+  assert.equal(history.baseRate(series, 100, 250, "above", 10).rate, 0);
+  // Every window ends at 0.5x or 2x here, so "below 1.5x" is the complement.
+  const down = history.baseRate(series, 100, 150, "below", 10);
+  assert.equal(Math.round(down.rate * down.samples) + Math.round(up.rate * up.samples), up.samples);
+  assert.equal(history.baseRate(series, 100, 150, "above", 10, 1000), null, "too few windows");
+  assert.equal(history.baseRate(series, 0, 150, "above", 10), null);
+  assert.equal(history.daysLeft(0, DAY_S * 3 + 100), 3);
+  assert.equal(history.daysLeft(0, 60), 1);
+  assert.equal(history.daysLeft(10, 10), null);
+});
+
+test("history: coins read since 2013 once a day; pools by daily candle", async () => {
+  const { transport, calls } = fakeTransport([
+    [/market_chart\/range/, [200, { prices: [[utc(2013, 4, 28) * 1000, 135.3], [utc(2013, 4, 29) * 1000, 141.96]] }]],
+    [/ohlcv\/day/, [200, { data: { attributes: { ohlcv_list: [[utc(2025, 1, 2), 1, 2, 0.5, 1.5, 9], [utc(2025, 1, 1), 1, 2, 0.5, 1.2, 9]] } } }]],
+  ]);
+  const nowMs = (utc(2026, 12, 4) + 5 * 3600) * 1000;
+  const cg = server.createCoinGecko({}, transport, () => nowMs);
+  assert.deepEqual(plain(await cg.history(coinRef.asset)), [[utc(2013, 4, 28), 135.3], [utc(2013, 4, 29), 141.96]]);
+  await cg.history(coinRef.asset);
+  assert.equal(calls.length, 1, "cached");
+  assert.match(calls[0].url, new RegExp(`from=1367107200&to=${utc(2026, 12, 4)}`));
+  const pool = await cg.history({ kind: "solana-token", tokenAddress: BONK, poolAddress: POOL });
+  assert.deepEqual(plain(pool), [[utc(2025, 1, 1), 1.2], [utc(2025, 1, 2), 1.5]], "named by each day's open, oldest first");
+  assert.match(calls[1].url, /ohlcv\/day\?aggregate=1&before_timestamp=\d+&limit=1000/);
+});
+
 const budget = loadTypeScript(new URL("../lib/coingecko/budget.ts", import.meta.url));
 
 test("the per-instance budget allows a fixed number of upstream calls a minute", () => {
@@ -277,6 +333,7 @@ const stubClient = {
   search: async (q) => [{ q }],
   quote: async () => ({ priceUsd: "1", change24h: null, series: [], at: 1 }),
   settlement: async () => ({ status: "settled", point: { timestamp: OBS, priceUsd: "1" } }),
+  history: async (source) => (source.coinId === "unlisted" ? null : [[OBS, 1]]),
 };
 const allowAll = () => true;
 
@@ -288,6 +345,8 @@ test("routes validate every parameter before calling CoinGecko", async () => {
     ["quote", "quote?token=abc&pool=def"],
     ["settlement", `settlement?coin=solana&at=${OBS + 1}`],
     ["settlement", "settlement?coin=solana"],
+    ["history", "history?coin=Bad_Id"],
+    ["history", "history?token=abc&pool=def"],
   ];
   for (const [kind, path] of bad)
     assert.equal((await routes.handleMarketData(kind, req(path), stubClient, allowAll)).status, 400, path);
@@ -296,6 +355,11 @@ test("routes validate every parameter before calling CoinGecko", async () => {
   assert.match(ok.headers.get("cache-control"), /s-maxage=86400/);
   const pool = await routes.handleMarketData("quote", req(`quote?token=${BONK}&pool=${POOL}`), stubClient, allowAll);
   assert.equal(pool.status, 200);
+  const past = await routes.handleMarketData("history", req("history?coin=solana"), stubClient, allowAll);
+  assert.equal(past.status, 200);
+  assert.match(past.headers.get("cache-control"), /s-maxage=21600/);
+  assert.deepEqual(await past.json(), { series: [[OBS, 1]] });
+  assert.equal((await routes.handleMarketData("history", req("history?coin=unlisted"), stubClient, allowAll)).status, 404);
 });
 
 test("CoinGecko outages become a 503 with a readable message", async () => {

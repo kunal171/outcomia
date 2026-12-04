@@ -380,3 +380,66 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+/* History: base rate, same date and month range in past years. */
+.price-history {
+  margin: 20px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.price-history h3 {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.price-history-note,
+.price-history-muted {
+  color: var(--muted);
+}
+.price-history-note {
+  margin: 4px 0 12px;
+  font-size: var(--text-small);
+}
+.price-history-rate {
+  margin: 0 0 16px;
+}
+.price-history-rate strong {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.price-history-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px 32px;
+}
+.price-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-small);
+}
+.price-history-table caption {
+  padding-bottom: 6px;
+  color: var(--muted);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-align: left;
+  text-transform: uppercase;
+}
+.price-history-table th,
+.price-history-table td {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.price-history-table th {
+  width: 4.5em;
+  font-weight: 500;
+}
+.price-history-table td {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.price-history-table td:last-child:not(:first-of-type) {
+  text-align: right;
+}

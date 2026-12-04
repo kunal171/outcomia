@@ -60,7 +60,7 @@ export function sourceFromQuery(params: URLSearchParams): PriceSource | null {
 }
 
 type Limiter = (request: Request) => boolean;
-type Kind = "search" | "quote" | "settlement";
+type Kind = "search" | "quote" | "settlement" | "history";
 
 export async function handleMarketData(
   kind: Kind,
@@ -83,6 +83,13 @@ export async function handleMarketData(
     if (kind === "quote") {
       const quote = await client.quote(source);
       return quote ? json(200, quote, 60) : json(404, { error: "No price." });
+    }
+    if (kind === "history") {
+      const series = await client.history(source);
+      // Past days are final; a new day is added each midnight.
+      return series
+        ? json(200, { series }, 21_600)
+        : json(404, { error: "No price history." });
     }
     const at = Number(params.get("at"));
     if (!isTopOfHour(at))

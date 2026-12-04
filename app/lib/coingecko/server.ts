@@ -27,6 +27,11 @@ import {
   type SettlementPoint,
 } from "./settlement";
 import { budgetFromEnv, type UpstreamBudget } from "./budget";
+import { normalizeDaily, type DailySeries } from "./history";
+
+/** CoinGecko's first daily prices (BTC) are from 28 April 2013. */
+const HISTORY_START = 1_367_107_200;
+const HISTORY_TTL_MS = 6 * 60 * 60_000;
 
 export type CoinGeckoPlan = "pro" | "demo" | "public";
 
@@ -271,6 +276,46 @@ export function createCoinGecko(
     return { priceUsd, change24h: change24h(series), series, at };
   }
 
+  /** One price a day for as far back as CoinGecko has it: since 2013 for
+   * the oldest coins, since the pool's first day (at most 1000 days) for
+   * pools. The window ends at today's 00:00 UTC, so the URL, and so the
+   * cache entry, is the same all day. */
+  async function history(asset: PriceSource): Promise<DailySeries | null> {
+    const today = Math.floor(now() / 86_400_000) * 86_400;
+    const body =
+      asset.kind === "coin"
+        ? await get(
+            api(`/coins/${asset.coinId}/market_chart/range`, {
+              vs_currency: "usd",
+              from: HISTORY_START,
+              to: today,
+            }),
+            HISTORY_TTL_MS,
+          )
+        : await get(
+            onchain(`/networks/solana/pools/${asset.poolAddress}/ohlcv/day`, {
+              aggregate: 1,
+              before_timestamp: today,
+              limit: 1000,
+              currency: "usd",
+              token: asset.tokenAddress,
+            }),
+            HISTORY_TTL_MS,
+          );
+    if (body === null) return null;
+    const series =
+      asset.kind === "coin"
+        ? coinSeries(body).map(([ts, price]): [number, number] => [ts, Number(price)])
+        : poolSeries(body).map(([ts, price]): [number, number] => [
+            // poolSeries adds an hour to each candle's open (it is written
+            // for hourly candles); a day candle is named by its open.
+            ts - HOUR_SECONDS,
+            Number(price),
+          ]);
+    const daily = normalizeDaily(series);
+    return daily.length ? daily : null;
+  }
+
   /** The settlement price the market's rules name, once it is final. */
   async function settlement(
     asset: PriceSource,
@@ -314,7 +359,7 @@ export function createCoinGecko(
     return point ? { status: "settled", point } : { status: "missing" };
   }
 
-  return { config, search, quote, settlement };
+  return { config, search, quote, settlement, history };
 }
 
 export type CoinGeckoClient = ReturnType<typeof createCoinGecko>;

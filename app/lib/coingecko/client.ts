@@ -49,6 +49,12 @@ export const searchAssets = (query: string, signal?: AbortSignal) =>
 export const fetchQuote = (source: PriceSource, signal?: AbortSignal) =>
   read<QuoteResponse>(`/api/market-data/quote?${sourceQuery(source)}`, signal);
 
+export const fetchHistory = (source: PriceSource, signal?: AbortSignal) =>
+  read<{ series: [number, number][] }>(
+    `/api/market-data/history?${sourceQuery(source)}`,
+    signal,
+  ).then((body) => body.series);
+
 export const fetchSettlement = (
   source: PriceSource,
   at: number,

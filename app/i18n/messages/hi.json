@@ -2256,5 +2256,15 @@
   "Propose": "प्रस्तावित करें",
   "{value0} now": "{value0} अभी",
   "{value0} from the {value1} strike": "{value1} स्ट्राइक से {value0}",
-  "Powered by CoinGecko API": "CoinGecko API द्वारा संचालित"
+  "Powered by CoinGecko API": "CoinGecko API द्वारा संचालित",
+  "Price history": "कीमत का इतिहास",
+  "From CoinGecko's daily prices. History, not a forecast.": "CoinGecko की दैनिक कीमतों से। यह इतिहास है, अनुमान नहीं।",
+  "of past {days}-day periods since {year}, {asset} rose more than {move}. That is the rise it needs now to finish above the strike.": "{year} से अब तक की {days}-दिन की पिछली अवधियों में {asset} {move} से ज़्यादा बढ़ा। स्ट्राइक से ऊपर खत्म होने के लिए अभी इतनी बढ़त चाहिए।",
+  "of past {days}-day periods since {year}, {asset} fell less than {move} or rose. It can fall at most that much now and still finish above the strike.": "{year} से अब तक की {days}-दिन की पिछली अवधियों में {asset} {move} से कम गिरा या बढ़ा। अभी यह अधिकतम इतना गिरकर भी स्ट्राइक से ऊपर खत्म हो सकता है।",
+  "of past {days}-day periods since {year}, {asset} fell more than {move}. That is the fall it needs now to finish below the strike.": "{year} से अब तक की {days}-दिन की पिछली अवधियों में {asset} {move} से ज़्यादा गिरा। स्ट्राइक से नीचे खत्म होने के लिए अभी इतनी गिरावट चाहिए।",
+  "of past {days}-day periods since {year}, {asset} rose less than {move} or fell. It can rise at most that much now and still finish below the strike.": "{year} से अब तक की {days}-दिन की पिछली अवधियों में {asset} {move} से कम बढ़ा या गिरा। अभी यह अधिकतम इतना बढ़कर भी स्ट्राइक से नीचे खत्म हो सकता है।",
+  "{value0} in past years": "पिछले वर्षों में {value0}",
+  "{value0} in past years: low – high": "पिछले वर्षों में {value0}: न्यूनतम – अधिकतम",
+  "Past the strike": "स्ट्राइक के पार",
+  "Short of the strike": "स्ट्राइक तक नहीं"
 }

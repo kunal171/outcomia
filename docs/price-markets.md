@@ -17,6 +17,7 @@ Solana program, the order book or resolution.
 | Create form | Find a Solana token by mint. A token with a CoinGecko coin id settles on that coin; a long-tail token settles on its deepest pool. | `/onchain/networks/solana/tokens/{mint}` and `/onchain/networks/solana/tokens/{mint}/pools` |
 | Create form and market page | Live price, 24h change and a 7-day hourly chart against the strike | `/coins/{id}/market_chart` (`days=7`), or `/onchain/networks/solana/pools/{pool}/ohlcv/hour` |
 | Market lists (public and club) | The live price and its distance from the strike, on each price market's card | `/coins/{id}/market_chart` (`days=7`), or the pool's hourly OHLCV, shared with the market page through the cache |
+| Market page, "Price history" | How often the needed move happened over past periods as long as the time left; the price on the same date in past years; the observation month's low and high in past years. Daily prices since 2013 for the oldest coins, cached 6 hours. Display only. | `/coins/{id}/market_chart/range` from 28 Apr 2013 to today, or `/onchain/networks/solana/pools/{pool}/ohlcv/day` (up to 1000 days) |
 | Market page, after the observation time | The settlement price the rules name, and the outcome it implies | `/coins/{id}/market_chart/range`, or the pool's hourly OHLCV |
 
 The data drives the product: the strike suggestion, the market name and rules,
