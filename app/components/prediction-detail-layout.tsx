@@ -12,6 +12,7 @@ import {
 import type { MarketMetadataAccount } from "../lib/outcomia";
 import { PredictionMarketOverview } from "./prediction/market-overview";
 import { PredictionMarketRules } from "./prediction/market-rules";
+import { PriceReferencePanel } from "./price-reference/price-reference-panel";
 import { PredictionGuide } from "./prediction-guide";
 import { useProtocolRole } from "./protocol-role-provider";
 
@@ -107,6 +108,10 @@ export function PredictionDetailLayout(props: Props) {
         status={label}
         loading={props.loading}
         onRefresh={props.onRefresh}
+      />
+      <PriceReferencePanel
+        rulesUri={market.rulesUri}
+        rulesHash={market.rulesHash}
       />
       <div
         className="prediction-task-tabs"

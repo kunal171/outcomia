@@ -2511,3 +2511,38 @@ test("multi-outcome rules bind ordered labels, criteria, policy and exact bytes"
   );
   await assert.rejects(parsePredictionRules(bytes(doc)), /yesCriteria/);
 });
+
+test("CoinGecko price-market terms pass the upload parser and schedule check", async () => {
+  const builder = loadTypeScript(new URL("../lib/coingecko/builder.ts", import.meta.url));
+  const observation = 2051222400; // 1 Jan 2035, 00:00 UTC
+  const reference = {
+    version: 1,
+    provider: "coingecko",
+    asset: { kind: "coin", coinId: "solana", symbol: "sol", name: "Solana" },
+    comparator: "above",
+    strikeUsd: "150",
+    observationTimestamp: observation,
+  };
+  const start = {
+    ...draftRules.initialPredictionRulesDraft(),
+    fallbackResolver: PublicKey.unique().toBase58(),
+    // Left over from an earlier, sooner date: must not survive.
+    fallbackAvailableTime: "2030-01-01T00:00",
+  };
+  const { name, draft } = builder.applyPriceTerms(start, reference);
+  assert.match(name, /^[\x21-\x7e](?:[\x20-\x7e]{0,62}[\x21-\x7e])?$/);
+  const content = draftRules.serializePredictionRulesDraft(draft, rules().primaryResolver);
+  assert.equal(builder.priceTermsIssue(content), null);
+  const parsed = await parsePredictionRules(new TextEncoder().encode(content).buffer);
+  assert.equal(parsed.closeTs.toNumber(), observation - 3600);
+  assert.equal(parsed.earliestResolutionTs.toNumber(), observation + 900);
+  assert.equal(parsed.fallback.availableTs.toNumber(), observation + 86400);
+  assert.equal(scheduleIssue(parsed), null);
+  // A creator who moves trading close into the last hour is stopped.
+  const late = JSON.parse(content);
+  late.closeTimestamp = observation - 3599;
+  assert.match(builder.priceTermsIssue(JSON.stringify(late)), /an hour before/);
+  const early = JSON.parse(content);
+  early.earliestResolutionTimestamp = observation;
+  assert.match(builder.priceTermsIssue(JSON.stringify(early)), /15 minutes/);
+});

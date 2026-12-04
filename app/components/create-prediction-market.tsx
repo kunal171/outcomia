@@ -14,6 +14,8 @@ import { PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import { AppHeader } from "./app-header";
 import { useProtocolRole } from "./protocol-role-provider";
 import { PredictionRulesEditor } from "./prediction-rules-editor";
+import { PriceMarketBuilder } from "./price-reference/price-market-builder";
+import { applyPriceTerms, priceTermsIssue } from "../lib/coingecko/builder";
 import {
   initialPredictionRulesDraft,
   serializePredictionRulesDraft,
@@ -158,13 +160,12 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
   const [stage, setStage] = useState<string | null>(null);
   const preview = useMemo(() => {
     try {
-      return {
-        json: serializePredictionRulesDraft(
-          { ...draft, fallbackEnabled: !clubKey },
-          creator,
-        ),
-        issue: null,
-      };
+      const json = serializePredictionRulesDraft(
+        { ...draft, fallbackEnabled: !clubKey },
+        creator,
+      );
+      const issue = priceTermsIssue(json);
+      return issue ? { json: null, issue } : { json, issue: null };
     } catch (cause) {
       return {
         json: null,
@@ -456,6 +457,15 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
                 <h2>{t("Market details")}</h2>
               </div>
             </div>
+            <PriceMarketBuilder
+              disabled={pending}
+              onApply={(reference) => {
+                const terms = applyPriceTerms(draft, reference);
+                setName(terms.name);
+                setDraft(terms.draft);
+                setReviewedContent(null);
+              }}
+            />
             <label>
               {t("Short display name")}
               <input

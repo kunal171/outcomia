@@ -1,0 +1,337 @@
+/* Price markets (CoinGecko). One panel on the market page, one builder in the
+ * create form. Numbers are mono; the only colours are YES/NO and the muted
+ * strike, so the panel reads as evidence, not decoration. */
+
+.price-reference {
+  margin: 0 0 32px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.price-reference-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.price-reference-eyebrow,
+.price-builder-label,
+.price-reference-facts dt,
+.price-builder-preview span {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+.price-reference h2 {
+  margin: 8px 0 4px;
+  font-family: var(--font-display);
+  font-size: var(--text-h2);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: var(--tracking-display);
+}
+.price-reference-when {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.price-reference-attribution {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.price-reference-attribution:hover {
+  color: var(--ink);
+}
+.price-reference-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 24px;
+  align-items: center;
+  padding: 20px 0;
+}
+.price-reference-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+.price-reference-facts dd {
+  margin: 6px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+.price-reference-facts dd.price-reference-price {
+  font-size: var(--text-h3);
+}
+.price-change-up {
+  color: var(--yes);
+}
+.price-change-down {
+  color: var(--no);
+}
+.price-reading {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.price-reading-yes {
+  color: var(--yes);
+  background: rgb(var(--yes-rgb) / 0.12);
+}
+.price-reading-no {
+  color: var(--no);
+  background: rgb(var(--no-rgb) / 0.12);
+}
+.price-reading-invalid {
+  color: var(--warn);
+  background: rgb(var(--warn-rgb) / 0.12);
+}
+.price-reference-status {
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.price-reference-method {
+  margin-top: 12px;
+  font-size: var(--text-small);
+}
+.price-reference-method summary {
+  cursor: pointer;
+  color: var(--ink);
+}
+.price-reference-method p {
+  max-width: 68ch;
+  color: var(--muted);
+}
+.price-reference-request {
+  display: block;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  overflow-wrap: anywhere;
+}
+
+.price-sparkline {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.price-sparkline-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.price-sparkline-strike {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.price-sparkline-yes-zone {
+  fill: rgb(var(--yes-rgb) / 0.07);
+}
+.price-sparkline-dot {
+  fill: var(--accent);
+}
+
+/* Builder, inside the create form. */
+.price-builder {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+}
+.price-builder > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 16px 20px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.price-builder > summary small {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+.price-builder-body {
+  display: grid;
+  gap: 16px;
+  padding: 4px 20px 20px;
+}
+.price-builder-search-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.price-builder-search-row input {
+  flex: 1;
+  min-width: 0;
+}
+.price-builder-results {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  overflow: hidden;
+}
+.price-builder-results li + li {
+  border-top: 1px solid var(--line);
+}
+.price-builder-results button {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.price-builder-results button:hover,
+.price-builder-results button:focus-visible {
+  background: var(--surface-2);
+}
+.price-builder-results img,
+.price-builder-logo {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+.price-builder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.price-builder-symbol,
+.price-builder-meta {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+}
+.price-builder-picked {
+  display: grid;
+  gap: 16px;
+}
+.price-builder-quote {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 20px;
+  align-items: center;
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+.price-builder-quote > div {
+  display: grid;
+  gap: 4px;
+}
+.price-builder-price {
+  font-family: var(--font-mono);
+  font-size: var(--text-h3);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.price-builder-side {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.price-builder-side legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+.price-builder-side label {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.price-builder-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.6fr);
+  gap: 16px;
+  align-items: start;
+}
+.price-builder-preview {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.price-builder-preview strong {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.price-builder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+}
+
+@media (max-width: 720px) {
+  .price-reference {
+    padding: 20px 16px;
+  }
+  .price-reference-head {
+    flex-direction: column;
+  }
+  .price-reference-body,
+  .price-builder-quote,
+  .price-builder-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.price-sparkline-observed {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+/* The create form styles every label as a stacked field; the side choice is
+ * a pair of inline radios. */
+.market-create-form .price-builder-side label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.market-create-form .price-builder-side input[type="radio"] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.market-create-form .price-builder-results button {
+  font-size: 14px;
+}
