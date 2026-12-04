@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test:prediction": "node scripts/optional-query.test.mjs && node scripts/batched-accounts.test.mjs && node scripts/market-cache.test.mjs && node scripts/market-snapshot.test.mjs && node scripts/prediction-series.test.mjs && node scripts/prediction-rules.test.mjs && node scripts/prediction-matching-plan.test.mjs && node scripts/arweave-rules.test.mjs && node scripts/correction-window.test.mjs && node scripts/disputes.test.mjs",
     "test:wallet": "node scripts/wallet-overview.test.mjs && node scripts/trade-history.test.mjs",
-    "test:shared": "node scripts/shared-trading.test.mjs",
+    "test:shared": "node scripts/shared-trading.test.mjs && node scripts/bigint-buffer.test.mjs",
     "test:clubs": "node scripts/clubs.test.mjs && node scripts/club-deposits.test.mjs && node scripts/club-lifecycle.test.mjs",
     "test:callouts": "node scripts/callouts.test.mjs && node scripts/challenges.test.mjs && node scripts/challenge-history.test.mjs",
     "test:categories": "node scripts/market-categories.test.mjs",
