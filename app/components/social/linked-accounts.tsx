@@ -100,6 +100,28 @@ export function LinkedAccounts({ user }: { user: WalletUser }) {
           </li>
         )}
       </ul>
+      <p className="profile-editor-note">
+        {t(
+          "Unlinking a Canton party also signs it out everywhere. Lost a device? Sign out of every session at once.",
+        )}{" "}
+        <button
+          type="button"
+          className="text-button"
+          disabled={pending}
+          onClick={() =>
+            void run(async () => {
+              const response = await fetch("/api/indexer/auth/logout-all", {
+                method: "POST",
+              });
+              if (!response.ok)
+                throw new Error(t("Couldn't sign out everywhere. Try again."));
+              session?.setUser(null);
+            })
+          }
+        >
+          {t("Sign out on all devices")}
+        </button>
+      </p>
       {pending && <p role="status">{t("Approve in your wallet…")}</p>}
       {(issue ?? session?.error) && (
         <p role="alert">{t(issue ?? session?.error ?? "")}</p>

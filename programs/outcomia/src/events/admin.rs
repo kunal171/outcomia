@@ -42,6 +42,43 @@ pub struct AdminRemovedEvent {
     pub removed_by: Pubkey,
 }
 
+/// The super admin proposed handing the role to `new_super_admin`.
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct SuperAdminTransferProposedEvent {
+    pub protocol_config: Pubkey,
+    pub super_admin: Pubkey,
+    pub new_super_admin: Pubkey,
+}
+
+/// The super admin cancelled a pending handover.
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct SuperAdminTransferCancelledEvent {
+    pub protocol_config: Pubkey,
+    pub super_admin: Pubkey,
+    pub new_super_admin: Pubkey,
+}
+
+/// The proposed wallet accepted and is now the super admin.
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct SuperAdminTransferredEvent {
+    pub protocol_config: Pubkey,
+    pub previous_super_admin: Pubkey,
+    pub new_super_admin: Pubkey,
+}
+
+/// The super admin added a collateral token, or changed its label or whether it is allowed.
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct CollateralMintSetEvent {
+    pub mint: Pubkey,
+    pub symbol: String,
+    pub enabled: bool,
+    pub super_admin: Pubkey,
+}
+
 /// Records a global taker-fee policy change made by the super-admin.
 #[event]
 #[derive(Debug, PartialEq, Eq)]

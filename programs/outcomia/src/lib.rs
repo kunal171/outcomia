@@ -295,13 +295,13 @@ pub mod outcomia {
         crate::instructions::club_fees::handle_set_club_fee_share(ctx, club_share_bps)
     }
 
-    /// Creates a draft binary market in a club, members-only or public.
+    /// Creates a draft binary market in a club, members-only or public. The
+    /// collateral token must be on the protocol's list, which also sets its label.
     pub fn create_club_prediction_market(
         ctx: Context<CreateClubPredictionMarket>,
         market_id: [u8; 32],
         config: crate::prediction_config::PredictionMarketConfig,
         display_name: String,
-        collateral_symbol: String,
         access: ClubMarketAccess,
     ) -> Result<()> {
         crate::instructions::club_markets::handle_create_club_prediction_market(
@@ -309,9 +309,37 @@ pub mod outcomia {
             market_id,
             config,
             display_name,
-            collateral_symbol,
             access,
         )
+    }
+
+    /// Super admin: proposes a wallet to take over the role. Replaces any
+    /// earlier proposal.
+    pub fn propose_super_admin(
+        ctx: Context<ProposeSuperAdmin>,
+        new_super_admin: Pubkey,
+    ) -> Result<()> {
+        crate::instructions::super_admin_transfer::handle_propose_super_admin(ctx, new_super_admin)
+    }
+
+    /// Super admin: cancels a pending handover.
+    pub fn cancel_super_admin_transfer(ctx: Context<CancelSuperAdminTransfer>) -> Result<()> {
+        crate::instructions::super_admin_transfer::handle_cancel_super_admin_transfer(ctx)
+    }
+
+    /// The proposed wallet takes the super admin role.
+    pub fn accept_super_admin(ctx: Context<AcceptSuperAdmin>) -> Result<()> {
+        crate::instructions::super_admin_transfer::handle_accept_super_admin(ctx)
+    }
+
+    /// Super admin: adds a club collateral token, or changes its label or
+    /// whether new club markets may use it.
+    pub fn set_collateral_mint(
+        ctx: Context<SetCollateralMint>,
+        symbol: String,
+        enabled: bool,
+    ) -> Result<()> {
+        crate::instructions::collateral_mints::handle_set_collateral_mint(ctx, symbol, enabled)
     }
 
     /// Opens a draft club market (club admin or its creator-member).
@@ -395,12 +423,14 @@ pub mod outcomia {
     }
 
     /// Fills the best maker of the same outcome on a club book.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_club_order(
         ctx: Context<MatchClubOrder>,
         outcome: SharedOutcome,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         crate::instructions::club_matching::handle_match_club_order(
             ctx,
@@ -408,16 +438,19 @@ pub mod outcomia {
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 
     /// Fills the best maker of the other outcome on a club book through the complete set.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_club_complement(
         ctx: Context<MatchClubComplement>,
         outcome: SharedOutcome,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         crate::instructions::club_matching::handle_match_club_complement(
             ctx,
@@ -425,6 +458,7 @@ pub mod outcomia {
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 
@@ -687,12 +721,14 @@ pub mod outcomia {
 
     /// Fills one shared-wallet maker. Inputs: taker/book/config, both users' claims, FIFO hints
     /// and exact order units. Errors: priority/funds/accounts/overflow. Returns: atomic maker-price fill.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_shared_order(
         ctx: Context<MatchSharedOrder>,
         outcome: SharedOutcome,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         instructions::shared_match::handle_match_shared_order(
             ctx,
@@ -700,6 +736,7 @@ pub mod outcomia {
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 
@@ -707,12 +744,14 @@ pub mod outcomia {
     /// two buys mint a YES+NO pair into the reserve, two sells merge one out of it.
     /// Inputs: taker outcome/side/limit/contracts and the maker's FIFO hints.
     /// Errors: priority/crossing/funds/accounts/overflow. Returns: atomic maker-price fill.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_shared_complement(
         ctx: Context<MatchSharedComplement>,
         outcome: SharedOutcome,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         instructions::shared_complement::handle_match_shared_complement(
             ctx,
@@ -720,6 +759,7 @@ pub mod outcomia {
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 
@@ -747,6 +787,20 @@ pub mod outcomia {
     /// role, lifecycle or outstanding orders/fees. Returns: root rent; global user funds remain.
     pub fn close_shared_book(ctx: Context<CloseSharedBook>) -> Result<()> {
         instructions::shared_book::handle_close_shared_book(ctx)
+    }
+
+    /// Closes a filled or cancelled shared or club order. Anyone may call it;
+    /// the rent always goes to the order's owner.
+    pub fn close_finished_shared_order(_ctx: Context<CloseFinishedSharedOrder>) -> Result<()> {
+        Ok(())
+    }
+
+    /// Closes a filled or cancelled multi-outcome order. Anyone may call it;
+    /// the rent always goes to the order's owner.
+    pub fn close_finished_multi_outcome_order(
+        _ctx: Context<CloseFinishedMultiOutcomeOrder>,
+    ) -> Result<()> {
+        Ok(())
     }
 
     /// Creates an admin-owned shared execution book. Inputs: creator, source market and kind.
@@ -805,12 +859,14 @@ pub mod outcomia {
     /// # Returns
     /// `Ok(())` after up to one maker fills at its resting price; excess stays unposted and next
     /// order ID is unchanged.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_prediction_order(
         ctx: Context<MatchPredictionOrder>,
         outcome: PredictionOutcome,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         instructions::match_prediction_order::handle_match_prediction_order(
             ctx,
@@ -818,6 +874,7 @@ pub mod outcomia {
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 
@@ -1475,17 +1532,20 @@ pub mod outcomia {
     /// # Returns
     /// `Ok(())` after one maker-price fill and fee accrual; partial priority is preserved and
     /// excess taker quantity is not posted.
+    /// `expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`).
     pub fn match_limit_order(
         ctx: Context<MatchLimitOrder>,
         taker_side: OrderSide,
         limit_price: u64,
         quantity: u64,
+        expected_fee_bps: u16,
     ) -> Result<()> {
         crate::instructions::match_limit_order::handle_match_limit_order(
             ctx,
             taker_side,
             limit_price,
             quantity,
+            expected_fee_bps,
         )
     }
 }

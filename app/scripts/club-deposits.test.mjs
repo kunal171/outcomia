@@ -17,7 +17,7 @@ const idl = JSON.parse(
 const derive = (seed, ...parts) =>
   PublicKey.findProgramAddressSync([Buffer.from(seed), ...parts], programId)[0];
 const TOKEN = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
-function load(file, modules) {
+function load(file, modules, globals = {}) {
   const mod = { exports: {} };
   runInNewContext(
     ts.transpileModule(
@@ -37,6 +37,7 @@ function load(file, modules) {
       Date,
       setTimeout,
       require: (name) => modules[name] ?? require(name),
+      ...globals,
     },
   );
   return mod.exports;
@@ -115,6 +116,36 @@ test("shortfalls cover the minimum (USDC) or the buffered minimum (SOL)", () => 
   assert.throws(() => d.depositShortfall(rules, "public", "sol", 0n, null));
 });
 
+test("needed dollars: the minimum for USDC, the buffered minimum for SOL", () => {
+  assert.equal(d.requiredDepositUsd(rules, "public", "usdc"), 200_000_000n);
+  assert.equal(d.requiredDepositUsd(rules, "public", "sol"), 240_000_000n);
+  assert.equal(d.requiredDepositUsd(rules, "private", "sol"), 120_000_000n);
+});
+
+test("a typed payment converts between dollars and SOL", () => {
+  // Spread: results come from the loader's VM realm.
+  const pay = (...args) => {
+    const r = d.depositPayment(...args);
+    return r && { ...r };
+  };
+  // $240 typed in dollars is 1.6 SOL at $150, worth at least $240.
+  assert.deepEqual(pay("240", "sol", "usd", 9, P150), { units: 1_600_000_000n, usd: 240_000_000n });
+  // Lamports are rounded up so the payment never falls short of what was typed.
+  const odd = { price: 13_333_333_333n, exponent: -8 };
+  const cents = pay("100.01", "sol", "usd", 9, odd);
+  assert(d.lamportsToUsd(cents.units, odd) >= 100_010_000n);
+  // SOL typed directly shows its dollar value, or none without a price.
+  assert.deepEqual(pay("1.6", "sol", "token", 9, P150), { units: 1_600_000_000n, usd: 240_000_000n });
+  assert.deepEqual(pay("1.6", "sol", "token", 9, null), { units: 1_600_000_000n, usd: null });
+  // Dollars need a price; cents are the finest step.
+  assert.equal(pay("240", "sol", "usd", 9, null), null);
+  assert.equal(pay("1.234", "sol", "usd", 9, P150), null);
+  // USDC is already dollars, whatever its decimals.
+  assert.deepEqual(pay("200", "usdc", "token", 6, null), { units: 200_000_000n, usd: 200_000_000n });
+  assert.deepEqual(pay("1.5", "usdc", "token", 9, null), { units: 1_500_000_000n, usd: 1_500_000n });
+  assert.equal(pay("abc", "usdc", "token", 6, null), null);
+});
+
 test("deposit status follows the program's below-minimum rule", () => {
   const club = (asset, amount, kind = "private") => ({
     depositAsset: { [asset]: {} },
@@ -135,6 +166,31 @@ test("deposit status follows the program's below-minimum rule", () => {
   assert.equal(d.formatUsd(low.valueUsd), "$99.20");
   assert(!d.depositsConfigured({ depositMint: PublicKey.default }));
   assert(d.depositsConfigured(rules));
+});
+
+test("Pyth prices decode with the browser's Buffer polyfill too", () => {
+  // Next.js ships an older Buffer for the browser, without readBigInt64LE.
+  const { Buffer: BrowserBuffer } = require("next/dist/compiled/buffer");
+  assert.equal(typeof BrowserBuffer.prototype.readBigInt64LE, "undefined");
+  const browser = load(
+    "club-deposits.ts",
+    {
+      "./solana": { PROGRAM_ID: programId },
+      "./outcomia": { TOKEN_PROGRAM_ID: TOKEN },
+    },
+    { Buffer: BrowserBuffer },
+  );
+  // Read at an offset inside a larger buffer, as RPC replies often are.
+  const raw = priceAccount({ price: 6_537_793_205n, conf: 2_000_000n, publishTime: 1_234 });
+  const shifted = new Uint8Array(raw.length + 7);
+  shifted.set(raw, 7);
+  const decoded = browser.decodePriceUpdate(shifted.subarray(7));
+  assert.equal(decoded.feedId, d.SOL_USD_FEED_ID);
+  assert.equal(decoded.price, 6_537_793_205n);
+  assert.equal(decoded.conf, 2_000_000n);
+  assert.equal(decoded.exponent, -8);
+  assert.equal(decoded.publishTime, 1_234);
+  assert.equal(decoded.fullyVerified, true);
 });
 
 test("Pyth price accounts decode and are checked like the program", () => {

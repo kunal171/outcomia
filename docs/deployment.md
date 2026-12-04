@@ -19,6 +19,7 @@ addresses and signatures here: never keys, seed phrases or keypair contents.
 | --- | --- |
 | Taker fee | 10 bps |
 | Club rules | 100,000 / 1,000 members, 2 clubs per owner, 5 admins |
+| Club collateral | tUSDC `FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd` (set after the 2026-12 upgrade) |
 | Deposit rules | tUSDC `FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd`, $100 / $200, 120% SOL buffer, Pyth SOL/USD, 60 s, 1% |
 | Disputes | 5 days club / 3 days other, bond 1 token, 7-day ruling deadline, treasury `BX6R…Wngq` |
 
@@ -39,10 +40,19 @@ All tokens use the legacy SPL Token program
   encrypted Vercel settings (`FAUCET_AUTHORITY_SECRET_KEY`).
 - **What a claim does:** it mints fixed amounts and creates missing token
   accounts.
+- **Proof of ownership:** the wallet signs a claim message (wallet, tokens,
+  site, time; valid for 5 minutes) with `signMessage`. No transaction is
+  approved. Nobody can spend another wallet's claim (`app/lib/faucet-claim.ts`).
 - **Limits:** one claim per wallet, and five per hashed IP per hour, counted in
   Upstash Redis (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`).
+  - **Failed mint:** the claim is handed back.
   - **Without Redis:** the faucet turns itself off.
-  - **Sybil resistance:** none.
+  - **Sybil resistance:** none. Each new wallet costs the faucet key the rent
+    for its token accounts (about 0.004 SOL), which the wallet can reclaim.
+- **RPC proxy limit:** 60 requests per client per 10 s, per instance and, with
+  Upstash set, across all instances (one Redis call per request;
+  `RPC_PROXY_SHARED_LIMIT=false` turns the shared part off). A Redis error or a
+  reply slower than 300 ms falls back to the per-instance limit.
 - **Mainnet:** never use this design for valuable assets.
 
 ## Upgrading

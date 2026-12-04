@@ -14,20 +14,22 @@
     "test:wallet": "node scripts/wallet-overview.test.mjs && node scripts/trade-history.test.mjs",
     "test:shared": "node scripts/shared-trading.test.mjs",
     "test:clubs": "node scripts/clubs.test.mjs && node scripts/club-deposits.test.mjs && node scripts/club-lifecycle.test.mjs",
-    "test:callouts": "node scripts/callouts.test.mjs && node scripts/challenges.test.mjs",
+    "test:callouts": "node scripts/callouts.test.mjs && node scripts/challenges.test.mjs && node scripts/challenge-history.test.mjs",
     "test:categories": "node scripts/market-categories.test.mjs",
     "test:setup": "node scripts/trading-setup.test.mjs",
     "test:spot": "node scripts/spot-increments.test.mjs",
     "devnet:shared-smoke": "node scripts/devnet-shared-smoke.mjs",
     "test:rpc-proxy": "node scripts/rpc-proxy.test.mjs && node scripts/rpc-transport.test.mjs",
+    "test:faucet": "node scripts/faucet-claim.test.mjs",
     "test:theme": "node scripts/theme.test.mjs",
+    "test:headers": "node scripts/security-headers.test.mjs",
     "test:analytics": "node scripts/analytics.test.mjs",
     "test:market-filter": "node scripts/market-filter.test.mjs",
     "test:gameday": "node scripts/gameday.test.mjs",
     "test:esports": "node scripts/esports.test.mjs",
     "test:transactions": "node scripts/transaction-errors.test.mjs && node scripts/order-funding.test.mjs && node scripts/transaction-status.test.mjs && node scripts/transaction-presence.test.mjs",
     "test:i18n": "node scripts/i18n.test.mjs",
-    "test:canton": "node scripts/canton-session.test.mjs && node scripts/canton-cip103.test.mjs && node scripts/canton-display.test.mjs && node scripts/canton-trading.test.mjs && node scripts/canton-factory.test.mjs && node scripts/canton-clubs.test.mjs && node scripts/canton-multi.test.mjs && node scripts/canton-profile-claims.test.mjs && node scripts/party-profiles.test.mjs",
+    "test:canton": "node scripts/canton-session.test.mjs && node scripts/canton-cip103.test.mjs && node scripts/canton-display.test.mjs && node scripts/canton-trading.test.mjs && node scripts/canton-factory.test.mjs && node scripts/canton-clubs.test.mjs && node scripts/canton-multi.test.mjs && node scripts/canton-profile-claims.test.mjs && node scripts/party-profiles.test.mjs && node scripts/canton-context-auth.test.mjs",
     "test:canton:browser": "node scripts/canton-browser.test.mjs",
     "test:multi-outcome": "node scripts/multi-outcome.test.mjs",
     "idl:sync": "node scripts/sync-idl.mjs",
@@ -46,13 +48,24 @@
     "@solana/web3.js": "1.99.0",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "x402-fetch": "1.2.0"
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "ws@^7": "^7.5.14",
+    "ws@^8": "^8.23.1",
+    "secp256k1@^5": "^5.0.2",
+    "cross-spawn@^6": "^6.0.10",
+    "isows": {
+      "ws": "^8.23.1"
+    },
+    "isomorphic-ws": {
+      "ws": "^8.23.1"
+    }
   }
 }

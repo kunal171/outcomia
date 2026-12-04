@@ -13,6 +13,7 @@ import {
   TOKEN_PROGRAM_ID,
   deriveProtocolConfigPda,
   deriveVaultAuthorityPda,
+  getOutcomiaAccounts,
   deriveVaultPda,
 } from "./outcomia";
 import { derivePredictionPositionPda } from "./prediction";
@@ -215,12 +216,18 @@ export async function readSharedBook(
     key = bookPda(market, club);
   // One consistent indexed snapshot when the indexer serves it; otherwise the
   // book, then its orders and levels, as separate reads.
-  const snapshot = await readBookSnapshot<SharedBook, SharedOrder, SharedLevel>(
-    p,
-    key,
-    () => separateBookReads(a, key),
-  );
+  // The fee is read with the book: trades quote it and the program refuses
+  // a fill if it changed since.
+  const [snapshot, config] = await Promise.all([
+    readBookSnapshot<SharedBook, SharedOrder, SharedLevel>(p, key, () =>
+      separateBookReads(a, key),
+    ),
+    getOutcomiaAccounts(p).protocolConfig.fetchNullable(
+      deriveProtocolConfigPda(),
+    ),
+  ]);
   if (!snapshot) return null;
+  if (!config) throw new Error("Protocol configuration was not found");
   const { book, orders, levels } = snapshot;
   if (!book.market.equals(market))
     throw new Error("Shared book market mismatch");
@@ -234,7 +241,7 @@ export async function readSharedBook(
   for (const r of levels)
     if (!r.account.book.equals(key) || !r.account.market.equals(market))
       throw new Error("Invalid shared level");
-  return { key, book, orders, levels };
+  return { key, book, orders, levels, takerFeeBps: config.takerFeeBps };
 }
 export type SharedSnapshot = NonNullable<
   Awaited<ReturnType<typeof readSharedBook>>
@@ -292,6 +299,20 @@ export async function cancelShared(
   return p.methods
     .cancelSharedOrder()
     .accountsPartial(optionalAccounts({ owner, ...accounts }))
+    .instruction();
+}
+/** Closes an order once it is cancelled or filled, returning its rent to the
+ * owner. Add it after `cancelShared` in the same transaction. */
+export async function closeFinishedShared(
+  p: Program,
+  s: SharedSnapshot,
+  key: PublicKey,
+) {
+  const row = s.orders.find((r) => r.publicKey.equals(key));
+  if (!row) throw new Error("Order not found; refresh");
+  return p.methods
+    .closeFinishedSharedOrder()
+    .accountsStrict({ order: key, owner: row.account.owner })
     .instruction();
 }
 /** Lowest price at which `outcome` can currently be bought on a binary book:
@@ -386,6 +407,8 @@ export async function buildSharedTrade(
     .div(new BN(10).pow(new BN(s.book.baseDecimals)));
   if (notional.isZero() || notional.bitLength() > 64)
     throw new Error("Order value is zero or exceeds u64");
+  // The program refuses the fill if the fee changed since this snapshot.
+  const feeBps = s.takerFeeBps;
   const opposite: Side = side === "bid" ? "ask" : "bid";
   const other: Outcome | null =
     prediction && complement ? (outcome === "yes" ? "no" : "yes") : null;
@@ -486,7 +509,7 @@ export async function buildSharedTrade(
     const ix = best.complement
       ? await (
           club ? p.methods.matchClubComplement : p.methods.matchSharedComplement
-        )(variant(outcome), variant(side), price, remaining)
+        )(variant(outcome), variant(side), price, remaining, feeBps)
           .accountsPartial(
             optionalAccounts({
               taker: owner,
@@ -515,6 +538,7 @@ export async function buildSharedTrade(
           variant(side),
           price,
           remaining,
+          feeBps,
         )
           .accountsPartial(
             optionalAccounts({

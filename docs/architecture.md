@@ -27,11 +27,21 @@ and [prediction-market-architecture.drawio](diagrams/prediction-market-architect
 The protocol config is initialized by the program upgrade authority. Admin
 records are separate PDAs, so each can be disabled or removed on its own.
 
+**Super admin handover.** The super admin proposes a wallet
+(`propose_super_admin`), and the role moves only when that wallet signs
+`accept_super_admin`. Until then the proposal can be replaced or cancelled
+(`cancel_super_admin_transfer`). Admin records don't move: the new super admin
+adds their own and can disable the old one. The dispute treasury is a separate
+setting (`set_dispute_config`), so it doesn't have to be the super admin's
+wallet.
+
 ## Accounts
 
 **Protocol**
 - **`ProtocolConfig`** `["protocol_config"]`: the super admin and the taker fee rate.
 - **`AdminRecord`** `["admin", wallet]`: an admin and whether they're active.
+- **`SuperAdminTransfer`** `["super_admin_transfer"]`: a pending handover, closed
+  when it is accepted or cancelled.
 - **`TestFaucet`**: opt-in for fresh, zero-supply test mints, with fixed claim
   amounts. The app also has a server-backed faucet.
 
@@ -90,6 +100,16 @@ book that earned them and can never be withdrawn as user cash.
   new worst level. Cancellation handles head, middle, tail and only-order removal,
   and closes empty levels in the same instruction.
 
+**Finished orders.**
+- **Closing:** `close_finished_shared_order` and
+  `close_finished_multi_outcome_order` close a filled or cancelled order. Anyone
+  may call them; the rent always goes to the order's owner. The app closes an
+  order in the same transaction that cancels it, and
+  `app/scripts/close-finished-orders.mjs` closes the rest.
+- **IDs:** a closed shared book can be created again at the same address while
+  its old orders still exist. New books start their IDs at `slot × 2^20 + 1`, so
+  a new ID never matches an old order.
+
 **Bounded crankless matching.**
 - **No crank:** Outcomia doesn't use an OpenBook-style event queue and crank.
 - **One maker per instruction:** each match instruction settles one best FIFO
@@ -127,8 +147,10 @@ book that earned them and can never be withdrawn as user cash.
 
 - **Taker fee:** a global rate set by the super admin and charged in quote or
   collateral.
-- **Fee quote:** multi-outcome matches carry the fee rate the taker accepted and
-  fail with `MultiOutcomeFeeQuoteChanged` if the rate changed in the meantime.
+- **Fee quote:** every match carries the fee rate the taker was quoted
+  (`expected_fee_bps`) and fails if the rate changed in the meantime:
+  `MultiOutcomeFeeQuoteChanged` for multi-outcome, `FeeQuoteChanged` for the
+  rest. The app reads the rate with the book snapshot.
 - **Club markets:** they split fees between the protocol and the club; see
   [clubs](clubs.md#fees).
 - **Withdrawal:** `withdraw_shared_fees` (super admin) withdraws only the fees a

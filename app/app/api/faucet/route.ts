@@ -18,6 +18,7 @@ import {
 import { NextRequest, NextResponse } from "next/server";
 import { resolveHeliusDevnetUrl } from "../../../lib/rpc-config";
 import { TEST_USDC_MINT } from "../../../lib/collateral-display";
+import { verifyFaucetClaim } from "../../../lib/faucet-claim-server";
 
 /** outcomia-tUSDC: test collateral for the demo prediction markets. It has
  * its own claim counters, so it never consumes a tBTC/tUSDT claim. */
@@ -57,6 +58,14 @@ if wallet_count > tonumber(ARGV[1]) or ip_count > tonumber(ARGV[2]) then
   return {0, retry_after}
 end
 return {1, retry_after}
+`;
+
+// Gives a claim back after a failed mint, never going below zero.
+const REFUND_SCRIPT = `
+for i = 1, 2 do
+  if tonumber(redis.call("GET", KEYS[i]) or "0") > 0 then redis.call("DECR", KEYS[i]) end
+end
+return 1
 `;
 
 function requiredEnvironment(name: string): string {
@@ -156,18 +165,56 @@ function localIncrement(key: string, limit: number, windowSeconds: number) {
   };
 }
 
+function counterKeys(request: NextRequest, wallet: PublicKey, scope: string) {
+  const ipHash = createHash("sha256")
+    .update(requesterIp(request))
+    .digest("hex");
+  // Persistent counter names survive rebranding; changing them would reset quotas.
+  return {
+    walletKey: `tidebook:faucet:${scope}wallet:${wallet.toBase58()}`,
+    ipKey: `tidebook:faucet:${scope}ip:${ipHash}`,
+  };
+}
+
+/** Hands a claim back when the mint did not go through, so a failure does
+ * not use up the wallet's or the IP's claim. Best effort. */
+async function refundRateLimit(
+  request: NextRequest,
+  wallet: PublicKey,
+  scope: string,
+) {
+  const { walletKey, ipKey } = counterKeys(request, wallet, scope);
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, "");
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  try {
+    if (!redisUrl || !redisToken) {
+      for (const key of [walletKey, ipKey]) {
+        const counter = localCounters.get(key);
+        if (counter && counter.count > 0) counter.count -= 1;
+      }
+      return;
+    }
+    await fetch(redisUrl, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${redisToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(["EVAL", REFUND_SCRIPT, "2", walletKey, ipKey]),
+      cache: "no-store",
+    });
+  } catch (cause) {
+    console.error("Faucet refund failed", cause);
+  }
+}
+
 async function enforceRateLimit(
   request: NextRequest,
   wallet: PublicKey,
   config: FaucetConfig,
   scope = "",
 ) {
-  const ipHash = createHash("sha256")
-    .update(requesterIp(request))
-    .digest("hex");
-  // Persistent counter names survive rebranding; changing them would reset quotas.
-  const walletKey = `tidebook:faucet:${scope}wallet:${wallet.toBase58()}`;
-  const ipKey = `tidebook:faucet:${scope}ip:${ipHash}`;
+  const { walletKey, ipKey } = counterKeys(request, wallet, scope);
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, "");
   const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
 
@@ -259,36 +306,24 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  // Set once a claim is counted, so a failed mint can hand it back.
+  let counted: { claimant: PublicKey; scope: string } | null = null;
   try {
     const config = readConfig();
-    const body = (await request.json()) as {
-      wallet?: unknown;
-      asset?: unknown;
-    };
-    const testUsdc = body.asset === "test-usdc";
-    if (typeof body.wallet !== "string") {
-      return NextResponse.json(
-        { error: "A valid wallet address is required" },
-        { status: 400 },
-      );
-    }
-
-    let claimant: PublicKey;
-    try {
-      claimant = new PublicKey(body.wallet);
-    } catch {
-      return NextResponse.json(
-        { error: "A valid wallet address is required" },
-        { status: 400 },
-      );
-    }
-
-    const rateLimit = await enforceRateLimit(
-      request,
-      claimant,
-      config,
-      testUsdc ? "tusdc:" : "",
+    // Only the wallet's owner can claim for it: the body must carry a
+    // signature of the claim message for this site (issue #133).
+    const claim = verifyFaucetClaim(
+      await request.json().catch(() => null),
+      request.nextUrl.host,
+      Date.now(),
     );
+    if ("error" in claim)
+      return NextResponse.json({ error: claim.error }, { status: 400 });
+    const claimant = claim.wallet;
+    const testUsdc = claim.asset === "test-usdc";
+    const scope = testUsdc ? "tusdc:" : "";
+
+    const rateLimit = await enforceRateLimit(request, claimant, config, scope);
     if (!rateLimit.allowed) {
       return NextResponse.json(
         {
@@ -301,6 +336,7 @@ export async function POST(request: NextRequest) {
         },
       );
     }
+    counted = { claimant, scope };
 
     const connection = new Connection(config.rpcUrl, "confirmed");
     if (testUsdc) {
@@ -392,6 +428,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ signature });
   } catch (cause) {
     console.error("Faucet claim failed", cause);
+    // A confirmation timeout may still land, which at worst allows one extra
+    // claim; refusing a user for our own failure is worse.
+    if (counted) await refundRateLimit(request, counted.claimant, counted.scope);
     return NextResponse.json(
       { error: "The faucet could not complete this claim" },
       { status: 503 },

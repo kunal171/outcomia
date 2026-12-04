@@ -4051,7 +4051,8 @@
     {
       "name": "create_club_prediction_market",
       "docs": [
-        "Creates a draft binary market in a club, members-only or public."
+        "Creates a draft binary market in a club, members-only or public. The",
+        "collateral token must be on the protocol's list, which also sets its label."
       ],
       "discriminator": [
         246,
@@ -4173,6 +4174,40 @@
         },
         {
           "name": "collateral_mint"
+        },
+        {
+          "name": "collateral",
+          "docs": [
+            "The token must be on the protocol's list; its label comes from there."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  108,
+                  108,
+                  97,
+                  116,
+                  101,
+                  114,
+                  97,
+                  108,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "collateral_mint"
+              }
+            ]
+          }
         },
         {
           "name": "vault_authority",
@@ -4328,10 +4363,6 @@
         },
         {
           "name": "display_name",
-          "type": "string"
-        },
-        {
-          "name": "collateral_symbol",
           "type": "string"
         },
         {
@@ -8951,6 +8982,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -9173,6 +9208,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -9480,6 +9519,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -10514,6 +10557,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -10820,6 +10867,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -10981,6 +11032,10 @@
         {
           "name": "quantity",
           "type": "u64"
+        },
+        {
+          "name": "expected_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -19495,7 +19550,35 @@
         {
           "name": "authority",
           "writable": true,
-          "signer": true
+          "signer": true,
+          "relations": [
+            "admin_record"
+          ]
+        },
+        {
+          "name": "admin_record",
+          "docs": [
+            "Only active admins create multi-outcome markets, so only they may stage",
+            "terms. Otherwise anyone could fill the program with cheap buffers."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
         },
         {
           "name": "buffer",
@@ -20248,6 +20331,443 @@
           "type": "pubkey"
         }
       ]
+    },
+    {
+      "name": "close_finished_multi_outcome_order",
+      "docs": [
+        "Closes a filled or cancelled multi-outcome order. Anyone may call it;",
+        "the rent always goes to the order's owner."
+      ],
+      "discriminator": [
+        18,
+        209,
+        184,
+        103,
+        236,
+        142,
+        50,
+        200
+      ],
+      "accounts": [
+        {
+          "name": "order",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_finished_shared_order",
+      "docs": [
+        "Closes a filled or cancelled shared or club order. Anyone may call it;",
+        "the rent always goes to the order's owner."
+      ],
+      "discriminator": [
+        98,
+        201,
+        141,
+        151,
+        35,
+        230,
+        231,
+        77
+      ],
+      "accounts": [
+        {
+          "name": "order",
+          "docs": [
+            "Shared and club books both use this account type."
+          ],
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "set_collateral_mint",
+      "docs": [
+        "Super admin: adds a club collateral token, or changes its label or",
+        "whether new club markets may use it."
+      ],
+      "discriminator": [
+        0,
+        165,
+        24,
+        3,
+        127,
+        196,
+        123,
+        7
+      ],
+      "accounts": [
+        {
+          "name": "super_admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "protocol_config"
+          ]
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "entry",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  108,
+                  108,
+                  97,
+                  116,
+                  101,
+                  114,
+                  97,
+                  108,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "symbol",
+          "type": "string"
+        },
+        {
+          "name": "enabled",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "accept_super_admin",
+      "docs": [
+        "The proposed wallet takes the super admin role."
+      ],
+      "discriminator": [
+        114,
+        111,
+        1,
+        254,
+        112,
+        220,
+        59,
+        209
+      ],
+      "accounts": [
+        {
+          "name": "new_super_admin",
+          "signer": true
+        },
+        {
+          "name": "protocol_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "transfer",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  117,
+                  112,
+                  101,
+                  114,
+                  95,
+                  97,
+                  100,
+                  109,
+                  105,
+                  110,
+                  95,
+                  116,
+                  114,
+                  97,
+                  110,
+                  115,
+                  102,
+                  101,
+                  114
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "proposer",
+          "writable": true,
+          "relations": [
+            "transfer"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "cancel_super_admin_transfer",
+      "docs": [
+        "Super admin: cancels a pending handover."
+      ],
+      "discriminator": [
+        20,
+        87,
+        112,
+        107,
+        137,
+        142,
+        70,
+        119
+      ],
+      "accounts": [
+        {
+          "name": "super_admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "protocol_config"
+          ]
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "transfer",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  117,
+                  112,
+                  101,
+                  114,
+                  95,
+                  97,
+                  100,
+                  109,
+                  105,
+                  110,
+                  95,
+                  116,
+                  114,
+                  97,
+                  110,
+                  115,
+                  102,
+                  101,
+                  114
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "propose_super_admin",
+      "docs": [
+        "Super admin: proposes a wallet to take over the role. Replaces any",
+        "earlier proposal."
+      ],
+      "discriminator": [
+        80,
+        171,
+        2,
+        16,
+        2,
+        94,
+        240,
+        159
+      ],
+      "accounts": [
+        {
+          "name": "super_admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "protocol_config"
+          ]
+        },
+        {
+          "name": "protocol_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "transfer",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  117,
+                  112,
+                  101,
+                  114,
+                  95,
+                  97,
+                  100,
+                  109,
+                  105,
+                  110,
+                  95,
+                  116,
+                  114,
+                  97,
+                  110,
+                  115,
+                  102,
+                  101,
+                  114
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "new_super_admin",
+          "type": "pubkey"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -20744,6 +21264,32 @@
         22,
         208
       ]
+    },
+    {
+      "name": "CollateralMint",
+      "discriminator": [
+        23,
+        108,
+        66,
+        172,
+        255,
+        130,
+        141,
+        197
+      ]
+    },
+    {
+      "name": "SuperAdminTransfer",
+      "discriminator": [
+        60,
+        178,
+        99,
+        244,
+        133,
+        87,
+        138,
+        81
+      ]
     }
   ],
   "events": [
@@ -21135,6 +21681,58 @@
         254,
         54,
         165
+      ]
+    },
+    {
+      "name": "CollateralMintSetEvent",
+      "discriminator": [
+        14,
+        220,
+        229,
+        97,
+        75,
+        62,
+        125,
+        187
+      ]
+    },
+    {
+      "name": "SuperAdminTransferCancelledEvent",
+      "discriminator": [
+        223,
+        229,
+        251,
+        83,
+        92,
+        134,
+        91,
+        70
+      ]
+    },
+    {
+      "name": "SuperAdminTransferProposedEvent",
+      "discriminator": [
+        207,
+        177,
+        17,
+        167,
+        134,
+        157,
+        232,
+        26
+      ]
+    },
+    {
+      "name": "SuperAdminTransferredEvent",
+      "discriminator": [
+        244,
+        158,
+        49,
+        121,
+        144,
+        200,
+        155,
+        240
       ]
     }
   ],
@@ -22318,6 +22916,31 @@
       "code": 6235,
       "name": "ChallengeStillOpen",
       "msg": "Only the creator can cancel a challenge while its market is still trading"
+    },
+    {
+      "code": 6236,
+      "name": "FeeQuoteChanged",
+      "msg": "The taker fee changed after your quote; check the new fee and try again"
+    },
+    {
+      "code": 6237,
+      "name": "OrderStillOpen",
+      "msg": "Only a filled or cancelled order can be closed"
+    },
+    {
+      "code": 6238,
+      "name": "CollateralMintNotAllowed",
+      "msg": "This token isn't on the protocol's list of club market collateral"
+    },
+    {
+      "code": 6239,
+      "name": "ClubDepositMintLocked",
+      "msg": "The club deposit token can't change once set: clubs hold deposits in it"
+    },
+    {
+      "code": 6240,
+      "name": "NotProposedSuperAdmin",
+      "msg": "Only the proposed wallet can accept the super admin role"
     }
   ],
   "types": [
@@ -26930,6 +27553,161 @@
           {
             "name": "bump",
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CollateralMint",
+      "docs": [
+        "One allowed collateral token: [\"collateral_mint\", mint]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "symbol",
+            "docs": [
+              "The label every new club market on this token shows."
+            ],
+            "type": "string"
+          },
+          {
+            "name": "enabled",
+            "docs": [
+              "Off: no new club market may use the token. Existing markets are not affected."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CollateralMintSetEvent",
+      "docs": [
+        "The super admin added a collateral token, or changed its label or whether it is allowed."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "symbol",
+            "type": "string"
+          },
+          {
+            "name": "enabled",
+            "type": "bool"
+          },
+          {
+            "name": "super_admin",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SuperAdminTransfer",
+      "docs": [
+        "The pending handover: [\"super_admin_transfer\"]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "proposer",
+            "docs": [
+              "The super admin who proposed it; gets the rent back when it closes."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "new_super_admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SuperAdminTransferCancelledEvent",
+      "docs": [
+        "The super admin cancelled a pending handover."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "protocol_config",
+            "type": "pubkey"
+          },
+          {
+            "name": "super_admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_super_admin",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SuperAdminTransferProposedEvent",
+      "docs": [
+        "The super admin proposed handing the role to `new_super_admin`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "protocol_config",
+            "type": "pubkey"
+          },
+          {
+            "name": "super_admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_super_admin",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SuperAdminTransferredEvent",
+      "docs": [
+        "The proposed wallet accepted and is now the super admin."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "protocol_config",
+            "type": "pubkey"
+          },
+          {
+            "name": "previous_super_admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_super_admin",
+            "type": "pubkey"
           }
         ]
       }

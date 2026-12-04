@@ -1,4 +1,10 @@
 "use client";
+import { useConnection } from "@solana/wallet-adapter-react";
+import {
+  CHALLENGE_DISCRIMINATOR,
+  CHALLENGE_INVITEE_OFFSET,
+} from "../lib/challenges";
+import { PROGRAM_ID } from "../lib/solana";
 import { useI18n } from "./preferences-provider";
 
 import { useEffect, useRef, useState } from "react";
@@ -42,6 +48,8 @@ type NavigationItem = {
     | "callouts";
   active: boolean;
   soon?: boolean;
+  /** Something waiting for the wallet, such as challenges to answer. */
+  count?: number;
 };
 
 function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
@@ -89,6 +97,7 @@ export function AppHeader() {
 
   const pathname = usePathname();
   const owner = useWallet().publicKey?.toBase58() ?? null;
+  const waiting = useWaitingChallenges(owner);
   const { role, loading } = useProtocolRole();
   const roleLabel = loading ? "Checking role" : roleLabels[role];
   const isSuperAdmin = !loading && role === "super-admin";
@@ -169,8 +178,10 @@ export function AppHeader() {
       href: "/gameday/callouts",
       label: "Callouts",
       icon: "callouts",
+      count: waiting,
       active:
         pathname === "/gameday/callouts" ||
+        pathname === "/gameday/challenges" ||
         pathname.startsWith("/c/") ||
         pathname.startsWith("/d/"),
     },
@@ -282,6 +293,15 @@ export function AppHeader() {
             <span>{t(item.label)}</span>
             {item.soon ? (
               <span className="sidebar-soon">{t("Soon")}</span>
+            ) : item.count ? (
+              <span
+                className="sidebar-count"
+                aria-label={t("{value0} waiting for you", {
+                  value0: item.count,
+                })}
+              >
+                {item.count}
+              </span>
             ) : (
               <span className="sidebar-link-arrow" aria-hidden="true">
                 ↗
@@ -418,4 +438,33 @@ export function AppHeader() {
       </dialog>
     </>
   );
+}
+
+/** Open challenges sent to this wallet, refreshed every minute. */
+function useWaitingChallenges(owner: string | null) {
+  const { connection } = useConnection();
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!owner) return setCount(0);
+    let dead = false;
+    const read = () =>
+      connection
+        .getProgramAccounts(PROGRAM_ID, {
+          commitment: "confirmed",
+          dataSlice: { offset: 0, length: 0 },
+          filters: [
+            { memcmp: { offset: 0, bytes: CHALLENGE_DISCRIMINATOR } },
+            { memcmp: { offset: CHALLENGE_INVITEE_OFFSET, bytes: owner } },
+          ],
+        })
+        .then((rows) => !dead && setCount(rows.length))
+        .catch(() => {});
+    read();
+    const timer = setInterval(read, 60_000);
+    return () => {
+      dead = true;
+      clearInterval(timer);
+    };
+  }, [owner, connection]);
+  return count;
 }

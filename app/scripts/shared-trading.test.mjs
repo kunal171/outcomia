@@ -92,6 +92,7 @@ function fixture(prediction = false) {
     },
     orders: [],
     levels: [],
+    takerFeeBps: 25,
   };
 }
 function add(
@@ -260,6 +261,12 @@ test("crossing three-maker cap never posts an unsafe remainder", async () => {
   assert.equal(r.instructions.length, 3);
   assert(r.remaining.eqn(1));
   assert(r.instructions.every((i) => name(i) === "matchSharedOrder"));
+  // Every fill quotes the snapshot's fee, so a later fee change is refused.
+  assert(
+    r.instructions.every(
+      (i) => p.coder.instruction.decode(i.data).data.expectedFeeBps === 25,
+    ),
+  );
 });
 test("prediction trades bind global collateral and question-specific positions", async () => {
   const f = fixture(true);
@@ -305,6 +312,20 @@ test("owner cancellation has no lifecycle gate and returns rent to the original 
   assert.equal(name(i), "cancelSharedOrder");
   assert(account(i, "level_rent_recipient").equals(owner));
   await assert.rejects(s.cancelShared(p, f, maker, o), /owner/);
+});
+test("closing a finished order pays its rent to the order's owner", async () => {
+  const f = fixture(),
+    o = add(f, 1, 100, 1, "ask", "spot", maker);
+  const i = await s.closeFinishedShared(p, f, o);
+  assert.equal(name(i), "closeFinishedSharedOrder");
+  assert.deepEqual(
+    i.keys.map((k) => [k.pubkey.toBase58(), k.isWritable, k.isSigner]),
+    [
+      [o.toBase58(), true, false],
+      [maker.toBase58(), true, false],
+    ],
+  );
+  await assert.rejects(s.closeFinishedShared(p, f, key(99)), /not found/);
 });
 test("packet guard accepts a normal trade and rejects excessive account batches", async () => {
   const f = fixture(),

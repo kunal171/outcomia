@@ -1,0 +1,12 @@
+# Accepted cargo-audit findings for the program workspace (issue #129).
+# Re-check on every Solana/Anchor upgrade; remove entries once fixed.
+[advisories]
+ignore = [
+  # crypto-bigint 0.5.5 via k256 <- solana-secp256k1-recover. k256 is only
+  # a dependency off-chain (`cfg(not(target_os = "solana"))`); the program
+  # recovers keys with the syscall, so the SBF binary does not contain it.
+  "RUSTSEC-2026-0387",
+  # curve25519-dalek 4.1.3: AVX-512 backend only, which needs nightly and
+  # never runs on-chain. 5.x is not used by the Solana 4 crates yet.
+  "RUSTSEC-2026-0620",
+]

@@ -35,6 +35,7 @@ import {
   setClubLiveMarketsInstruction,
 } from "../lib/club-deposits";
 import { TEST_USDC_MINT } from "../lib/collateral-display";
+import { CollateralTokensAdmin } from "./collateral-tokens-admin";
 import {
   readDisputeConfig,
   setDisputeConfigInstruction,
@@ -60,7 +61,10 @@ const DISPUTE_FIELDS: { key: keyof DisputeForm; label: string }[] = [
   { key: "clubDays", label: "Club market dispute window (days)" },
   { key: "regularDays", label: "Other markets' dispute window (days)" },
   { key: "bond", label: "Dispute bond (whole collateral tokens)" },
-  { key: "deadlineDays", label: "Time to rule; the super admin then gets the same again (days)" },
+  {
+    key: "deadlineDays",
+    label: "Time to rule; the super admin then gets the same again (days)",
+  },
   { key: "treasury", label: "Treasury wallet" },
 ];
 const DAY = 86_400;
@@ -68,7 +72,9 @@ const DAY = 86_400;
 function parseDisputeForm(form: DisputeForm): DisputeConfigAccount | null {
   const seconds = (days: string) => {
     const value = Math.round(Number(days) * DAY);
-    return Number.isFinite(value) && value >= 1 && value <= 30 * DAY ? value : null;
+    return Number.isFinite(value) && value >= 1 && value <= 30 * DAY
+      ? value
+      : null;
   };
   const club = seconds(form.clubDays);
   const regular = seconds(form.regularDays);
@@ -80,7 +86,8 @@ function parseDisputeForm(form: DisputeForm): DisputeConfigAccount | null {
   } catch {
     return null;
   }
-  if (!club || !regular || !deadline || !Number.isInteger(bond) || bond < 1) return null;
+  if (!club || !regular || !deadline || !Number.isInteger(bond) || bond < 1)
+    return null;
   return {
     clubWindowSeconds: new BN(club),
     regularWindowSeconds: new BN(regular),
@@ -275,7 +282,10 @@ export function PlatformConfig() {
               .clubMarket.all([
                 { memcmp: { offset: 8, bytes: c.publicKey.toBase58() } },
               ])
-              .then((rows) => rows.filter((r) => r.account.club.equals(c.publicKey)).length),
+              .then(
+                (rows) =>
+                  rows.filter((r) => r.account.club.equals(c.publicKey)).length,
+              ),
           ),
         );
         if (!dead)
@@ -438,7 +448,7 @@ export function PlatformConfig() {
         <p>
           {depositsConfigured(rules)
             ? t(
-                "Applies to new deposits and market checks. Deposits already paid are unchanged.",
+                "Applies to new deposits and market checks. Deposits already paid are unchanged. The USDC mint can't change.",
               )
             : t(
                 "Not set yet. No club can create or open markets until you save these rules.",
@@ -451,10 +461,17 @@ export function PlatformConfig() {
               <input
                 value={depositForm[f.key]}
                 onChange={(e) =>
-                  setDepositForm((v) => ({ ...v, [f.key]: e.target.value.trim() }))
+                  setDepositForm((v) => ({
+                    ...v,
+                    [f.key]: e.target.value.trim(),
+                  }))
                 }
                 aria-invalid={!deposit}
-                disabled={pending !== null}
+                disabled={
+                  pending !== null ||
+                  // The program refuses a new token once one is set.
+                  (f.key === "mint" && depositsConfigured(rules))
+                }
               />
             </label>
           ))}
@@ -470,8 +487,12 @@ export function PlatformConfig() {
                 : t("Set deposit rules")}
           </button>
         </form>
-        {!rules && <p className="club-help">{t("Save the club rules first.")}</p>}
+        {!rules && (
+          <p className="club-help">{t("Save the club rules first.")}</p>
+        )}
       </section>
+
+      <CollateralTokensAdmin />
 
       <section className="admin-card">
         <div className="card-label">{t("Markets")}</div>
@@ -492,7 +513,10 @@ export function PlatformConfig() {
               <input
                 value={disputeForm[f.key]}
                 onChange={(e) =>
-                  setDisputeForm((v) => ({ ...v, [f.key]: e.target.value.trim() }))
+                  setDisputeForm((v) => ({
+                    ...v,
+                    [f.key]: e.target.value.trim(),
+                  }))
                 }
                 aria-invalid={!disputeConfig}
                 disabled={pending !== null}

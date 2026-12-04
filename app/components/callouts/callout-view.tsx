@@ -22,6 +22,7 @@ import { predictionCloseLabel } from "../../lib/prediction-display";
 import {
   assertSharedTransactionFits,
   cancelShared,
+  closeFinishedShared,
   readSharedBook,
 } from "../../lib/shared";
 import { AppHeader } from "../app-header";
@@ -185,6 +186,7 @@ export function CalloutView({
             wallet.publicKey,
             fresh.address,
           ),
+          await closeFinishedShared(program, snapshot, fresh.address),
         );
       else {
         const due = calloutTerms(fresh.order, fresh.book, m.feeBps);

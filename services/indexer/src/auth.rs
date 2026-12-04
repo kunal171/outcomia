@@ -340,7 +340,8 @@ impl SignInMethod {
 }
 
 /// Starts a session for `user_id`, rotating the browser's previous one. It
-/// ends after 2 hours without activity or 24 hours after sign-in.
+/// ends after 2 hours without activity or 24 hours after sign-in. A Canton
+/// sign-in records its `party`, so unlinking the party ends the session.
 /// Returns: the session token for the cookie; only its digest is stored.
 pub(crate) async fn start_session(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
@@ -348,6 +349,7 @@ pub(crate) async fn start_session(
     user_id: &str,
     challenge_hash: &str,
     method: SignInMethod,
+    party: Option<&str>,
 ) -> Result<String> {
     if let Some(old) = cookie(headers, SESSION) {
         sqlx::query("DELETE FROM user_sessions WHERE token_hash=$1")
@@ -361,11 +363,12 @@ pub(crate) async fn start_session(
     .execute(&mut **tx)
     .await?;
     let token = random();
-    sqlx::query("INSERT INTO user_sessions(token_hash,user_id,expires_at,challenge_hash,method) VALUES($1,$2::uuid,NOW()+INTERVAL '24 hours',$3,$4)")
+    sqlx::query("INSERT INTO user_sessions(token_hash,user_id,expires_at,challenge_hash,method,party) VALUES($1,$2::uuid,NOW()+INTERVAL '24 hours',$3,$4,$5)")
         .bind(hash(&token))
         .bind(user_id)
         .bind(challenge_hash)
         .bind(method.as_str())
+        .bind(party)
         .execute(&mut **tx)
         .await?;
     Ok(token)
@@ -418,6 +421,7 @@ async fn verify(
         &id,
         &hash(&input.nonce),
         SignInMethod::Solana,
+        None,
     )
     .await?;
     sqlx::query("INSERT INTO tracked_wallets(owner) VALUES($1) ON CONFLICT(owner) DO UPDATE SET requested_at=NOW()").bind(&input.wallet).execute(&mut *tx).await?;
@@ -627,6 +631,26 @@ async fn logout(State(state): State<AuthState>, headers: HeaderMap) -> Result<Re
     );
     Ok(response)
 }
+/// Ends every session of the signed-in user, on every device, and clears
+/// this browser's cookies. For a lost device or a leaked session.
+async fn logout_all(State(state): State<AuthState>, headers: HeaderMap) -> Result<Response> {
+    check_origin(&state, &headers)?;
+    if let Some(user) = current(&state.pool, &headers).await? {
+        sqlx::query("DELETE FROM user_sessions WHERE user_id=$1::uuid")
+            .bind(&user.id)
+            .execute(&state.pool)
+            .await?;
+    }
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    response
+        .headers_mut()
+        .append(header::SET_COOKIE, set_cookie(SESSION, "", 0, state.secure));
+    response.headers_mut().append(
+        header::SET_COOKIE,
+        set_cookie(CHALLENGE, "", 0, state.secure),
+    );
+    Ok(response)
+}
 pub fn router(state: AuthState) -> Router {
     Router::new()
         .route("/auth/challenge", post(challenge))
@@ -635,6 +659,7 @@ pub fn router(state: AuthState) -> Router {
         .merge(crate::canton_auth::routes())
         .route("/auth/me", get(me))
         .route("/auth/logout", post(logout))
+        .route("/auth/logout-all", post(logout_all))
         .with_state(state)
 }
 #[cfg(test)]
@@ -871,14 +896,15 @@ mod tests {
         ];
         for (token, method, seen, expires) in rows {
             sqlx::query(
-                "INSERT INTO user_sessions(token_hash,user_id,expires_at,last_seen_at,method)
-                 VALUES($1,$2::uuid,NOW()+$3::interval,NOW()-$4::interval,$5)",
+                "INSERT INTO user_sessions(token_hash,user_id,expires_at,last_seen_at,method,party)
+                 VALUES($1,$2::uuid,NOW()+$3::interval,NOW()-$4::interval,$5,$6)",
             )
             .bind(hash(token))
             .bind(&user)
             .bind(expires)
             .bind(seen)
             .bind(method)
+            .bind((method == "canton").then_some("alice::1220ab"))
             .execute(&pool)
             .await
             .unwrap();

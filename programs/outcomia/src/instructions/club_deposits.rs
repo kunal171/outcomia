@@ -50,14 +50,15 @@ pub struct ClubDepositRules {
     pub max_price_conf_bps: u16,
 }
 
-/// Sets the deposit mint and every deposit rule.
+/// Sets the deposit mint (first time only) and every deposit rule.
 ///
 /// # Inputs
 /// The super-admin, the existing club rules, the USDC mint and the rules.
 /// # Errors
 /// Not the super-admin; club rules missing; a minimum is zero; the SOL buffer
 /// is outside 100-300%; the price age is outside 1-300 seconds; the confidence
-/// limit is above 10%; or the feed id is zero.
+/// limit is above 10%; the feed id is zero; or a different mint than the one
+/// already set.
 /// # Returns
 /// `Ok(())`. New values apply to later deposits and market checks; deposits
 /// already held are unchanged.
@@ -75,7 +76,14 @@ pub fn handle_set_club_deposit_rules(
         club::InvalidClubDepositRules
     );
     let config = &mut ctx.accounts.club_rules;
-    config.deposit_mint = ctx.accounts.deposit_mint.key();
+    // A club stores only an amount, so deposits held in the old token would be
+    // judged in the new token's units. The token is fixed once set.
+    let mint = ctx.accounts.deposit_mint.key();
+    require!(
+        config.deposit_mint == Pubkey::default() || config.deposit_mint == mint,
+        club::ClubDepositMintLocked
+    );
+    config.deposit_mint = mint;
     config.deposit_mint_decimals = ctx.accounts.deposit_mint.decimals;
     config.private_min_deposit_usd = rules.private_min_deposit_usd;
     config.public_min_deposit_usd = rules.public_min_deposit_usd;

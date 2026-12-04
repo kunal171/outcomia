@@ -23,10 +23,17 @@ runInNewContext(
     Uint8Array,
     AbortSignal,
     URL,
+    TextEncoder,
+    crypto: globalThis.crypto,
+    Number,
+    JSON,
+    Math,
+    Array,
+    String,
     Date: { now: () => 1000000 },
   },
 );
-const { handleRpcProxy } = module.exports,
+const { handleRpcProxy, upstashRpcLimit } = module.exports,
   secret = "test-key-never-public",
   endpoint = "https://devnet.helius-rpc.com/?api-key=" + secret,
   programId = "AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL";
@@ -204,4 +211,52 @@ test("bounds batches and charges each RPC call to the per-instance peer allowanc
   assert.equal((await handleRpcProxy(make(), config)).status, 200);
   assert.equal((await handleRpcProxy(make(), config)).status, 429);
   assert.equal(calls, 2);
+});
+
+test("a shared limit across instances refuses, and its outage does not", async () => {
+  const upstream = async () =>
+    Response.json({ jsonrpc: "2.0", id: 1, result: 5 });
+  const seen = [];
+  const run = (answer) =>
+    handleRpcProxy(request("getSlot"), {
+      endpoint,
+      programId,
+      fetcher: upstream,
+      sharedLimit: async (peer, cost) => {
+        seen.push(cost);
+        return answer;
+      },
+    });
+  assert.equal((await run(false)).status, 429);
+  assert.equal((await run(true)).status, 200);
+  // Store unreachable: the local limit alone decides.
+  assert.equal((await run(null)).status, 200);
+  assert.deepEqual(seen, [1, 1, 1]);
+});
+
+test("the Upstash limiter counts per client and window, and fails open", async () => {
+  const calls = [];
+  let count = 0;
+  const redis = async (url, init) => {
+    calls.push({ url, init });
+    const [, , , key, cost] = JSON.parse(init.body);
+    count += Number(cost);
+    return Response.json({ result: count, key });
+  };
+  const limit = upstashRpcLimit("https://redis.example", "tok", redis, () => 1_000_000);
+  assert.equal(await limit("203.0.113.9", 59), true);
+  assert.equal(await limit("203.0.113.9", 1), true); // 60: at the limit
+  assert.equal(await limit("203.0.113.9", 1), false); // 61: over
+  const body = JSON.parse(calls[0].init.body);
+  assert.equal(body[0], "EVAL");
+  assert.match(body[3], /^outcomia:rpc:100:[0-9a-f]{24}$/);
+  assert.doesNotMatch(calls[0].init.body, /203\.0\.113\.9/); // no raw IP stored
+  assert.equal(calls[0].init.headers.authorization, "Bearer tok");
+  // Errors and bad replies leave the decision to the local limit.
+  const failing = upstashRpcLimit("https://redis.example", "tok", async () => {
+    throw new Error("down");
+  });
+  assert.equal(await failing("x", 1), null);
+  const bad = upstashRpcLimit("https://redis.example", "tok", async () => new Response("nope", { status: 500 }));
+  assert.equal(await bad("x", 1), null);
 });

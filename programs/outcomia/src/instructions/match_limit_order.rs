@@ -15,7 +15,7 @@ use crate::{
     },
     errors::{balance, fee, market, matching, order},
     events::FillEvent,
-    fees::calculate_taker_fee,
+    fees::{calculate_taker_fee, quoted_fee},
     matching::calculate_settlement,
     pda::derive_price_level_pda,
     state::{
@@ -176,6 +176,7 @@ pub fn handle_match_limit_order(
     taker_side: OrderSide,
     limit_price: u64,
     quantity: u64,
+    expected_fee_bps: u16,
 ) -> Result<()> {
     require!(limit_price > 0, order::InvalidPrice);
     require!(quantity > 0, order::InvalidQuantity);
@@ -205,7 +206,7 @@ pub fn handle_match_limit_order(
 
     let taker_fee_quote = calculate_taker_fee(
         plan.fill.quote_quantity,
-        ctx.accounts.protocol_config.taker_fee_bps,
+        quoted_fee(ctx.accounts.protocol_config.taker_fee_bps, expected_fee_bps)?,
     )?;
 
     let next_accrued_quote_fees = ctx

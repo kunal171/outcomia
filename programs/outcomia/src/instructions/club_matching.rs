@@ -178,6 +178,7 @@ pub fn handle_match_club_order(
     taker_side: OrderSide,
     limit_price: u64,
     quantity: u64,
+    expected_fee_bps: u16,
 ) -> Result<()> {
     rules::club_trading_open(&ctx.accounts.book, &ctx.accounts.market.to_account_info())?;
     let share_bps = club_share_bps(&ctx.accounts.club_fee_config)?;
@@ -192,7 +193,10 @@ pub fn handle_match_club_order(
     let fee = match_order(
         &mut MatchAccounts {
             taker: accounts.taker.key(),
-            taker_fee_bps: accounts.protocol_config.taker_fee_bps,
+            taker_fee_bps: crate::fees::quoted_fee(
+                accounts.protocol_config.taker_fee_bps,
+                expected_fee_bps,
+            )?,
             book: &mut accounts.book,
             maker_order: &mut accounts.maker_order,
             price_level: &mut accounts.price_level,
@@ -232,6 +236,7 @@ pub fn handle_match_club_complement(
     taker_side: OrderSide,
     limit_price: u64,
     quantity: u64,
+    expected_fee_bps: u16,
 ) -> Result<()> {
     rules::club_trading_open(&ctx.accounts.book, &ctx.accounts.market.to_account_info())?;
     let share_bps = club_share_bps(&ctx.accounts.club_fee_config)?;
@@ -258,7 +263,10 @@ pub fn handle_match_club_complement(
     let fee = match_complement(
         &mut ComplementAccounts {
             taker: accounts.taker.key(),
-            taker_fee_bps: accounts.protocol_config.taker_fee_bps,
+            taker_fee_bps: crate::fees::quoted_fee(
+                accounts.protocol_config.taker_fee_bps,
+                expected_fee_bps,
+            )?,
             market: &mut accounts.market,
             book: &mut accounts.book,
             maker_order: &mut accounts.maker_order,

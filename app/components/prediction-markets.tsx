@@ -16,6 +16,7 @@ import { PredictionChart } from "./prediction-chart";
 import { SHARED_BALANCES_ENABLED } from "../lib/shared";
 import { useI18n } from "./preferences-provider";
 import { visibleMarket } from "../lib/market-visibility";
+import { tokenLabel } from "../lib/collateral-display";
 import {
   clubAccounts,
   clubMarketHref,
@@ -364,6 +365,7 @@ export function PredictionMarkets({
         close: binary.market.closeTs.toNumber(),
         name: binary.metadata?.displayName ?? binary.address.toBase58(),
         text: `${binary.metadata?.displayName ?? ""} ${binary.address.toBase58()}`,
+        token: binary.market.collateralMint.toBase58(),
         // Yes and no are minted in pairs; after a payout one side remains.
         contracts: Math.max(
           Number(binary.market.yesSupply.toString()),
@@ -379,6 +381,7 @@ export function PredictionMarkets({
       text: [row.name, row.address, ...row.market.terms.outcomeLabels].join(
         " ",
       ),
+      token: row.market.collateralMint.toBase58(),
       contracts: Math.max(
         ...row.market.supplies.map((n) => Number(n.toString())),
       ),
@@ -386,6 +389,19 @@ export function PredictionMarkets({
     })),
   ];
   const result = filterMarkets(items, filters, now);
+  // One name per payment token, from the first market that pays in it.
+  const tokenNames = new Map<string, string>();
+  for (const i of items)
+    if (!tokenNames.has(i.token))
+      tokenNames.set(
+        i.token,
+        tokenLabel(
+          i.token,
+          i.kind === "binary"
+            ? i.binary.metadata?.quoteSymbol
+            : i.multi.symbol,
+        ),
+      );
   const listed = address
     ? items.filter(
         (i) => i.kind === "binary" && i.binary.address.toBase58() === address,
@@ -681,6 +697,11 @@ export function PredictionMarkets({
             filters={filters}
             stages={result.stages}
             kinds={result.kinds}
+            tokens={result.tokens.map(([token, count]) => [
+              token,
+              count,
+              tokenNames.get(token) ?? tokenLabel(token),
+            ])}
             onChange={changeFilters}
           />
         )}

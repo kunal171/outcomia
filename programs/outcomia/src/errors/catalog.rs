@@ -624,4 +624,14 @@ pub enum OutcomiaError {
     ChallengeSelfAccept = 234,
     #[msg("Only the creator can cancel a challenge while its market is still trading")]
     ChallengeStillOpen = 235,
+    #[msg("The taker fee changed after your quote; check the new fee and try again")]
+    FeeQuoteChanged = 236,
+    #[msg("Only a filled or cancelled order can be closed")]
+    OrderStillOpen = 237,
+    #[msg("This token isn't on the protocol's list of club market collateral")]
+    CollateralMintNotAllowed = 238,
+    #[msg("The club deposit token can't change once set: clubs hold deposits in it")]
+    ClubDepositMintLocked = 239,
+    #[msg("Only the proposed wallet can accept the super admin role")]
+    NotProposedSuperAdmin = 240,
 }

@@ -65,6 +65,12 @@ dApp Standard provider (`request`, `on`, `removeListener`).
 - **Reads:**
   - **Public:** `/api/canton/catalog` reads public market contracts and book
     quotes as a fixed operator party.
+    - **Paging:** it reads one snapshot in pages of 200
+      (`/v2/state/active-contracts-page`), at most 8 MB a page and 50 pages.
+    - **Bad data:** a book that lists a missing order hides only its own
+      market, and a warning is logged.
+    - **Cache:** a result is reused for 5 seconds. If a read fails, the last
+      good catalog is served for up to 10 minutes.
   - **Private:** private contracts are read through the connected wallet's own
     party.
 - **Commands:** they come from a fixed action → template → choice map, so forms
@@ -73,6 +79,11 @@ dApp Standard provider (`request`, `on`, `removeListener`).
   prerequisites come from `CANTON_REGISTRY_CONTEXT_URL`, a read-only adapter that
   must return the real `ExtraArgs` and disclosures. A mock provider is used in
   tests.
+  - **Who may ask:** `/api/canton/context` needs an indexer session linked to
+    the requested party (checked through `/auth/me`), and allows 30 requests
+    per party per minute (`lib/canton/context-auth.ts`).
+  - **Provider duty:** the adapter must refuse contract IDs that the requested
+    party can't see. The app can't check this itself.
 - **Gate:** `CANTON_TRADING_ENABLED` stays `false` until the DAR is deployed and a
   live wallet smoke test passes. The server variables are in `app/.env.example`.
 

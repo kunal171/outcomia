@@ -92,7 +92,7 @@ export function MarketCard({
             target="_blank"
             rel="noreferrer"
             title={account.address}
-            aria-label={t("View account")}
+            aria-label={t("View {value0} in the explorer", { value0: title })}
           >
             <span aria-hidden="true">↗</span>
           </a>

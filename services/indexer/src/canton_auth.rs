@@ -311,6 +311,7 @@ async fn verify(
                 &id,
                 &challenge_hash,
                 auth::SignInMethod::Canton,
+                Some(&input.party),
             )
             .await?;
             let user = load_user(&mut *tx, &id).await?;
@@ -385,13 +386,23 @@ async fn unlink(
             "This is your only way to sign in; link a Solana wallet or another party first",
         ));
     }
+    // Unlinking also ends every session that party signed in, in the same
+    // transaction, so a compromised party loses access at once (issue #125).
+    let mut tx = state.pool.begin().await?;
     sqlx::query("DELETE FROM canton_accounts WHERE network=$1 AND party=$2 AND user_id=$3::uuid")
         .bind(&canton.config.network)
         .bind(&input.party)
         .bind(&user.id)
-        .execute(&state.pool)
+        .execute(&mut *tx)
         .await?;
-    Ok(Json(load_user(&state.pool, &user.id).await?).into_response())
+    sqlx::query("DELETE FROM user_sessions WHERE user_id=$1::uuid AND party=$2")
+        .bind(&user.id)
+        .bind(&input.party)
+        .execute(&mut *tx)
+        .await?;
+    let user = load_user(&mut *tx, &user.id).await?;
+    tx.commit().await?;
+    Ok(Json(user).into_response())
 }
 
 pub fn routes() -> Router<AuthState> {
@@ -684,5 +695,105 @@ mod tests {
             .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(after["parties"], serde_json::json!([ALICE]));
+    }
+
+    /// Unlinking a party ends the sessions that party signed in, and only
+    /// those; signing out everywhere ends the rest (issue #125).
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn unlinking_a_party_ends_its_sessions(pool: PgPool) {
+        let mut h = Harness::new(pool.clone());
+        let router = h.app.clone();
+        let me = move |cookie: String| {
+            let app = router.clone();
+            async move {
+                let response = app
+                    .oneshot(
+                        Request::builder()
+                            .uri("/auth/me")
+                            .header("cookie", cookie)
+                            .body(Body::empty())
+                            .unwrap(),
+                    )
+                    .await
+                    .unwrap();
+                let body = to_bytes(response.into_body(), 65536).await.unwrap();
+                serde_json::from_slice::<serde_json::Value>(&body).unwrap()
+            }
+        };
+        // A Solana user (signed in on this browser) links Bob.
+        let solana: String = sqlx::query_scalar(
+            "INSERT INTO users(wallet_address,verified_at) VALUES($1,NOW()) RETURNING id::text",
+        )
+        .bind(WALLET)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let token = auth::random();
+        sqlx::query("INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES($1,$2::uuid,NOW()+INTERVAL '1 day')")
+            .bind(hash(&token))
+            .bind(&solana)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let sol = format!("outcomia_session={token}");
+        let (status, _, linked) = h.claim(BOB, "link", &sol, |_| {}).await;
+        assert_eq!(status, StatusCode::OK, "{linked}");
+        h.age().await;
+        // Someone signs in as Bob on another device: same user, Bob's session.
+        let (status, cookies, user) = h.claim(BOB, "signIn", "", |_| {}).await;
+        assert_eq!(status, StatusCode::OK, "{user}");
+        let bob = session(&cookies);
+        assert_eq!(me(bob.clone()).await["id"], solana.as_str());
+        let party: Option<String> = sqlx::query_scalar(
+            "SELECT party FROM user_sessions WHERE token_hash=$1",
+        )
+        .bind(hash(bob.trim_start_matches("outcomia_session=")))
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(party.as_deref(), Some(BOB), "a Canton session records its party");
+
+        // The owner unlinks Bob: Bob's session ends, the wallet session stays.
+        let (status, ..) = h
+            .post("/auth/canton/unlink", serde_json::json!({"party": BOB}), &sol)
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(me(bob).await, serde_json::Value::Null, "Bob's session ended");
+        assert_eq!(me(sol.clone()).await["id"], solana.as_str(), "wallet session kept");
+
+        // Sign out everywhere ends every session of the user.
+        let other = auth::random();
+        sqlx::query("INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES($1,$2::uuid,NOW()+INTERVAL '1 day')")
+            .bind(hash(&other))
+            .bind(&solana)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let (status, cleared, _) = h.post("/auth/logout-all", serde_json::json!({}), &sol).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert!(cleared.iter().any(|c| c == "outcomia_session="));
+        let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM user_sessions WHERE user_id=$1::uuid")
+            .bind(&solana)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, 0);
+        // A foreign origin can't sign anyone out.
+        let response = h
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/auth/logout-all")
+                    .method("POST")
+                    .header("origin", "https://evil.example")
+                    .header("cookie", format!("outcomia_session={other}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 }

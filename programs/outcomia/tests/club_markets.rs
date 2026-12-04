@@ -39,6 +39,45 @@ fn owner_record_pda(wallet: &Pubkey) -> Pubkey {
 }
 /// Writes the platform club rules directly, as the super-admin would set them,
 /// with USDC deposits in `mint`.
+fn collateral_pda(mint: &Pubkey) -> Pubkey {
+    pda(
+        outcomia::instructions::collateral_mints::COLLATERAL_MINT_SEED,
+        &[mint.as_ref()],
+    )
+}
+/// The super admin's collateral entry for `mint`, written directly.
+fn install_collateral(svm: &mut LiteSVM, mint: Pubkey, symbol: &str, enabled: bool) {
+    let address = collateral_pda(&mint);
+    let bump = Pubkey::find_program_address(
+        &[
+            outcomia::instructions::collateral_mints::COLLATERAL_MINT_SEED,
+            mint.as_ref(),
+        ],
+        &outcomia::ID,
+    )
+    .1;
+    let mut data = Vec::new();
+    outcomia::instructions::collateral_mints::CollateralMint {
+        mint,
+        symbol: symbol.into(),
+        enabled,
+        bump,
+    }
+    .try_serialize(&mut data)
+    .unwrap();
+    let lamports = svm.minimum_balance_for_rent_exemption(data.len());
+    svm.set_account(
+        address,
+        solana_account::Account {
+            lamports,
+            data,
+            owner: outcomia::ID,
+            executable: false,
+            rent_epoch: 0,
+        },
+    )
+    .unwrap();
+}
 fn install_club_rules(svm: &mut LiteSVM, mint: Pubkey) {
     let (address, bump) = Pubkey::find_program_address(&[CLUB_RULES_CONFIG_SEED], &outcomia::ID);
     let mut data = Vec::new();
@@ -153,6 +192,7 @@ impl Fixture {
         )
         .unwrap();
         install_club_rules(&mut svm, mint);
+        install_collateral(&mut svm, mint, "USDC", true);
         let mut f = Fixture {
             svm,
             owner,
@@ -327,6 +367,11 @@ impl Fixture {
             logs.iter().any(|l| l.contains(&needle)),
             "expected {error}: {logs:#?}"
         );
+    }
+    /// The taker fee currently stored in the protocol config, as a client would quote it.
+    fn taker_fee(&self) -> u16 {
+        self.load::<outcomia::state::ProtocolConfig>(&pda(PROTOCOL_CONFIG_SEED, &[]))
+            .map_or(0, |c| c.taker_fee_bps)
     }
     fn load<T: AccountDeserialize>(&self, address: &Pubkey) -> Option<T> {
         let account = self.svm.get_account(address)?;
@@ -740,6 +785,7 @@ impl Fixture {
                     taker_side: side,
                     limit_price: limit,
                     quantity,
+                    expected_fee_bps: self.taker_fee(),
                 },
             )
         } else {
@@ -770,6 +816,7 @@ impl Fixture {
                     taker_side: side,
                     limit_price: limit,
                     quantity,
+                    expected_fee_bps: self.taker_fee(),
                 },
             )
         }
@@ -839,6 +886,7 @@ impl Fixture {
                 market,
                 club_market: pda(CLUB_MARKET_SEED, &[market.as_ref()]),
                 collateral_mint: self.mint,
+                collateral: collateral_pda(&self.mint),
                 vault_authority: pda(VAULT_AUTHORITY_SEED, &[market.as_ref()]),
                 collateral_vault: pda(VAULT_SEED, &[market.as_ref(), self.mint.as_ref()]),
                 market_metadata: pda(MARKET_METADATA_SEED, &[market.as_ref()]),
@@ -851,7 +899,6 @@ impl Fixture {
                 market_id,
                 config,
                 display_name: "Will it rain?".into(),
-                collateral_symbol: "USDC".into(),
                 access,
             },
         )

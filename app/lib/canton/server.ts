@@ -3,6 +3,7 @@
 import {
   decodeContracts,
   disclosure,
+  finalRecord,
   isListedClub,
   list,
   marketKey,
@@ -64,12 +65,48 @@ export function endpoint(value: string): URL {
     throw new Error("Invalid Canton service URL.");
   return u;
 }
-export async function readJson(response: Response): Promise<unknown> {
+/** Parse a JSON response, reading at most `limit` bytes. A larger body is
+ * refused while it streams, before it is all in memory. */
+export async function readJson(
+  response: Response,
+  limit = 3_000_000,
+): Promise<unknown> {
   if (!response.ok)
     throw new Error("Canton service is unavailable. Refresh and try again.");
-  const body = await response.text();
-  if (body.length > 3000000) throw new Error("Canton snapshot is too large.");
-  return JSON.parse(body);
+  const tooLarge = () => new Error("Canton snapshot is too large.");
+  if (Number(response.headers.get("content-length")) > limit) {
+    await response.body?.cancel();
+    throw tooLarge();
+  }
+  if (!response.body) throw new Error("Empty Canton response.");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+/** Catalog pages: contracts per page, bytes per page, and pages per read.
+ * Up to 10,000 contracts; past that the read fails and the cache serves the
+ * last good catalog. */
+export const CATALOG_PAGE_SIZE = 200;
+export const CATALOG_PAGE_BYTES = 8_000_000;
+export const CATALOG_MAX_PAGES = 50;
+/** The market key of a market-scoped contract, or null for global ones. */
+function marketOf(c: Contract): string | null {
+  try {
+    return marketKey(finalRecord(c));
+  } catch {
+    return null;
+  }
 }
 export async function catalog(
   env: NodeJS.ProcessEnv,
@@ -90,7 +127,7 @@ export async function catalog(
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(15000),
-    }).then(readJson);
+    }).then((r) => readJson(r, CATALOG_PAGE_BYTES));
   const offset = obj(await request("/v2/state/ledger-end")).offset;
   if (!/^[0-9]+$/.test(String(offset)))
     throw new Error("Invalid ledger offset.");
@@ -103,46 +140,72 @@ export async function catalog(
     "MultiTradeFill",
     "MultiFullSetFill",
   ] as const;
-  const raw = await request("/v2/state/active-contracts", {
-    eventFormat: {
-      filtersByParty: {
-        [d.operator]: {
-          cumulative: kinds.map((k) => ({
-            identifierFilter: {
-              TemplateFilter: {
-                value: {
-                  templateId: templateId(d, k),
-                  includeCreatedEventBlob: true,
-                },
+  const eventFormat = {
+    filtersByParty: {
+      [d.operator]: {
+        cumulative: kinds.map((k) => ({
+          identifierFilter: {
+            TemplateFilter: {
+              value: {
+                templateId: templateId(d, k),
+                includeCreatedEventBlob: true,
               },
             },
-          })),
-        },
+          },
+        })),
       },
-      verbose: true,
     },
-    activeAtOffset: offset,
-  });
-  const all = decodeContracts(raw, d);
-  single(all, "Protocol");
-  single(all, "VaultAuthority");
-  single(all, "PositionRegistry");
-  single(all, "OrderRegistry");
-  const orders = all.filter(
-    (c) => c.kind === "LimitOrder" || c.kind === "MultiOrder",
-  );
-  for (const book of all.filter(
+    verbose: true,
+  };
+  // One snapshot, read page by page at a fixed offset.
+  const rows: unknown[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; ; page++) {
+    if (page === CATALOG_MAX_PAGES)
+      throw new Error("Canton catalog has too many contracts.");
+    const result = obj(
+      await request("/v2/state/active-contracts-page", {
+        eventFormat,
+        activeAtOffset: offset,
+        maxPageSize: CATALOG_PAGE_SIZE,
+        ...(pageToken ? { pageToken } : {}),
+      }),
+    );
+    rows.push(...list(result.activeContracts ?? []));
+    if (!result.nextPageToken) break;
+    pageToken = text(result.nextPageToken);
+  }
+  const decoded = decodeContracts(rows, d);
+  single(decoded, "Protocol");
+  single(decoded, "VaultAuthority");
+  single(decoded, "PositionRegistry");
+  single(decoded, "OrderRegistry");
+  // A book that lists an order missing from the snapshot hides only its own
+  // market, not the whole catalog.
+  const isOrder = (c: Contract) =>
+    c.kind === "LimitOrder" || c.kind === "MultiOrder";
+  const broken = new Set<string>();
+  for (const book of decoded.filter(
     (c) => c.kind === "OrderBook" || c.kind === "MultiBook",
   ))
     for (const ref of list(book.data.orders))
       if (
-        !orders.some(
+        !decoded.some(
           (o) =>
+            isOrder(o) &&
             o.id === obj(ref).order &&
             marketKey(o.data) === marketKey(book.data),
         )
-      )
-        throw new Error("Incomplete order-book snapshot.");
+      ) {
+        broken.add(marketKey(book.data));
+        break;
+      }
+  for (const key of broken)
+    console.warn(
+      `Canton catalog skipped a market with an incomplete book: ${key}`,
+    );
+  const all = decoded.filter((c) => !broken.has(marketOf(c) ?? ""));
+  const orders = all.filter(isOrder);
   return {
     deployment: d,
     contracts: all
@@ -185,6 +248,36 @@ export async function catalog(
       quantity: text(c.data.quantity),
       orderId: text(c.data.orderId),
     })),
+  };
+}
+/** Wraps a catalog read. A result is reused for `freshMs`, and requests that
+ * arrive during a read share it. When a read fails, the last good catalog is
+ * served for up to `staleMs`. */
+export function catalogCache(
+  read: () => Promise<Catalog | null>,
+  { freshMs = 5_000, staleMs = 600_000, now = Date.now } = {},
+) {
+  let good: { at: number; value: Catalog | null } | null = null;
+  let pending: Promise<Catalog | null> | null = null;
+  return async (): Promise<Catalog | null> => {
+    if (good && now() - good.at < freshMs) return good.value;
+    pending ??= read()
+      .then((value) => {
+        good = { at: now(), value };
+        return value;
+      })
+      .finally(() => {
+        pending = null;
+      });
+    try {
+      return await pending;
+    } catch (error) {
+      if (good && now() - good.at < staleMs) {
+        console.error("Canton catalog read failed; serving the last good one");
+        return good.value;
+      }
+      throw error;
+    }
   };
 }
 /** Registry-specific context stays behind an explicitly configured read-only

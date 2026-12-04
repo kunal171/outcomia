@@ -179,7 +179,7 @@ async function seed() {
   report.rulesRef = ref;
   const save = () =>
     fs.mkdirSync(path.dirname(reportFile), { recursive: true });
-    fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
+  fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
   const done = (label) => report.steps.some((s) => s.label === label);
   async function send(label, ixs, signers) {
     if (done(label)) return console.log(`skip ${label}`);
@@ -408,8 +408,8 @@ async function seed() {
       rulesHash: parsed.rulesHash,
     },
     MARKET.name,
-    "outcomia-tUSDC",
     false,
+    null,
     Uint8Array.from(Buffer.from(rec.id, "hex")),
   );
   const market = made.market;

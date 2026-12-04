@@ -1,10 +1,20 @@
 import { resolveHeliusDevnetUrl } from "../../../lib/rpc-config";
-import { handleRpcProxy } from "../../../lib/rpc-proxy";
+import { handleRpcProxy, upstashRpcLimit } from "../../../lib/rpc-proxy";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// One limit across every instance when the faucet's Upstash store is set.
+// RPC_PROXY_SHARED_LIMIT=false turns it off (one Redis call per request).
+const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/$/, "");
+const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+const sharedLimit =
+  redisUrl && redisToken && process.env.RPC_PROXY_SHARED_LIMIT !== "false"
+    ? upstashRpcLimit(redisUrl, redisToken)
+    : undefined;
+
 export async function POST(request: Request) {
   try {
     return await handleRpcProxy(request, {
+      sharedLimit,
       endpoint:
         resolveHeliusDevnetUrl(
           process.env.HELIUS_RPC_URL,

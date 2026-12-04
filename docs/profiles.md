@@ -34,9 +34,17 @@ both chains have history, a combined USD total.
        `solanaWallet`.
   3. The indexer reads the claim with a read-only operator token and checks the
      party, wallet, nonce and age (at most 10 minutes) (`/auth/canton/verify`).
+     - **Lookup:** it fetches only that claim by contract ID
+       (`/v2/events/events-by-contract-id`) and reads at most 64 KiB, so old
+       claims can't slow it down.
+     - **Old claims:** archiving them needs write rights, so the operator
+       clears them as an ops task.
   4. It starts a session, or links the party to the signed-in user.
 - **Unlinking:** a signed-in Solana action (`/auth/canton/unlink`), with no
-  ledger transaction.
+  ledger transaction. It also ends every session that party signed in
+  (sessions record their party), in the same transaction.
+- **Sign out everywhere:** `/auth/logout-all` ends all of the user's sessions;
+  the Linked accounts card has a button for it.
 - **Indexer settings:** `CANTON_JSON_API_URL`, `CANTON_READ_TOKEN` and
   `CANTON_PROFILES_PACKAGE_ID`. Without them, Canton sign-in is off.
 

@@ -54,6 +54,8 @@ import {
   createClubMarketInstructions,
   readClub,
   readClubRules,
+  readCollateralTokens,
+  type CollateralToken,
 } from "../lib/clubs";
 import { clubMarketPriceAccount } from "../lib/club-deposits";
 
@@ -96,7 +98,9 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
       .catch(
         (cause) =>
           !dead &&
-          setDepositIssue(cause instanceof Error ? cause.message : String(cause)),
+          setDepositIssue(
+            cause instanceof Error ? cause.message : String(cause),
+          ),
       );
     return () => {
       dead = true;
@@ -137,6 +141,18 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
   const [name, setName] = useState("");
   const [mint, setMint] = useState("");
   const [symbol, setSymbol] = useState("");
+  // Club markets pick their token from the protocol's list.
+  const [tokens, setTokens] = useState<CollateralToken[] | null>(null);
+  useEffect(() => {
+    if (!clubKey) return;
+    let dead = false;
+    readCollateralTokens(getOutcomiaReadProgram(connection))
+      .then((rows) => !dead && setTokens(rows.filter((r) => r.enabled)))
+      .catch(() => !dead && setTokens([]));
+    return () => {
+      dead = true;
+    };
+  }, [clubKey, connection]);
   const [tick, setTick] = useState("0.01");
   const [draft, setDraft] = useState(initialPredictionRulesDraft);
   const [reviewedContent, setReviewedContent] = useState<string | null>(null);
@@ -314,7 +330,6 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
             rulesHash: rules.rulesHash,
           },
           name,
-          symbol,
           publicAccess,
           priceUpdate,
           marketId,
@@ -461,27 +476,63 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
-            <label>
-              {t("Collateral mint")}
-              <input
-                required
-                value={mint}
-                disabled={pending}
-                onChange={(e) => setMint(e.target.value)}
-                placeholder={t("SPL token mint address")}
-              />
-            </label>
-            <label>
-              {t("Collateral symbol")}
-              <input
-                required
-                maxLength={16}
-                value={symbol}
-                disabled={pending}
-                onChange={(e) => setSymbol(e.target.value)}
-                placeholder="tUSDC"
-              />
-            </label>
+            {clubKey ? (
+              <label>
+                {t("Collateral token")}
+                <select
+                  required
+                  value={mint}
+                  disabled={pending || !tokens?.length}
+                  onChange={(e) => {
+                    const token = tokens?.find(
+                      (x) => x.mint.toBase58() === e.target.value,
+                    );
+                    setMint(e.target.value);
+                    setSymbol(token?.symbol ?? "");
+                  }}
+                >
+                  <option value="">
+                    {tokens === null ? t("Loading…") : t("Choose a token")}
+                  </option>
+                  {tokens?.map((x) => (
+                    <option key={x.mint.toBase58()} value={x.mint.toBase58()}>
+                      {`${x.symbol} · ${x.mint.toBase58().slice(0, 4)}…${x.mint.toBase58().slice(-4)}`}
+                    </option>
+                  ))}
+                </select>
+                {tokens?.length === 0 && (
+                  <small role="alert">
+                    {t(
+                      "No tokens are listed for club markets yet. Ask the protocol admin to add one.",
+                    )}
+                  </small>
+                )}
+              </label>
+            ) : (
+              <>
+                <label>
+                  {t("Collateral mint")}
+                  <input
+                    required
+                    value={mint}
+                    disabled={pending}
+                    onChange={(e) => setMint(e.target.value)}
+                    placeholder={t("SPL token mint address")}
+                  />
+                </label>
+                <label>
+                  {t("Collateral symbol")}
+                  <input
+                    required
+                    maxLength={16}
+                    value={symbol}
+                    disabled={pending}
+                    onChange={(e) => setSymbol(e.target.value)}
+                    placeholder="tUSDC"
+                  />
+                </label>
+              </>
+            )}
             <label>
               {t("Price increment per contract")}
               <input
