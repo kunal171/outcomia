@@ -118,11 +118,13 @@ fn graphql_response(
 ) -> (StatusCode, Json<async_graphql::Response>) {
     let mut status = StatusCode::OK;
     for error in &mut response.errors {
-        if error
+        if let Some(source) = error
             .source
             .as_ref()
-            .is_some_and(|source| source.is::<sqlx::Error>())
+            .and_then(|source| source.downcast_ref::<sqlx::Error>())
         {
+            // Clients see a generic message; operators need the cause.
+            eprintln!("GraphQL {:?} failed: {source}", error.path);
             status = StatusCode::SERVICE_UNAVAILABLE;
             error.message = "Indexed data service is unavailable".into();
         }

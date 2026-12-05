@@ -153,8 +153,19 @@ book that earned them and can never be withdrawn as user cash.
   rest. The app reads the rate with the book snapshot.
 - **Club markets:** they split fees between the protocol and the club; see
   [clubs](clubs.md#fees).
-- **Withdrawal:** `withdraw_shared_fees` (super admin) withdraws only the fees a
-  book has accrued.
+- **One treasury:** fees stay with the book that earned them until they are
+  swept to the protocol treasury (`DisputeConfig::treasury`, also the dispute
+  bond treasury), the only destination the program allows.
+  - **Sweeps:** `sweep_book_fees` (public and club binary or spot books) and
+    `sweep_multi_outcome_fees` (public and club multi-outcome books) move a
+    book's whole earned balance. Anyone may call them, because the money can
+    only go to the treasury; they emit `FeesSweptEvent`.
+  - **When:** finalizing a market in the app sweeps it in the same
+    transaction; Admin → Platform config → Earned fees sweeps every book at
+    once; the devnet settlement runner sweeps price markets as it finalizes.
+  - **Old withdrawals:** `withdraw_shared_fees`, `withdraw_multi_outcome_fees`
+    and `withdraw_club_book_fees` still need the super admin, and now also
+    pay only the treasury.
 
 ## Events and errors
 

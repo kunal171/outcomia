@@ -330,7 +330,7 @@ pub fn handle_open_prediction_dispute(ctx: Context<OpenPredictionDispute>) -> Re
 pub struct OpenMultiOutcomeDispute<'info> {
     #[account(mut)]
     pub disputer: Signer<'info>,
-    #[account(seeds = [MULTI_OUTCOME_MARKET_SEED, market.market_id.as_ref()], bump = market.bump)]
+    /// A public or club multi-outcome market; the record and position derive from it.
     pub market: Box<Account<'info, MultiOutcomeMarket>>,
     #[account(mut, seeds = [MARKET_DISPUTE_SEED, market.key().as_ref()], bump = dispute.bump)]
     pub dispute: Box<Account<'info, MarketDispute>>,
@@ -347,6 +347,12 @@ pub struct OpenMultiOutcomeDispute<'info> {
         seeds = [DISPUTE_BOND_SEED, market.key().as_ref()], bump,
         token::mint = mint, token::authority = dispute)]
     pub bond_vault: Box<Account<'info, TokenAccount>>,
+    /// CHECK: The market's club binding PDA; empty for a public market.
+    #[account(seeds = [CLUB_MARKET_SEED, market.key().as_ref()], bump)]
+    pub club_market: UncheckedAccount<'info>,
+    /// The market's club; required for a club market.
+    #[account(mut)]
+    pub club: Option<Box<Account<'info, Club>>>,
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
@@ -365,6 +371,12 @@ pub fn handle_open_multi_outcome_dispute(ctx: Context<OpenMultiOutcomeDispute>) 
         &ctx.accounts.bond_vault,
         &ctx.accounts.token_program,
         holds,
+    )?;
+    set_club_hold(
+        &mut ctx.accounts.dispute,
+        &ctx.accounts.club_market,
+        &mut ctx.accounts.club,
+        true,
     )
 }
 
@@ -454,6 +466,22 @@ fn check_ruler(
         dispute::IneligibleDisputeRuler
     );
     Ok(())
+}
+
+/// For a club market (non-empty binding), checks the ruler is not a current or
+/// recent admin of its club. Public markets pass.
+fn check_binding_ruler(
+    binding: &AccountInfo,
+    ruler: Pubkey,
+    member: &AccountInfo,
+    exit: &AccountInfo,
+    now: i64,
+) -> Result<()> {
+    if binding.data_is_empty() {
+        return Ok(());
+    }
+    let binding = ClubMarket::try_deserialize(&mut &binding.try_borrow_data()?[..])?;
+    check_club_ruler(binding.club, ruler, member, exit, now)
 }
 
 /// Checks the ruler is not an admin of the market's club, and has not been one
@@ -613,17 +641,13 @@ pub fn handle_rule_prediction_dispute(
         market.fallback.as_ref(),
     )?;
     // Club admins may not rule on their own club's markets.
-    let binding = accounts.club_market.to_account_info();
-    if !binding.data_is_empty() {
-        let binding = ClubMarket::try_deserialize(&mut &binding.try_borrow_data()?[..])?;
-        check_club_ruler(
-            binding.club,
-            admin,
-            &accounts.admin_club_member,
-            &accounts.admin_club_exit,
-            now,
-        )?;
-    }
+    check_binding_ruler(
+        &accounts.club_market,
+        admin,
+        &accounts.admin_club_member,
+        &accounts.admin_club_exit,
+        now,
+    )?;
     let (proposed, _) = market.proposal().ok_or(dispute::NoOpenDispute)?;
     let (outcome, state) = match ruling {
         PredictionRuling::Uphold => (proposed, DisputeState::Upheld),
@@ -670,12 +694,22 @@ pub struct RuleMultiOutcomeDispute<'info> {
     pub admin_record: Option<Box<Account<'info, AdminRecord>>>,
     #[account(seeds = [PROTOCOL_CONFIG_SEED], bump = protocol_config.bump)]
     pub protocol_config: Box<Account<'info, ProtocolConfig>>,
-    #[account(mut, seeds = [MULTI_OUTCOME_MARKET_SEED, market.market_id.as_ref()], bump = market.bump)]
+    /// A public or club multi-outcome market.
+    #[account(mut)]
     pub market: Box<Account<'info, MultiOutcomeMarket>>,
     #[account(mut, seeds = [MARKET_DISPUTE_SEED, market.key().as_ref()], bump = dispute.bump)]
     pub dispute: Box<Account<'info, MarketDispute>>,
     #[account(seeds = [DISPUTE_CONFIG_SEED], bump = dispute_config.bump)]
     pub dispute_config: Box<Account<'info, DisputeConfig>>,
+    /// CHECK: The market's club binding PDA; empty for a public market.
+    #[account(seeds = [CLUB_MARKET_SEED, market.key().as_ref()], bump)]
+    pub club_market: UncheckedAccount<'info>,
+    /// CHECK: The admin's membership PDA in the market's club (verified in the
+    /// handler); empty or a plain member, never a club admin.
+    pub admin_club_member: UncheckedAccount<'info>,
+    /// CHECK: The admin's exit PDA in the market's club (verified in the
+    /// handler); empty, or old enough.
+    pub admin_club_exit: UncheckedAccount<'info>,
     /// CHECK: The admin's position PDA in this market; empty or without contracts.
     #[account(seeds = [MULTI_OUTCOME_POSITION_SEED, market.key().as_ref(), admin.key().as_ref()], bump)]
     pub admin_position: UncheckedAccount<'info>,
@@ -686,6 +720,9 @@ pub struct RuleMultiOutcomeDispute<'info> {
     /// CHECK: The disputer; receives the bond vault's rent.
     #[account(mut, address = dispute.disputer @ dispute::InvalidBondRecipient)]
     pub disputer: UncheckedAccount<'info>,
+    /// The market's club; required for a club market.
+    #[account(mut)]
+    pub club: Option<Box<Account<'info, Club>>>,
     pub token_program: Program<'info, Token>,
 }
 
@@ -716,6 +753,13 @@ pub fn handle_rule_multi_outcome_dispute(
         market.authority,
         market.terms.resolver,
         market.terms.fallback.as_ref(),
+    )?;
+    check_binding_ruler(
+        &accounts.club_market,
+        admin,
+        &accounts.admin_club_member,
+        &accounts.admin_club_exit,
+        now,
     )?;
     let (proposed, _) = market.proposal().ok_or(dispute::NoOpenDispute)?;
     let (outcome, state) = match ruling {
@@ -752,8 +796,11 @@ pub fn handle_rule_multi_outcome_dispute(
     market.set_final_outcome(outcome);
     market.set_status(PredictionStatus::Resolved);
     let record = &mut accounts.dispute;
+    record.club_penalty_due = record.club_market && state != DisputeState::Upheld;
     record.state = state;
     record.ruled_by = Some(admin);
+    let held = record.club_penalty_due;
+    set_club_hold(record, &accounts.club_market, &mut accounts.club, held)?;
     emit!(crate::MultiOutcomeResolutionEvent {
         market: key,
         outcome: Some(outcome),
@@ -820,7 +867,8 @@ pub fn handle_expire_prediction_dispute(ctx: Context<ExpirePredictionDispute>) -
 
 #[derive(Accounts)]
 pub struct ExpireMultiOutcomeDispute<'info> {
-    #[account(mut, seeds = [MULTI_OUTCOME_MARKET_SEED, market.market_id.as_ref()], bump = market.bump)]
+    /// A public or club multi-outcome market.
+    #[account(mut)]
     pub market: Box<Account<'info, MultiOutcomeMarket>>,
     #[account(mut, seeds = [MARKET_DISPUTE_SEED, market.key().as_ref()], bump = dispute.bump)]
     pub dispute: Box<Account<'info, MarketDispute>>,
@@ -835,6 +883,12 @@ pub struct ExpireMultiOutcomeDispute<'info> {
     /// CHECK: The disputer; receives the bond vault's rent.
     #[account(mut, address = dispute.disputer @ dispute::InvalidBondRecipient)]
     pub disputer: UncheckedAccount<'info>,
+    /// CHECK: The market's club binding PDA; empty for a public market.
+    #[account(seeds = [CLUB_MARKET_SEED, market.key().as_ref()], bump)]
+    pub club_market: UncheckedAccount<'info>,
+    /// The market's club; required for a club market.
+    #[account(mut)]
+    pub club: Option<Box<Account<'info, Club>>>,
     pub token_program: Program<'info, Token>,
 }
 
@@ -856,7 +910,14 @@ pub fn handle_expire_multi_outcome_dispute(ctx: Context<ExpireMultiOutcomeDisput
     let market = &mut ctx.accounts.market;
     market.set_final_outcome(MultiOutcomeResolution::Invalid);
     market.set_status(PredictionStatus::Resolved);
-    ctx.accounts.dispute.state = DisputeState::Expired;
+    let accounts = ctx.accounts;
+    accounts.dispute.state = DisputeState::Expired;
+    set_club_hold(
+        &mut accounts.dispute,
+        &accounts.club_market,
+        &mut accounts.club,
+        false,
+    )?;
     emit!(crate::MultiOutcomeResolutionEvent {
         market: key,
         outcome: Some(MultiOutcomeResolution::Invalid),
@@ -926,17 +987,13 @@ pub fn handle_void_stranded_prediction(ctx: Context<VoidStrandedPrediction>) -> 
         accounts.market.resolver,
         accounts.market.fallback.as_ref(),
     )?;
-    let binding = accounts.club_market.to_account_info();
-    if !binding.data_is_empty() {
-        let binding = ClubMarket::try_deserialize(&mut &binding.try_borrow_data()?[..])?;
-        check_club_ruler(
-            binding.club,
-            ruler,
-            &accounts.admin_club_member,
-            &accounts.admin_club_exit,
-            now,
-        )?;
-    }
+    check_binding_ruler(
+        &accounts.club_market,
+        ruler,
+        &accounts.admin_club_member,
+        &accounts.admin_club_exit,
+        now,
+    )?;
     resolution::void_stranded(&mut **accounts.market, now)
 }
 
@@ -947,8 +1004,16 @@ pub struct VoidStrandedMultiOutcome<'info> {
         constraint = admin_record.authority == admin.key() @ admin::UnauthorizedAdmin,
         constraint = admin_record.status == AdminStatus::Active @ admin::AdminDisabled)]
     pub admin_record: Box<Account<'info, AdminRecord>>,
-    #[account(mut, seeds = [MULTI_OUTCOME_MARKET_SEED, market.market_id.as_ref()], bump = market.bump)]
+    /// A public or club multi-outcome market.
+    #[account(mut)]
     pub market: Box<Account<'info, MultiOutcomeMarket>>,
+    /// CHECK: The market's club binding PDA; empty for a public market.
+    #[account(seeds = [CLUB_MARKET_SEED, market.key().as_ref()], bump)]
+    pub club_market: UncheckedAccount<'info>,
+    /// CHECK: The admin's membership PDA in the market's club (verified in the handler).
+    pub admin_club_member: UncheckedAccount<'info>,
+    /// CHECK: The admin's exit PDA in the market's club (verified in the handler).
+    pub admin_club_exit: UncheckedAccount<'info>,
     /// CHECK: The admin's position PDA in this market; empty or without contracts.
     #[account(seeds = [MULTI_OUTCOME_POSITION_SEED, market.key().as_ref(), admin.key().as_ref()], bump)]
     pub admin_position: UncheckedAccount<'info>,
@@ -967,6 +1032,13 @@ pub fn handle_void_stranded_multi_outcome(ctx: Context<VoidStrandedMultiOutcome>
         accounts.market.authority,
         accounts.market.terms.resolver,
         accounts.market.terms.fallback.as_ref(),
+    )?;
+    check_binding_ruler(
+        &accounts.club_market,
+        accounts.admin.key(),
+        &accounts.admin_club_member,
+        &accounts.admin_club_exit,
+        now,
     )?;
     resolution::void_stranded(&mut **accounts.market, now)?;
     emit!(crate::MultiOutcomeResolutionEvent {

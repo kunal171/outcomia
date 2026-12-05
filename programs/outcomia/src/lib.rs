@@ -403,6 +403,52 @@ pub mod outcomia {
         )
     }
 
+    /// A club admin proposes or corrects a club multi-outcome market's outcome.
+    pub fn propose_club_multi_outcome(
+        ctx: Context<ProposeClubMultiOutcome>,
+        outcome: MultiOutcomeResolution,
+        evidence_uri: String,
+        evidence_hash: [u8; 32],
+        correction: bool,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome_resolution::handle_propose_club_multi_outcome(
+            ctx,
+            outcome,
+            evidence_uri,
+            evidence_hash,
+            correction,
+        )
+    }
+
+    /// Freezes or finalizes a club multi-outcome market on its published clock.
+    pub fn advance_club_multi_outcome(
+        ctx: Context<AdvanceClubMultiOutcome>,
+        action: u8,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome_resolution::handle_advance_club_multi_outcome(
+            ctx, action,
+        )
+    }
+
+    /// Frees a finished club multi-outcome market from its club's live count.
+    pub fn settle_club_multi_outcome_market(
+        ctx: Context<SettleClubMultiOutcomeMarket>,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome_resolution::handle_settle_club_multi_outcome_market(
+            ctx,
+        )
+    }
+
+    /// The club owner withdraws the club's fee share from a club multi-outcome market.
+    pub fn withdraw_club_multi_outcome_fees(
+        ctx: Context<WithdrawClubMultiOutcomeFees>,
+        amount: u64,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome_resolution::handle_withdraw_club_multi_outcome_fees(
+            ctx, amount,
+        )
+    }
+
     /// Rests an order on a club multi-outcome book (members only when the market is).
     pub fn place_club_multi_outcome_order(
         ctx: Context<PlaceClubMultiOutcomeOrder>,
@@ -960,6 +1006,18 @@ pub mod outcomia {
     }
     /// Withdraws book-earned shared fees. Inputs: super-admin/config, book/vault and raw amount.
     /// Errors: ownership, amount or CPI. Returns: equal fee/custody debit, no trader claim change.
+    /// Sweeps a shared or club book's earned fees to the protocol treasury.
+    /// Anyone may call: the destination must belong to the treasury.
+    pub fn sweep_book_fees(ctx: Context<SweepBookFees>) -> Result<()> {
+        crate::instructions::fee_sweep::handle_sweep_book_fees(ctx)
+    }
+
+    /// Sweeps a multi-outcome book's earned fees (public or club) to the
+    /// protocol treasury. Anyone may call.
+    pub fn sweep_multi_outcome_fees(ctx: Context<SweepMultiOutcomeFees>) -> Result<()> {
+        crate::instructions::fee_sweep::handle_sweep_multi_outcome_fees(ctx)
+    }
+
     pub fn withdraw_shared_fees(ctx: Context<WithdrawSharedFees>, amount: u64) -> Result<()> {
         instructions::shared_book::handle_withdraw_shared_fees(ctx, amount)
     }

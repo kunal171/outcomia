@@ -1,4 +1,5 @@
 "use client";
+import { marketResult } from "../../lib/market-results";
 import { TokenSymbol } from "../token-symbol";
 import Link from "next/link";
 import { PredictionChart } from "../prediction-chart";
@@ -42,9 +43,18 @@ export function MultiOutcomeDetail({ address }: { address: string }) {
     <div className="app-shell">
       <AppHeader />
       <main className="route-shell prediction-detail-route">
-        <Link className="text-button" href="/predictions">
-          {t("← Prediction markets")}
-        </Link>
+        {d?.club ? (
+          <Link
+            className="text-button"
+            href={`/clubs/${d.club.trading.club.toBase58()}`}
+          >
+            ← {d.club.name}
+          </Link>
+        ) : (
+          <Link className="text-button" href="/predictions">
+            {t("← Prediction markets")}
+          </Link>
+        )}
         {!MULTI_OUTCOME_ENABLED && (
           <p role="status">
             {t(
@@ -79,7 +89,7 @@ export function MultiOutcomeDetail({ address }: { address: string }) {
               name={d.metadata?.displayName ?? t("Multi-outcome market")}
               symbol={symbol}
               status={status}
-              tag="Multi-outcome"
+              tag={d.club ? "Club multi-outcome" : "Multi-outcome"}
               loading={s.loading || !MULTI_OUTCOME_ENABLED}
               onRefresh={() => void s.refresh()}
               facts={[
@@ -87,6 +97,19 @@ export function MultiOutcomeDetail({ address }: { address: string }) {
                   label: "Outcomes",
                   value: String(d.market.terms.outcomeLabels.length),
                 },
+                ...(d.club
+                  ? [
+                      { label: "Club", value: d.club.name },
+                      {
+                        label: "Access",
+                        value: t(
+                          d.club.trading.membersOnly
+                            ? "Members only"
+                            : "Public",
+                        ),
+                      },
+                    ]
+                  : []),
                 {
                   label: "Minimum order",
                   value: t("{count} contracts", {
@@ -192,6 +215,12 @@ export function MultiOutcomeDetail({ address }: { address: string }) {
                       market={address}
                       decimals={d.decimals}
                       symbol={symbol}
+                      result={marketResult(
+                        d.market.finalOutcome,
+                        d.market.proposal?.outcome,
+                        d.market.terms.outcomeLabels,
+                        BigInt(d.market.terms.payoutPerContract.toString()),
+                      )}
                     />
                   ),
                 },

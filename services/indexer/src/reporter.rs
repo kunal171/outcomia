@@ -64,6 +64,10 @@ pub fn report_event(decoded: &DecodedEventLog) {
                     event.new_taker_fee_bps,
                 );
             }
+            GovernanceEvent::SuperAdminTransferProposed(_)
+            | GovernanceEvent::SuperAdminTransferCancelled(_)
+            | GovernanceEvent::SuperAdminTransferred(_)
+            | GovernanceEvent::CollateralMintSet(_) => println!("    {event:?}"),
         },
         OutcomiaEvent::Market(event) => match event {
             MarketEvent::Initialized(event) => {
@@ -118,6 +122,7 @@ pub fn report_event(decoded: &DecodedEventLog) {
                     event.metadata, event.market, event.authority, event.kind,
                 );
             }
+            MarketEvent::DisputeWindowSet(event) => println!("    {event:?}"),
         },
         OutcomiaEvent::Order(event) => match event {
             OrderEvent::Placed(event) => {
@@ -200,6 +205,7 @@ pub fn report_event(decoded: &DecodedEventLog) {
             }
         },
         OutcomiaEvent::Fee(event) => match event {
+            FeeEvent::Swept(event) => println!("    {event:?}"),
             FeeEvent::ProtocolFeesWithdrawn(event) => {
                 println!(
                     "    ProtocolFeesWithdrawn market={} market_fees={} super_admin={} quote_mint={} quote_vault={} destination_quote_account={} amount={} remaining_accrued_quote_fees={}",
