@@ -167,6 +167,12 @@ try {
         return;
       }
     }
+    if (url.href === `https://arweave.net/${evidenceUri.slice(5)}`)
+      return route.fulfill({
+        body: evidence,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+      });
     if (url.origin !== base.origin) return route.abort();
     return route.continue();
   });
@@ -353,6 +359,8 @@ try {
       assert.deepEqual(marketState.proposal.evidenceHash, [
         ...createHash("sha256").update(evidence).digest(),
       ]);
+      // The page reads the evidence back and checks it against that hash.
+      await page.getByText("Matches the on-chain evidence hash").waitFor();
       await page.clock.setFixedTime(new Date(2000000065 * 1000));
       await page
         .getByRole("button", { name: "Finalize outcome", exact: true })
