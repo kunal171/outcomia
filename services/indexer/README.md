@@ -14,7 +14,7 @@ separate Cargo workspace from the program.
 | `src/api/graphql/` | Resolvers for accounts, markets, wallets, charts, receipts, subscriptions |
 | `src/auth.rs`, `src/canton/` | Wallet challenges, sessions, Canton ledger claims |
 | `src/storage/`, `migrations/` | Source records, checkpoints, schema (SQLx, applied at startup) |
-| `schema.graphql` | The GraphQL contract |
+| `schema.graphql` | The GraphQL contract. Regenerate with `cargo run -- --schema`; a test fails when it differs from the code |
 | `../../app/lib/graphql/`, `../../app/lib/indexed-accounts.ts` | Frontend operations and account hydration |
 
 ## How it works

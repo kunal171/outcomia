@@ -229,6 +229,13 @@ type MarketTraderRow {
 	Realized profit once the market is resolved.
 	"""
 	profit: String
+	"""
+	Net cash from this market's trades, splits and merges, in collateral
+	atoms: negative when the wallet paid in more than it took out. Profit
+	is this plus contracts held times each outcome's payout, so clients
+	can show the result a proposed outcome would give before it is final.
+	"""
+	netCash: String!
 }
 
 """
