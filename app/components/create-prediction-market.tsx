@@ -631,6 +631,13 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
                 "Rules upload is permanent, even if market creation is canceled. Retrying unchanged rules reuses the upload.",
               )}
             </p>
+            {clubKey && !publicAccess && (
+              <p className="rules-help">
+                {t(
+                  "Members only limits who can trade. The rules are still published on Arweave for anyone to read.",
+                )}
+              </p>
+            )}
             {stage && (
               <p className="rules-progress" role="status">
                 {stage}

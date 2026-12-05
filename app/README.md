@@ -37,6 +37,7 @@ change them, both locally and on Vercel. Server-only values must never be public
 | `NEXT_PUBLIC_SHARED_BALANCES_ENABLED` | Shared wallet and books |
 | `NEXT_PUBLIC_PREDICTION_*_ENABLED` | Draft, opening, funding, orders, matching, cancellation and resolution gates |
 | `NEXT_PUBLIC_MULTI_OUTCOME_ENABLED` | Multi-outcome markets (also needs shared balances) |
+| `NEXT_PUBLIC_REQUIRE_ARWEAVE` | Mainnet: new rules and evidence must be `ar://` references |
 | `NEXT_PUBLIC_CLUBS_ENABLED` | Clubs |
 | `NEXT_PUBLIC_INDEXER_ENABLED`, `INDEXER_API_URL`, `INDEXER_PROXY_SECRET` | Indexed reads and sign-in |
 | `NEXT_PUBLIC_CANTON_NETWORK_ID` | `canton:testnet` |

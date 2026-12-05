@@ -14,6 +14,7 @@ import { PredictionRulesEditor } from "../prediction-rules-editor";
 import {
   initialPredictionRulesDraft,
   serializePredictionRulesDraft,
+  MAX_RULES_UPLOAD_BYTES,
   MULTI_INVALID_REFUND,
 } from "../../lib/prediction-rules-draft";
 import { parseMultiOutcomeRules, scheduleIssue } from "../../lib/prediction";
@@ -37,6 +38,7 @@ import {
   validateTerms,
 } from "../../lib/multi-outcome-creation";
 import { TermsRecovery } from "./terms-recovery";
+import { documentReadUrls, readVerifiedDocument } from "../../lib/arweave-read";
 import { getOutcomiaReadProgram } from "../../lib/outcomia";
 import {
   canCreateClubMarket,
@@ -380,42 +382,22 @@ export function CreateMultiOutcome({ club }: { club?: string } = {}) {
                     await verifyArweaveRules(upload, controller.signal);
                     terms.rulesUri = upload.uri;
                   } else {
-                    const target = uri.startsWith("ar://")
-                      ? `https://arweave.net/${uri.slice(5)}`
-                      : uri;
-                    const response = await fetch(target, {
-                      cache: "no-store",
-                      signal: AbortSignal.any([
-                        controller.signal,
-                        AbortSignal.timeout(15000),
-                      ]),
-                      redirect: "error",
-                    });
-                    if (!response.ok || !response.body)
+                    // Any gateway serving the exact reviewed bytes will do.
+                    const read = await readVerifiedDocument(
+                      documentReadUrls(uri),
+                      rules.rulesHash,
+                      MAX_RULES_UPLOAD_BYTES,
+                      fetch,
+                      controller.signal,
+                    );
+                    if (read.state === "mismatch")
+                      throw new Error(
+                        "Published rules differ from the reviewed document.",
+                      );
+                    if (read.state !== "verified")
                       throw new Error(
                         "Published rules could not be verified. Check the URI and CORS access.",
                       );
-                    const reader = response.body.getReader(),
-                      expectedBytes = new TextEncoder().encode(content);
-                    let offset = 0;
-                    try {
-                      while (true) {
-                        const { done, value } = await reader.read();
-                        if (done) break;
-                        if (
-                          offset + value.length > expectedBytes.length ||
-                          value.some((v, i) => v !== expectedBytes[offset + i])
-                        )
-                          throw new Error(
-                            "Published rules differ from the reviewed document.",
-                          );
-                        offset += value.length;
-                      }
-                    } finally {
-                      await reader.cancel();
-                    }
-                    if (offset !== expectedBytes.length)
-                      throw new Error("Published rules are incomplete.");
                   }
                   assertCreator();
                   validateTerms(terms);
@@ -717,6 +699,13 @@ export function CreateMultiOutcome({ club }: { club?: string } = {}) {
                 "Large terms may require several wallet approvals. Partial terms uploads create no market, and their rent can be recovered below.",
               )}
             </p>
+            {clubKey && !publicAccess && (
+              <p className="rules-help">
+                {t(
+                  "Members only limits who can trade. The rules are still published on Arweave for anyone to read.",
+                )}
+              </p>
+            )}
             {stage && (
               <p className="rules-progress" role="status">
                 {t(stage)}

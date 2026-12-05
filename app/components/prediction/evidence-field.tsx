@@ -14,6 +14,11 @@ import {
   type ArweaveEvidenceUpload,
 } from "../../lib/arweave-rules";
 import { rulesDocumentUrl } from "../../lib/prediction-display";
+import {
+  ARWEAVE_REQUIRED,
+  MAX_REFERENCE_BYTES,
+  referenceIssue,
+} from "../../lib/document-reference";
 
 export interface Evidence {
   uri: string;
@@ -57,7 +62,7 @@ export function EvidenceField({
   const valid =
     file &&
     (external
-      ? rulesDocumentUrl(uri.trim()) !== null && uri.trim().length <= 200
+      ? referenceIssue(uri.trim()) === null
       : verified &&
         upload?.owner === owner &&
         hashHex(upload.sha256) === hashHex(file.hash));
@@ -133,6 +138,8 @@ export function EvidenceField({
   }
 
   const link = reference ? rulesDocumentUrl(reference) : null;
+  const referenceProblem =
+    external && uri.trim() ? referenceIssue(uri.trim()) : null;
   return (
     <div className="evidence-field">
       <label>
@@ -198,17 +205,24 @@ export function EvidenceField({
             {t("Evidence reference")}
             <input
               value={uri}
-              maxLength={200}
+              maxLength={MAX_REFERENCE_BYTES}
               disabled={disabled}
               onChange={(e) => setUri(e.target.value)}
               placeholder="ar://…"
             />
             <small>
-              {t(
-                "An ar:// or HTTPS address serving exactly the chosen file's bytes.",
-              )}
+              {ARWEAVE_REQUIRED
+                ? t("An ar:// address serving exactly the chosen file's bytes.")
+                : t(
+                    "An ar:// or HTTPS address serving exactly the chosen file's bytes.",
+                  )}
             </small>
           </label>
+        )}
+        {referenceProblem && (
+          <p className="access-denied" role="alert">
+            {t(referenceProblem)}
+          </p>
         )}
       </details>
       {stage && (

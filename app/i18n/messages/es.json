@@ -2415,5 +2415,10 @@
   "Not an ar:// or HTTPS reference, so it cannot be opened here.": "No es una referencia ar:// o HTTPS, así que no se puede abrir aquí.",
   "Too large to check here. Download it and compare the SHA-256.": "Demasiado grande para comprobarla aquí. Descárgala y compara el SHA-256.",
   "The evidence could not be loaded. Download it and compare the SHA-256.": "No se pudo cargar la evidencia. Descárgala y compara el SHA-256.",
-  "Show evidence": "Mostrar evidencia"
+  "Show evidence": "Mostrar evidencia",
+  "An ar:// address serving exactly the chosen file's bytes.": "Una dirección ar:// que sirva exactamente los bytes del archivo elegido.",
+  "Members only limits who can trade. The rules are still published on Arweave for anyone to read.": "Solo miembros limita quién puede operar. Las reglas se publican igualmente en Arweave y cualquiera puede leerlas.",
+  "Use an ar:// reference with a 43-character Arweave ID.": "Usa una referencia ar:// con un ID de Arweave de 43 caracteres.",
+  "Use an ar:// or HTTPS reference of at most 200 characters.": "Usa una referencia ar:// o HTTPS de 200 caracteres como máximo.",
+  "Use an ar:// rules reference with a 43-character Arweave ID.": "Usa una referencia de reglas ar:// con un ID de Arweave de 43 caracteres."
 }
