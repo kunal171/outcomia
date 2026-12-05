@@ -1,6 +1,7 @@
 /** Display helpers only. Chain timestamps and hashes remain authoritative. */
 import type { BN } from "@anchor-lang/core";
 import { predictionTime } from "./prediction";
+import { arweaveId } from "./arweave-read";
 import type { Locale } from "../i18n/config";
 
 export function predictionCloseLabel(value: BN, locale: Locale = "en"): string {
@@ -49,8 +50,8 @@ export function predictionReviewLabel(
 
 /** A rules reference may be shown as a link, never as executable URL content. */
 export function rulesDocumentUrl(reference: string): string | null {
-  const arweave = /^ar:\/\/([A-Za-z0-9_-]{43})$/.exec(reference);
-  if (arweave) return `https://arweave.net/${arweave[1]}`;
+  const id = arweaveId(reference);
+  if (id) return `https://arweave.net/${id}`;
   try {
     const url = new URL(reference);
     return url.protocol === "https:" ? url.href : null;

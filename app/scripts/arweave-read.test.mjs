@@ -13,7 +13,7 @@ const { referenceIssue, ARWEAVE_REQUIRED } = loadTypeScript(
   new URL("../lib/document-reference.ts", import.meta.url),
 );
 const sha = (bytes) => [...createHash("sha256").update(bytes).digest()];
-const id = (c) => c.repeat(43);
+const id = (c) => `${c.repeat(42)}A`;
 // Results come from the vm context; compare them as plain data.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const text = (read) => Buffer.from(read.bytes).toString();
@@ -41,6 +41,8 @@ test("ar:// reads every gateway's raw path; HTTPS reads only itself", () => {
     "http://example.com/r.json",
     "ar://short",
     `ar://${id("a")}/path`,
+    // 43 characters, but the last one's unused bits are set.
+    `ar://${"a".repeat(43)}`,
     "ipfs://bafy",
     "",
   ])
@@ -165,6 +167,7 @@ test("new references: ar:// always; HTTPS only while Arweave is not required", (
   for (const bad of [
     "http://example.com/e.json",
     "ar://short",
+    `ar://${"e".repeat(43)}`,
     `https://example.com/${"x".repeat(200)}`,
     "",
   ])
