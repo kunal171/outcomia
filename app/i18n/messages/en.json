@@ -2407,5 +2407,13 @@
   "Evidence files can be at most 96 KB. Upload a larger file elsewhere and use its reference.": "Evidence files can be at most 96 KB. Upload a larger file elsewhere and use its reference.",
   "Use a JSON, text, PDF, PNG, JPEG or WebP evidence file.": "Use a JSON, text, PDF, PNG, JPEG or WebP evidence file.",
   "Uploaded evidence does not match the chosen file.": "Uploaded evidence does not match the chosen file.",
-  "Uploaded evidence is incomplete.": "Uploaded evidence is incomplete."
+  "Uploaded evidence is incomplete.": "Uploaded evidence is incomplete.",
+  "Checking evidence…": "Checking evidence…",
+  "Matches the on-chain evidence hash": "Matches the on-chain evidence hash",
+  "Does not match the on-chain evidence hash": "Does not match the on-chain evidence hash",
+  "Not checked": "Not checked",
+  "Not an ar:// or HTTPS reference, so it cannot be opened here.": "Not an ar:// or HTTPS reference, so it cannot be opened here.",
+  "Too large to check here. Download it and compare the SHA-256.": "Too large to check here. Download it and compare the SHA-256.",
+  "The evidence could not be loaded. Download it and compare the SHA-256.": "The evidence could not be loaded. Download it and compare the SHA-256.",
+  "Show evidence": "Show evidence"
 }

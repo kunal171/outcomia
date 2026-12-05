@@ -2407,5 +2407,13 @@
   "Evidence files can be at most 96 KB. Upload a larger file elsewhere and use its reference.": "साक्ष्य फ़ाइलें अधिकतम 96 KB हो सकती हैं। बड़ी फ़ाइल कहीं और अपलोड करें और उसका संदर्भ इस्तेमाल करें।",
   "Use a JSON, text, PDF, PNG, JPEG or WebP evidence file.": "JSON, टेक्स्ट, PDF, PNG, JPEG या WebP साक्ष्य फ़ाइल इस्तेमाल करें।",
   "Uploaded evidence does not match the chosen file.": "अपलोड किया गया साक्ष्य चुनी गई फ़ाइल से मेल नहीं खाता।",
-  "Uploaded evidence is incomplete.": "अपलोड किया गया साक्ष्य अधूरा है।"
+  "Uploaded evidence is incomplete.": "अपलोड किया गया साक्ष्य अधूरा है।",
+  "Checking evidence…": "साक्ष्य जाँचा जा रहा है…",
+  "Matches the on-chain evidence hash": "ऑन-चेन साक्ष्य हैश से मेल खाता है",
+  "Does not match the on-chain evidence hash": "ऑन-चेन साक्ष्य हैश से मेल नहीं खाता",
+  "Not checked": "जाँचा नहीं गया",
+  "Not an ar:// or HTTPS reference, so it cannot be opened here.": "यह ar:// या HTTPS संदर्भ नहीं है, इसलिए इसे यहाँ नहीं खोला जा सकता।",
+  "Too large to check here. Download it and compare the SHA-256.": "यहाँ जाँचने के लिए बहुत बड़ा है। इसे डाउनलोड करें और SHA-256 मिलाएँ।",
+  "The evidence could not be loaded. Download it and compare the SHA-256.": "साक्ष्य लोड नहीं हो सका। इसे डाउनलोड करें और SHA-256 मिलाएँ।",
+  "Show evidence": "साक्ष्य दिखाएँ"
 }

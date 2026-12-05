@@ -45,6 +45,7 @@ import {
 } from "../../lib/clubs";
 import { ClubFeedback, useClubTransaction } from "./club-transaction";
 import { EvidenceField } from "../prediction/evidence-field";
+import { EvidenceStatus } from "../prediction/evidence-status";
 import {
   MarketDispute,
   binaryDisputedMarket,
@@ -411,6 +412,12 @@ export function ClubMarket({
               · {t("Finalizes after")}:{" "}
               {predictionTime(gate.at === null ? maturity : new BN(gate.at))}
             </p>
+          )}
+          {m.proposal && (
+            <EvidenceStatus
+              uri={m.proposal.evidenceUri}
+              hash={m.proposal.evidenceHash}
+            />
           )}
           <p>
             {t(

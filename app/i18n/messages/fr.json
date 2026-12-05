@@ -2407,5 +2407,13 @@
   "Evidence files can be at most 96 KB. Upload a larger file elsewhere and use its reference.": "Les fichiers de preuve font au plus 96 Ko. Publiez un fichier plus gros ailleurs et utilisez sa référence.",
   "Use a JSON, text, PDF, PNG, JPEG or WebP evidence file.": "Utilisez un fichier de preuve JSON, texte, PDF, PNG, JPEG ou WebP.",
   "Uploaded evidence does not match the chosen file.": "La preuve téléversée ne correspond pas au fichier choisi.",
-  "Uploaded evidence is incomplete.": "La preuve téléversée est incomplète."
+  "Uploaded evidence is incomplete.": "La preuve téléversée est incomplète.",
+  "Checking evidence…": "Vérification de la preuve…",
+  "Matches the on-chain evidence hash": "Correspond au hash de preuve on-chain",
+  "Does not match the on-chain evidence hash": "Ne correspond pas au hash de preuve on-chain",
+  "Not checked": "Non vérifié",
+  "Not an ar:// or HTTPS reference, so it cannot be opened here.": "Ce n'est pas une référence ar:// ou HTTPS, elle ne peut donc pas être ouverte ici.",
+  "Too large to check here. Download it and compare the SHA-256.": "Trop volumineuse pour être vérifiée ici. Téléchargez-la et comparez le SHA-256.",
+  "The evidence could not be loaded. Download it and compare the SHA-256.": "La preuve n'a pas pu être chargée. Téléchargez-la et comparez le SHA-256.",
+  "Show evidence": "Afficher la preuve"
 }

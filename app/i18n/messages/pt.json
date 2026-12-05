@@ -2407,5 +2407,13 @@
   "Evidence files can be at most 96 KB. Upload a larger file elsewhere and use its reference.": "Arquivos de evidência podem ter até 96 KB. Envie um maior em outro lugar e use a referência dele.",
   "Use a JSON, text, PDF, PNG, JPEG or WebP evidence file.": "Use um arquivo de evidência JSON, texto, PDF, PNG, JPEG ou WebP.",
   "Uploaded evidence does not match the chosen file.": "A evidência enviada não corresponde ao arquivo escolhido.",
-  "Uploaded evidence is incomplete.": "A evidência enviada está incompleta."
+  "Uploaded evidence is incomplete.": "A evidência enviada está incompleta.",
+  "Checking evidence…": "Verificando a evidência…",
+  "Matches the on-chain evidence hash": "Corresponde ao hash de evidência on-chain",
+  "Does not match the on-chain evidence hash": "Não corresponde ao hash de evidência on-chain",
+  "Not checked": "Não verificado",
+  "Not an ar:// or HTTPS reference, so it cannot be opened here.": "Não é uma referência ar:// ou HTTPS, então não pode ser aberta aqui.",
+  "Too large to check here. Download it and compare the SHA-256.": "Grande demais para verificar aqui. Baixe-a e compare o SHA-256.",
+  "The evidence could not be loaded. Download it and compare the SHA-256.": "Não foi possível carregar a evidência. Baixe-a e compare o SHA-256.",
+  "Show evidence": "Mostrar evidência"
 }
