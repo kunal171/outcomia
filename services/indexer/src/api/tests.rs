@@ -550,7 +550,7 @@ mod profiles_and_leaderboards {
             2,
             "invalid markets have no winning calls"
         );
-        let traders = run(&schema, format!("{{marketTraders(market:\"{market}\"){{wallet profit holdings{{label contracts}}}}}}")).await;
+        let traders = run(&schema, format!("{{marketTraders(market:\"{market}\"){{wallet profit netCash holdings{{label contracts}}}}}}")).await;
         let b_row = traders["marketTraders"]
             .as_array()
             .unwrap()
@@ -561,6 +561,21 @@ mod profiles_and_leaderboards {
             b_row["holdings"],
             serde_json::json!([{"label":"No","contracts":"10"}])
         );
+        // NO pays nothing on a YES market, so B's result is its net cash; for
+        // every row, profit = net cash + contracts held × each payout.
+        assert_eq!(b_row["profit"], b_row["netCash"]);
+        for row in traders["marketTraders"].as_array().unwrap() {
+            let held_yes: i64 = row["holdings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|h| h["label"] == "Yes")
+                .map(|h| h["contracts"].as_str().unwrap().parse::<i64>().unwrap())
+                .sum();
+            let net: i64 = row["netCash"].as_str().unwrap().parse().unwrap();
+            let profit: i64 = row["profit"].as_str().unwrap().parse().unwrap();
+            assert_eq!(profit, net + held_yes * 100, "{row}");
+        }
         let stats = run(&schema, format!("{{traderStats(wallet:\"{a}\"){{perMint{{mint volume profit wins}} settled{{title profit}} recentTrades{{role contracts}}}}}}")).await;
         assert_eq!(stats["traderStats"]["perMint"][0]["profit"], "997");
         assert_eq!(stats["traderStats"]["settled"][0]["title"], "Will it rain?");

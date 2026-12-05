@@ -1,4 +1,5 @@
 "use client";
+import { marketResult } from "../../lib/market-results";
 import { TokenSymbol } from "../token-symbol";
 import Link from "next/link";
 import { PredictionChart } from "../prediction-chart";
@@ -192,6 +193,12 @@ export function MultiOutcomeDetail({ address }: { address: string }) {
                       market={address}
                       decimals={d.decimals}
                       symbol={symbol}
+                      result={marketResult(
+                        d.market.finalOutcome,
+                        d.market.proposal?.outcome,
+                        d.market.terms.outcomeLabels,
+                        BigInt(d.market.terms.payoutPerContract.toString()),
+                      )}
                     />
                   ),
                 },
