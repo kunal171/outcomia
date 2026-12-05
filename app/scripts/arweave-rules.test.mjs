@@ -7,7 +7,8 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { loadTypeScript } from "./support/typescript.mjs";
 const require = createRequire(import.meta.url);
-const { PublicKey } = require("@solana/web3.js");
+const { PublicKey, SystemProgram, Transaction } = require("@solana/web3.js");
+const TURBO_SOLANA = "HepiT2k93CFQaSB7i3ZNXhybZKn5MeWiv3UkLsaJKk4i";
 const draft = loadTypeScript(
   new URL("../lib/prediction-rules-draft.ts", import.meta.url),
 );
@@ -25,8 +26,18 @@ function fixture({
   responses = null,
   bytesRemaining = 100000,
   signalCheck = false,
+  cost = "1000",
+  balance = "0",
+  wincPerProbe = "100000",
+  // What the fake SDK puts in its top-up transaction.
+  topUpTarget = TURBO_SOLANA,
+  topUpExtra = 0,
+  // Whether a top-up shows up in the balance right away.
+  credited = true,
 } = {}) {
   const calls = {
+    topUps: [],
+    transactions: 0,
     uploads: 0,
     signatures: 0,
     adapter: null,
@@ -39,6 +50,8 @@ function fixture({
   runInNewContext(code, {
     module: mod,
     exports: mod.exports,
+    process: { env: {} },
+    Date,
     File,
     Buffer,
     TextEncoder,
@@ -61,6 +74,32 @@ function fixture({
               calls.adapter = options.walletAdapter;
               return {
                 getFreeStatus: async () => ({ bytesRemaining }),
+                getUploadCosts: async ({ bytes }) =>
+                  bytes.map(() => ({ winc: cost, adjustments: [] })),
+                getBalance: async () => ({ winc: balance }),
+                getWincForToken: async ({ tokenAmount }) => {
+                  assert.equal(tokenAmount, "1000000");
+                  return { winc: wincPerProbe };
+                },
+                getTurboCryptoWallets: async () => ({ solana: TURBO_SOLANA }),
+                topUpWithTokens: async ({ tokenAmount }) => {
+                  const from = options.walletAdapter.publicKey;
+                  const tx = new Transaction({
+                    feePayer: from,
+                    blockhash: "11111111111111111111111111111111",
+                    lastValidBlockHeight: 1,
+                  }).add(
+                    SystemProgram.transfer({
+                      fromPubkey: from,
+                      toPubkey: new PublicKey(topUpTarget),
+                      lamports: BigInt(tokenAmount) + BigInt(topUpExtra),
+                    }),
+                  );
+                  await options.walletAdapter.signTransaction(tx);
+                  calls.topUps.push(tokenAmount);
+                  if (credited) balance = cost;
+                  return { id: "fund", target: TURBO_SOLANA };
+                },
                 uploadFile: async ({ file, signal, dataItemOpts }) => {
                   signal.throwIfAborted();
                   calls.uploads++;
@@ -88,6 +127,10 @@ function fixture({
         calls.signatures++;
         return new Uint8Array(64);
       },
+      signTransaction: async (tx) => {
+        calls.transactions++;
+        return tx;
+      },
     },
   };
 }
@@ -107,14 +150,107 @@ test("rules upload preserves reviewed bytes and receipt and cannot authorize SOL
   await f.verifyArweaveRules(receipt);
 });
 
-test("insufficient free allowance stops before upload or signing", async () => {
+test("past the free allowance, the cost is quoted before anything is signed", async () => {
   const f = fixture({ bytesRemaining: 0 });
-  await assert.rejects(
-    f.uploadArweaveRules("{}\n", f.wallet),
-    /free upload allowance/,
-  );
+  const error = await f.uploadArweaveRules("{}\n", f.wallet).catch((e) => e);
+  assert.ok(error instanceof f.StoragePaymentRequired);
+  // 1000 winc at 100000 winc per 0.001 SOL is 10000 lamports, plus 20%.
+  assert.deepEqual(JSON.parse(JSON.stringify(error.quote)), {
+    owner: f.wallet.publicKey.toBase58(),
+    bytes: 3 + 4096,
+    costWinc: "1000",
+    balanceWinc: "0",
+    topUpLamports: "12000",
+  });
   assert.equal(f.calls.uploads, 0);
   assert.equal(f.calls.signatures, 0);
+  assert.equal(f.calls.transactions, 0);
+});
+
+test("an approved quote uses existing credits without any payment", async () => {
+  const f = fixture({ bytesRemaining: 0, balance: "5000" });
+  const { quote } = await f
+    .uploadArweaveRules("{}\n", f.wallet)
+    .catch((e) => e);
+  assert.equal(quote.topUpLamports, null);
+  await f.uploadArweaveRules("{}\n", f.wallet, { approved: quote });
+  assert.equal(f.calls.uploads, 1);
+  assert.equal(f.calls.transactions, 0);
+  assert.deepEqual(f.calls.topUps, []);
+});
+
+test("a higher price needs a new approval", async () => {
+  const f = fixture({ bytesRemaining: 0, balance: "5000" });
+  const { quote } = await f
+    .uploadArweaveRules("{}\n", f.wallet)
+    .catch((e) => e);
+  const cheaper = { ...quote, costWinc: "999" };
+  await assert.rejects(
+    f.uploadArweaveRules("{}\n", f.wallet, { approved: cheaper }),
+    (e) => e instanceof f.StoragePaymentRequired,
+  );
+  assert.equal(f.calls.uploads, 0);
+});
+
+test("without in-app top-ups, short credits point to Turbo's site", async () => {
+  const f = fixture({ bytesRemaining: 0 });
+  const { quote } = await f
+    .uploadArweaveRules("{}\n", f.wallet)
+    .catch((e) => e);
+  await assert.rejects(
+    f.uploadArweaveRules("{}\n", f.wallet, { approved: quote }),
+    /turbo\.ar\.io/,
+  );
+  assert.equal(f.calls.transactions, 0);
+  assert.equal(f.calls.uploads, 0);
+});
+
+test("an approved top-up signs one transfer to Turbo, then uploads once", async () => {
+  const f = fixture({ bytesRemaining: 0 });
+  const { quote } = await f
+    .uploadArweaveRules("{}\n", f.wallet)
+    .catch((e) => e);
+  const payment = { approved: quote, topUpEnabled: true };
+  await f.uploadArweaveRules("{}\n", f.wallet, payment);
+  assert.deepEqual(f.calls.topUps, ["12000"]);
+  assert.equal(f.calls.transactions, 1);
+  assert.equal(f.calls.uploads, 1);
+});
+
+test("a top-up is never sent twice while credits are pending", async () => {
+  const f = fixture({ bytesRemaining: 0, credited: false });
+  const { quote } = await f
+    .uploadArweaveRules("{}\n", f.wallet)
+    .catch((e) => e);
+  const payment = { approved: quote, topUpEnabled: true };
+  for (let attempt = 0; attempt < 2; attempt++)
+    await assert.rejects(
+      f.uploadArweaveRules("{}\n", f.wallet, payment),
+      /still being credited/,
+    );
+  assert.deepEqual(f.calls.topUps, ["12000"]);
+  assert.equal(f.calls.uploads, 0);
+});
+
+test("a top-up transaction to another address or for more is refused", async () => {
+  for (const options of [
+    { topUpTarget: PublicKey.default.toBase58() },
+    { topUpExtra: 1 },
+  ]) {
+    const f = fixture({ bytesRemaining: 0, ...options });
+    const { quote } = await f
+      .uploadArweaveRules("{}\n", f.wallet)
+      .catch((e) => e);
+    await assert.rejects(
+      f.uploadArweaveRules("{}\n", f.wallet, {
+        approved: quote,
+        topUpEnabled: true,
+      }),
+      /Refused an unexpected storage payment/,
+    );
+    assert.equal(f.calls.transactions, 0);
+    assert.equal(f.calls.uploads, 0);
+  }
 });
 
 test("gateway verification rejects changed bytes and honors navigation cancellation", async () => {

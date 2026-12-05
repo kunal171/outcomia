@@ -184,6 +184,7 @@ async fn main() -> Result<(), BoxError> {
         program_id,
     ));
     let mut wallet_worker = tokio::spawn(wallet_ingest::run(pool.clone(), Arc::clone(&client)));
+    let mut document_worker = tokio::spawn(ingestion::documents::run(pool.clone()));
     let history = async {
         loop {
             let attempt = async {
@@ -333,5 +334,6 @@ async fn main() -> Result<(), BoxError> {
         _=&mut execution_worker=>Err(io::Error::other("execution replay worker stopped").into()),
         _=&mut wallet_worker=>Err(io::Error::other("wallet ingestion worker stopped").into()),
         _=&mut chart_worker=>Err(io::Error::other("chart projection worker stopped").into()),
+        _=&mut document_worker=>Err(io::Error::other("document archive worker stopped").into()),
     }
 }

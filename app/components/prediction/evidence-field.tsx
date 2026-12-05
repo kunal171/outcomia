@@ -9,11 +9,19 @@ import {
   hashHex,
   saveEvidenceUpload,
   savedEvidenceUpload,
+  StoragePaymentRequired,
   uploadArweaveEvidence,
   verifyArweaveEvidence,
   type ArweaveEvidenceUpload,
+  type StorageQuote,
 } from "../../lib/arweave-rules";
+import { StoragePayment } from "./storage-payment";
 import { rulesDocumentUrl } from "../../lib/prediction-display";
+import {
+  ARWEAVE_REQUIRED,
+  MAX_REFERENCE_BYTES,
+  referenceIssue,
+} from "../../lib/document-reference";
 
 export interface Evidence {
   uri: string;
@@ -32,7 +40,7 @@ export function EvidenceField({
   onChange: (evidence: Evidence | null) => void;
 }) {
   const { t } = useI18n();
-  const { publicKey, signMessage } = useWallet();
+  const { publicKey, signMessage, signTransaction } = useWallet();
   const owner = publicKey?.toBase58() ?? "";
   const [file, setFile] = useState<{
     bytes: Uint8Array;
@@ -47,6 +55,8 @@ export function EvidenceField({
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState("");
   const [issue, setIssue] = useState("");
+  // Past Turbo's free allowance: the cost waiting for the user's approval.
+  const [quote, setQuote] = useState<StorageQuote | null>(null);
   const read = useRef(0);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
@@ -57,7 +67,7 @@ export function EvidenceField({
   const valid =
     file &&
     (external
-      ? rulesDocumentUrl(uri.trim()) !== null && uri.trim().length <= 200
+      ? referenceIssue(uri.trim()) === null
       : verified &&
         upload?.owner === owner &&
         hashHex(upload.sha256) === hashHex(file.hash));
@@ -78,6 +88,7 @@ export function EvidenceField({
     setVerified(false);
     setIssue("");
     setStage("");
+    setQuote(null);
     if (!chosen) return;
     const problem = evidenceIssue(chosen.size, chosen.type);
     if (problem && !external) setIssue(problem);
@@ -98,12 +109,13 @@ export function EvidenceField({
     }
   }
 
-  async function send() {
+  async function send(approved: StorageQuote | null = null) {
     if (!file || !publicKey || !signMessage) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setIssue("");
+    setQuote(null);
     try {
       let done = upload;
       if (!done || done.owner !== owner) {
@@ -111,8 +123,9 @@ export function EvidenceField({
         done = await uploadArweaveEvidence(
           file.bytes,
           file.type,
-          { publicKey, signMessage },
+          { publicKey, signMessage, signTransaction },
           controller.signal,
+          { approved },
         );
         // Keep the receipt even if verification or the proposal fails.
         saveEvidenceUpload(done);
@@ -124,7 +137,8 @@ export function EvidenceField({
       setVerified(true);
       setStage("Uploaded and verified.");
     } catch (e) {
-      setIssue(e instanceof Error ? e.message : String(e));
+      if (e instanceof StoragePaymentRequired) setQuote(e.quote);
+      else setIssue(e instanceof Error ? e.message : String(e));
       setStage("");
     } finally {
       setBusy(false);
@@ -133,6 +147,8 @@ export function EvidenceField({
   }
 
   const link = reference ? rulesDocumentUrl(reference) : null;
+  const referenceProblem =
+    external && uri.trim() ? referenceIssue(uri.trim()) : null;
   return (
     <div className="evidence-field">
       <label>
@@ -167,7 +183,7 @@ export function EvidenceField({
           </button>
           <p className="rules-help">
             {t(
-              "Uploads are public and permanent. Up to 96 KB, using Turbo's free allowance; this app never pays for storage.",
+              "Uploads are public and permanent, up to 96 KB. Past Turbo's free allowance, you see the cost before anything is paid.",
             )}
           </p>
           {!signMessage && (
@@ -198,19 +214,35 @@ export function EvidenceField({
             {t("Evidence reference")}
             <input
               value={uri}
-              maxLength={200}
+              maxLength={MAX_REFERENCE_BYTES}
               disabled={disabled}
               onChange={(e) => setUri(e.target.value)}
               placeholder="ar://…"
             />
             <small>
-              {t(
-                "An ar:// or HTTPS address serving exactly the chosen file's bytes.",
-              )}
+              {ARWEAVE_REQUIRED
+                ? t("An ar:// address serving exactly the chosen file's bytes.")
+                : t(
+                    "An ar:// or HTTPS address serving exactly the chosen file's bytes.",
+                  )}
             </small>
           </label>
         )}
+        {referenceProblem && (
+          <p className="access-denied" role="alert">
+            {t(referenceProblem)}
+          </p>
+        )}
       </details>
+      {quote && (
+        <StoragePayment
+          quote={quote}
+          canSignTransactions={!!signTransaction}
+          busy={busy}
+          onApprove={() => void send(quote)}
+          onCancel={() => setQuote(null)}
+        />
+      )}
       {stage && (
         <p className="rules-progress" role="status">
           {t(stage)}
