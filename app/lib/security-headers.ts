@@ -51,7 +51,12 @@ const CONNECT = [
 
 /** The Content-Security-Policy to watch in Report-Only mode. */
 export function reportOnlyPolicy(env: Record<string, string | undefined>) {
-  const connect = [...new Set([...CONNECT, ...rpcOrigins(env)])];
+  // In-app storage top-ups send SOL to Turbo through Solana mainnet.
+  const topUp =
+    env.NEXT_PUBLIC_STORAGE_TOP_UP_ENABLED === "true"
+      ? ["https://api.mainnet-beta.solana.com"]
+      : [];
+  const connect = [...new Set([...CONNECT, ...rpcOrigins(env), ...topUp])];
   return [
     "default-src 'self'",
     // Next.js inlines its boot scripts; nonces are the next step.

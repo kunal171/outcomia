@@ -48,3 +48,19 @@ test("rpcOrigins dedupes and ignores blanks", () => {
     ["https://a.io", "wss://a.io"],
   );
 });
+
+test("the mainnet RPC is allowed only when storage top-ups are on", () => {
+  const connect = (env) =>
+    byKey(env)["Content-Security-Policy-Report-Only"]
+      .split("; ")
+      .find((d) => d.startsWith("connect-src"))
+      .split(" ");
+  assert.ok(!connect({}).includes("https://api.mainnet-beta.solana.com"));
+  assert.ok(
+    connect({ NEXT_PUBLIC_STORAGE_TOP_UP_ENABLED: "true" }).includes(
+      "https://api.mainnet-beta.solana.com",
+    ),
+  );
+  for (const gateway of ["https://arweave.net", "https://ar-io.dev"])
+    assert.ok(connect({}).includes(gateway), gateway);
+});

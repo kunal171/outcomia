@@ -26,6 +26,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { loadTypeScript } from "./support/typescript.mjs";
 import { arweaveUploader } from "./support/arweave.mjs";
+import { sourceRecorder } from "./support/source-snapshots.mjs";
 
 const require = createRequire(import.meta.url);
 const { AnchorProvider, BN, Program, Wallet } = require("@anchor-lang/core");
@@ -96,6 +97,9 @@ const rpc = (() => {
   return url.toString();
 })();
 const cg = server.createCoinGecko(env);
+// Settlement reads are recorded: the evidence names each response's SHA-256,
+// and the bytes stay under target/ for disputes.
+const sources = sourceRecorder(path.join(root, "target/evidence-sources"));
 const conn = new Connection(rpc, "confirmed");
 const keyFrom = (file, index) => {
   const raw = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -317,7 +321,11 @@ async function settleOnce() {
     if (!m.proposal) {
       await ensureWindow(rec, market);
       if (now < at + ref.SETTLEMENT_DELAY_SECONDS) continue;
-      const settlement = await cg.settlement(reference.asset, at);
+      // A fresh client has no cache, so the recorded response is the one used.
+      const mark = sources.count();
+      const settlement = await server
+        .createCoinGecko(env, sources.fetch)
+        .settlement(reference.asset, at);
       if (settlement.status === "pending") continue;
       if (settlement.status === "missing" && now < at + MISSING_GRACE) continue;
       const outcome =
@@ -336,6 +344,7 @@ async function settleOnce() {
             strikeUsd: reference.strikeUsd,
             comparator: reference.comparator,
             retrievedAt: new Date().toISOString(),
+            sources: sources.since(mark),
           },
           null,
           2,
