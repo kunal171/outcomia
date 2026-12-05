@@ -86,6 +86,9 @@ fn pda(seed: &[u8], parts: &[&[u8]]) -> Pubkey {
 
 /// Installs dispute settings with 1-second windows, so finalization keeps
 /// waiting only for each market's review delay.
+/// The protocol treasury in the test dispute settings.
+const TREASURY: Pubkey = Pubkey::new_from_array([0x7e; 32]);
+
 fn install_dispute_config(svm: &mut LiteSVM) {
     let (address, bump) = Pubkey::find_program_address(&[DISPUTE_CONFIG_SEED], &outcomia::ID);
     let mut data = Vec::new();
@@ -94,7 +97,7 @@ fn install_dispute_config(svm: &mut LiteSVM) {
         regular_window_seconds: 1,
         bond_tokens: 1,
         ruling_deadline_seconds: 7 * 24 * 60 * 60,
-        treasury: Pubkey::new_unique(),
+        treasury: TREASURY,
         bump,
         reserved: [0; 64],
     }
@@ -159,6 +162,8 @@ struct Fixture {
     wallet_taker: Pubkey,
     /// SPL token account holding collateral for `admin`.
     wallet_admin: Pubkey,
+    /// SPL token account of the protocol treasury.
+    wallet_treasury: Pubkey,
     /// Unique 32-byte market identifier.
     id: [u8; 32],
 }
@@ -248,6 +253,7 @@ impl Fixture {
         let wallet_owner = make_wallet(&mut svm, owner.pubkey(), 100_000_000);
         let wallet_taker = make_wallet(&mut svm, taker.pubkey(), 100_000_000);
         let wallet_admin = make_wallet(&mut svm, admin.pubkey(), 0);
+        let wallet_treasury = make_wallet(&mut svm, TREASURY, 0);
 
         let mut f = Self {
             svm,
@@ -260,6 +266,7 @@ impl Fixture {
             wallet_owner,
             wallet_taker,
             wallet_admin,
+            wallet_treasury,
             id: [42; 32],
         };
 
@@ -632,10 +639,11 @@ impl Fixture {
             outcomia::accounts::WithdrawMultiOutcomeFees {
                 super_admin: self.admin.pubkey(),
                 protocol_config: self.config_key(),
+                dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
                 market: self.market_key(),
                 book: self.book_key(),
                 mint: self.mint,
-                destination: self.wallet_admin,
+                destination: self.wallet_treasury,
                 vault_authority: pda(ASSET_AUTHORITY_SEED, &[self.mint.as_ref()]),
                 asset_vault: self.global(),
                 token_program: anchor_spl::token::ID,
@@ -1534,18 +1542,47 @@ fn super_admin_withdraws_accrued_trading_fees() {
     attacker_ix.accounts[0].pubkey = attacker_key;
     f.reject(attacker_ix, Some("UnauthorizedAdmin"));
 
-    // 2. Super-admin withdraws 12_000 fee atoms
-    let admin_tokens_before = f.tokens(f.wallet_admin);
-    let res = f.send(f.withdraw_fees(12_000));
-    res.as_ref().expect("withdraw fees");
+    // 2. Not even the super admin can pay fees to their own account.
+    let mut own = f.withdraw_fees(12_000);
+    own.accounts[6].pubkey = f.wallet_admin;
+    f.reject(own, Some("ConstraintTokenOwner"));
 
+    // 3. The super admin withdraws part to the treasury.
+    let res = f.send(f.withdraw_fees(5_000));
+    res.as_ref().expect("withdraw fees");
     let ev = single_event::<outcomia::MultiOutcomeFeeWithdrawnEvent>(&res);
-    assert_eq!(ev.amount, 12_000);
+    assert_eq!(ev.amount, 5_000);
     assert_eq!(ev.authority, f.admin.pubkey());
 
-    // Verify token account balance increased by exact fee amount
-    assert_eq!(f.tokens(f.wallet_admin), admin_tokens_before + 12_000);
+    // 4. Anyone sweeps the rest, only to the treasury.
+    let sweep = |destination: Pubkey| {
+        Instruction::new_with_bytes(
+            outcomia::ID,
+            &outcomia::instruction::SweepMultiOutcomeFees {}.data(),
+            outcomia::accounts::SweepMultiOutcomeFees {
+                dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+                market: f.market_key(),
+                book: f.book_key(),
+                mint: f.mint,
+                destination,
+                vault_authority: pda(ASSET_AUTHORITY_SEED, &[f.mint.as_ref()]),
+                asset_vault: f.global(),
+                token_program: anchor_spl::token::ID,
+            }
+            .to_account_metas(None),
+        )
+    };
+    let wrong = sweep(f.wallet_taker);
+    let right = sweep(f.wallet_treasury);
+    f.reject(wrong, Some("ConstraintTokenOwner"));
+    let res = f.send(right.clone());
+    res.as_ref().expect("sweep");
+    let ev = single_event::<outcomia::FeesSweptEvent>(&res);
+    assert_eq!((ev.amount, ev.treasury), (7_000, TREASURY));
+
+    assert_eq!(f.tokens(f.wallet_treasury), 12_000);
     assert_eq!(f.book().accrued_collateral_fees, 0);
+    f.reject(right, Some("InvalidWithdrawalAmount"));
 }
 
 /// Tests outcome proposal, delay maturity, finalization, and winner redemption:

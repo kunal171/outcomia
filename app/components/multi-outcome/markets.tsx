@@ -20,6 +20,7 @@ import {
   type MultiMarket,
 } from "../../lib/multi-outcome";
 import { visibleMarket } from "../../lib/market-visibility";
+import { isClubMultiMarket } from "../../lib/clubs";
 import { MarketCard } from "../market-card";
 import { MarketResult } from "../market-result";
 import { largestAmount, readableAmount } from "../../lib/market-display";
@@ -50,7 +51,10 @@ export function useMultiOutcomeMarkets(enabled = true) {
     }
     void (async () => {
       try {
-        const records = await multiAccounts(p).multiOutcomeMarket.all();
+        // Club markets are listed on their club's page.
+        const records = (
+          await multiAccounts(p).multiOutcomeMarket.all()
+        ).filter((r) => !isClubMultiMarket(r.publicKey, r.account.marketId));
         for (const r of records)
           if (
             !multiMarketPda(Uint8Array.from(r.account.marketId)).equals(

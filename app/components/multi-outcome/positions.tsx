@@ -1,4 +1,9 @@
 "use client";
+import {
+  clubCompleteSetInstruction,
+  clubRedeemInstruction,
+  requireEntry,
+} from "../../lib/club-multi-outcome";
 import { useState } from "react";
 import { Transaction } from "@solana/web3.js";
 import { custody, whole } from "../../lib/multi-outcome";
@@ -69,12 +74,25 @@ export function MultiPositions({ session: s }: { session: MultiSession }) {
               if (!s.signed || !s.wallet || !d.position)
                 throw new Error("Initialize your accounts.");
               return new Transaction().add(
-                await s.signed.methods
-                  .redeemMultiOutcome(d.position.free)
-                  .accountsStrict(
-                    custody(d.key, s.wallet.publicKey, d.market.collateralMint),
-                  )
-                  .instruction(),
+                d.club
+                  ? await clubRedeemInstruction(
+                      s.signed,
+                      d.key,
+                      s.wallet.publicKey,
+                      d.market.collateralMint,
+                      d.club.trading,
+                      d.position.free,
+                    )
+                  : await s.signed.methods
+                      .redeemMultiOutcome(d.position.free)
+                      .accountsStrict(
+                        custody(
+                          d.key,
+                          s.wallet.publicKey,
+                          d.market.collateralMint,
+                        ),
+                      )
+                      .instruction(),
               );
             })
           }
@@ -121,6 +139,22 @@ export function MultiPositions({ session: s }: { session: MultiSession }) {
                       throw new Error(
                         "Quantity must follow the complete-set lot.",
                       );
+                    if (d.club) {
+                      // Splitting is an entry: members only when the market is.
+                      if (split)
+                        requireEntry(d.club.trading, s.wallet.publicKey);
+                      return new Transaction().add(
+                        await clubCompleteSetInstruction(
+                          s.signed,
+                          d.key,
+                          s.wallet.publicKey,
+                          d.market.collateralMint,
+                          d.club.trading,
+                          q,
+                          split,
+                        ),
+                      );
+                    }
                     return new Transaction().add(
                       await s.signed.methods
                         .multiOutcomeCompleteSet(q, split)

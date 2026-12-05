@@ -226,6 +226,11 @@ pub struct MarketTraderRow {
     pub holdings: Vec<OutcomeHolding>,
     /// Realized profit once the market is resolved.
     pub profit: Option<String>,
+    /// Net cash from this market's trades, splits and merges, in collateral
+    /// atoms: negative when the wallet paid in more than it took out. Profit
+    /// is this plus contracts held times each outcome's payout, so clients
+    /// can show the result a proposed outcome would give before it is final.
+    pub net_cash: String,
 }
 
 fn page(first: Option<i32>, offset: Option<i32>) -> async_graphql::Result<(i64, i64)> {
@@ -479,20 +484,28 @@ impl LeaderboardsQuery {
         let (first, _) = page(first, None)?;
         let pool = &ctx.data::<ApiState>()?.heavy;
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-            "SELECT l.wallet, l.market, a.kind, a.title, l.outcome,
-                    a.labels->>(l.outcome::int) AS outcome_label,
-                    l.price::text AS price, mp.payout::text AS payout, l.contracts::text AS quantity,
-                    (l.contracts * (mp.payout - l.price))::text AS profit,
-                    round(mp.payout / l.price, 2)::text AS multiple,
-                    l.signature, l.block_time::text AS block_time
-               FROM trade_legs l
-               JOIN market_outcome_payouts mp ON mp.market = l.market AND mp.outcome = l.outcome
-               JOIN market_assets a ON a.market = l.market
-              WHERE a.mint = $1 AND l.contracts > 0 AND NOT mp.invalid
-                AND l.price > 0 AND l.price < mp.payout AND l.wallet <> l.counterparty
-                AND l.wallet <> '{SET_ADDRESS}' AND {visible}
-              ORDER BY mp.payout / l.price DESC, l.contracts * (mp.payout - l.price) DESC, l.execution_id
-              LIMIT $2",
+            // Winning outcomes first, then their trades, then titles for the
+            // page only: joining every trade to every market timed out.
+            "WITH winners AS MATERIALIZED (
+                 SELECT mp.market, mp.outcome, mp.payout
+                   FROM market_outcome_payouts mp JOIN market_assets a ON a.market = mp.market
+                  WHERE a.mint = $1 AND NOT mp.invalid AND mp.payout > 0),
+             calls AS MATERIALIZED (
+                 SELECT l.wallet, l.market, l.outcome, l.price, l.contracts, w.payout,
+                        l.signature, l.block_time, l.execution_id
+                   FROM trade_legs l JOIN winners w ON w.market = l.market AND w.outcome = l.outcome
+                  WHERE l.contracts > 0 AND l.price > 0 AND l.price < w.payout
+                    AND l.wallet <> l.counterparty AND l.wallet <> '{SET_ADDRESS}' AND {visible}
+                  ORDER BY w.payout / l.price DESC, l.contracts * (w.payout - l.price) DESC, l.execution_id
+                  LIMIT $2)
+             SELECT c.wallet, c.market, a.kind, a.title, c.outcome,
+                    a.labels->>(c.outcome::int) AS outcome_label,
+                    c.price::text AS price, c.payout::text AS payout, c.contracts::text AS quantity,
+                    (c.contracts * (c.payout - c.price))::text AS profit,
+                    round(c.payout / c.price, 2)::text AS multiple,
+                    c.signature, c.block_time::text AS block_time
+               FROM calls c JOIN market_assets a ON a.market = c.market
+              ORDER BY c.payout / c.price DESC, c.contracts * (c.payout - c.price) DESC, c.execution_id",
             visible = visible("l.wallet"),
         )))
         .bind(&mint)
@@ -545,8 +558,9 @@ impl LeaderboardsQuery {
                    FROM indexed_accounts WHERE account_type = 'Club' AND NOT deleted
                   ORDER BY address, (commitment = 'confirmed') DESC, slot DESC),
              club_markets AS (
-                 SELECT DISTINCT data->>'club' AS club, data->>'market' AS market
-                   FROM indexed_accounts WHERE account_type = 'ClubMarket'),
+                 SELECT DISTINCT cm.data->>'club' AS club, cm.data->>'market' AS market
+                   FROM indexed_accounts cm JOIN market_assets a ON a.market = cm.data->>'market'
+                  WHERE cm.account_type = 'ClubMarket' AND a.mint = $1),
              volume AS (
                  SELECT t.market, SUM(t.quote_atoms) AS volume, COUNT(*) AS trades
                    FROM indexed_trades t JOIN market_assets a ON a.market = t.market
@@ -852,6 +866,14 @@ impl LeaderboardsQuery {
         .bind(&wallets)
         .fetch_all(pool)
         .await?;
+        let cash = sqlx::query(
+            "SELECT wallet, SUM(cash)::text AS cash FROM position_legs
+              WHERE market = $1 AND wallet = ANY($2) GROUP BY wallet",
+        )
+        .bind(&market)
+        .bind(&wallets)
+        .fetch_all(pool)
+        .await?;
         let profits = sqlx::query(
             "SELECT wallet, profit::text AS profit FROM resolved_market_results WHERE market = $1 AND wallet = ANY($2)",
         )
@@ -883,6 +905,11 @@ impl LeaderboardsQuery {
                         .iter()
                         .find(|p| p.get::<String, _>("wallet") == wallet)
                         .map(|p| p.get("profit")),
+                    net_cash: cash
+                        .iter()
+                        .find(|c| c.get::<String, _>("wallet") == wallet)
+                        .map(|c| c.get("cash"))
+                        .unwrap_or_else(|| "0".into()),
                     wallet,
                 }
             })
