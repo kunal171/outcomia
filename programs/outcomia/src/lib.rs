@@ -381,6 +381,66 @@ pub mod outcomia {
         )
     }
 
+    /// Rests an order on a club multi-outcome book (members only when the market is).
+    pub fn place_club_multi_outcome_order(
+        ctx: Context<PlaceClubMultiOutcomeOrder>,
+        outcome: OutcomeId,
+        side: OrderSide,
+        price: u64,
+        quantity: u64,
+        order_id: u64,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome_trading::handle_place_club_multi_outcome_order(
+            ctx, outcome, side, price, quantity, order_id,
+        )
+    }
+
+    /// Cancels a club multi-outcome order: the owner, or anyone once the owner
+    /// has left a members-only club market.
+    pub fn cancel_club_multi_outcome_order(
+        ctx: Context<CancelClubMultiOutcomeOrder>,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome_trading::handle_cancel_club_multi_outcome_order(ctx)
+    }
+
+    /// Fills the best maker on a club multi-outcome book; the club gets its fee share.
+    pub fn match_club_multi_outcome_order(
+        ctx: Context<MatchClubMultiOutcomeOrder>,
+        outcome: OutcomeId,
+        taker_side: OrderSide,
+        limit_price: u64,
+        quantity: u64,
+        expected_fee_bps: u16,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome_trading::handle_match_club_multi_outcome_order(
+            ctx,
+            outcome,
+            taker_side,
+            limit_price,
+            quantity,
+            expected_fee_bps,
+        )
+    }
+
+    /// Fills one full set on a club multi-outcome book; the club gets its fee share.
+    pub fn match_club_multi_outcome_complement<'info>(
+        ctx: Context<'info, MatchClubMultiOutcomeComplement<'info>>,
+        outcome: OutcomeId,
+        taker_side: OrderSide,
+        limit_price: u64,
+        quantity: u64,
+        expected_fee_bps: u16,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome_trading::handle_match_club_multi_outcome_complement(
+            ctx,
+            outcome,
+            taker_side,
+            limit_price,
+            quantity,
+            expected_fee_bps,
+        )
+    }
+
     /// Opens a draft club multi-outcome market (club admin or its creator-member).
     pub fn open_club_multi_outcome_market(ctx: Context<OpenClubMultiOutcomeMarket>) -> Result<()> {
         crate::instructions::club_multi_outcome::handle_open_club_multi_outcome_market(ctx)

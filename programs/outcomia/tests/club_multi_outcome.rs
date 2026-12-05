@@ -328,3 +328,409 @@ fn public_multi_outcome_instructions_never_reach_a_club_market() {
     c.f.fails(&owner, public_position, "ConstraintSeeds");
     assert_eq!(c.market().status, PredictionStatus::Draft);
 }
+
+// ---------------------------------------------------------------------------
+// MC2: trading on club multi-outcome books.
+
+use anchor_lang::solana_program::instruction::AccountMeta;
+
+const BID: OrderSide = OrderSide::Bid;
+const ASK: OrderSide = OrderSide::Ask;
+
+fn outcome(i: u8) -> OutcomeId {
+    OutcomeId::new(i, 3).unwrap()
+}
+fn key() -> Pubkey {
+    club_multi_pda(&ID)
+}
+fn book() -> Pubkey {
+    pda(&[MULTI_OUTCOME_BOOK_SEED, key().as_ref()])
+}
+fn cash(owner: &Pubkey, mint: &Pubkey) -> Pubkey {
+    pda(&[ASSET_BALANCE_SEED, owner.as_ref(), mint.as_ref()])
+}
+fn position(owner: &Pubkey) -> Pubkey {
+    pda(&[MULTI_OUTCOME_POSITION_SEED, key().as_ref(), owner.as_ref()])
+}
+fn order(id: u64) -> Pubkey {
+    pda(&[MULTI_OUTCOME_ORDER_SEED, book().as_ref(), &id.to_le_bytes()])
+}
+
+impl Clubs {
+    /// An open market with a book, a 1% taker fee and a 50% club share.
+    fn ready() -> Self {
+        let mut c = Clubs::new();
+        let owner = c.f.owner.insecure_clone();
+        c.staged(&terms(owner.pubkey())).unwrap();
+        c.f.ok(&owner, c.open(&owner.pubkey()));
+        let manage = c.manage(&owner.pubkey());
+        c.f.ok(
+            &owner,
+            ix(
+                outcomia::accounts::InitializeClubMultiOutcomeBook {
+                    actor: owner.pubkey(),
+                    club_market: manage.club_market,
+                    market: key(),
+                    actor_member: manage.actor_member,
+                    book: book(),
+                    system_program: system_program::ID,
+                },
+                outcomia::instruction::InitializeClubMultiOutcomeBook {},
+            ),
+        );
+        let (config, bump) = Pubkey::find_program_address(&[PROTOCOL_CONFIG_SEED], &outcomia::ID);
+        let mut data = Vec::new();
+        ProtocolConfig {
+            super_admin: c.f.super_admin.pubkey(),
+            taker_fee_bps: 100,
+            bump,
+        }
+        .try_serialize(&mut data)
+        .unwrap();
+        c.f.store(config, data, outcomia::ID);
+        let sa = c.f.super_admin.insecure_clone();
+        c.f.ok(
+            &sa,
+            ix(
+                outcomia::accounts::SetClubFeeShare {
+                    super_admin: sa.pubkey(),
+                    protocol_config: config,
+                    club_fee_config: pda(&[CLUB_FEE_CONFIG_SEED]),
+                    system_program: system_program::ID,
+                },
+                outcomia::instruction::SetClubFeeShare {
+                    club_share_bps: 5_000,
+                },
+            ),
+        );
+        c
+    }
+    /// A wallet with 10 tokens of free cash and a position; a member if asked.
+    fn trader(&mut self, member: bool) -> Keypair {
+        let kp = Keypair::new();
+        self.f.svm.airdrop(&kp.pubkey(), SOL).unwrap();
+        if member {
+            self.join(&kp.pubkey());
+        }
+        let mint = self.f.mint;
+        let token = self.f.token_account(&kp.pubkey(), 10_000_000);
+        let accounts = |kp: &Keypair| outcomia::accounts::InitializeAssetBalance {
+            owner: kp.pubkey(),
+            mint,
+            asset_balance: cash(&kp.pubkey(), &mint),
+            vault_authority: pda(&[ASSET_AUTHORITY_SEED, mint.as_ref()]),
+            asset_vault: pda(&[ASSET_VAULT_SEED, mint.as_ref()]),
+            token_program: anchor_spl::token::ID,
+            system_program: system_program::ID,
+        };
+        self.f.ok(
+            &kp,
+            ix(
+                accounts(&kp),
+                outcomia::instruction::InitializeAssetBalance {},
+            ),
+        );
+        self.f.ok(
+            &kp,
+            ix(
+                outcomia::accounts::TransferAsset {
+                    owner: kp.pubkey(),
+                    mint,
+                    asset_balance: cash(&kp.pubkey(), &mint),
+                    wallet_token: token,
+                    vault_authority: pda(&[ASSET_AUTHORITY_SEED, mint.as_ref()]),
+                    asset_vault: pda(&[ASSET_VAULT_SEED, mint.as_ref()]),
+                    token_program: anchor_spl::token::ID,
+                },
+                outcomia::instruction::DepositAsset { amount: 10_000_000 },
+            ),
+        );
+        self.f.ok(
+            &kp,
+            ix(
+                outcomia::accounts::InitializeClubMultiOutcomePosition {
+                    owner: kp.pubkey(),
+                    market: key(),
+                    position: position(&kp.pubkey()),
+                    system_program: system_program::ID,
+                },
+                outcomia::instruction::InitializeClubMultiOutcomePosition {},
+            ),
+        );
+        kp
+    }
+    fn join(&mut self, wallet: &Pubkey) {
+        let (address, bump) = Pubkey::find_program_address(
+            &[CLUB_MEMBER_SEED, self.club.as_ref(), wallet.as_ref()],
+            &outcomia::ID,
+        );
+        let mut data = Vec::new();
+        ClubMember {
+            club: self.club,
+            wallet: *wallet,
+            role: ClubRole::Member,
+            joined_at: NOW,
+            bump,
+        }
+        .try_serialize(&mut data)
+        .unwrap();
+        self.f.store(address, data, outcomia::ID);
+    }
+    fn leave(&mut self, wallet: &Pubkey) {
+        let address = member_pda(&self.club, wallet);
+        self.f.svm.set_account(address, Account::default()).unwrap();
+    }
+    fn member(&self, wallet: &Pubkey) -> Option<Pubkey> {
+        self.f
+            .svm
+            .get_account(&member_pda(&self.club, wallet))
+            .filter(|a| !a.data.is_empty())
+            .map(|_| member_pda(&self.club, wallet))
+    }
+    fn next_id(&self) -> u64 {
+        self.f.load::<MultiOutcomeBook>(&book()).next_order_id
+    }
+    fn place(&self, kp: &Pubkey, i: u8, side: OrderSide, price: u64, quantity: u64) -> Instruction {
+        let id = self.next_id();
+        ix(
+            outcomia::accounts::PlaceClubMultiOutcomeOrder {
+                owner: *kp,
+                market: key(),
+                club_market: pda(&[CLUB_MARKET_SEED, key().as_ref()]),
+                owner_member: self.member(kp),
+                book: book(),
+                cash: cash(kp, &self.f.mint),
+                position: position(kp),
+                order: order(id),
+                system_program: system_program::ID,
+                previous: None,
+                next: None,
+            },
+            outcomia::instruction::PlaceClubMultiOutcomeOrder {
+                outcome: outcome(i),
+                side,
+                price,
+                quantity,
+                order_id: id,
+            },
+        )
+    }
+    fn cancel(&self, canceller: &Pubkey, id: u64) -> Instruction {
+        let o: MultiOutcomeOrder = self.f.load(&order(id));
+        ix(
+            outcomia::accounts::CancelClubMultiOutcomeOrder {
+                canceller: *canceller,
+                market: key(),
+                club_market: pda(&[CLUB_MARKET_SEED, key().as_ref()]),
+                owner_member: member_pda(&self.club, &o.owner),
+                book: book(),
+                order: order(id),
+                cash: cash(&o.owner, &self.f.mint),
+                position: position(&o.owner),
+                previous: None,
+                next: None,
+            },
+            outcomia::instruction::CancelClubMultiOutcomeOrder {},
+        )
+    }
+    fn take(
+        &self,
+        taker: &Pubkey,
+        maker_id: u64,
+        i: u8,
+        side: OrderSide,
+        limit: u64,
+        quantity: u64,
+    ) -> Instruction {
+        let o: MultiOutcomeOrder = self.f.load(&order(maker_id));
+        ix(
+            outcomia::accounts::MatchClubMultiOutcomeOrder {
+                taker: *taker,
+                market: key(),
+                club_market: pda(&[CLUB_MARKET_SEED, key().as_ref()]),
+                club_fee_config: pda(&[CLUB_FEE_CONFIG_SEED]),
+                taker_member: self.member(taker),
+                maker_member: self.member(&o.owner),
+                book: book(),
+                protocol_config: pda(&[PROTOCOL_CONFIG_SEED]),
+                maker_order: order(maker_id),
+                maker_cash: cash(&o.owner, &self.f.mint),
+                maker_position: position(&o.owner),
+                taker_cash: cash(taker, &self.f.mint),
+                taker_position: position(taker),
+                next: None,
+            },
+            outcomia::instruction::MatchClubMultiOutcomeOrder {
+                outcome: outcome(i),
+                taker_side: side,
+                limit_price: limit,
+                quantity,
+                expected_fee_bps: 100,
+            },
+        )
+    }
+    /// A full-set buy of outcome `i` against the given maker orders (one per
+    /// other outcome, ascending), with members' records appended if `members`.
+    fn full_set(
+        &self,
+        taker: &Pubkey,
+        i: u8,
+        limit: u64,
+        quantity: u64,
+        makers: &[u64],
+        members: bool,
+    ) -> Instruction {
+        let mint = self.f.mint;
+        let mut ix = ix(
+            outcomia::accounts::MatchClubMultiOutcomeComplement {
+                taker: *taker,
+                market: key(),
+                club_market: pda(&[CLUB_MARKET_SEED, key().as_ref()]),
+                club_fee_config: pda(&[CLUB_FEE_CONFIG_SEED]),
+                taker_member: self.member(taker),
+                book: book(),
+                protocol_config: pda(&[PROTOCOL_CONFIG_SEED]),
+                taker_cash: cash(taker, &mint),
+                taker_position: position(taker),
+                mint,
+                asset_authority: pda(&[ASSET_AUTHORITY_SEED, mint.as_ref()]),
+                asset_vault: pda(&[ASSET_VAULT_SEED, mint.as_ref()]),
+                market_authority: pda(&[VAULT_AUTHORITY_SEED, key().as_ref()]),
+                market_vault: pda(&[VAULT_SEED, key().as_ref(), mint.as_ref()]),
+                token_program: anchor_spl::token::ID,
+            },
+            outcomia::instruction::MatchClubMultiOutcomeComplement {
+                outcome: outcome(i),
+                taker_side: BID,
+                limit_price: limit,
+                quantity,
+                expected_fee_bps: 100,
+            },
+        );
+        let owners: Vec<Pubkey> = makers
+            .iter()
+            .map(|id| self.f.load::<MultiOutcomeOrder>(&order(*id)).owner)
+            .collect();
+        for (id, owner) in makers.iter().zip(&owners) {
+            ix.accounts.push(AccountMeta::new(order(*id), false));
+            ix.accounts
+                .push(AccountMeta::new_readonly(outcomia::ID, false));
+            ix.accounts
+                .push(AccountMeta::new(cash(owner, &mint), false));
+            ix.accounts.push(AccountMeta::new(position(owner), false));
+        }
+        if members {
+            for owner in &owners {
+                ix.accounts.push(AccountMeta::new_readonly(
+                    member_pda(&self.club, owner),
+                    false,
+                ));
+            }
+        }
+        ix
+    }
+    fn fees(&self) -> (u64, u64) {
+        let book: MultiOutcomeBook = self.f.load(&book());
+        let binding: ClubMarket = self.f.load(&pda(&[CLUB_MARKET_SEED, key().as_ref()]));
+        (book.accrued_collateral_fees, binding.accrued_club_fees)
+    }
+    fn free(&self, owner: &Pubkey) -> u64 {
+        self.f.load::<AssetBalance>(&cash(owner, &self.f.mint)).free
+    }
+}
+
+#[test]
+fn members_trade_full_sets_and_direct_fills_and_the_club_gets_its_fee_share() {
+    let mut c = Clubs::ready();
+    let (a, b, t) = (c.trader(true), c.trader(true), c.trader(true));
+    let stranger = c.trader(false);
+
+    // Only members place in a members-only market.
+    let ix = c.place(&stranger.pubkey(), 1, BID, 300_000, 3);
+    c.f.fails(&stranger, ix, "ClubMembershipRequired");
+
+    // Bids on Draw and Away; T buys Home through the full set.
+    let ix = c.place(&a.pubkey(), 1, BID, 300_000, 3);
+    c.f.ok(&a, ix);
+    let ix = c.place(&b.pubkey(), 2, BID, 300_000, 3);
+    c.f.ok(&b, ix);
+    // The members' records are required after the maker groups.
+    let ix = c.full_set(&t.pubkey(), 0, 400_000, 3, &[1, 2], false);
+    c.f.fails(&t, ix, "InvalidComplementMatch");
+    let ix = c.full_set(&stranger.pubkey(), 0, 400_000, 3, &[1, 2], true);
+    c.f.fails(&stranger, ix, "ClubMembershipRequired");
+    let ix = c.full_set(&t.pubkey(), 0, 400_000, 3, &[1, 2], true);
+    c.f.ok(&t, ix);
+    let m = c.market();
+    assert_eq!(&m.supplies[..3], &[3, 3, 3]);
+    assert_eq!(m.backing_reserve, 3_000_000);
+    let (book_fees, club_fees) = c.fees();
+    assert!(
+        club_fees > 0 && book_fees > 0,
+        "fee split ({book_fees}, {club_fees})"
+    );
+
+    // A direct fill: A sells Draw to T.
+    let before = c.fees();
+    let ix = c.place(&a.pubkey(), 1, ASK, 500_000, 3);
+    c.f.ok(&a, ix);
+    let ask = c.next_id() - 1;
+    let ix = c.take(&t.pubkey(), ask, 1, BID, 500_000, 3);
+    c.f.ok(&t, ix);
+    let after = c.fees();
+    let total = (after.0 - before.0) + (after.1 - before.1);
+    // 1% of 1.5 tokens, split half and half with the club.
+    assert_eq!(total, 15_000);
+    assert_eq!(after.1 - before.1, 7_500);
+    let held: MultiOutcomePosition = c.f.load(&position(&t.pubkey()));
+    assert_eq!((held.free[0], held.free[1]), (3, 3));
+
+    // A member who leaves can no longer take.
+    c.leave(&t.pubkey());
+    let ix = c.place(&b.pubkey(), 2, ASK, 600_000, 3);
+    c.f.ok(&b, ix);
+    let ask = c.next_id() - 1;
+    let ix = c.take(&t.pubkey(), ask, 2, BID, 600_000, 3);
+    c.f.fails(&t, ix, "ClubMembershipRequired");
+}
+
+#[test]
+fn a_departed_members_orders_can_be_cancelled_by_anyone_with_funds_to_the_owner() {
+    let mut c = Clubs::ready();
+    let (a, other) = (c.trader(true), c.trader(true));
+    let ix = c.place(&a.pubkey(), 1, BID, 300_000, 3);
+    c.f.ok(&a, ix);
+    assert_eq!(c.free(&a.pubkey()), 10_000_000 - 900_000);
+    // While A is a member only A can cancel.
+    let ix = c.cancel(&other.pubkey(), 1);
+    c.f.fails(&other, ix, "UnauthorizedSharedOrderOwner");
+    c.leave(&a.pubkey());
+    let ix = c.cancel(&other.pubkey(), 1);
+    c.f.ok(&other, ix);
+    assert_eq!(c.free(&a.pubkey()), 10_000_000, "the lock went back to A");
+    assert_eq!(
+        c.f.load::<MultiOutcomeOrder>(&order(1)).status,
+        OrderStatus::Canceled
+    );
+    // The owner can always cancel their own order.
+    let mut c = Clubs::ready();
+    let a = c.trader(true);
+    let ix = c.place(&a.pubkey(), 2, BID, 200_000, 3);
+    c.f.ok(&a, ix);
+    let ix = c.cancel(&a.pubkey(), 1);
+    c.f.ok(&a, ix);
+}
+
+#[test]
+fn a_maker_who_left_is_not_filled_through_a_full_set() {
+    let mut c = Clubs::ready();
+    let (a, b, t) = (c.trader(true), c.trader(true), c.trader(true));
+    let ix = c.place(&a.pubkey(), 1, BID, 300_000, 3);
+    c.f.ok(&a, ix);
+    let ix = c.place(&b.pubkey(), 2, BID, 300_000, 3);
+    c.f.ok(&b, ix);
+    c.leave(&a.pubkey());
+    let ix = c.full_set(&t.pubkey(), 0, 400_000, 3, &[1, 2], true);
+    c.f.fails(&t, ix, "ClubMembershipRequired");
+    assert_eq!(&c.market().supplies[..3], &[0, 0, 0]);
+}

@@ -365,3 +365,25 @@ pub fn handle_initialize_club_multi_outcome_position(
     });
     Ok(())
 }
+
+/// Checks that `info` is `owner`'s current membership record in `club`.
+///
+/// # Errors
+/// `ClubMembershipRequired` when it is another account, empty, or another
+/// club's or wallet's record.
+pub(crate) fn require_member(club: Pubkey, info: &AccountInfo, owner: Pubkey) -> Result<()> {
+    let (expected, _) = Pubkey::find_program_address(
+        &[CLUB_MEMBER_SEED, club.as_ref(), owner.as_ref()],
+        &crate::ID,
+    );
+    require!(
+        info.key() == expected && *info.owner == crate::ID && !info.data_is_empty(),
+        club::ClubMembershipRequired
+    );
+    let member = ClubMember::try_deserialize(&mut &info.try_borrow_data()?[..])?;
+    require!(
+        member.club == club && member.wallet == owner,
+        club::ClubMembershipRequired
+    );
+    Ok(())
+}
