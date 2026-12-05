@@ -19,11 +19,14 @@ import {
 } from "../../lib/prediction-rules-draft";
 import { parseMultiOutcomeRules, scheduleIssue } from "../../lib/prediction";
 import {
+  StoragePaymentRequired,
   uploadArweaveRules,
   verifyArweaveRules,
   RULES_GATEWAY,
   type ArweaveRulesUpload,
+  type StorageQuote,
 } from "../../lib/arweave-rules";
+import { StoragePayment } from "../prediction/storage-payment";
 import { getOutcomiaAccounts, deriveAdminRecordPda } from "../../lib/outcomia";
 import { AppHeader } from "../app-header";
 import { useProtocolRole } from "../protocol-role-provider";
@@ -58,7 +61,7 @@ export function CreateMultiOutcome({ club }: { club?: string } = {}) {
   const { connection } = useConnection(),
     wallet = useAnchorWallet(),
     { role, loading, error: roleError } = useProtocolRole();
-  const { signMessage } = useWallet();
+  const { signMessage, signTransaction } = useWallet();
   const [clubAccess, setClubAccess] = useState<{
     name: string;
     allowed: boolean;
@@ -131,6 +134,10 @@ export function CreateMultiOutcome({ club }: { club?: string } = {}) {
   const [criteria, setCriteria] = useState<Record<string, string>>({});
   const [externalRules, setExternalRules] = useState(false);
   const [uploaded, setUploaded] = useState<ArweaveRulesUpload | null>(null);
+  // Past Turbo's free allowance: the quoted cost, then the approved one.
+  const [storageQuote, setStorageQuote] = useState<StorageQuote | null>(null);
+  const approvedStorage = useRef<StorageQuote | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   const creator = wallet?.publicKey.toBase58() ?? "";
   const outcomeLabels = useMemo(
     () => labels.split("\n").filter((v) => v !== ""),
@@ -237,6 +244,7 @@ export function CreateMultiOutcome({ club }: { club?: string } = {}) {
         )}
         {admin && (
           <form
+            ref={form}
             className="admin-card market-create-form"
             onChange={() => setReviewed(false)}
             onSubmit={(e) => {
@@ -368,13 +376,23 @@ export function CreateMultiOutcome({ club }: { club?: string } = {}) {
                         : null;
                     if (!upload) {
                       setStage("Approve the rules upload in your wallet…");
-                      upload = await uploadArweaveRules(content, {
-                        publicKey: owner,
-                        signMessage: async (message) => {
-                          assertCreator();
-                          return signMessage!(message);
+                      upload = await uploadArweaveRules(
+                        content,
+                        {
+                          publicKey: owner,
+                          signMessage: async (message) => {
+                            assertCreator();
+                            return signMessage!(message);
+                          },
+                          signTransaction: signTransaction
+                            ? async (transaction) => {
+                                assertCreator();
+                                return signTransaction(transaction);
+                              }
+                            : undefined,
                         },
-                      });
+                        { approved: approvedStorage.current },
+                      );
                       if (mounted.current) setUploaded(upload);
                     }
                     assertCreator();
@@ -438,7 +456,9 @@ export function CreateMultiOutcome({ club }: { club?: string } = {}) {
                     "Market created as a draft. Initialize its book, then open trading.",
                   );
                 } catch (e) {
-                  if (mounted.current)
+                  if (mounted.current && e instanceof StoragePaymentRequired)
+                    setStorageQuote(e.quote);
+                  else if (mounted.current)
                     setError(e instanceof Error ? e.message : String(e));
                 } finally {
                   lock.current = false;
@@ -686,7 +706,7 @@ export function CreateMultiOutcome({ club }: { club?: string } = {}) {
               {t(
                 externalRules
                   ? "I reviewed the immutable outcomes, collateral, rules and resolution terms."
-                  : "I reviewed these rules and authorize their public, permanent upload. Turbo may use existing storage credits; this app never tops up or sends SOL for storage.",
+                  : "I reviewed these rules and authorize their public, permanent upload. If Turbo's free allowance is used up, you see the cost before anything is paid.",
               )}
             </label>
             <p className="rules-help">
@@ -705,6 +725,19 @@ export function CreateMultiOutcome({ club }: { club?: string } = {}) {
                   "Members only limits who can trade. The rules are still published on Arweave for anyone to read.",
                 )}
               </p>
+            )}
+            {storageQuote && (
+              <StoragePayment
+                quote={storageQuote}
+                canSignTransactions={!!signTransaction}
+                busy={busy}
+                onApprove={() => {
+                  approvedStorage.current = storageQuote;
+                  setStorageQuote(null);
+                  form.current?.requestSubmit();
+                }}
+                onCancel={() => setStorageQuote(null)}
+              />
             )}
             {stage && (
               <p className="rules-progress" role="status">

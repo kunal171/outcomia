@@ -2420,5 +2420,17 @@
   "Members only limits who can trade. The rules are still published on Arweave for anyone to read.": "Réservé aux membres limite qui peut trader. Les règles restent publiées sur Arweave et lisibles par tous.",
   "Use an ar:// reference with a 43-character Arweave ID.": "Utilisez une référence ar:// avec un identifiant Arweave de 43 caractères.",
   "Use an ar:// or HTTPS reference of at most 200 characters.": "Utilisez une référence ar:// ou HTTPS de 200 caractères au maximum.",
-  "Use an ar:// rules reference with a 43-character Arweave ID.": "Utilisez une référence de règles ar:// avec un identifiant Arweave de 43 caractères."
+  "Use an ar:// rules reference with a 43-character Arweave ID.": "Utilisez une référence de règles ar:// avec un identifiant Arweave de 43 caractères.",
+  "I reviewed these rules and authorize their public, permanent upload. If Turbo's free allowance is used up, you see the cost before anything is paid.": "J'ai relu ces règles et j'autorise leur téléversement public et permanent. Si le quota gratuit de Turbo est épuisé, le coût s'affiche avant tout paiement.",
+  "Uploads are public and permanent, up to 96 KB. Past Turbo's free allowance, you see the cost before anything is paid.": "Les téléversements sont publics et permanents, jusqu'à 96 Ko. Au-delà du quota gratuit de Turbo, le coût s'affiche avant tout paiement.",
+  "Turbo's free upload allowance is used up for this wallet, so this upload is paid by you.": "Le quota gratuit de Turbo est épuisé pour ce portefeuille : ce téléversement est donc à votre charge.",
+  "Cost: {cost} Turbo credits. Your balance: {balance}.": "Coût : {cost} crédits Turbo. Votre solde : {balance}.",
+  "Pay with Turbo credits": "Payer avec des crédits Turbo",
+  "Your wallet sends {sol} SOL to Turbo on Solana mainnet for credits, then the upload continues.": "Votre portefeuille envoie {sol} SOL à Turbo sur Solana mainnet contre des crédits, puis le téléversement continue.",
+  "Pay {sol} SOL and upload": "Payer {sol} SOL et téléverser",
+  "Buy Turbo credits for this wallet, then check again. This app does not send SOL for storage here.": "Achetez des crédits Turbo pour ce portefeuille, puis vérifiez à nouveau. Ici, l'application n'envoie pas de SOL pour le stockage.",
+  "Check again": "Vérifier à nouveau",
+  "Not enough Turbo credits for this upload. Buy credits for this wallet at turbo.ar.io, then retry.": "Pas assez de crédits Turbo pour ce téléversement. Achetez des crédits pour ce portefeuille sur turbo.ar.io, puis réessayez.",
+  "Your Turbo top-up is still being credited. Retry in a minute.": "Votre recharge Turbo est encore en cours de crédit. Réessayez dans une minute.",
+  "Refused an unexpected storage payment transaction": "Transaction de paiement de stockage inattendue refusée"
 }
