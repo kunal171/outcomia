@@ -2378,6 +2378,30 @@ body:has(.prediction-guide[open]) {
   overflow-wrap: anywhere;
   word-break: break-word;
 }
+/* Proposal evidence: link, hash check, optional JSON text. */
+.evidence-status {
+  display: grid;
+  gap: 6px;
+}
+.evidence-status p {
+  margin: 0;
+}
+.evidence-status summary {
+  cursor: pointer;
+  font-size: 12px;
+}
+.evidence-preview {
+  max-height: 320px;
+  margin: 6px 0 0;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .shared-market .section-heading,
 .shared-funds .section-heading {
   display: flex;

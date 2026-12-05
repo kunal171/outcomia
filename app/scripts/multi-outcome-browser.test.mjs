@@ -67,8 +67,13 @@ try {
   await page.addInitScript(
     ({ address, publicKey }) => {
       sessionStorage.setItem("outcomia:active-chain", "solana");
-      // A restore needs a recent "last seen" time, as in a live tab.
-      sessionStorage.setItem("outcomia:active-chain-seen", String(Date.now()));
+      // A restore needs a recent "last seen" time, as in a live tab. One
+      // set later under the test clock is kept.
+      if (!sessionStorage.getItem("outcomia:active-chain-seen"))
+        sessionStorage.setItem(
+          "outcomia:active-chain-seen",
+          String(Date.now()),
+        );
       localStorage.setItem("walletName", JSON.stringify("Fixture Solana"));
       const account = {
         address,
@@ -167,6 +172,12 @@ try {
         return;
       }
     }
+    if (url.href === `https://arweave.net/raw/${evidenceUri.slice(5)}`)
+      return route.fulfill({
+        body: evidence,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+      });
     if (url.origin !== base.origin) return route.abort();
     return route.continue();
   });
@@ -353,6 +364,8 @@ try {
       assert.deepEqual(marketState.proposal.evidenceHash, [
         ...createHash("sha256").update(evidence).digest(),
       ]);
+      // The page reads the evidence back and checks it against that hash.
+      await page.getByText("Matches the on-chain evidence hash").waitFor();
       await page.clock.setFixedTime(new Date(2000000065 * 1000));
       await page
         .getByRole("button", { name: "Finalize outcome", exact: true })
@@ -373,6 +386,14 @@ try {
       );
       assert.ok(submissions.includes("redeemMultiOutcome"));
     }
+    // The fake clock is ahead of real time: stamp "last seen" with it.
+    if (page.url().startsWith(base.origin))
+      await page.evaluate(() =>
+        sessionStorage.setItem(
+          "outcomia:active-chain-seen",
+          String(Date.now()),
+        ),
+      );
     await page.goto(new URL("/predictions/multi/new", base).href);
     await page
       .getByRole("heading", { name: "Create a multi-outcome market" })

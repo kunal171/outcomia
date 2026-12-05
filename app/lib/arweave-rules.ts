@@ -1,5 +1,13 @@
-/** Browser uploads use the signer's message signature; no private key or API route. */
-import type { PublicKey } from "@solana/web3.js";
+/** Browser uploads use the signer's message signature; no private key or API
+ * route. Uploads are free within Turbo's allowance. Past it, the creator pays:
+ * the app shows the cost first, then uses the wallet's Turbo credits or, on
+ * mainnet builds, an approved SOL top-up. */
+import {
+  SystemInstruction,
+  SystemProgram,
+  type PublicKey,
+  type Transaction,
+} from "@solana/web3.js";
 import { MAX_RULES_UPLOAD_BYTES } from "./prediction-rules-draft";
 
 export interface ArweaveRulesUpload {
@@ -22,7 +30,43 @@ export interface ArweaveEvidenceUpload {
 type Signer = {
   publicKey: PublicKey;
   signMessage: (message: Uint8Array) => Promise<Uint8Array>;
+  /** Used only for an approved SOL top-up. */
+  signTransaction?: <T extends Transaction>(transaction: T) => Promise<T>;
 };
+
+/** In-app top-ups pay Turbo in SOL on Solana mainnet, so only mainnet builds
+ * enable them. Elsewhere the creator buys credits on Turbo's site. */
+export const STORAGE_TOP_UP_ENABLED =
+  process.env.NEXT_PUBLIC_STORAGE_TOP_UP_ENABLED === "true";
+export const TURBO_CREDITS_URL = "https://turbo.ar.io";
+/** Data item headers and tags, on top of the file bytes. */
+const ITEM_OVERHEAD_BYTES = 4096;
+/** Price probe for SOL: 0.001 SOL. */
+const PROBE_LAMPORTS = BigInt(1_000_000);
+
+/** The cost of an upload that the free allowance does not cover. Amounts are
+ * integer strings: winc (Turbo credits) and lamports. */
+export interface StorageQuote {
+  owner: string;
+  bytes: number;
+  costWinc: string;
+  balanceWinc: string;
+  /** SOL to top up when the balance is short, with a 20% margin; else null. */
+  topUpLamports: string | null;
+}
+/** Thrown before anything is signed when an upload is not free. The caller
+ * shows the quote and retries with it approved. */
+export class StoragePaymentRequired extends Error {
+  constructor(readonly quote: StorageQuote) {
+    super("This upload is not covered by Turbo's free allowance.");
+    this.name = "StoragePaymentRequired";
+  }
+}
+export interface UploadPayment {
+  /** A quote the user accepted; the upload stops again if the price rose. */
+  approved?: StorageQuote | null;
+  topUpEnabled?: boolean;
+}
 export const RULES_GATEWAY = "https://turbo-gateway.com/raw/";
 const ARWEAVE_ID = /^[A-Za-z0-9_-]{43}$/;
 /** Below Turbo's free 100 KiB per item, leaving room for headers and tags. */
@@ -97,41 +141,155 @@ async function verifyBytes(
   }
 }
 
-/** Uploads `file` with Turbo's free allowance, signed by the wallet's message
- * signature. The SDK is lazy-loaded. No funding/top-up or Solana transaction
- * is allowed; Turbo makes the final storage-credit decision. A cancelled
- * `signal` stops before anything is signed. */
-async function upload(
-  file: File,
-  documentType: string,
+async function turboClient(
   wallet: Signer,
-  signal?: AbortSignal,
+  payment: { target: string; lamports: bigint } | null,
 ) {
-  signal?.throwIfAborted();
   const { TurboFactory } = await import("@ardrive/turbo-sdk/web");
-  const turbo = TurboFactory.authenticated({
+  return TurboFactory.authenticated({
     token: "solana",
     walletAdapter: {
       publicKey: wallet.publicKey,
       signMessage: wallet.signMessage,
-      signTransaction: async () => {
-        throw new Error("Storage uploads cannot authorize Solana payments");
+      signTransaction: async <T extends Transaction>(transaction: T) => {
+        if (!payment || !wallet.signTransaction)
+          throw new Error("Storage uploads cannot authorize Solana payments");
+        assertTopUp(transaction, wallet.publicKey, payment);
+        return wallet.signTransaction(transaction);
       },
     },
   });
+}
+
+/** The only transaction a top-up may sign: one SOL transfer from the wallet
+ * to Turbo, no larger than the approved amount. */
+function assertTopUp(
+  transaction: Transaction,
+  from: PublicKey,
+  { target, lamports }: { target: string; lamports: bigint },
+) {
+  const [instruction, ...rest] = transaction.instructions;
+  const transfer =
+    instruction &&
+    !rest.length &&
+    instruction.programId.equals(SystemProgram.programId) &&
+    SystemInstruction.decodeInstructionType(instruction) === "Transfer"
+      ? SystemInstruction.decodeTransfer(instruction)
+      : null;
+  if (
+    !transfer ||
+    !transaction.feePayer?.equals(from) ||
+    !transfer.fromPubkey.equals(from) ||
+    transfer.toPubkey.toBase58() !== target ||
+    transfer.lamports > lamports
+  )
+    throw new Error("Refused an unexpected storage payment transaction");
+}
+
+const covers = (approved: StorageQuote, quote: StorageQuote) =>
+  approved.owner === quote.owner &&
+  approved.bytes === quote.bytes &&
+  BigInt(quote.costWinc) <= BigInt(approved.costWinc) &&
+  (quote.topUpLamports === null ||
+    (approved.topUpLamports !== null &&
+      BigInt(quote.topUpLamports) <= BigInt(approved.topUpLamports)));
+
+/** Null when the free allowance covers `size` bytes; otherwise the cost, the
+ * wallet's credits and any SOL top-up needed. Reads only; signs nothing. */
+export async function storageQuote(
+  size: number,
+  wallet: Signer,
+): Promise<StorageQuote | null> {
+  const turbo = await turboClient(wallet, null);
   const { bytesRemaining } = await turbo.getFreeStatus();
   if (
     bytesRemaining !== null &&
     (!Number.isSafeInteger(bytesRemaining) || bytesRemaining < 0)
   )
     throw new Error("Turbo returned an invalid upload allowance");
-  // Keep the workflow within the small-file allowance. This does not reserve
-  // quota: an IP/wallet allowance can change before acceptance.
-  if (bytesRemaining !== null && bytesRemaining < file.size + 4096)
-    throw new Error(
-      "Turbo's free upload allowance is unavailable. No top-up or upload was made.",
-    );
+  // Advisory: the allowance is not reserved and can change before upload.
+  if (bytesRemaining === null || bytesRemaining >= size + ITEM_OVERHEAD_BYTES)
+    return null;
+  const bytes = size + ITEM_OVERHEAD_BYTES;
+  const [[price], balance] = await Promise.all([
+    turbo.getUploadCosts({ bytes: [bytes] }),
+    turbo.getBalance(),
+  ]);
+  const cost = BigInt(price.winc),
+    credits = BigInt(balance.winc);
+  if (cost <= BigInt(0) || credits < BigInt(0))
+    throw new Error("Turbo returned an invalid storage price");
+  let topUpLamports: string | null = null;
+  if (credits < cost) {
+    const { winc } = await turbo.getWincForToken({
+      tokenAmount: PROBE_LAMPORTS.toString(),
+    });
+    const perProbe = BigInt(winc);
+    if (perProbe <= BigInt(0))
+      throw new Error("Turbo returned an invalid SOL price");
+    const lamports =
+      ((cost - credits) * PROBE_LAMPORTS + perProbe - BigInt(1)) / perProbe;
+    topUpLamports = ((lamports * BigInt(12)) / BigInt(10)).toString();
+  }
+  return {
+    owner: wallet.publicKey.toBase58(),
+    bytes,
+    costWinc: cost.toString(),
+    balanceWinc: credits.toString(),
+    topUpLamports,
+  };
+}
+
+/** Owners with a top-up sent in this session, so a retry while the credits
+ * are still pending never pays twice. */
+const toppedUp = new Map<string, number>();
+
+/** Uploads `file` signed by the wallet's message signature. The SDK is
+ * lazy-loaded. Past the free allowance it throws `StoragePaymentRequired`
+ * until the caller passes an approved quote that still covers the price. A
+ * cancelled `signal` stops before anything is signed. */
+async function upload(
+  file: File,
+  documentType: string,
+  wallet: Signer,
+  signal?: AbortSignal,
+  {
+    approved = null,
+    topUpEnabled = STORAGE_TOP_UP_ENABLED,
+  }: UploadPayment = {},
+) {
   signal?.throwIfAborted();
+  const quote = await storageQuote(file.size, wallet);
+  if (quote) {
+    if (!approved || !covers(approved, quote))
+      throw new StoragePaymentRequired(quote);
+    if (quote.topUpLamports !== null) {
+      const sent = toppedUp.get(quote.owner);
+      if (sent && Date.now() - sent < 10 * 60_000)
+        throw new Error(
+          "Your Turbo top-up is still being credited. Retry in a minute.",
+        );
+      if (!topUpEnabled || !wallet.signTransaction)
+        throw new Error(
+          "Not enough Turbo credits for this upload. Buy credits for this wallet at turbo.ar.io, then retry.",
+        );
+      signal?.throwIfAborted();
+      const lamports = BigInt(approved.topUpLamports!);
+      const target = (
+        await (await turboClient(wallet, null)).getTurboCryptoWallets()
+      ).solana;
+      const payer = await turboClient(wallet, { target, lamports });
+      await payer.topUpWithTokens({ tokenAmount: lamports.toString() });
+      toppedUp.set(quote.owner, Date.now());
+      const funded = await storageQuote(file.size, wallet);
+      if (funded?.topUpLamports)
+        throw new Error(
+          "Your Turbo top-up is still being credited. Retry in a minute.",
+        );
+    }
+  }
+  signal?.throwIfAborted();
+  const turbo = await turboClient(wallet, null);
   const receipt = await turbo.uploadFile({
     file,
     signal: signal
@@ -169,13 +327,20 @@ export function verifyArweaveRules(
 export async function uploadArweaveRules(
   content: string,
   wallet: Signer,
+  payment?: UploadPayment,
 ): Promise<ArweaveRulesUpload> {
   const file = new File([content], "prediction-rules.json", {
     type: "application/json",
   });
   if (file.size > MAX_RULES_UPLOAD_BYTES)
     throw new Error("Rules exceed the 64 KiB upload limit");
-  const receipt = await upload(file, "Prediction-Market-Rules", wallet);
+  const receipt = await upload(
+    file,
+    "Prediction-Market-Rules",
+    wallet,
+    undefined,
+    payment,
+  );
   return {
     id: receipt.id,
     uri: `ar://${receipt.id}`,
@@ -212,6 +377,7 @@ export async function uploadArweaveEvidence(
   contentType: string,
   wallet: Signer,
   signal?: AbortSignal,
+  payment?: UploadPayment,
 ): Promise<ArweaveEvidenceUpload> {
   const issue = evidenceIssue(bytes.byteLength, contentType);
   if (issue) throw new Error(issue);
@@ -224,6 +390,7 @@ export async function uploadArweaveEvidence(
     "Prediction-Market-Evidence",
     wallet,
     signal,
+    payment,
   );
   return {
     id: receipt.id,

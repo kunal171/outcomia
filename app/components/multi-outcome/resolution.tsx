@@ -13,6 +13,7 @@ import { useMarketClock } from "./use-clock";
 import type { MultiSession } from "./use-market";
 import { useI18n } from "../preferences-provider";
 import { EvidenceField } from "../prediction/evidence-field";
+import { EvidenceStatus } from "../prediction/evidence-status";
 import {
   clubAdvanceInstruction,
   clubBookInstruction,
@@ -165,16 +166,10 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
               time: new Date((gate.at ?? readyAt!) * 1000).toLocaleString(),
             })}
           </p>
-          <p>
-            {t("Evidence")}:{" "}
-            <a href={proposed.evidenceUri} target="_blank" rel="noreferrer">
-              {proposed.evidenceUri}
-            </a>
-          </p>
-          <p>
-            {t("Evidence SHA-256")}:{" "}
-            <code>{Buffer.from(proposed.evidenceHash).toString("hex")}</code>
-          </p>
+          <EvidenceStatus
+            uri={proposed.evidenceUri}
+            hash={proposed.evidenceHash}
+          />
         </>
       )}
       <div className="multi-actions">
