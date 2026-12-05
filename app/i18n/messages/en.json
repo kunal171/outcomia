@@ -2390,5 +2390,22 @@
   "{value0} markets with fees.": "{value0} markets with fees.",
   "Sweep all to treasury": "Sweep all to treasury",
   "Sweeping {value0} of {value1}…": "Sweeping {value0} of {value1}…",
-  "Fees stay with the market that earned them until swept. A sweep sends them to the protocol treasury, the only destination the program allows.": "Fees stay with the market that earned them until swept. A sweep sends them to the protocol treasury, the only destination the program allows."
+  "Fees stay with the market that earned them until swept. A sweep sends them to the protocol treasury, the only destination the program allows.": "Fees stay with the market that earned them until swept. A sweep sends them to the protocol treasury, the only destination the program allows.",
+  "Requires your active admin record. A correction restarts the full delay.": "Requires your active admin record. A correction restarts the full delay.",
+  "Verify upload": "Verify upload",
+  "Upload evidence to Arweave": "Upload evidence to Arweave",
+  "Uploads are public and permanent. Up to 96 KB, using Turbo's free allowance; this app never pays for storage.": "Uploads are public and permanent. Up to 96 KB, using Turbo's free allowance; this app never pays for storage.",
+  "This wallet does not support message signing. Choose a wallet with message signing to upload evidence.": "This wallet does not support message signing. Choose a wallet with message signing to upload evidence.",
+  "Already published this file?": "Already published this file?",
+  "Use an existing reference": "Use an existing reference",
+  "An ar:// or HTTPS address serving exactly the chosen file's bytes.": "An ar:// or HTTPS address serving exactly the chosen file's bytes.",
+  "Approve the evidence upload in your wallet…": "Approve the evidence upload in your wallet…",
+  "Verifying the uploaded bytes…": "Verifying the uploaded bytes…",
+  "Uploaded and verified.": "Uploaded and verified.",
+  "You uploaded this file before. Verify it to reuse it.": "You uploaded this file before. Verify it to reuse it.",
+  "The evidence file is empty.": "The evidence file is empty.",
+  "Evidence files can be at most 96 KB. Upload a larger file elsewhere and use its reference.": "Evidence files can be at most 96 KB. Upload a larger file elsewhere and use its reference.",
+  "Use a JSON, text, PDF, PNG, JPEG or WebP evidence file.": "Use a JSON, text, PDF, PNG, JPEG or WebP evidence file.",
+  "Uploaded evidence does not match the chosen file.": "Uploaded evidence does not match the chosen file.",
+  "Uploaded evidence is incomplete.": "Uploaded evidence is incomplete."
 }

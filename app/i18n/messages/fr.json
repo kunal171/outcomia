@@ -2390,5 +2390,22 @@
   "{value0} markets with fees.": "{value0} marchés avec des frais.",
   "Sweep all to treasury": "Tout transférer à la trésorerie",
   "Sweeping {value0} of {value1}…": "Transfert {value0} sur {value1}…",
-  "Fees stay with the market that earned them until swept. A sweep sends them to the protocol treasury, the only destination the program allows.": "Les frais restent sur le marché qui les a gagnés jusqu'au transfert. Le transfert les envoie à la trésorerie du protocole, seule destination autorisée par le programme."
+  "Fees stay with the market that earned them until swept. A sweep sends them to the protocol treasury, the only destination the program allows.": "Les frais restent sur le marché qui les a gagnés jusqu'au transfert. Le transfert les envoie à la trésorerie du protocole, seule destination autorisée par le programme.",
+  "Requires your active admin record. A correction restarts the full delay.": "Nécessite votre enregistrement d'administrateur actif. Une correction relance tout le délai.",
+  "Verify upload": "Vérifier le téléversement",
+  "Upload evidence to Arweave": "Téléverser la preuve sur Arweave",
+  "Uploads are public and permanent. Up to 96 KB, using Turbo's free allowance; this app never pays for storage.": "Les téléversements sont publics et permanents. Jusqu'à 96 Ko, avec le quota gratuit de Turbo ; cette application ne paie jamais le stockage.",
+  "This wallet does not support message signing. Choose a wallet with message signing to upload evidence.": "Ce portefeuille ne permet pas de signer des messages. Choisissez un portefeuille qui le permet pour téléverser la preuve.",
+  "Already published this file?": "Fichier déjà publié ?",
+  "Use an existing reference": "Utiliser une référence existante",
+  "An ar:// or HTTPS address serving exactly the chosen file's bytes.": "Une adresse ar:// ou HTTPS qui sert exactement les octets du fichier choisi.",
+  "Approve the evidence upload in your wallet…": "Approuvez le téléversement de la preuve dans votre portefeuille…",
+  "Verifying the uploaded bytes…": "Vérification des octets téléversés…",
+  "Uploaded and verified.": "Téléversé et vérifié.",
+  "You uploaded this file before. Verify it to reuse it.": "Vous avez déjà téléversé ce fichier. Vérifiez-le pour le réutiliser.",
+  "The evidence file is empty.": "Le fichier de preuve est vide.",
+  "Evidence files can be at most 96 KB. Upload a larger file elsewhere and use its reference.": "Les fichiers de preuve font au plus 96 Ko. Publiez un fichier plus gros ailleurs et utilisez sa référence.",
+  "Use a JSON, text, PDF, PNG, JPEG or WebP evidence file.": "Utilisez un fichier de preuve JSON, texte, PDF, PNG, JPEG ou WebP.",
+  "Uploaded evidence does not match the chosen file.": "La preuve téléversée ne correspond pas au fichier choisi.",
+  "Uploaded evidence is incomplete.": "La preuve téléversée est incomplète."
 }

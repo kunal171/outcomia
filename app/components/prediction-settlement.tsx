@@ -4,7 +4,7 @@ import { StrandedMarket } from "./stranded-market";
 import { useI18n } from "./preferences-provider";
 
 /** Resolution and owner redemption use different authorization paths on chain. */
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnchorProvider, BN } from "@anchor-lang/core";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
@@ -39,6 +39,7 @@ import {
   type PositionAmounts,
 } from "./prediction/position-actions";
 import { PredictionResolutionSummary } from "./prediction/resolution-summary";
+import { EvidenceField } from "./prediction/evidence-field";
 import { ResolutionPolicy } from "./resolution-policy";
 import {
   MarketDispute,
@@ -120,7 +121,6 @@ function Settlement({
       dead = true;
     };
   }, [p, wallet, address, revision, market, view]);
-  const evidenceRead = useRef(0);
   const [now, setNow] = useState(() => new BN(Math.floor(Date.now() / 1000)));
   useEffect(() => {
     const timer = setInterval(
@@ -439,7 +439,7 @@ function Settlement({
                 <summary>{t("Resolver: propose or correct outcome")}</summary>
                 <p>
                   {t(
-                    "Requires your active admin record. Upload evidence independently, then enter its permanent reference. A correction restarts the full delay.",
+                    "Requires your active admin record. A correction restarts the full delay.",
                   )}
                 </p>
                 <label>
@@ -453,37 +453,13 @@ function Settlement({
                     <option value="invalid">{t("Invalid")}</option>
                   </select>
                 </label>
-                <label>
-                  {t("Evidence reference")}
-                  <input
-                    value={uri}
-                    onChange={(e) => setUri(e.target.value)}
-                    placeholder="ar://…"
-                  />
-                </label>
-                <label>
-                  {t("Exact evidence file")}
-                  <input
-                    type="file"
-                    disabled={pending}
-                    onChange={(e) => {
-                      setHash(null);
-                      const file = e.target.files?.[0];
-                      const readVersion = ++evidenceRead.current;
-                      if (file)
-                        void file
-                          .arrayBuffer()
-                          .then((bytes) =>
-                            crypto.subtle.digest("SHA-256", bytes),
-                          )
-                          .then((d) => {
-                            if (readVersion === evidenceRead.current)
-                              setHash(Array.from(new Uint8Array(d)));
-                          })
-                          .catch((e) => setIssue(String(e)));
-                    }}
-                  />
-                </label>
+                <EvidenceField
+                  disabled={pending}
+                  onChange={(evidence) => {
+                    setUri(evidence?.uri ?? "");
+                    setHash(evidence?.hash ?? null);
+                  }}
+                />
                 <button
                   disabled={
                     pending ||
