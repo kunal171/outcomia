@@ -11,6 +11,14 @@ import { resolutionAvailability } from "../../lib/multi-outcome-lifecycle";
 import { useMarketClock } from "./use-clock";
 import type { MultiSession } from "./use-market";
 import { useI18n } from "../preferences-provider";
+import {
+  clubAdvanceInstruction,
+  clubBookInstruction,
+  clubCloseTradingInstruction,
+  clubOpenInstruction,
+  clubPriceAccount,
+  clubProposeInstruction,
+} from "../../lib/club-multi-outcome";
 export function MultiResolution({ session: s }: { session: MultiSession }) {
   const [result, setResult] = useState("invalid"),
     [uri, setUri] = useState(""),
@@ -27,12 +35,22 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
   );
   if (!d) return null;
   const ready = !!s.wallet && !!s.signed && !s.busy && !s.loading,
-    admin = role === "admin" || role === "super-admin";
-  const creator = admin && !!s.wallet?.publicKey.equals(d.market.authority);
+    club = d.club,
+    admin = club ? club.admin : role === "admin" || role === "super-admin";
+  // Club markets: club admins and the creator manage; any club admin
+  // resolves under the stored resolver's schedule (the program uses it only
+  // for timing).
+  const creator = club
+    ? club.manager
+    : admin && !!s.wallet?.publicKey.equals(d.market.authority);
   const closed = now >= d.market.terms.closeTs.toNumber();
   const availability = resolutionAvailability(
     d.market,
-    s.wallet?.publicKey ?? null,
+    club
+      ? club.admin
+        ? d.market.terms.resolver
+        : null
+      : (s.wallet?.publicKey ?? null),
     admin,
     now,
   );
@@ -42,15 +60,46 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
     void s.send(async () => {
       if (!s.signed) throw new Error("Connect a wallet.");
       return new Transaction().add(
-        await s.signed.methods
-          .advanceMultiOutcome(action)
-          .accountsStrict({ market: d.key, dispute: marketDisputePda(d.key) })
-          .instruction(),
+        club
+          ? await clubAdvanceInstruction(s.signed, d.key, action)
+          : await s.signed.methods
+              .advanceMultiOutcome(action)
+              .accountsStrict({
+                market: d.key,
+                dispute: marketDisputePda(d.key),
+              })
+              .instruction(),
       );
     });
   const manage = (action: "open" | "close" | "book") =>
     void s.send(async () => {
       if (!s.signed || !s.wallet) throw new Error("Connect a wallet.");
+      if (club) {
+        const actor = s.wallet.publicKey,
+          clubKey = club.trading.club;
+        return new Transaction().add(
+          action === "book"
+            ? await clubBookInstruction(s.signed, actor, d.key, clubKey)
+            : action === "open"
+              ? await clubOpenInstruction(
+                  s.signed,
+                  actor,
+                  d.key,
+                  clubKey,
+                  await clubPriceAccount(
+                    s.reader,
+                    s.reader.provider.connection,
+                    clubKey,
+                  ),
+                )
+              : await clubCloseTradingInstruction(
+                  s.signed,
+                  actor,
+                  d.key,
+                  clubKey,
+                ),
+        );
+      }
       const accounts = {
         authority: s.wallet.publicKey,
         market: d.key,
@@ -154,6 +203,19 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
                 result === "invalid"
                   ? { invalid: {} }
                   : { winner: [[Number(result)]] };
+              if (club)
+                return new Transaction().add(
+                  await clubProposeInstruction(
+                    s.signed,
+                    s.wallet.publicKey,
+                    d.key,
+                    club.trading.club,
+                    outcome,
+                    uri,
+                    [...Buffer.from(hash, "hex")],
+                    !!proposed,
+                  ),
+                );
               return new Transaction().add(
                 await s.signed.methods
                   .proposeMultiOutcome(
@@ -254,7 +316,7 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
             .filter((o) => proposed?.outcome.winner?.[0][0] !== o.value),
           proposedLabel: proposed ? outcomeText(proposed.outcome) : null,
         }}
-        club={null}
+        club={club?.trading.club ?? null}
         onChanged={() => void s.refresh(true)}
       />
       <StrandedMarket
@@ -263,7 +325,7 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
         status={d.market.status as Record<string, object>}
         proposed={!!d.market.proposal}
         schedule={d.market.terms}
-        club={null}
+        club={club?.trading.club ?? null}
         onChanged={() => void s.refresh(true)}
       />
     </section>

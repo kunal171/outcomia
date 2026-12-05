@@ -2372,5 +2372,10 @@
   "Pro reflexes": "Pro reflexes",
   "Fast": "Fast",
   "Good": "Good",
-  "Keep practising": "Keep practising"
+  "Keep practising": "Keep practising",
+  "Create multi-outcome market": "Create multi-outcome market",
+  "Orders from wallets that left the club": "Orders from wallets that left the club",
+  "They can't fill and block the queue. Anyone can cancel them; the funds go back to their owner.": "They can't fill and block the queue. Anyone can cancel them; the funds go back to their owner.",
+  "Create a club multi-outcome market": "Create a club multi-outcome market",
+  "Club markets have no fallback resolver: any current club admin resolves them. After creation, open the market page to initialize its book and open trading.": "Club markets have no fallback resolver: any current club admin resolves them. After creation, open the market page to initialize its book and open trading."
 }

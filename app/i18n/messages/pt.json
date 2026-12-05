@@ -2372,5 +2372,10 @@
   "Pro reflexes": "Reflexos de profissional",
   "Fast": "Rápido",
   "Good": "Bom",
-  "Keep practising": "Continue praticando"
+  "Keep practising": "Continue praticando",
+  "Create multi-outcome market": "Criar mercado de vários resultados",
+  "Orders from wallets that left the club": "Ordens de carteiras que saíram do clube",
+  "They can't fill and block the queue. Anyone can cancel them; the funds go back to their owner.": "Não podem ser executadas e bloqueiam a fila. Qualquer pessoa pode cancelá-las; os fundos voltam ao dono.",
+  "Create a club multi-outcome market": "Criar um mercado de clube de vários resultados",
+  "Club markets have no fallback resolver: any current club admin resolves them. After creation, open the market page to initialize its book and open trading.": "Mercados de clube não têm resolvedor reserva: qualquer administrador atual do clube os resolve. Depois de criar, abra a página do mercado para inicializar o livro e abrir as negociações."
 }

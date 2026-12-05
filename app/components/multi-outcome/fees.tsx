@@ -13,10 +13,13 @@ import {
 import { readableAmount } from "../../lib/market-display";
 import { assetAuthorityPda, assetVaultPda } from "../../lib/shared";
 import { multiBookPda } from "../../lib/multi-outcome";
+import { clubBookFeesInstruction } from "../../lib/club-multi-outcome";
 import { useProtocolRole } from "../protocol-role-provider";
 import type { MultiSession } from "./use-market";
 import { useI18n } from "../preferences-provider";
-/** Fees are book-owned claims, never presented as a user's spendable cash. */
+/** Fees are book-owned claims, never presented as a user's spendable cash.
+ * On a club market this is the protocol's share; the club's share is
+ * withdrawn by the club owner on the club page. */
 export function MultiFees({ session: s }: { session: MultiSession }) {
   const { role } = useProtocolRole(),
     [amount, setAmount] = useState(""),
@@ -61,20 +64,30 @@ export function MultiFees({ session: s }: { session: MultiSession }) {
                 owner,
                 mint,
               ),
-              await s.signed.methods
-                .withdrawMultiOutcomeFees(atoms)
-                .accountsStrict({
-                  superAdmin: owner,
-                  protocolConfig: deriveProtocolConfigPda(),
-                  market: d.key,
-                  book: multiBookPda(d.key),
-                  mint,
-                  destination,
-                  vaultAuthority: assetAuthorityPda(mint),
-                  assetVault: assetVaultPda(mint),
-                  tokenProgram: TOKEN_PROGRAM_ID,
-                })
-                .instruction(),
+              d.club
+                ? await clubBookFeesInstruction(
+                    s.signed,
+                    owner,
+                    deriveProtocolConfigPda(),
+                    d.key,
+                    mint,
+                    destination,
+                    atoms,
+                  )
+                : await s.signed.methods
+                    .withdrawMultiOutcomeFees(atoms)
+                    .accountsStrict({
+                      superAdmin: owner,
+                      protocolConfig: deriveProtocolConfigPda(),
+                      market: d.key,
+                      book: multiBookPda(d.key),
+                      mint,
+                      destination,
+                      vaultAuthority: assetAuthorityPda(mint),
+                      assetVault: assetVaultPda(mint),
+                      tokenProgram: TOKEN_PROGRAM_ID,
+                    })
+                    .instruction(),
             );
           });
         }}
