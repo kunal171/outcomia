@@ -114,6 +114,7 @@ solana program deploy target/deploy/outcomia.so \
 
 | Date | Release | Size | Notes |
 | --- | --- | --- | --- |
+| 2026-12-05 | Club multi-outcome markets (#200, #203, #204, #206, #207) and the fee sweep to the treasury (#201) | 3,351,016 B (account extended by 400,000) | Slot 529707704; sha `848c9d37…`; byte-identical; all 1,165 accounts unchanged; indexer 8e40df0 first; settlement runner restarted on 8e40df0; club smoke (`devnet-club-multi-smoke.mjs run`) passed, `finish` due after the 5-day club window (10 Dec) |
 | 2026-12-04 | Per-market dispute window (#194) | 2,994,656 B (account extended by 50,000) | Slot 529436663; sha `98d19ff6…`; byte-identical; all 2,052 accounts unchanged; 30-minute window set on the 7 devnet price markets; settlement runner started |
 | 2026-12-03 | Security batch (#184–#189): fee quote, closing finished orders, admin-only term buffers, club collateral list, fixed deposit token, two-step super-admin handover | 2,978,296 B (account extended by 250,000) | Slot 529113387; sha `f23c30e1…`; byte-identical; all 1,927 accounts unchanged. First attempt refused: the buffer was an SBPF v0 build. On 2026-12-04 tUSDC was listed and 823 finished orders were closed |
 | 2026-12-02 | Direct challenges | 2,907,800 B (account 2,913,192 B, extended by 70,000) | Slot 528574765; byte-identical; existing instructions unchanged; app and indexer need no settings |
