@@ -283,6 +283,17 @@ pub struct MarketDisputeWindowSetEvent {
     pub admin: Pubkey,
 }
 
+/// A book's earned fees moved to the protocol treasury.
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct FeesSweptEvent {
+    pub book: Pubkey,
+    pub market: Pubkey,
+    pub mint: Pubkey,
+    pub amount: u64,
+    pub treasury: Pubkey,
+    pub destination: Pubkey,
+}
+
 /// Records quote-denominated protocol revenue leaving market custody.
 #[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
 pub struct ProtocolFeesWithdrawnEvent {
