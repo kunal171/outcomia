@@ -200,6 +200,11 @@ Permissions:
   only (`NEXT_PUBLIC_REQUIRE_ARWEAVE`).
 - **Check:** market pages read the evidence from several gateways and show
   whether it matches the on-chain hash.
+- **Storage cost:** rules and evidence uploads use Turbo's free allowance. Past
+  it the creator pays: the app shows the cost first, then uses the wallet's
+  Turbo credits. Mainnet builds can also top up with SOL
+  (`NEXT_PUBLIC_STORAGE_TOP_UP_ENABLED`); elsewhere creators buy credits at
+  turbo.ar.io.
 - **Sources:** evidence JSON lists each source as
   `{ url, retrievedAt, status, sha256, size }`, or `{ url, retrievedAt, error }`
   when the fetch failed. Only the hash is published. The fetched bytes stay with

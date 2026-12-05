@@ -26,11 +26,14 @@ import {
   serializePredictionRulesDraft,
 } from "../lib/prediction-rules-draft";
 import {
+  StoragePaymentRequired,
   uploadArweaveRules,
   verifyArweaveRules,
   RULES_GATEWAY,
   type ArweaveRulesUpload,
+  type StorageQuote,
 } from "../lib/arweave-rules";
+import { StoragePayment } from "./prediction/storage-payment";
 import {
   derivePredictionMarketPda,
   derivePredictionBookPda,
@@ -72,7 +75,7 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
 
   const { connection } = useConnection();
   const wallet = useAnchorWallet();
-  const { signMessage } = useWallet();
+  const { signMessage, signTransaction } = useWallet();
   const creator = wallet?.publicKey.toBase58() ?? "";
   const currentCreator = useRef(creator);
   currentCreator.current = creator;
@@ -162,6 +165,10 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
   const [draft, setDraft] = useState(initialPredictionRulesDraft);
   const [reviewedContent, setReviewedContent] = useState<string | null>(null);
   const [uploaded, setUploaded] = useState<ArweaveRulesUpload | null>(null);
+  // Past Turbo's free allowance: the quoted cost, then the approved one.
+  const [storageQuote, setStorageQuote] = useState<StorageQuote | null>(null);
+  const approvedStorage = useRef<StorageQuote | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   const [stage, setStage] = useState<string | null>(null);
   const preview = useMemo(() => {
     try {
@@ -295,13 +302,23 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
           : null;
       if (!upload) {
         setStage("Approve the rules upload in your wallet…");
-        upload = await uploadArweaveRules(content, {
-          publicKey: wallet.publicKey,
-          signMessage: async (message) => {
-            assertCreator();
-            return signMessage(message);
+        upload = await uploadArweaveRules(
+          content,
+          {
+            publicKey: wallet.publicKey,
+            signMessage: async (message) => {
+              assertCreator();
+              return signMessage(message);
+            },
+            signTransaction: signTransaction
+              ? async (transaction) => {
+                  assertCreator();
+                  return signTransaction(transaction);
+                }
+              : undefined,
           },
-        });
+          { approved: approvedStorage.current },
+        );
         // Keep the receipt even if verification or the Solana transaction fails.
         setUploaded(upload);
       }
@@ -402,9 +419,11 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
       ).sendAndConfirm(transaction);
       setResult({ market: `/predictions/${market.toBase58()}`, signature });
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Draft creation failed",
-      );
+      if (cause instanceof StoragePaymentRequired) setStorageQuote(cause.quote);
+      else
+        setError(
+          cause instanceof Error ? cause.message : "Draft creation failed",
+        );
     } finally {
       setPending(false);
       setStage(null);
@@ -468,6 +487,7 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
         )}
         {isAdmin && (
           <form
+            ref={form}
             className="admin-card market-create-form"
             onSubmit={(event) => void create(event)}
           >
@@ -623,7 +643,7 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
                 }
               />
               {t(
-                "I reviewed these rules and authorize their public, permanent upload. Turbo may use existing storage credits; this app never tops up or sends SOL for storage.",
+                "I reviewed these rules and authorize their public, permanent upload. If Turbo's free allowance is used up, you see the cost before anything is paid.",
               )}
             </label>
             <p className="rules-help">
@@ -637,6 +657,19 @@ export function CreatePredictionMarket({ club }: { club?: string } = {}) {
                   "Members only limits who can trade. The rules are still published on Arweave for anyone to read.",
                 )}
               </p>
+            )}
+            {storageQuote && (
+              <StoragePayment
+                quote={storageQuote}
+                canSignTransactions={!!signTransaction}
+                busy={pending}
+                onApprove={() => {
+                  approvedStorage.current = storageQuote;
+                  setStorageQuote(null);
+                  form.current?.requestSubmit();
+                }}
+                onCancel={() => setStorageQuote(null)}
+              />
             )}
             {stage && (
               <p className="rules-progress" role="status">

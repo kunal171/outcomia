@@ -2420,5 +2420,17 @@
   "Members only limits who can trade. The rules are still published on Arweave for anyone to read.": "Solo miembros limita quién puede operar. Las reglas se publican igualmente en Arweave y cualquiera puede leerlas.",
   "Use an ar:// reference with a 43-character Arweave ID.": "Usa una referencia ar:// con un ID de Arweave de 43 caracteres.",
   "Use an ar:// or HTTPS reference of at most 200 characters.": "Usa una referencia ar:// o HTTPS de 200 caracteres como máximo.",
-  "Use an ar:// rules reference with a 43-character Arweave ID.": "Usa una referencia de reglas ar:// con un ID de Arweave de 43 caracteres."
+  "Use an ar:// rules reference with a 43-character Arweave ID.": "Usa una referencia de reglas ar:// con un ID de Arweave de 43 caracteres.",
+  "I reviewed these rules and authorize their public, permanent upload. If Turbo's free allowance is used up, you see the cost before anything is paid.": "Revisé estas reglas y autorizo su subida pública y permanente. Si la cuota gratuita de Turbo se agota, verás el costo antes de pagar nada.",
+  "Uploads are public and permanent, up to 96 KB. Past Turbo's free allowance, you see the cost before anything is paid.": "Las subidas son públicas y permanentes, hasta 96 KB. Si se supera la cuota gratuita de Turbo, verás el costo antes de pagar nada.",
+  "Turbo's free upload allowance is used up for this wallet, so this upload is paid by you.": "La cuota gratuita de Turbo de esta cartera se agotó, así que esta subida la pagas tú.",
+  "Cost: {cost} Turbo credits. Your balance: {balance}.": "Costo: {cost} créditos de Turbo. Tu saldo: {balance}.",
+  "Pay with Turbo credits": "Pagar con créditos de Turbo",
+  "Your wallet sends {sol} SOL to Turbo on Solana mainnet for credits, then the upload continues.": "Tu cartera envía {sol} SOL a Turbo en Solana mainnet a cambio de créditos y luego continúa la subida.",
+  "Pay {sol} SOL and upload": "Pagar {sol} SOL y subir",
+  "Buy Turbo credits for this wallet, then check again. This app does not send SOL for storage here.": "Compra créditos de Turbo para esta cartera y vuelve a comprobar. Aquí esta app no envía SOL para almacenamiento.",
+  "Check again": "Comprobar de nuevo",
+  "Not enough Turbo credits for this upload. Buy credits for this wallet at turbo.ar.io, then retry.": "No hay suficientes créditos de Turbo para esta subida. Compra créditos para esta cartera en turbo.ar.io y vuelve a intentarlo.",
+  "Your Turbo top-up is still being credited. Retry in a minute.": "Tu recarga de Turbo aún se está acreditando. Inténtalo en un minuto.",
+  "Refused an unexpected storage payment transaction": "Se rechazó una transacción de pago de almacenamiento inesperada"
 }
