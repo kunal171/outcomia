@@ -67,8 +67,13 @@ try {
   await page.addInitScript(
     ({ address, publicKey }) => {
       sessionStorage.setItem("outcomia:active-chain", "solana");
-      // A restore needs a recent "last seen" time, as in a live tab.
-      sessionStorage.setItem("outcomia:active-chain-seen", String(Date.now()));
+      // A restore needs a recent "last seen" time, as in a live tab. One
+      // set later under the test clock is kept.
+      if (!sessionStorage.getItem("outcomia:active-chain-seen"))
+        sessionStorage.setItem(
+          "outcomia:active-chain-seen",
+          String(Date.now()),
+        );
       localStorage.setItem("walletName", JSON.stringify("Fixture Solana"));
       const account = {
         address,
@@ -381,6 +386,14 @@ try {
       );
       assert.ok(submissions.includes("redeemMultiOutcome"));
     }
+    // The fake clock is ahead of real time: stamp "last seen" with it.
+    if (page.url().startsWith(base.origin))
+      await page.evaluate(() =>
+        sessionStorage.setItem(
+          "outcomia:active-chain-seen",
+          String(Date.now()),
+        ),
+      );
     await page.goto(new URL("/predictions/multi/new", base).href);
     await page
       .getByRole("heading", { name: "Create a multi-outcome market" })
