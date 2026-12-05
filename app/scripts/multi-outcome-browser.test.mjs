@@ -27,6 +27,9 @@ const base = new URL(
 );
 if (!["localhost", "127.0.0.1"].includes(base.hostname))
   throw new Error("Local fixtures only.");
+// Resolution evidence, referenced as an already published Arweave item.
+const evidence = Buffer.from('{"winner":"0"}\n'),
+  evidenceUri = `ar://${"e".repeat(43)}`;
 const browser = await chromium.launch({
   executablePath: process.env.MULTI_BROWSER_EXECUTABLE,
   headless: true,
@@ -64,6 +67,8 @@ try {
   await page.addInitScript(
     ({ address, publicKey }) => {
       sessionStorage.setItem("outcomia:active-chain", "solana");
+      // A restore needs a recent "last seen" time, as in a live tab.
+      sessionStorage.setItem("outcomia:active-chain-seen", String(Date.now()));
       localStorage.setItem("walletName", JSON.stringify("Fixture Solana"));
       const account = {
         address,
@@ -322,11 +327,19 @@ try {
         .getByRole("button", { name: "Freeze at cutoff", exact: true })
         .click();
       await page
-        .getByLabel("Evidence URI", { exact: true })
-        .fill("ar://evidence");
+        .getByLabel("Exact evidence file", { exact: true })
+        .setInputFiles({
+          name: "evidence.json",
+          mimeType: "application/json",
+          buffer: evidence,
+        });
       await page
-        .getByLabel("Evidence SHA-256", { exact: true })
-        .fill("12".repeat(32));
+        .getByText("Already published this file?", { exact: true })
+        .click();
+      await page
+        .getByLabel("Use an existing reference", { exact: true })
+        .check();
+      await page.getByLabel("Evidence reference").fill(evidenceUri);
       await page
         .getByRole("form", { name: "Resolution proposal" })
         .getByRole("combobox")
@@ -335,6 +348,11 @@ try {
         .getByRole("button", { name: "Review proposal in wallet", exact: true })
         .click();
       await page.getByRole("heading", { name: "Correct proposal" }).waitFor();
+      // The proposal commits to the chosen file's bytes.
+      assert.equal(marketState.proposal.evidenceUri, evidenceUri);
+      assert.deepEqual(marketState.proposal.evidenceHash, [
+        ...createHash("sha256").update(evidence).digest(),
+      ]);
       await page.clock.setFixedTime(new Date(2000000065 * 1000));
       await page
         .getByRole("button", { name: "Finalize outcome", exact: true })
