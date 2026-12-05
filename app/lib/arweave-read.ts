@@ -70,12 +70,14 @@ async function readCapped(
   return bytes;
 }
 
-/** Tries each URL in turn and stops at the first copy matching `hash`. */
+/** Tries each URL in turn and stops at the first copy matching `hash`.
+ * A cancelled `signal` stops the reads with its reason. */
 export async function readVerifiedDocument(
   urls: string[],
   hash: ArrayLike<number>,
   limit: number,
   transport: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<DocumentRead> {
   const expected = hex(hash);
   let mismatch: Uint8Array | null = null;
@@ -83,15 +85,18 @@ export async function readVerifiedDocument(
   for (const url of urls) {
     let bytes: Uint8Array | null;
     try {
+      signal?.throwIfAborted();
+      const timeout = AbortSignal.timeout(15000);
       const response = await transport(url, {
-        signal: AbortSignal.timeout(15000),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
       if (!response.ok) {
         await response.body?.cancel().catch(() => {});
         continue;
       }
       bytes = await readCapped(response, limit);
-    } catch {
+    } catch (error) {
+      if (signal?.aborted) throw error;
       // Network failure, timeout or a host that blocks in-browser reads.
       continue;
     }

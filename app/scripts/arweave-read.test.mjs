@@ -9,6 +9,9 @@ const { ARWEAVE_GATEWAYS, documentReadUrls, readVerifiedDocument } =
 const { loadRulesDocument, RULES_TOO_LARGE } = loadTypeScript(
   new URL("../lib/rules-document.ts", import.meta.url),
 );
+const { referenceIssue, ARWEAVE_REQUIRED } = loadTypeScript(
+  new URL("../lib/document-reference.ts", import.meta.url),
+);
 const sha = (bytes) => [...createHash("sha256").update(bytes).digest()];
 const id = (c) => c.repeat(43);
 // Results come from the vm context; compare them as plain data.
@@ -131,4 +134,39 @@ test("rules load from the first matching gateway; a wrong copy is marked", async
     loadRulesDocument("http://example.com/r.json", sha(rules)),
     /No rules document/,
   );
+});
+
+test("a cancelled read stops instead of trying the next gateway", async () => {
+  const urls = documentReadUrls(`ar://${id("i")}`);
+  const controller = new AbortController();
+  const calls = [];
+  const fetch = async (url, { signal }) => {
+    calls.push(url);
+    controller.abort(new Error("cancelled"));
+    signal.throwIfAborted();
+  };
+  await assert.rejects(
+    readVerifiedDocument(urls, sha("x"), 1024, fetch, controller.signal),
+    /cancelled/,
+  );
+  assert.equal(calls.length, 1);
+});
+
+test("new references: ar:// always; HTTPS only while Arweave is not required", () => {
+  const ar = `ar://${id("j")}`;
+  assert.equal(ARWEAVE_REQUIRED, false);
+  assert.equal(referenceIssue(ar), null);
+  assert.equal(referenceIssue(ar, true), null);
+  assert.equal(referenceIssue("https://example.com/evidence.json"), null);
+  assert.match(
+    referenceIssue("https://example.com/evidence.json", true),
+    /ar:\/\/ reference/,
+  );
+  for (const bad of [
+    "http://example.com/e.json",
+    "ar://short",
+    `https://example.com/${"x".repeat(200)}`,
+    "",
+  ])
+    assert.match(referenceIssue(bad), /ar:\/\/ or HTTPS/);
 });

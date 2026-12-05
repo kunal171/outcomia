@@ -9,6 +9,7 @@ import {
   TOKEN_PROGRAM_ID,
 } from "./outcomia";
 import { multiMarketPda, transactionBytes, type Terms } from "./multi-outcome";
+import { ARWEAVE_REQUIRED, isArweaveReference } from "./document-reference";
 export const termsBufferPda = (owner: PublicKey, id: Uint8Array) =>
   PublicKey.findProgramAddressSync(
     [Buffer.from("multi_terms"), owner.toBytes(), id],
@@ -79,6 +80,10 @@ export function validateTerms(t: Terms, now = Math.floor(Date.now() / 1000)) {
   )
     throw new Error(
       "Use an HTTPS or Arweave rules URI of at most 200 ASCII bytes.",
+    );
+  if (ARWEAVE_REQUIRED && !isArweaveReference(t.rulesUri))
+    throw new Error(
+      "Use an ar:// rules reference with a 43-character Arweave ID.",
     );
 }
 function prepareCreation(
