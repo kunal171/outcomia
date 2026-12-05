@@ -36,6 +36,7 @@ for (const [kind, instruction] of [
   ["binary", "initializePredictionPosition"],
   ["club", "initializeClubPosition"],
   ["multi", "initializeMultiOutcomePosition"],
+  ["club-multi", "initializeClubMultiOutcomePosition"],
 ])
   test(`${kind}: balance and position are created in one transaction`, async () => {
     const r = await plan({ mints: [key(4)], position: { kind, market } });

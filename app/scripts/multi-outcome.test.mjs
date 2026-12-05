@@ -348,8 +348,8 @@ test("wallet activity filters owners and verifies canonical positions and market
   const { loadMultiWallet } = loadTypeScript(
     new URL("../lib/multi-outcome-wallet.ts", import.meta.url),
   );
-  const id = Buffer.alloc(32, 7),
-    key = m.multiMarketPda(id);
+  const id = Buffer.alloc(32, 7);
+  let key = m.multiMarketPda(id);
   let position = {
     owner,
     market: key,
@@ -386,6 +386,13 @@ test("wallet activity filters owners and verifies canonical positions and market
   assert.equal(result.length, 1);
   assert.equal(result[0].name, "Three-way");
   assert.equal(result[0].decimals, 6);
+  // Club multi-outcome markets hold the same positions under their own address.
+  const { clubMultiMarketPda } = loadTypeScript(
+    new URL("../lib/clubs.ts", import.meta.url),
+  );
+  key = clubMultiMarketPda(id);
+  position = { ...position, market: key };
+  assert.equal((await loadMultiWallet(reader, owner, "positions")).length, 1);
   position = { ...position, owner: maker };
   await assert.rejects(
     loadMultiWallet(reader, owner, "positions"),
@@ -805,4 +812,173 @@ test("wallet lists only multi-outcome positions that hold contracts", () => {
   assert.equal(holdsContracts(position([0, 0, 0], [0, 0, 0])), false);
   assert.equal(holdsContracts(position([0, 2, 0], [0, 0, 0])), true);
   assert.equal(holdsContracts(position([0, 0, 0], [0, 0, 1])), true);
+});
+
+const cm = loadTypeScript(
+  new URL("../lib/club-multi-outcome.ts", import.meta.url),
+);
+const shared = loadTypeScript(new URL("../lib/shared.ts", import.meta.url));
+const clubKey = key(9);
+const clubTrading = (members, membersOnly = true) => ({
+  club: clubKey,
+  clubMarket: key(10),
+  membersOnly,
+  members: new Set(members.map((k) => k.toBase58())),
+});
+const clubPlan = (f, club, outcome, side, price, quantity) =>
+  m.buildMultiTrade(
+    p,
+    market,
+    f.market,
+    f.book,
+    f.rows,
+    owner,
+    outcome,
+    side,
+    new BN(price),
+    new BN(quantity),
+    100,
+    true,
+    [],
+    null,
+    club,
+  );
+
+test("club full sets append each maker's membership after the maker groups", async () => {
+  const other = key(6);
+  const f = linkedBook([
+    [1, "bid", 300000, 3, maker],
+    [2, "bid", 250000, 6, other],
+    [0, "ask", 480000, 3, maker],
+  ]);
+  const r = await clubPlan(
+    f,
+    clubTrading([owner, maker, other]),
+    0,
+    "bid",
+    500000,
+    6,
+  );
+  assert.deepEqual(names(r), [
+    "matchClubMultiOutcomeComplement",
+    "matchClubMultiOutcomeOrder",
+  ]);
+  const ix = r.transaction.instructions[0];
+  const fixed = idl.instructions.find(
+    (i) => i.name === "match_club_multi_outcome_complement",
+  ).accounts.length;
+  const tail = ix.keys.slice(fixed).map((k) => k.pubkey);
+  assert.equal(tail.length, 10);
+  assert.ok(tail[0].equals(f.rows[0].publicKey));
+  assert.ok(tail[8].equals(shared.clubMemberPda(clubKey, maker)));
+  assert.ok(tail[9].equals(shared.clubMemberPda(clubKey, other)));
+  assert.equal(r.remaining.toString(), "0");
+  assert.ok(m.transactionBytes(r.transaction, owner) <= 1232);
+  // A public club market reads no membership records.
+  const open = await clubPlan(f, clubTrading([], false), 0, "bid", 500000, 6);
+  const openIx = open.transaction.instructions[0];
+  assert.equal(openIx.keys.length - fixed, 8);
+});
+
+test("members-only club trades refuse outsiders and departed makers", async () => {
+  const other = key(6);
+  const f = linkedBook([
+    [1, "bid", 300000, 3, maker],
+    [2, "bid", 250000, 6, other],
+  ]);
+  await assert.rejects(
+    clubPlan(f, clubTrading([maker, other]), 0, "bid", 500000, 3),
+    /member/i,
+  );
+  await assert.rejects(
+    clubPlan(f, clubTrading([owner, maker]), 0, "bid", 500000, 3),
+    /left the club/,
+  );
+});
+
+test("an unmatched club order rests through the club placement", async () => {
+  const f = linkedBook([[0, "ask", 480000, 3, maker]]);
+  const r = await clubPlan(f, clubTrading([owner, maker]), 1, "bid", 100000, 3);
+  assert.deepEqual(names(r), ["placeClubMultiOutcomeOrder"]);
+});
+
+test("club creation stages the terms, creates with the buffer and recovers rent", async () => {
+  const id = new Uint8Array(32).fill(7);
+  const plan = await cm.clubCreationTransactions(
+    p,
+    owner,
+    clubKey,
+    id,
+    mint,
+    terms,
+    "Club question",
+    true,
+    null,
+  );
+  const decode = (tx) =>
+    tx.instructions.map((ix) => p.coder.instruction.decode(ix.data));
+  const writes = plan.uploads.flatMap(decode);
+  assert.ok(writes.length >= 1);
+  assert.ok(writes.every((d) => d.name === "writeClubMultiOutcomeTerms"));
+  const [create] = decode(plan.create);
+  assert.equal(create.name, "createClubMultiOutcomeMarket");
+  assert.ok("membersOnly" in create.data.access);
+  const bytes = p.coder.types.encode("multiOutcomeTerms", terms);
+  assert.equal(
+    Buffer.from(create.data.termsHash).toString("hex"),
+    Buffer.from(await creation.sha256(bytes)).toString("hex"),
+  );
+  const buffer = creation.termsBufferPda(owner, id);
+  assert.ok(plan.create.instructions[0].keys.at(-1).pubkey.equals(buffer));
+  assert.ok(plan.market.equals(cm.clubMultiMarketPda(id)));
+  assert.equal(decode(plan.cleanup)[0].name, "closeMultiOutcomeTerms");
+  await assert.rejects(
+    cm.clubCreationTransactions(
+      p,
+      owner,
+      clubKey,
+      id,
+      mint,
+      { ...terms, resolver: maker },
+      "Club question",
+      true,
+      null,
+    ),
+    /no fallback resolver/,
+  );
+});
+
+test("club multi-outcome settlement waits for resolution and the club's fees", () => {
+  const zero = new BN(0);
+  const market = (status, supplies = [zero, zero, zero], reserve = zero) => ({
+    status: { [status]: {} },
+    terms: { closeTs: new BN(100) },
+    supplies,
+    backingReserve: reserve,
+  });
+  assert.equal(cm.multiSettleState(market("open"), zero, false, 200), null);
+  assert.equal(
+    cm.multiSettleState(market("resolved"), zero, false, 0),
+    "ready",
+  );
+  assert.equal(
+    cm.multiSettleState(market("resolved"), new BN(5), false, 0),
+    "fees",
+  );
+  assert.equal(
+    cm.multiSettleState(market("resolved"), zero, true, 0),
+    "settled",
+  );
+  // An empty draft settles once its close time passes.
+  assert.equal(cm.multiSettleState(market("draft"), zero, false, 99), null);
+  assert.equal(cm.multiSettleState(market("draft"), zero, false, 100), "ready");
+  assert.equal(
+    cm.multiSettleState(
+      market("draft", [new BN(3), zero, zero]),
+      zero,
+      false,
+      100,
+    ),
+    null,
+  );
 });
