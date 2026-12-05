@@ -2381,5 +2381,14 @@
   "Proposed result: {value0}. These amounts become final if it stands after the review and dispute window.": "Resultado propuesto: {value0}. Estos importes serán definitivos si se mantiene tras el periodo de revisión y disputa.",
   "Won": "Ganó",
   "Would win": "Ganaría",
-  "Would net": "Resultado neto"
+  "Would net": "Resultado neto",
+  "Sweep fees to treasury": "Enviar comisiones a la tesorería",
+  "{value0} earned. Sweeping sends it to the protocol treasury.": "{value0} generado. Al enviarlo, va a la tesorería del protocolo.",
+  "Fees": "Comisiones",
+  "Treasury": "Tesorería",
+  "No fees to sweep.": "No hay comisiones que enviar.",
+  "{value0} markets with fees.": "{value0} mercados con comisiones.",
+  "Sweep all to treasury": "Enviar todo a la tesorería",
+  "Sweeping {value0} of {value1}…": "Enviando {value0} de {value1}…",
+  "Fees stay with the market that earned them until swept. A sweep sends them to the protocol treasury, the only destination the program allows.": "Las comisiones se quedan en el mercado que las generó hasta que se envían. El envío las manda a la tesorería del protocolo, el único destino que permite el programa."
 }

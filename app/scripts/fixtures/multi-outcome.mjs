@@ -153,6 +153,20 @@ await account("protocolConfig", out.deriveProtocolConfigPda(), {
   takerFeeBps: 100,
   bump: 0,
 });
+// Fee sweeps pay the protocol treasury named here.
+await account(
+  "disputeConfig",
+  PublicKey.findProgramAddressSync([Buffer.from("dispute_config")], p.programId)[0],
+  {
+    clubWindowSeconds: new BN(432000),
+    regularWindowSeconds: new BN(259200),
+    bondTokens: new BN(1),
+    rulingDeadlineSeconds: new BN(604800),
+    treasury: PublicKey.findProgramAddressSync([Buffer.from("treasury")], p.programId)[0],
+    bump: 0,
+    reserved: Array(64).fill(0),
+  },
+);
 await account("adminRecord", out.deriveAdminRecordPda(owner), {
   authority: owner,
   addedBy: owner,
@@ -351,10 +365,8 @@ async function rpc(request) {
             marketState.finalOutcome = { invalid: {} };
           }
         }
-        if (decoded.name === "withdrawMultiOutcomeFees")
-          book.accruedCollateralFees = book.accruedCollateralFees.sub(
-            decoded.data.amount,
-          );
+        if (decoded.name === "sweepMultiOutcomeFees")
+          book.accruedCollateralFees = zero();
         if (decoded.name === "redeemMultiOutcome") {
           position.free = Array.from({ length: 8 }, zero);
           marketState.backingReserve = zero();

@@ -1,6 +1,8 @@
 "use client";
 /** A club market: trading on its club book, positions, exits and resolution.
  * Exits (cancel, merge, redeem) never depend on membership. */
+import { sweepBookInstructions } from "../../lib/fee-sweep";
+import { clubBookPda, sharedAccounts } from "../../lib/shared";
 import { StrandedMarket } from "../stranded-market";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -454,9 +456,24 @@ export function ClubMarket({
                   className="ui-btn ui-btn-primary"
                   disabled={tx.pending}
                   onClick={() =>
-                    void tx.run(async (p) => [
-                      await advanceClubPredictionInstruction(p, market, 2),
-                    ])
+                    void tx.run(async (p) => {
+                      // Finalizing also sweeps the protocol's share of this
+                      // club book's fees to the treasury.
+                      const book = await sharedAccounts(p)
+                        .sharedBook.fetchNullable(clubBookPda(market))
+                        .catch(() => null);
+                      return [
+                        await advanceClubPredictionInstruction(p, market, 2),
+                        ...(book && !book.accruedQuoteFees.isZero()
+                          ? await sweepBookInstructions(
+                              p,
+                              wallet,
+                              clubBookPda(market),
+                              book.quoteMint,
+                            )
+                          : []),
+                      ];
+                    })
                   }
                 >
                   {t("Finalize outcome")}

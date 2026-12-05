@@ -15,3 +15,15 @@ pub struct ProtocolFeesWithdrawnEvent {
     pub amount: u64,
     pub remaining_accrued_quote_fees: u64,
 }
+
+/// A book's earned fees were swept to the protocol treasury.
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct FeesSweptEvent {
+    pub book: Pubkey,
+    pub market: Pubkey,
+    pub mint: Pubkey,
+    pub amount: u64,
+    pub treasury: Pubkey,
+    pub destination: Pubkey,
+}

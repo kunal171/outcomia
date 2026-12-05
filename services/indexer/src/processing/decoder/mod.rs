@@ -15,7 +15,7 @@ use serde::Serialize;
 use thiserror::Error;
 pub use types::{
     AdminAddedEvent, AdminRemovedEvent, AdminStatusChangedEvent, CollateralMintSetEvent,
-    DepositEvent, FillEvent, MarketClosedEvent, MarketDisputeWindowSetEvent,
+    DepositEvent, FeesSweptEvent, FillEvent, MarketClosedEvent, MarketDisputeWindowSetEvent,
     MarketInitializedEvent, MarketMetadataClosedEvent, MarketMetadataInitializedEvent,
     MarketMetadataUpdatedEvent, MarketStatusChangedEvent, OrderCanceledEvent, OrderPlacedEvent,
     ProtocolFeesWithdrawnEvent, ProtocolInitializedEvent, SuperAdminTransferCancelledEvent,
@@ -53,6 +53,7 @@ const SUPER_ADMIN_TRANSFER_CANCELLED_DISCRIMINATOR: [u8; 8] = [223, 229, 251, 83
 const SUPER_ADMIN_TRANSFERRED_DISCRIMINATOR: [u8; 8] = [244, 158, 49, 121, 144, 200, 155, 240];
 const COLLATERAL_MINT_SET_DISCRIMINATOR: [u8; 8] = [14, 220, 229, 97, 75, 62, 125, 187];
 const MARKET_DISPUTE_WINDOW_SET_DISCRIMINATOR: [u8; 8] = [248, 157, 185, 171, 14, 40, 192, 99];
+const FEES_SWEPT_DISCRIMINATOR: [u8; 8] = [176, 158, 209, 67, 245, 224, 61, 65];
 const PROTOCOL_FEES_WITHDRAWN_DISCRIMINATOR: [u8; 8] = [142, 109, 101, 78, 169, 208, 188, 216];
 const TEST_FAUCET_INITIALIZED_DISCRIMINATOR: [u8; 8] = [247, 38, 39, 17, 66, 174, 194, 81];
 const TEST_FAUCET_CLAIMED_DISCRIMINATOR: [u8; 8] = [149, 47, 203, 239, 92, 155, 247, 96];
@@ -172,6 +173,7 @@ pub enum BalanceEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum FeeEvent {
     ProtocolFeesWithdrawn(ProtocolFeesWithdrawnEvent),
+    Swept(FeesSweptEvent),
 }
 
 /// Observable lifecycle and claim operations for devnet test faucets.
@@ -404,6 +406,11 @@ pub fn decode_event(raw_event: &RawEventLog) -> Result<DecodedEventLog, EventDec
             )?))
         }
 
+        FEES_SWEPT_DISCRIMINATOR => OutcomiaEvent::Fee(FeeEvent::Swept(decode_body(
+            &envelope.body,
+            "FeesSweptEvent",
+        )?)),
+
         PROTOCOL_FEES_WITHDRAWN_DISCRIMINATOR => {
             OutcomiaEvent::Fee(FeeEvent::ProtocolFeesWithdrawn(decode_body(
                 &envelope.body,
@@ -532,6 +539,7 @@ impl OutcomiaEvent {
             },
             Self::Fee(event) => match event {
                 FeeEvent::ProtocolFeesWithdrawn(_) => "ProtocolFeesWithdrawnEvent",
+                FeeEvent::Swept(_) => "FeesSweptEvent",
             },
             Self::Faucet(event) => match event {
                 FaucetEvent::Initialized(_) => "TestFaucetInitializedEvent",
@@ -576,6 +584,32 @@ mod tests {
                 "{name} has no decoder"
             );
         }
+    }
+
+    #[test]
+    fn decodes_fees_swept() {
+        let event = FeesSweptEvent {
+            book: Pubkey::new_from_array([1; 32]),
+            market: Pubkey::new_from_array([2; 32]),
+            mint: Pubkey::new_from_array([3; 32]),
+            amount: 7_500,
+            treasury: Pubkey::new_from_array([4; 32]),
+            destination: Pubkey::new_from_array([5; 32]),
+        };
+        let mut bytes = FEES_SWEPT_DISCRIMINATOR.to_vec();
+        for byte in 1..=3 {
+            bytes.extend_from_slice(&[byte; 32]);
+        }
+        bytes.extend_from_slice(&7_500u64.to_le_bytes());
+        bytes.extend_from_slice(&[4; 32]);
+        bytes.extend_from_slice(&[5; 32]);
+        let decoded = decode_event(&RawEventLog {
+            log_index: 0,
+            payload_base64: STANDARD.encode(&bytes),
+        })
+        .expect("decodes");
+        assert_eq!(decoded.event, OutcomiaEvent::Fee(FeeEvent::Swept(event)));
+        assert_eq!(decoded.event.event_type(), "FeesSweptEvent");
     }
 
     #[test]

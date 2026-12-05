@@ -1073,12 +1073,12 @@ impl Clubs {
             outcomia::instruction::WithdrawClubMultiOutcomeFees { amount },
         )
     }
-    fn withdraw_book_fees(&self, signer: &Pubkey, destination: Pubkey, amount: u64) -> Instruction {
+    /// The protocol's share: anyone sweeps it, only to the treasury.
+    fn sweep(&self, destination: Pubkey) -> Instruction {
         let mint = self.f.mint;
         ix(
-            outcomia::accounts::WithdrawClubMultiOutcomeBookFees {
-                super_admin: *signer,
-                protocol_config: pda(&[PROTOCOL_CONFIG_SEED]),
+            outcomia::accounts::SweepMultiOutcomeFees {
+                dispute_config: pda(&[DISPUTE_CONFIG_SEED]),
                 market: key(),
                 book: book(),
                 mint,
@@ -1087,7 +1087,7 @@ impl Clubs {
                 asset_vault: pda(&[ASSET_VAULT_SEED, mint.as_ref()]),
                 token_program: anchor_spl::token::ID,
             },
-            outcomia::instruction::WithdrawClubMultiOutcomeBookFees { amount },
+            outcomia::instruction::SweepMultiOutcomeFees {},
         )
     }
     fn dispute(&self) -> MarketDispute {
@@ -1277,7 +1277,8 @@ fn an_expired_club_dispute_voids_the_market_and_it_settles_once() {
 
 #[test]
 fn club_fees_are_withdrawn_before_the_market_settles() {
-    let mut c = Clubs::ready();
+    let treasury = Pubkey::new_unique();
+    let mut c = Clubs::disputable(&treasury);
     let (a, t) = (c.trader(true), c.trader(true));
     let ix = c.place(&a.pubkey(), 1, ASK, 500_000, 3);
     // A needs Draw contracts to sell: split first.
@@ -1307,20 +1308,20 @@ fn club_fees_are_withdrawn_before_the_market_settles() {
     let ix = c.settle(&owner.pubkey());
     c.f.ok(&owner, ix);
 
-    // The protocol's share: the super admin, through the club instruction only.
+    // The protocol's share: anyone sweeps it, and only to the treasury. The
+    // public super-admin withdrawal can't reach a club book.
     let sa = c.f.super_admin.insecure_clone();
-    let to_sa = c.f.token_account(&sa.pubkey(), 0);
-    let ix = c.withdraw_book_fees(&owner.pubkey(), to_owner, book_fees);
-    c.f.fails(&owner, ix, "UnauthorizedAdmin");
+    let to_treasury = c.f.token_account(&treasury, 0);
     let mint = c.f.mint;
     let public = club_fixture::ix(
         outcomia::accounts::WithdrawMultiOutcomeFees {
             super_admin: sa.pubkey(),
             protocol_config: pda(&[PROTOCOL_CONFIG_SEED]),
+            dispute_config: pda(&[DISPUTE_CONFIG_SEED]),
             market: key(),
             book: book(),
             mint,
-            destination: to_sa,
+            destination: to_treasury,
             vault_authority: pda(&[ASSET_AUTHORITY_SEED, mint.as_ref()]),
             asset_vault: pda(&[ASSET_VAULT_SEED, mint.as_ref()]),
             token_program: anchor_spl::token::ID,
@@ -1328,8 +1329,10 @@ fn club_fees_are_withdrawn_before_the_market_settles() {
         outcomia::instruction::WithdrawMultiOutcomeFees { amount: book_fees },
     );
     c.f.fails(&sa, public, "ConstraintSeeds");
-    let ix = c.withdraw_book_fees(&sa.pubkey(), to_sa, book_fees);
-    c.f.ok(&sa, ix);
-    assert_eq!(c.f.token_amount(&to_sa), book_fees);
+    let ix = c.sweep(to_owner);
+    c.f.fails(&owner, ix, "ConstraintTokenOwner");
+    let ix = c.sweep(to_treasury);
+    c.f.ok(&owner, ix);
+    assert_eq!(c.f.token_amount(&to_treasury), book_fees);
     assert_eq!(c.fees(), (0, 0));
 }

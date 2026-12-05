@@ -12,7 +12,7 @@ use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::{
     constants::*,
-    errors::{admin, club, multi_outcome as multi},
+    errors::{club, multi_outcome as multi},
     multi_outcome::MultiOutcomeEconomics,
     resolution,
     state::*,
@@ -249,58 +249,4 @@ pub fn handle_withdraw_club_multi_outcome_fees(
         a.asset_vault.to_account_info(),
         a.token_program.key(),
     )
-}
-
-#[derive(Accounts)]
-pub struct WithdrawClubMultiOutcomeBookFees<'info> {
-    pub super_admin: Signer<'info>,
-    #[account(seeds = [PROTOCOL_CONFIG_SEED], bump = protocol_config.bump,
-        has_one = super_admin @ admin::UnauthorizedAdmin)]
-    pub protocol_config: Box<Account<'info, ProtocolConfig>>,
-    #[account(seeds = [CLUB_MULTI_OUTCOME_MARKET_SEED, market.market_id.as_ref()],
-        bump = market.bump)]
-    pub market: Box<Account<'info, MultiOutcomeMarket>>,
-    #[account(mut, seeds = [MULTI_OUTCOME_BOOK_SEED, market.key().as_ref()], bump = book.bump,
-        has_one = market @ multi::InvalidMultiOutcomeBook)]
-    pub book: Box<Account<'info, MultiOutcomeBook>>,
-    #[account(address = market.collateral_mint)]
-    pub mint: Box<Account<'info, Mint>>,
-    #[account(mut, token::mint = mint, token::authority = super_admin)]
-    pub destination: Box<Account<'info, TokenAccount>>,
-    /// CHECK: Mint-specific global vault authority.
-    #[account(seeds = [ASSET_AUTHORITY_SEED, mint.key().as_ref()], bump)]
-    pub vault_authority: UncheckedAccount<'info>,
-    #[account(mut, seeds = [ASSET_VAULT_SEED, mint.key().as_ref()], bump,
-        token::mint = mint, token::authority = vault_authority)]
-    pub asset_vault: Box<Account<'info, TokenAccount>>,
-    pub token_program: Program<'info, Token>,
-}
-
-/// Withdraws the protocol's share of fees from a club multi-outcome book (super-admin).
-///
-/// # Errors
-/// Signer is not the super-admin, zero or excess amount, or CPI failure.
-/// # Returns
-/// `Ok(())` with the book fee claim and physical custody reduced equally.
-pub fn handle_withdraw_club_multi_outcome_book_fees(
-    ctx: Context<WithdrawClubMultiOutcomeBookFees>,
-    amount: u64,
-) -> Result<()> {
-    let a = &mut *ctx.accounts;
-    super::club_fees::pay_out(
-        &mut a.book.accrued_collateral_fees,
-        amount,
-        &a.mint,
-        a.destination.to_account_info(),
-        a.vault_authority.to_account_info(),
-        ctx.bumps.vault_authority,
-        a.asset_vault.to_account_info(),
-        a.token_program.key(),
-    )?;
-    emit!(crate::MultiOutcomeFeeWithdrawnEvent {
-        market: a.market.key(),
-        authority: a.super_admin.key(),
-        amount
-    });
-    Ok(())
 }

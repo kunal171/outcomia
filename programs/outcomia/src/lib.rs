@@ -449,16 +449,6 @@ pub mod outcomia {
         )
     }
 
-    /// The super admin withdraws the protocol's fees from a club multi-outcome book.
-    pub fn withdraw_club_multi_outcome_book_fees(
-        ctx: Context<WithdrawClubMultiOutcomeBookFees>,
-        amount: u64,
-    ) -> Result<()> {
-        crate::instructions::club_multi_outcome_resolution::handle_withdraw_club_multi_outcome_book_fees(
-            ctx, amount,
-        )
-    }
-
     /// Rests an order on a club multi-outcome book (members only when the market is).
     pub fn place_club_multi_outcome_order(
         ctx: Context<PlaceClubMultiOutcomeOrder>,
@@ -1016,6 +1006,18 @@ pub mod outcomia {
     }
     /// Withdraws book-earned shared fees. Inputs: super-admin/config, book/vault and raw amount.
     /// Errors: ownership, amount or CPI. Returns: equal fee/custody debit, no trader claim change.
+    /// Sweeps a shared or club book's earned fees to the protocol treasury.
+    /// Anyone may call: the destination must belong to the treasury.
+    pub fn sweep_book_fees(ctx: Context<SweepBookFees>) -> Result<()> {
+        crate::instructions::fee_sweep::handle_sweep_book_fees(ctx)
+    }
+
+    /// Sweeps a multi-outcome book's earned fees (public or club) to the
+    /// protocol treasury. Anyone may call.
+    pub fn sweep_multi_outcome_fees(ctx: Context<SweepMultiOutcomeFees>) -> Result<()> {
+        crate::instructions::fee_sweep::handle_sweep_multi_outcome_fees(ctx)
+    }
+
     pub fn withdraw_shared_fees(ctx: Context<WithdrawSharedFees>, amount: u64) -> Result<()> {
         instructions::shared_book::handle_withdraw_shared_fees(ctx, amount)
     }

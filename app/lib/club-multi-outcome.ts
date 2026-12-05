@@ -453,29 +453,6 @@ export const clubFeesInstruction = (
     })
     .instruction();
 
-/** The super admin withdraws the protocol's share from a club book. */
-export const clubBookFeesInstruction = (
-  p: Program,
-  superAdmin: PublicKey,
-  protocolConfig: PublicKey,
-  market: PublicKey,
-  mint: PublicKey,
-  destination: PublicKey,
-  amount: BN,
-) =>
-  p.methods
-    .withdrawClubMultiOutcomeBookFees(amount)
-    .accountsStrict({
-      superAdmin,
-      protocolConfig,
-      market,
-      book: multiBookPda(market),
-      mint,
-      destination,
-      ...feeVault(mint),
-    })
-    .instruction();
-
 /** Mirrors the program: a resolved market, or an empty draft past close,
  * with the club's fees withdrawn. */
 export function multiSettleState(
