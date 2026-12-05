@@ -2373,8 +2373,22 @@
   "Fast": "तेज़",
   "Good": "अच्छा",
   "Keep practising": "अभ्यास जारी रखें",
+  "Create multi-outcome market": "बहु-परिणाम बाज़ार बनाएं",
+  "Orders from wallets that left the club": "क्लब छोड़ चुके वॉलेट के ऑर्डर",
+  "They can't fill and block the queue. Anyone can cancel them; the funds go back to their owner.": "ये भरे नहीं जा सकते और कतार रोकते हैं। कोई भी इन्हें रद्द कर सकता है; राशि मालिक को वापस जाती है।",
+  "Create a club multi-outcome market": "क्लब का बहु-परिणाम बाज़ार बनाएं",
+  "Club markets have no fallback resolver: any current club admin resolves them. After creation, open the market page to initialize its book and open trading.": "क्लब बाज़ारों में कोई फ़ॉलबैक रिज़ॉल्वर नहीं होता: क्लब का कोई भी मौजूदा एडमिन उन्हें रिज़ॉल्व करता है। बनाने के बाद, बुक शुरू करने और ट्रेडिंग खोलने के लिए बाज़ार पेज खोलें।",
   "Proposed result: {value0}. These amounts become final if it stands after the review and dispute window.": "प्रस्तावित नतीजा: {value0}। समीक्षा और विवाद अवधि के बाद यह बना रहा तो ये रकम अंतिम हो जाएगी।",
   "Won": "जीता",
   "Would win": "जीतेगा",
-  "Would net": "शुद्ध नतीजा"
+  "Would net": "शुद्ध नतीजा",
+  "Sweep fees to treasury": "फ़ीस ट्रेज़री में भेजें",
+  "{value0} earned. Sweeping sends it to the protocol treasury.": "{value0} कमाया गया। भेजने पर यह प्रोटोकॉल ट्रेज़री में जाता है।",
+  "Fees": "फ़ीस",
+  "Treasury": "ट्रेज़री",
+  "No fees to sweep.": "भेजने के लिए कोई फ़ीस नहीं।",
+  "{value0} markets with fees.": "फ़ीस वाले {value0} मार्केट।",
+  "Sweep all to treasury": "सब ट्रेज़री में भेजें",
+  "Sweeping {value0} of {value1}…": "{value1} में से {value0} भेजे जा रहे हैं…",
+  "Fees stay with the market that earned them until swept. A sweep sends them to the protocol treasury, the only destination the program allows.": "फ़ीस भेजे जाने तक उसी मार्केट में रहती है जिसने कमाई। भेजने पर यह प्रोटोकॉल ट्रेज़री में जाती है, जो प्रोग्राम द्वारा अनुमत एकमात्र गंतव्य है।"
 }

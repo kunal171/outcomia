@@ -130,7 +130,8 @@ How a wallet joins:
   paid.
 - **Withdrawals:**
   - the club owner withdraws the club's share (`withdraw_club_fees`);
-  - the super admin withdraws the protocol's share (`withdraw_club_book_fees`).
+  - the protocol's share is swept to the protocol treasury by anyone
+    (`sweep_book_fees`); see [fees](architecture.md#fees).
 - **Rate changes:** a change to the share applies only to later fills.
 - **Custody:** both parts stay in the global vault until they are withdrawn:
 

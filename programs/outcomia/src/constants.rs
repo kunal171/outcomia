@@ -186,6 +186,9 @@ pub const CLUB_FEE_CONFIG_SEED: &[u8] = b"club_fee_config";
 /// Binary market in the club namespace: ["club_prediction_market", market_id].
 #[constant]
 pub const CLUB_PREDICTION_MARKET_SEED: &[u8] = b"club_prediction_market";
+/// Multi-outcome markets in the club namespace (#68). Public multi-outcome
+/// instructions only derive `MULTI_OUTCOME_MARKET_SEED`, so they never reach these.
+pub const CLUB_MULTI_OUTCOME_MARKET_SEED: &[u8] = b"club_multi_market";
 
 /// Club binding of a club market: ["club_market", market].
 #[constant]

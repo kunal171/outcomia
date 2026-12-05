@@ -25,7 +25,7 @@ use crate::{
 
 /// Reads the club fee share; zero until the super-admin creates the config.
 /// The account is the canonical PDA, so a taker cannot omit it to avoid the split.
-fn club_share_bps(config: &UncheckedAccount) -> Result<u16> {
+pub(crate) fn club_share_bps(config: &UncheckedAccount) -> Result<u16> {
     if config.data_is_empty() {
         return Ok(0);
     }

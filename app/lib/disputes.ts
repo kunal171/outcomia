@@ -190,13 +190,17 @@ export const setDisputeConfigInstruction = (
     })
     .instruction();
 
-/** A binary market's club binding, and its club; public markets have none. */
-const clubAccounts = (
-  family: MarketFamily,
-  market: PublicKey,
-  club: PublicKey | null,
-): Record<string, PublicKey> =>
-  family === "binary" ? { clubMarket: clubMarketPda(market), club: club ?? PROGRAM_ID } : {};
+/** A market's club binding and its club; public markets pass no club. */
+const clubAccounts = (market: PublicKey, club: PublicKey | null) => ({
+  clubMarket: clubMarketPda(market),
+  club: club ?? PROGRAM_ID,
+});
+
+/** The ruling admin's club records; read only for club markets. */
+const adminClubAccounts = (admin: PublicKey, club: PublicKey | null) => ({
+  adminClubMember: club ? clubMemberPda(club, admin) : PROGRAM_ID,
+  adminClubExit: club ? clubAdminExitPda(club, admin) : PROGRAM_ID,
+});
 
 /** Opens a dispute, paying the bond from the disputer's token account. `club`
  * is the club of a club market. */
@@ -224,7 +228,7 @@ export function openDisputeInstruction(
     bondVault: disputeBondPda(market),
     tokenProgram: TOKEN_PROGRAM_ID,
     systemProgram: SystemProgram.programId,
-    ...clubAccounts(family, market, club),
+    ...clubAccounts(market, club),
   };
   return (
     family === "binary"
@@ -265,21 +269,15 @@ export function ruleDisputeInstruction(
     recipient,
     disputer,
     tokenProgram: TOKEN_PROGRAM_ID,
+    ...clubAccounts(market, club),
+    ...adminClubAccounts(admin, club),
   };
-  if (family === "multi")
-    return p.methods
-      .ruleMultiOutcomeDispute(multiRuling(ruling as MultiRuling))
-      .accountsStrict(common)
-      .instruction();
-  return p.methods
-    .rulePredictionDispute(binaryRuling(ruling as BinaryRuling))
-    .accountsStrict({
-      ...common,
-      ...clubAccounts(family, market, club),
-      // Read only for club markets; any address otherwise.
-      adminClubMember: club ? clubMemberPda(club, admin) : PROGRAM_ID,
-      adminClubExit: club ? clubAdminExitPda(club, admin) : PROGRAM_ID,
-    })
+  return (
+    family === "multi"
+      ? p.methods.ruleMultiOutcomeDispute(multiRuling(ruling as MultiRuling))
+      : p.methods.rulePredictionDispute(binaryRuling(ruling as BinaryRuling))
+  )
+    .accountsStrict(common)
     .instruction();
 }
 
@@ -300,7 +298,7 @@ export function expireDisputeInstruction(
     recipient,
     disputer,
     tokenProgram: TOKEN_PROGRAM_ID,
-    ...clubAccounts(family, market, club),
+    ...clubAccounts(market, club),
   };
   return (
     family === "binary"
@@ -328,16 +326,14 @@ export function voidStrandedInstruction(
       market.toBytes(),
       admin.toBytes(),
     ),
+    clubMarket: clubMarketPda(market),
+    ...adminClubAccounts(admin, club),
   };
-  return family === "multi"
-    ? p.methods.voidStrandedMultiOutcome().accountsStrict(common).instruction()
-    : p.methods
-        .voidStrandedPrediction()
-        .accountsStrict({
-          ...common,
-          clubMarket: clubMarketPda(market),
-          adminClubMember: club ? clubMemberPda(club, admin) : PROGRAM_ID,
-          adminClubExit: club ? clubAdminExitPda(club, admin) : PROGRAM_ID,
-        })
-        .instruction();
+  return (
+    family === "multi"
+      ? p.methods.voidStrandedMultiOutcome()
+      : p.methods.voidStrandedPrediction()
+  )
+    .accountsStrict(common)
+    .instruction();
 }

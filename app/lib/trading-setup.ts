@@ -13,12 +13,16 @@ import { TOKEN_PROGRAM_ID } from "./outcomia";
 import { derivePredictionPositionPda } from "./prediction";
 import { TEST_USDC_MINT, TEST_USDC_SYMBOL } from "./collateral-display";
 import { assetCustody } from "./shared";
+import { clubPositionInstruction } from "./club-multi-outcome";
 import type { AssetRow } from "./wallet-overview";
 
 /** Shared balances are per token; a position is per prediction market. */
 export interface SetupTarget {
   mints: PublicKey[];
-  position?: { kind: "binary" | "club" | "multi"; market: PublicKey };
+  position?: {
+    kind: "binary" | "club" | "multi" | "club-multi";
+    market: PublicKey;
+  };
 }
 export interface SetupAccount {
   kind: "balance" | "position" | "vault";
@@ -30,7 +34,12 @@ export interface SetupAccount {
 
 const TOKEN_ACCOUNT_SPACE = 165;
 const BALANCE_SPACE = 8 + 32 + 32 + 8 + 8 + 1;
-const POSITION_SPACE = { binary: 121, club: 121, multi: 201 };
+const POSITION_SPACE = {
+  binary: 121,
+  club: 121,
+  multi: 201,
+  "club-multi": 201,
+};
 
 /** All accounts the target needs, in creation order and without repeats. */
 export function setupAccounts(owner: PublicKey, target: SetupTarget) {
@@ -57,7 +66,7 @@ export function setupAccounts(owner: PublicKey, target: SetupTarget) {
     accounts.push({
       kind: "position",
       address:
-        kind === "multi"
+        kind === "multi" || kind === "club-multi"
           ? multiPositionPda(market, owner)
           : derivePredictionPositionPda(market, owner),
       space: POSITION_SPACE[kind],
@@ -142,15 +151,17 @@ export async function buildSetup(
             position.market,
             address,
           )
-        : position.kind === "multi"
-          ? await program.methods
-              .initializeMultiOutcomePosition()
-              .accountsStrict(accounts)
-              .instruction()
-          : await program.methods
-              .initializePredictionPosition()
-              .accountsStrict(accounts)
-              .instruction(),
+        : position.kind === "club-multi"
+          ? await clubPositionInstruction(program, owner, position.market)
+          : position.kind === "multi"
+            ? await program.methods
+                .initializeMultiOutcomePosition()
+                .accountsStrict(accounts)
+                .instruction()
+            : await program.methods
+                .initializePredictionPosition()
+                .accountsStrict(accounts)
+                .instruction(),
     );
   }
   for (const account of missing)

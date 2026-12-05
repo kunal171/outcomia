@@ -45,19 +45,37 @@ pub fn write(
     offset: u32,
     bytes: Vec<u8>,
 ) -> Result<()> {
-    let b = &mut ctx.accounts.buffer;
+    append(
+        &mut ctx.accounts.buffer,
+        ctx.accounts.authority.key(),
+        ctx.bumps.buffer,
+        market_id,
+        offset,
+        bytes,
+    )
+}
+
+/// Appends a chunk to an owner's buffer; shared by the public and club writers.
+pub(crate) fn append(
+    b: &mut MultiOutcomeTermsBuffer,
+    authority: Pubkey,
+    bump: u8,
+    market_id: [u8; 32],
+    offset: u32,
+    bytes: Vec<u8>,
+) -> Result<()> {
     require!(
         bytes.len() <= 600 && !bytes.is_empty(),
         multi::InvalidMultiOutcomeTerms
     );
     if offset == 0 {
-        b.authority = ctx.accounts.authority.key();
+        b.authority = authority;
         b.market_id = market_id;
         b.bytes.clear();
-        b.bump = ctx.bumps.buffer;
+        b.bump = bump;
     }
     require!(
-        b.authority == ctx.accounts.authority.key()
+        b.authority == authority
             && b.market_id == market_id
             && offset as usize == b.bytes.len()
             && b.bytes.len() + bytes.len() <= MAX_STAGED_TERMS,
@@ -85,29 +103,38 @@ pub fn create(
     display_name: String,
     collateral_symbol: String,
 ) -> Result<()> {
-    let info = ctx
-        .remaining_accounts
-        .first()
-        .ok_or(multi::InvalidMultiOutcomeTerms)?;
+    let terms = staged_terms(
+        ctx.remaining_accounts,
+        ctx.accounts.authority.key(),
+        market_id,
+        terms_hash,
+    )?;
+    handle_initialize_multi_outcome_market(ctx, market_id, terms, display_name, collateral_symbol)
+}
+
+/// The terms `authority` staged for `market_id`, from the first remaining
+/// account, checked against the hash the creator previewed.
+pub(crate) fn staged_terms(
+    remaining: &[AccountInfo],
+    authority: Pubkey,
+    market_id: [u8; 32],
+    terms_hash: [u8; 32],
+) -> Result<MultiOutcomeTerms> {
+    let info = remaining.first().ok_or(multi::InvalidMultiOutcomeTerms)?;
     require_keys_eq!(*info.owner, crate::ID, multi::InvalidMultiOutcomeTerms);
     let (expected, _) = Pubkey::find_program_address(
-        &[
-            MULTI_TERMS_SEED,
-            ctx.accounts.authority.key().as_ref(),
-            market_id.as_ref(),
-        ],
+        &[MULTI_TERMS_SEED, authority.as_ref(), market_id.as_ref()],
         &crate::ID,
     );
     require_keys_eq!(expected, info.key(), multi::InvalidMultiOutcomeTerms);
     let b = MultiOutcomeTermsBuffer::try_deserialize(&mut info.try_borrow_data()?.as_ref())?;
     require!(
-        b.authority == ctx.accounts.authority.key() && b.market_id == market_id,
+        b.authority == authority && b.market_id == market_id,
         multi::InvalidMultiOutcomeTerms
     );
     require!(
         solana_sha256_hasher::hash(&b.bytes).to_bytes() == terms_hash,
         multi::InvalidMultiOutcomeTerms
     );
-    let terms = MultiOutcomeTerms::try_from_slice(&b.bytes)?;
-    handle_initialize_multi_outcome_market(ctx, market_id, terms, display_name, collateral_symbol)
+    Ok(MultiOutcomeTerms::try_from_slice(&b.bytes)?)
 }

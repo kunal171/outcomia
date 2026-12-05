@@ -205,6 +205,7 @@ pub fn report_event(decoded: &DecodedEventLog) {
             }
         },
         OutcomiaEvent::Fee(event) => match event {
+            FeeEvent::Swept(event) => println!("    {event:?}"),
             FeeEvent::ProtocolFeesWithdrawn(event) => {
                 println!(
                     "    ProtocolFeesWithdrawn market={} market_fees={} super_admin={} quote_mint={} quote_vault={} destination_quote_account={} amount={} remaining_accrued_quote_fees={}",

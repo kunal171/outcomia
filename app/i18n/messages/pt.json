@@ -2373,8 +2373,22 @@
   "Fast": "Rápido",
   "Good": "Bom",
   "Keep practising": "Continue praticando",
+  "Create multi-outcome market": "Criar mercado de vários resultados",
+  "Orders from wallets that left the club": "Ordens de carteiras que saíram do clube",
+  "They can't fill and block the queue. Anyone can cancel them; the funds go back to their owner.": "Não podem ser executadas e bloqueiam a fila. Qualquer pessoa pode cancelá-las; os fundos voltam ao dono.",
+  "Create a club multi-outcome market": "Criar um mercado de clube de vários resultados",
+  "Club markets have no fallback resolver: any current club admin resolves them. After creation, open the market page to initialize its book and open trading.": "Mercados de clube não têm resolvedor reserva: qualquer administrador atual do clube os resolve. Depois de criar, abra a página do mercado para inicializar o livro e abrir as negociações.",
   "Proposed result: {value0}. These amounts become final if it stands after the review and dispute window.": "Resultado proposto: {value0}. Estes valores ficam definitivos se ele se mantiver após o período de revisão e disputa.",
   "Won": "Ganhou",
   "Would win": "Ganharia",
-  "Would net": "Resultado líquido"
+  "Would net": "Resultado líquido",
+  "Sweep fees to treasury": "Enviar taxas para a tesouraria",
+  "{value0} earned. Sweeping sends it to the protocol treasury.": "{value0} arrecadado. O envio manda para a tesouraria do protocolo.",
+  "Fees": "Taxas",
+  "Treasury": "Tesouraria",
+  "No fees to sweep.": "Nenhuma taxa para enviar.",
+  "{value0} markets with fees.": "{value0} mercados com taxas.",
+  "Sweep all to treasury": "Enviar tudo para a tesouraria",
+  "Sweeping {value0} of {value1}…": "Enviando {value0} de {value1}…",
+  "Fees stay with the market that earned them until swept. A sweep sends them to the protocol treasury, the only destination the program allows.": "As taxas ficam no mercado que as arrecadou até serem enviadas. O envio as manda para a tesouraria do protocolo, o único destino que o programa permite."
 }

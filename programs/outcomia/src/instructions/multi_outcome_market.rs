@@ -49,35 +49,103 @@ pub fn handle_initialize_multi_outcome_market(
     display_name: String,
     collateral_symbol: String,
 ) -> Result<()> {
-    let economics = validate_multi_outcome_terms(&terms, Clock::get()?.unix_timestamp)?;
+    let economics = check_new_market(
+        &terms,
+        ctx.accounts.authority.key(),
+        ctx.accounts.collateral_mint.decimals,
+        &display_name,
+        &collateral_symbol,
+        false,
+    )?;
+    let market = ctx.accounts.market.key();
+    ctx.accounts.market.set_inner(new_market(
+        market_id,
+        ctx.accounts.authority.key(),
+        ctx.accounts.collateral_mint.key(),
+        ctx.accounts.collateral_vault.key(),
+        ctx.accounts.market_metadata.key(),
+        terms,
+        ctx.bumps.market,
+    ));
+    ctx.accounts.market_metadata.set_inner(new_metadata(
+        market,
+        display_name,
+        collateral_symbol,
+        ctx.bumps.market_metadata,
+    ));
+    emit!(MultiOutcomeMarketInitializedEvent {
+        market,
+        authority: ctx.accounts.authority.key(),
+        collateral_mint: ctx.accounts.collateral_mint.key(),
+        collateral_vault: ctx.accounts.collateral_vault.key(),
+        outcome_count: economics.outcome_count,
+        payout_per_contract: economics.payout_per_contract,
+        quantity_lot: economics.quantity_lot
+    });
+    Ok(())
+}
+
+/// Checks a new market's terms and labels. The creator is the stored
+/// resolver. A club market (`club`) has no fallback: club admins resolve it.
+///
+/// # Errors
+/// Invalid or unbounded terms, a resolver other than the creator, a fallback
+/// on a club market, bad labels, or a face payout other than one whole token.
+pub(crate) fn check_new_market(
+    terms: &MultiOutcomeTerms,
+    creator: Pubkey,
+    decimals: u8,
+    display_name: &str,
+    collateral_symbol: &str,
+    club: bool,
+) -> Result<crate::multi_outcome::MultiOutcomeEconomics> {
+    let economics = validate_multi_outcome_terms(terms, Clock::get()?.unix_timestamp)?;
+    if club {
+        require!(
+            terms.fallback.is_none(),
+            crate::errors::club::InvalidClubMarket
+        );
+    }
     crate::resolution::require_bounded_schedule(
         terms.earliest_resolution_ts.unwrap_or(terms.close_ts),
         terms.resolution_delay_seconds,
         terms.fallback.as_ref(),
-        false,
+        club,
     )?;
     require_keys_eq!(
         terms.resolver,
-        ctx.accounts.authority.key(),
+        creator,
         prediction::PredictionCreatorMustResolve
     );
-    super::market_metadata::validate_labels("OUTCOMES", &collateral_symbol, &display_name)?;
+    super::market_metadata::validate_labels("OUTCOMES", collateral_symbol, display_name)?;
     // As with binary markets, a winning whole contract pays one actual mint
     // token. Lot sizing, not a rounded face value, makes Invalid refunds exact.
     let payout = 10_u64
-        .checked_pow(u32::from(ctx.accounts.collateral_mint.decimals))
+        .checked_pow(u32::from(decimals))
         .ok_or(multi::InvalidMultiOutcomePayout)?;
     require!(
         terms.payout_per_contract == payout,
         multi::InvalidMultiOutcomePayout
     );
-    let market = ctx.accounts.market.key();
-    ctx.accounts.market.set_inner(MultiOutcomeMarket {
+    Ok(economics)
+}
+
+/// A new Draft market with empty supplies.
+pub(crate) fn new_market(
+    market_id: [u8; 32],
+    authority: Pubkey,
+    collateral_mint: Pubkey,
+    collateral_vault: Pubkey,
+    metadata: Pubkey,
+    terms: MultiOutcomeTerms,
+    bump: u8,
+) -> MultiOutcomeMarket {
+    MultiOutcomeMarket {
         market_id,
-        authority: ctx.accounts.authority.key(),
-        collateral_mint: ctx.accounts.collateral_mint.key(),
-        collateral_vault: ctx.accounts.collateral_vault.key(),
-        metadata: ctx.accounts.market_metadata.key(),
+        authority,
+        collateral_mint,
+        collateral_vault,
+        metadata,
         terms,
         resolution_phase: PredictionResolutionPhase::Primary,
         status: PredictionStatus::Draft,
@@ -86,26 +154,24 @@ pub fn handle_initialize_multi_outcome_market(
         supplies: [0; MULTI_OUTCOME_CAPACITY],
         backing_reserve: 0,
         open_order_count: 0,
-        bump: ctx.bumps.market,
-    });
-    ctx.accounts.market_metadata.set_inner(MarketMetadata {
+        bump,
+    }
+}
+
+pub(crate) fn new_metadata(
+    market: Pubkey,
+    display_name: String,
+    collateral_symbol: String,
+    bump: u8,
+) -> MarketMetadata {
+    MarketMetadata {
         market,
         base_symbol: "OUTCOMES".into(),
         quote_symbol: collateral_symbol,
         display_name,
         kind: MarketKind::Prediction,
-        bump: ctx.bumps.market_metadata,
-    });
-    emit!(MultiOutcomeMarketInitializedEvent {
-        market,
-        authority: ctx.accounts.authority.key(),
-        collateral_mint: ctx.accounts.collateral_mint.key(),
-        collateral_vault: ctx.accounts.collateral_vault.key(),
-        outcome_count: economics.outcome_count,
-        payout_per_contract: payout,
-        quantity_lot: economics.quantity_lot
-    });
-    Ok(())
+        bump,
+    }
 }
 
 #[derive(Accounts)]

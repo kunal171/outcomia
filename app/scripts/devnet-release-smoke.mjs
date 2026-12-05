@@ -680,17 +680,35 @@ async function main() {
   const book = await accounts.multiOutcomeBook.fetch(m.multiBookPda(market));
   if (!book.accruedCollateralFees.isZero())
     await send(
-      "withdraw earned fees",
+      "sweep earned fees",
       [
         await p.methods
-          .withdrawMultiOutcomeFees(book.accruedCollateralFees)
+          .sweepMultiOutcomeFees()
           .accountsStrict({
-            superAdmin: admin.publicKey,
-            protocolConfig: o.deriveProtocolConfigPda(),
+            disputeConfig: PublicKey.findProgramAddressSync(
+              [Buffer.from("dispute_config")],
+              p.programId,
+            )[0],
             market,
             book: m.multiBookPda(market),
             mint: usd,
-            destination: adminAta.address,
+            // Fees can only go to the protocol treasury.
+            destination: (
+              await getOrCreateAssociatedTokenAccount(
+                conn,
+                admin,
+                usd,
+                (
+                  await p.account.disputeConfig.fetch(
+                    PublicKey.findProgramAddressSync(
+                      [Buffer.from("dispute_config")],
+                      p.programId,
+                    )[0],
+                  )
+                ).treasury,
+                true,
+              )
+            ).address,
             vaultAuthority: shared.assetAuthorityPda(usd),
             assetVault,
             tokenProgram: o.TOKEN_PROGRAM_ID,

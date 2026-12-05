@@ -59,6 +59,7 @@ import { roleLabel } from "./clubs-home";
 import { STATUS_LABELS } from "./club-market";
 import { ClubDeposit } from "./club-deposit";
 import { ClubLifecycle } from "./club-lifecycle";
+import { ClubMultiMarkets } from "./club-multi-markets";
 import {
   settleClubMarketInstruction,
   settleState,
@@ -316,12 +317,20 @@ export function ClubDetail({ address }: { address: string }) {
                   <span className="ui-badge ui-badge-warn">{t("Closed")}</span>
                 )}
                 {!closed && canCreateClubMarket(snapshot.club, me) && (
-                  <Link
-                    className="ui-btn ui-btn-primary"
-                    href={`/clubs/${address}/markets/new`}
-                  >
-                    {t("Create market")}
-                  </Link>
+                  <>
+                    <Link
+                      className="ui-btn ui-btn-primary"
+                      href={`/clubs/${address}/markets/new`}
+                    >
+                      {t("Create market")}
+                    </Link>
+                    <Link
+                      className="ui-btn"
+                      href={`/clubs/${address}/markets/new/multi`}
+                    >
+                      {t("Create multi-outcome market")}
+                    </Link>
+                  </>
                 )}
               </div>
             </header>
@@ -461,7 +470,8 @@ export function ClubDetail({ address }: { address: string }) {
                   <div className="club-card-head">
                     <h2 className="ui-h3">{t("Club markets")}</h2>
                   </div>
-                  {snapshot.markets.length === 0 ? (
+                  {snapshot.markets.length === 0 &&
+                  snapshot.multiMarkets.length === 0 ? (
                     <p className="club-muted">
                       {t("This club has no markets yet.")}
                     </p>
@@ -592,6 +602,17 @@ export function ClubDetail({ address }: { address: string }) {
                       targetId="club-markets"
                     />
                     </>
+                  )}
+                  {snapshot.multiMarkets.length > 0 && (
+                    <ClubMultiMarkets
+                      club={club}
+                      rows={snapshot.multiMarkets}
+                      owner={owner}
+                      wallet={!!wallet}
+                      pending={tx.pending}
+                      now={now}
+                      run={run}
+                    />
                   )}
                 </section>
 

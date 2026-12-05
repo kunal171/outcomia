@@ -624,6 +624,41 @@ mod profiles_and_leaderboards {
 
     #[sqlx::test(migrations = "./migrations")]
     #[ignore = "requires isolated PostgreSQL"]
+    async fn club_multi_outcome_complete_sets_count_as_legs(pool: PgPool) {
+        seed(&pool).await;
+        let (multi, g) = (key(11), key(7));
+        sql(&pool, "INSERT INTO chain_transactions(signature,slot,transaction_index,block_time,raw_logs) VALUES('s6',6,0,EXTRACT(EPOCH FROM NOW())::bigint,'[]')").await;
+        sql(
+            &pool,
+            "INSERT INTO transaction_execution(signature,body) VALUES('s6','{}')",
+        )
+        .await;
+        sql(&pool, &format!(
+            "INSERT INTO decoded_instructions(signature,execution_index,instruction_name,arguments,accounts) VALUES
+             ('s6',0,'club_multi_outcome_complete_set','{{\"split\":true,\"quantity\":\"1\"}}','{{\"owner\":\"{g}\",\"market\":\"{multi}\"}}')"
+        )).await;
+        let (legs, cash): (i64, String) = sqlx::query_as(
+            "SELECT COUNT(*), SUM(cash)::text FROM complete_set_legs WHERE wallet=$1",
+        )
+        .bind(&g)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        // One set of three outcomes at a payout of 90.
+        assert_eq!((legs, cash.as_str()), (3, "-90"));
+        let profit: String = sqlx::query_scalar(
+            "SELECT profit::text FROM resolved_market_results WHERE wallet=$1 AND market=$2",
+        )
+        .bind(&g)
+        .bind(&multi)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(profit, "0", "an Invalid refund returns the set's cost");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
     async fn only_the_signed_in_wallet_edits_its_profile_from_the_app(pool: PgPool) {
         let (alice, bob) = (key(1), key(2));
         for wallet in [&alice, &bob] {

@@ -11,6 +11,7 @@ import {
   type Position,
   type Row,
 } from "./multi-outcome";
+import { clubMultiMarketPda } from "./clubs";
 export interface MultiWalletMarket {
   key: PublicKey;
   market: MultiMarket;
@@ -66,9 +67,11 @@ export async function loadMultiWallet(
   return Promise.all(
     [...keys.values()].map(async (key) => {
       const market = await a.multiOutcomeMarket.fetchNullable(key);
+      // Public or club multi-outcome markets; both use the same positions.
+      const id = Uint8Array.from(market?.marketId ?? []);
       if (
         !market ||
-        !multiMarketPda(Uint8Array.from(market.marketId)).equals(key)
+        !(multiMarketPda(id).equals(key) || clubMultiMarketPda(id).equals(key))
       )
         throw new Error("Multi-outcome market details are unavailable.");
       const metadata = await getOutcomiaAccounts(

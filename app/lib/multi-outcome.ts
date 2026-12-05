@@ -9,6 +9,14 @@ import {
   type TransactionInstruction,
 } from "@solana/web3.js";
 import { provisionalMarketTable } from "./market-lookup-table";
+import type { ClubTrading } from "./shared";
+import {
+  clubFillAccounts,
+  clubMakerRecords,
+  clubPlaceAccounts,
+  requireEntry,
+  requireMakers,
+} from "./club-multi-outcome";
 import { PROGRAM_ID } from "./solana";
 import {
   COMPLEMENTARY_MATCHING_ENABLED,
@@ -368,7 +376,9 @@ export function bestFillPrice(
  * other outcomes' bids b_j when p + Σb_j ≥ payout, at an effective p = payout − Σb_j.
  * Each step takes the better of the direct and full-set candidates (direct on
  * ties). A full-set fill that does not fit one legacy packet is skipped for
- * this transaction; no remainder rests while liquidity still crosses. */
+ * this transaction; no remainder rests while liquidity still crosses.
+ * With `club`, the club instructions are used: members-only markets need the
+ * taker and every maker to be members. */
 export async function buildMultiTrade(
   p: Program,
   marketKey: PublicKey,
@@ -384,8 +394,10 @@ export async function buildMultiTrade(
   complement = COMPLEMENTARY_MATCHING_ENABLED,
   prefix: TransactionInstruction[] = [],
   lookupTable: AddressLookupTableAccount | null = null,
+  club: ClubTrading | null = null,
 ) {
   validateBook(marketKey, book, rows);
+  if (club) requireEntry(club, owner);
   validateOrder(m.terms, outcome, price, quantity);
   if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > 1000)
     throw new Error("Invalid fee quote.");
@@ -506,9 +518,14 @@ export async function buildMultiTrade(
         (a, h) => BN.min(a, h.account.remainingQuantity),
         s.heads[0].account.remainingQuantity,
       );
+      if (club)
+        requireMakers(
+          club,
+          s.heads.map((h) => h.account.owner),
+        );
       const buildSet = (requested: BN) => {
         const filled = BN.min(requested, smallest);
-        const remainingAccounts = s.heads.flatMap((h) => {
+        const groups = s.heads.flatMap((h) => {
           const next =
             h.account.remainingQuantity.eq(filled) && h.account.next
               ? h.account.next
@@ -532,15 +549,22 @@ export async function buildMultiTrade(
             },
           ];
         });
-        return p.methods
-          .matchMultiOutcomeComplement(
-            [outcome],
-            enumSide(side),
-            price,
-            requested,
-            feeBps,
-          )
+        const remainingAccounts = club
+          ? [
+              ...groups,
+              ...clubMakerRecords(
+                club,
+                s.heads.map((h) => h.account.owner),
+              ),
+            ]
+          : groups;
+        return (
+          club
+            ? p.methods.matchClubMultiOutcomeComplement
+            : p.methods.matchMultiOutcomeComplement
+        )([outcome], enumSide(side), price, requested, feeBps)
           .accountsStrict({
+            ...(club ? clubFillAccounts(club, owner) : {}),
             taker: owner,
             market: marketKey,
             book: multiBookPda(marketKey),
@@ -590,9 +614,14 @@ export async function buildMultiTrade(
     const fill = BN.min(remaining, o.remainingQuantity),
       notional = o.price.mul(fill),
       fee = notional.muln(feeBps).addn(9999).divn(10000);
-    const ix = await p.methods
-      .matchMultiOutcomeOrder([outcome], enumSide(side), price, fill, feeBps)
+    if (club) requireMakers(club, [o.owner]);
+    const ix = await (
+      club
+        ? p.methods.matchClubMultiOutcomeOrder
+        : p.methods.matchMultiOutcomeOrder
+    )([outcome], enumSide(side), price, fill, feeBps)
       .accountsStrict({
+        ...(club ? clubFillAccounts(club, owner, o.owner) : {}),
         taker: owner,
         market: marketKey,
         book: multiBookPda(marketKey),
@@ -632,15 +661,13 @@ export async function buildMultiTrade(
   })();
   if (remaining.gtn(0) && (directCross || setCross)) blocked = true;
   if (remaining.gtn(0) && !blocked) {
-    const ix = await p.methods
-      .placeMultiOutcomeOrder(
-        [outcome],
-        enumSide(side),
-        price,
-        remaining,
-        book.nextOrderId,
-      )
+    const ix = await (
+      club
+        ? p.methods.placeClubMultiOutcomeOrder
+        : p.methods.placeMultiOutcomeOrder
+    )([outcome], enumSide(side), price, remaining, book.nextOrderId)
       .accountsStrict({
+        ...(club ? clubPlaceAccounts(club, owner) : {}),
         owner,
         market: marketKey,
         book: multiBookPda(marketKey),

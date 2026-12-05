@@ -10,6 +10,7 @@ import {
   multiAccounts,
   multiMarketPda,
 } from "./multi-outcome";
+import { clubMultiMarketPda } from "./clubs";
 import { unpackMint } from "@solana/spl-token";
 import {
   sharedAccounts,
@@ -408,7 +409,10 @@ async function readCatalog(program: Program): Promise<ListedAsset[]> {
   }
   for (const { publicKey, account: market } of multi) {
     if (
-      !multiMarketPda(Uint8Array.from(market.marketId)).equals(publicKey) ||
+      !(
+        multiMarketPda(Uint8Array.from(market.marketId)).equals(publicKey) ||
+        clubMultiMarketPda(Uint8Array.from(market.marketId)).equals(publicKey)
+      ) ||
       !/^10*$/.test(market.terms.payoutPerContract.toString())
     )
       throw new Error("Invalid multi-outcome market listing");
