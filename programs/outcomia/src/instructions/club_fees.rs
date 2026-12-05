@@ -94,7 +94,7 @@ pub struct WithdrawClubBookFees<'info> {
 
 /// Pays `amount` of an accrued fee claim out of the global vault.
 #[allow(clippy::too_many_arguments)]
-fn pay_out<'info>(
+pub(crate) fn pay_out<'info>(
     accrued: &mut u64,
     amount: u64,
     mint: &Account<'info, Mint>,
