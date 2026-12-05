@@ -1103,3 +1103,13 @@ mod profile_search {
         assert!(names("   ").await.is_empty());
     }
 }
+
+/// `schema.graphql` is the contract clients read; it must match the code.
+#[test]
+fn schema_file_matches_the_code() {
+    assert_eq!(
+        schema_sdl().trim_end(),
+        include_str!("../../schema.graphql").trim_end(),
+        "regenerate: cargo run --manifest-path services/indexer/Cargo.toml -- --schema > services/indexer/schema.graphql"
+    );
+}
