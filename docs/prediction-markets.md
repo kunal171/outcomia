@@ -193,6 +193,19 @@ Permissions:
 | Finalize, time out | Anyone |
 | Redeem, withdraw | The position's owner |
 
+**Evidence.**
+- **Upload:** the proposal forms hash the chosen file, upload it to Arweave and
+  check that the gateway serves the same bytes. A file already published at an
+  `ar://` or HTTPS address can be used instead. Mainnet builds accept `ar://`
+  only (`NEXT_PUBLIC_REQUIRE_ARWEAVE`).
+- **Check:** market pages read the evidence from several gateways and show
+  whether it matches the on-chain hash.
+- **Sources:** evidence JSON lists each source as
+  `{ url, retrievedAt, status, sha256, size }`, or `{ url, retrievedAt, error }`
+  when the fetch failed. Only the hash is published. The fetched bytes stay with
+  the resolver (the devnet scripts keep them in `target/evidence-sources/`), so
+  third-party pages aren't re-published.
+
 **Limits.**
 - **Trusted resolver:** the creator can withhold evidence, and a 50/50 Invalid
   timeout is a deliberate compromise. The UI shows the timeout policy.

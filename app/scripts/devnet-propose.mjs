@@ -4,8 +4,8 @@
  *   node scripts/devnet-propose.mjs finalize [--send]
  * Without --send every transaction is only simulated and nothing is uploaded.
  * Evidence files live in devnet/evidence and name the market, the outcome and
- * its sources; proposing uploads each one to Arweave and commits to its
- * exact bytes. */
+ * its sources; proposing records each source's retrieval time and SHA-256,
+ * uploads the file to Arweave and commits to its exact bytes. */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -15,6 +15,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { loadTypeScript } from "./support/typescript.mjs";
 import { arweaveUploader } from "./support/arweave.mjs";
+import { sourceRecorder } from "./support/source-snapshots.mjs";
 
 const require = createRequire(import.meta.url);
 const { AnchorProvider, Program, Wallet } = require("@anchor-lang/core");
@@ -54,12 +55,13 @@ const upload = arweaveUploader(admin, {
   cacheFile: path.join(root, "target/devnet/arweave-uploads.json"),
   dryRun: flag !== "--send",
 });
+const sources = sourceRecorder(path.join(root, "target/evidence-sources"));
 
 for (const file of fs
   .readdirSync(dir)
   .filter((f) => f.endsWith(".json"))
   .sort()) {
-  const bytes = fs.readFileSync(path.join(dir, file));
+  let bytes = fs.readFileSync(path.join(dir, file));
   const e = JSON.parse(bytes);
   // Smoke-test reports share the folder; only evidence names an outcome.
   if (!e.outcome || !e.market) continue;
@@ -75,6 +77,19 @@ for (const file of fs
     if (mk.proposal) {
       console.log(`skip ${file}: already proposed`);
       continue;
+    }
+    // A plain source URL becomes a record of when it was fetched and the
+    // SHA-256 of what it returned. The file is rewritten before upload, so
+    // the repository copy matches the published bytes.
+    const pending = (e.sources ?? []).filter((s) => typeof s === "string");
+    if (pending.length && flag !== "--send")
+      console.log(`${file}: would record ${pending.length} sources`);
+    else if (pending.length) {
+      e.sources = [];
+      for (const s of JSON.parse(bytes).sources)
+        e.sources.push(typeof s === "string" ? await sources.snapshot(s) : s);
+      bytes = Buffer.from(`${JSON.stringify(e, null, 2)}\n`);
+      fs.writeFileSync(path.join(dir, file), bytes);
     }
     const { uri } = await upload(bytes, {
       documentType: "Prediction-Market-Evidence",
