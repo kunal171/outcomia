@@ -27,6 +27,9 @@ const base = new URL(
 );
 if (!["localhost", "127.0.0.1"].includes(base.hostname))
   throw new Error("Local fixtures only.");
+// Resolution evidence, referenced as an already published Arweave item.
+const evidence = Buffer.from('{"winner":"0"}\n'),
+  evidenceUri = `ar://${"e".repeat(43)}`;
 const browser = await chromium.launch({
   executablePath: process.env.MULTI_BROWSER_EXECUTABLE,
   headless: true,
@@ -64,6 +67,13 @@ try {
   await page.addInitScript(
     ({ address, publicKey }) => {
       sessionStorage.setItem("outcomia:active-chain", "solana");
+      // A restore needs a recent "last seen" time, as in a live tab. One
+      // set later under the test clock is kept.
+      if (!sessionStorage.getItem("outcomia:active-chain-seen"))
+        sessionStorage.setItem(
+          "outcomia:active-chain-seen",
+          String(Date.now()),
+        );
       localStorage.setItem("walletName", JSON.stringify("Fixture Solana"));
       const account = {
         address,
@@ -162,6 +172,12 @@ try {
         return;
       }
     }
+    if (url.href === `https://arweave.net/raw/${evidenceUri.slice(5)}`)
+      return route.fulfill({
+        body: evidence,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+      });
     if (url.origin !== base.origin) return route.abort();
     return route.continue();
   });
@@ -322,11 +338,19 @@ try {
         .getByRole("button", { name: "Freeze at cutoff", exact: true })
         .click();
       await page
-        .getByLabel("Evidence URI", { exact: true })
-        .fill("ar://evidence");
+        .getByLabel("Exact evidence file", { exact: true })
+        .setInputFiles({
+          name: "evidence.json",
+          mimeType: "application/json",
+          buffer: evidence,
+        });
       await page
-        .getByLabel("Evidence SHA-256", { exact: true })
-        .fill("12".repeat(32));
+        .getByText("Already published this file?", { exact: true })
+        .click();
+      await page
+        .getByLabel("Use an existing reference", { exact: true })
+        .check();
+      await page.getByLabel("Evidence reference").fill(evidenceUri);
       await page
         .getByRole("form", { name: "Resolution proposal" })
         .getByRole("combobox")
@@ -335,6 +359,13 @@ try {
         .getByRole("button", { name: "Review proposal in wallet", exact: true })
         .click();
       await page.getByRole("heading", { name: "Correct proposal" }).waitFor();
+      // The proposal commits to the chosen file's bytes.
+      assert.equal(marketState.proposal.evidenceUri, evidenceUri);
+      assert.deepEqual(marketState.proposal.evidenceHash, [
+        ...createHash("sha256").update(evidence).digest(),
+      ]);
+      // The page reads the evidence back and checks it against that hash.
+      await page.getByText("Matches the on-chain evidence hash").waitFor();
       await page.clock.setFixedTime(new Date(2000000065 * 1000));
       await page
         .getByRole("button", { name: "Finalize outcome", exact: true })
@@ -355,6 +386,14 @@ try {
       );
       assert.ok(submissions.includes("redeemMultiOutcome"));
     }
+    // The fake clock is ahead of real time: stamp "last seen" with it.
+    if (page.url().startsWith(base.origin))
+      await page.evaluate(() =>
+        sessionStorage.setItem(
+          "outcomia:active-chain-seen",
+          String(Date.now()),
+        ),
+      );
     await page.goto(new URL("/predictions/multi/new", base).href);
     await page
       .getByRole("heading", { name: "Create a multi-outcome market" })

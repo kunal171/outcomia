@@ -2,7 +2,7 @@
  * (4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU).
  *
  *   node scripts/devnet-circle-markets.mjs rules
- *   RULES_REF=<commit> node scripts/devnet-circle-markets.mjs seed
+ *   node scripts/devnet-circle-markets.mjs seed
  *
  * Circle devnet USDC only comes from Circle's faucet, so the CLI wallet
  * (super-admin, creator and resolver) is the only maker: it deposits what it
@@ -19,6 +19,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { loadTypeScript } from "./support/typescript.mjs";
+import { arweaveUploader } from "./support/arweave.mjs";
 
 const require = createRequire(import.meta.url);
 const { AnchorProvider, BN, Program, Wallet } = require("@anchor-lang/core");
@@ -267,11 +268,10 @@ const rpc = (() => {
 })();
 
 async function seed() {
-  const ref = process.env.RULES_REF;
-  assert.ok(
-    /^[0-9a-f]{40}$/.test(ref ?? ""),
-    "Set RULES_REF to the pushed commit containing the rules",
-  );
+  // Rules documents are uploaded to Arweave; reruns reuse the uploads.
+  const upload = arweaveUploader(admin, {
+    cacheFile: path.join(root, "target/devnet/arweave-uploads.json"),
+  });
   const conn = new Connection(process.env.SOLANA_RPC_URL || rpc, "confirmed");
   const idl = JSON.parse(
     fs.readFileSync(new URL("../idl/outcomia.json", import.meta.url), "utf8"),
@@ -289,7 +289,6 @@ async function seed() {
         markets: {},
         steps: [],
       };
-  report.rulesRef = ref;
   const save = () =>
     fs.mkdirSync(path.dirname(reportFile), { recursive: true });
     fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
@@ -364,12 +363,9 @@ async function seed() {
 
   const rulesFor = async (d) => {
     const bytes = fs.readFileSync(path.join(rulesDir, `${d.slug}.json`));
-    const uri = `https://raw.githubusercontent.com/kunal171/outcomia/${ref}/devnet/rules/circle-markets/${d.slug}.json`;
-    const remote = Buffer.from(await (await fetch(uri)).arrayBuffer());
-    assert.ok(
-      remote.equals(bytes),
-      `${d.slug}: published rules differ from the local file`,
-    );
+    const { uri } = await upload(bytes, {
+      documentType: "Prediction-Market-Rules",
+    });
     const ab = bytes.buffer.slice(
       bytes.byteOffset,
       bytes.byteOffset + bytes.length,

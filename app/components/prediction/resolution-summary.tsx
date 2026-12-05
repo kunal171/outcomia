@@ -2,12 +2,11 @@
 import { useI18n } from "../preferences-provider";
 
 import type { PredictionMarketAccount } from "../../lib/prediction";
-import {
-  predictionCloseLabel,
-  rulesDocumentUrl,
-} from "../../lib/prediction-display";
+import { predictionCloseLabel } from "../../lib/prediction-display";
+import { EvidenceStatus } from "./evidence-status";
 
-/** Evidence is public; its full fingerprint is secondary to the outcome and review date. */
+/** Evidence is public and checked against its on-chain hash; the full
+ * fingerprint is secondary to the outcome and review date. */
 export function PredictionResolutionSummary({
   market,
 }: {
@@ -18,7 +17,6 @@ export function PredictionResolutionSummary({
   if (!market.proposal)
     return <p className="prediction-empty-copy">{t("No outcome proposed.")}</p>;
   const proposal = market.proposal;
-  const evidence = rulesDocumentUrl(proposal.evidenceUri);
   return (
     <div className="prediction-proposal-summary">
       <dl className="prediction-rule-facts">
@@ -37,23 +35,14 @@ export function PredictionResolutionSummary({
         </div>
         <div>
           <dt>{t("Evidence")}</dt>
-          <dd className="shared-address">
-            {evidence ? (
-              <a href={evidence} target="_blank" rel="noreferrer">
-                {t("Read evidence ↗")}
-              </a>
-            ) : (
-              proposal.evidenceUri
-            )}
+          <dd>
+            <EvidenceStatus
+              uri={proposal.evidenceUri}
+              hash={proposal.evidenceHash}
+            />
           </dd>
         </div>
       </dl>
-      <details>
-        <summary>{t("Evidence fingerprint")}</summary>
-        <code className="shared-address">
-          {Buffer.from(proposal.evidenceHash).toString("hex")}
-        </code>
-      </details>
     </div>
   );
 }

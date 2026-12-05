@@ -12,6 +12,8 @@ import { resolutionAvailability } from "../../lib/multi-outcome-lifecycle";
 import { useMarketClock } from "./use-clock";
 import type { MultiSession } from "./use-market";
 import { useI18n } from "../preferences-provider";
+import { EvidenceField } from "../prediction/evidence-field";
+import { EvidenceStatus } from "../prediction/evidence-status";
 import {
   clubAdvanceInstruction,
   clubBookInstruction,
@@ -23,7 +25,7 @@ import {
 export function MultiResolution({ session: s }: { session: MultiSession }) {
   const [result, setResult] = useState("invalid"),
     [uri, setUri] = useState(""),
-    [hash, setHash] = useState("");
+    [hash, setHash] = useState<number[] | null>(null);
   const now = useMarketClock(),
     { t } = useI18n();
   const { role } = useProtocolRole(),
@@ -164,16 +166,10 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
               time: new Date((gate.at ?? readyAt!) * 1000).toLocaleString(),
             })}
           </p>
-          <p>
-            {t("Evidence")}:{" "}
-            <a href={proposed.evidenceUri} target="_blank" rel="noreferrer">
-              {proposed.evidenceUri}
-            </a>
-          </p>
-          <p>
-            {t("Evidence SHA-256")}:{" "}
-            <code>{Buffer.from(proposed.evidenceHash).toString("hex")}</code>
-          </p>
+          <EvidenceStatus
+            uri={proposed.evidenceUri}
+            hash={proposed.evidenceHash}
+          />
         </>
       )}
       <div className="multi-actions">
@@ -208,13 +204,8 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
             e.preventDefault();
             void s.send(async () => {
               if (!s.signed || !s.wallet) throw new Error("Connect a wallet.");
-              const url = new URL(uri);
-              if (!["https:", "ar:"].includes(url.protocol))
-                throw new Error("Use an HTTPS or Arweave evidence URI.");
-              if (!/^[a-fA-F0-9]{64}$/.test(hash) || /^0+$/.test(hash))
-                throw new Error(
-                  "Enter the SHA-256 of the exact published evidence bytes.",
-                );
+              if (!uri || !hash)
+                throw new Error("Choose the exact evidence file to hash");
               const outcome =
                 result === "invalid"
                   ? { invalid: {} }
@@ -228,7 +219,7 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
                     club.trading.club,
                     outcome,
                     uri,
-                    [...Buffer.from(hash, "hex")],
+                    hash,
                     !!proposed,
                   ),
                 );
@@ -237,7 +228,7 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
                   .proposeMultiOutcome(
                     outcome,
                     uri,
-                    [...Buffer.from(hash, "hex")],
+                    hash,
                     !!proposed,
                   )
                   .accountsStrict({
@@ -265,27 +256,17 @@ export function MultiResolution({ session: s }: { session: MultiSession }) {
               ))}
             </select>
           </label>
-          <label>
-            {t("Evidence URI")}
-            <input
-              type="url"
-              required
-              maxLength={200}
-              value={uri}
-              onChange={(e) => setUri(e.target.value)}
-            />
-          </label>
-          <label>
-            {t("Evidence SHA-256")}
-            <input
-              required
-              pattern="[a-fA-F0-9]{64}"
-              value={hash}
-              onChange={(e) => setHash(e.target.value)}
-            />
-          </label>
+          <EvidenceField
+            disabled={s.busy}
+            onChange={(evidence) => {
+              setUri(evidence?.uri ?? "");
+              setHash(evidence?.hash ?? null);
+            }}
+          />
           <p>{t("Corrections restart the full review delay.")}</p>
-          <button disabled={!ready}>{t("Review proposal in wallet")}</button>
+          <button disabled={!ready || !uri || !hash}>
+            {t("Review proposal in wallet")}
+          </button>
         </form>
       )}
       {creator && (

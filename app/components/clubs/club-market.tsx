@@ -4,7 +4,7 @@
 import { sweepBookInstructions } from "../../lib/fee-sweep";
 import { clubBookPda, sharedAccounts } from "../../lib/shared";
 import { StrandedMarket } from "../stranded-market";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BN } from "@anchor-lang/core";
 import { useConnection } from "@solana/wallet-adapter-react";
@@ -44,6 +44,8 @@ import {
   type ClubSnapshot,
 } from "../../lib/clubs";
 import { ClubFeedback, useClubTransaction } from "./club-transaction";
+import { EvidenceField } from "../prediction/evidence-field";
+import { EvidenceStatus } from "../prediction/evidence-status";
 import {
   MarketDispute,
   binaryDisputedMarket,
@@ -82,7 +84,6 @@ export function ClubMarket({
     [outcome, setOutcome] = useState<"yes" | "no" | "invalid">("yes"),
     [evidenceUri, setEvidenceUri] = useState(""),
     [evidenceHash, setEvidenceHash] = useState<number[] | null>(null);
-  const evidenceRead = useRef(0);
   const tx = useClubTransaction(() => setRevision((v) => v + 1));
   const wallet = tx.wallet?.publicKey;
 
@@ -412,6 +413,12 @@ export function ClubMarket({
               {predictionTime(gate.at === null ? maturity : new BN(gate.at))}
             </p>
           )}
+          {m.proposal && (
+            <EvidenceStatus
+              uri={m.proposal.evidenceUri}
+              hash={m.proposal.evidenceHash}
+            />
+          )}
           <p>
             {t(
               "Any current club admin may propose or correct the outcome after trading closes. Anyone can finalize once the review delay ends.",
@@ -497,38 +504,13 @@ export function ClubMarket({
                   <option value="invalid">{t("Invalid")}</option>
                 </select>
               </label>
-              <label className="ui-field">
-                <span>{t("Evidence reference")}</span>
-                <input
-                  className="ui-input"
-                  value={evidenceUri}
-                  disabled={tx.pending}
-                  onChange={(e) => setEvidenceUri(e.target.value)}
-                  placeholder="ar://…"
-                />
-              </label>
-              <label className="ui-field">
-                <span>{t("Exact evidence file")}</span>
-                <input
-                  className="ui-input"
-                  type="file"
-                  disabled={tx.pending}
-                  onChange={(e) => {
-                    setEvidenceHash(null);
-                    const file = e.target.files?.[0];
-                    const version = ++evidenceRead.current;
-                    if (file)
-                      void file
-                        .arrayBuffer()
-                        .then((bytes) => crypto.subtle.digest("SHA-256", bytes))
-                        .then((digest) => {
-                          if (version === evidenceRead.current)
-                            setEvidenceHash(Array.from(new Uint8Array(digest)));
-                        })
-                        .catch((cause) => tx.setIssue(String(cause)));
-                  }}
-                />
-              </label>
+              <EvidenceField
+                disabled={tx.pending}
+                onChange={(evidence) => {
+                  setEvidenceUri(evidence?.uri ?? "");
+                  setEvidenceHash(evidence?.hash ?? null);
+                }}
+              />
               <button
                 type="button"
                 className="ui-btn ui-btn-primary"

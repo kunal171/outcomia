@@ -5,6 +5,37 @@ type AccountPage {
 	endCursor: String
 }
 
+type ArchivedDocument {
+	"""
+	`ar://<id>` or an HTTPS URL, as recorded on chain.
+	"""
+	reference: String!
+	"""
+	The on-chain SHA-256, in hex.
+	"""
+	sha256: String!
+	"""
+	`rules` or `evidence`.
+	"""
+	kind: String!
+	"""
+	`pending`, `stored` (a matching copy is kept), `mismatch`,
+	`unreachable`, `too_large`, or `external` (HTTPS; not fetched).
+	"""
+	status: String!
+	"""
+	Bytes of the stored copy.
+	"""
+	size: Int
+	firstSeen: String!
+	fetchedAt: String
+	"""
+	Arweave block that includes the upload, once it does.
+	"""
+	blockHeight: String
+	blockTime: String
+}
+
 type CallRow {
 	rank: Int!
 	wallet: String!
@@ -453,6 +484,11 @@ type Query {
 	Every challenge event for `wallet`, oldest first.
 	"""
 	walletChallenges(wallet: String!): [ChallengeEvent!]!
+	"""
+	Newest first. With `problems`, only documents without a stored copy
+	or, for `ar://`, not yet in an Arweave block.
+	"""
+	archivedDocuments(problems: Boolean! = false, first: Int! = 50): [ArchivedDocument!]!
 }
 
 enum ReviewedTrack {
