@@ -49,6 +49,11 @@ async fn serve() -> String {
             "/graphql",
             post(|Json(body): Json<Value>| async move {
                 let good = id("good");
+                let ids = body["variables"]["ids"].as_array().unwrap();
+                // Like arweave.net, one unresolvable ID fails the whole query.
+                if ids.iter().any(|i| i.as_str() == Some(id("bad").as_str())) {
+                    return Json(json!({"data":null,"errors":[{"message":"null value"}]}));
+                }
                 let edges: Vec<Value> = body["variables"]["ids"]
                     .as_array()
                     .unwrap()
@@ -155,12 +160,19 @@ async fn reads_stop_at_the_first_matching_copy() {
 #[tokio::test]
 async fn inclusion_lists_only_ids_in_a_block() {
     let base = serve().await;
-    let blocks = archive(&base, &[])
+    let archive = archive(&base, &[]);
+    let blocks = archive
         .blocks(&[&id("good"), &id("other")])
         .await
+        .unwrap()
         .unwrap();
     assert_eq!(blocks.len(), 1);
     assert_eq!(blocks[&id("good")], (7, 1796483031));
+    // A GraphQL error is a rejection, not "nothing in a block".
+    assert_eq!(
+        archive.blocks(&[&id("good"), &id("bad")]).await.unwrap(),
+        None
+    );
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -221,6 +233,13 @@ async fn archive_passes_store_confirm_and_warn(pool: PgPool) {
     // A failed read waits before it is tried again.
     assert_eq!(fetch_due(&pool, &archive).await.unwrap(), 0);
 
+    // An ID Arweave can't resolve must not hide the others.
+    sqlx::query("INSERT INTO archived_documents(reference,sha256,kind,status) VALUES($1,$2,'rules','unreachable')")
+        .bind(format!("ar://{}", id("bad")))
+        .bind(vec![0u8; 32])
+        .execute(&pool)
+        .await
+        .unwrap();
     assert_eq!(confirm(&pool, &archive).await.unwrap(), 1);
     let height: Option<i64> =
         sqlx::query_scalar("SELECT block_height FROM archived_documents WHERE reference=$1")
@@ -238,12 +257,13 @@ async fn archive_passes_store_confirm_and_warn(pool: PgPool) {
         .await
         .unwrap();
     let warned = warn_overdue(&pool).await.unwrap();
-    assert_eq!(warned.len(), 2, "{warned:?}");
+    assert_eq!(warned.len(), 3, "{warned:?}");
     let has = |name: &str, status: &str| {
         warned
             .iter()
             .any(|w| w.contains(&id(name)) && w.contains(status))
     };
     assert!(has("big", "status=too_large") && has("other", "status=mismatch"));
+    assert!(has("bad", "in an Arweave block=false"));
     assert!(warn_overdue(&pool).await.unwrap().is_empty());
 }
