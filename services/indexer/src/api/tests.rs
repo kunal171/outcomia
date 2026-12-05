@@ -442,8 +442,19 @@ mod profiles_and_leaderboards {
             "INSERT INTO indexed_accounts(commitment,address,account_type,data,raw_base64,lamports,slot,revision) VALUES
              ('confirmed','{market}','PredictionMarket','{{\"collateralMint\":\"{mint}\",\"payoutPerContract\":\"100\",\"status\":{{\"resolved\":{{}}}},\"finalOutcome\":{{\"yes\":{{}}}},\"authority\":\"{d}\"}}','',0,5,1),
              ('confirmed','{multi}','MultiOutcomeMarket','{{\"collateralMint\":\"{mint}\",\"terms\":{{\"payoutPerContract\":\"90\",\"outcomeLabels\":[\"Red\",\"Blue\",\"Green\"]}},\"status\":{{\"resolved\":{{}}}},\"finalOutcome\":{{\"invalid\":{{}}}},\"authority\":\"{d}\"}}','',0,5,1),
-             ('confirmed','{key}','MarketMetadata','{{\"market\":\"{market}\",\"displayName\":\"Will it rain?\"}}','',0,5,1)",
+             ('confirmed','{key}','MarketMetadata','{{\"market\":\"{market}\",\"displayName\":\"Will it rain?\"}}','',0,5,1),
+             ('confirmed','{spot}','Market','{{\"quoteMint\":\"{mint}\",\"status\":{{\"active\":{{}}}},\"authority\":\"{d}\"}}','',0,5,1),
+             ('confirmed','{other}','PredictionMarket','{{\"collateralMint\":\"{other_mint}\",\"payoutPerContract\":\"100\",\"status\":{{\"active\":{{}}}},\"authority\":\"{d}\"}}','',0,5,1),
+             ('confirmed','{club}','Club','{{\"name\":\"Rain club\",\"memberCount\":2}}','',0,5,1),
+             ('confirmed','{binding}','ClubMarket','{{\"club\":\"{club}\",\"market\":\"{market}\",\"creator\":\"{d}\"}}','',0,5,1),
+             ('confirmed','{other_binding}','ClubMarket','{{\"club\":\"{club}\",\"market\":\"{other}\",\"creator\":\"{d}\"}}','',0,5,1)",
             key = key(12),
+            spot = key(13),
+            other = key(14),
+            other_mint = key(15),
+            club = key(16),
+            binding = key(17),
+            other_binding = key(18),
         )).await;
         for (signature, slot) in [("s1", 1), ("s2", 2), ("s3", 3), ("s4", 4), ("s5", 5)] {
             sql(pool, &format!(
@@ -467,7 +478,9 @@ mod profiles_and_leaderboards {
              ('s3:ix:0','s3',3,0,0,EXTRACT(EPOCH FROM NOW())::bigint,'{market}','SHARED_BINARY','1','{a}','{c}','bid',60,5,300,3),
              ('s3:ix:0:maker','s3',3,0,0,EXTRACT(EPOCH FROM NOW())::bigint,'{market}','SHARED_BINARY','0','{a}','{c}','bid',40,5,200,0),
              ('s5:1','s5',5,0,1,EXTRACT(EPOCH FROM NOW())::bigint,'{multi}','MULTI_OUTCOME','1','{e}','{f}','bid',20,1,20,0),
-             ('s5:2','s5',5,0,2,EXTRACT(EPOCH FROM NOW())::bigint,'{multi}','MULTI_OUTCOME','0','{set}','{f}','bid',50,1,50,1)"
+             ('s5:2','s5',5,0,2,EXTRACT(EPOCH FROM NOW())::bigint,'{multi}','MULTI_OUTCOME','0','{set}','{f}','bid',50,1,50,1),
+             ('s5:3','s5',5,0,3,EXTRACT(EPOCH FROM NOW())::bigint,'{spot}','SHARED_SPOT','spot','{e}','{d}','bid',7,1,7,0)",
+            spot = key(13),
         )).await;
     }
 
@@ -550,6 +563,15 @@ mod profiles_and_leaderboards {
             2,
             "invalid markets have no winning calls"
         );
+        // A club counts only its markets in the board's token.
+        let clubs = run(
+            &schema,
+            format!("{{clubLeaderboard(period:ALL,mint:\"{mint}\"){{name markets volume}}}}"),
+        )
+        .await;
+        assert_eq!(clubs["clubLeaderboard"][0]["name"], "Rain club");
+        assert_eq!(clubs["clubLeaderboard"][0]["markets"], 1);
+        assert_eq!(clubs["clubLeaderboard"][0]["volume"], "800");
         let traders = run(&schema, format!("{{marketTraders(market:\"{market}\"){{wallet profit netCash holdings{{label contracts}}}}}}")).await;
         let b_row = traders["marketTraders"]
             .as_array()
