@@ -37,12 +37,78 @@ import {
   validateTerms,
 } from "../../lib/multi-outcome-creation";
 import { TermsRecovery } from "./terms-recovery";
-export function CreateMultiOutcome() {
+import { getOutcomiaReadProgram } from "../../lib/outcomia";
+import {
+  canCreateClubMarket,
+  readClub,
+  readCollateralTokens,
+  type CollateralToken,
+} from "../../lib/clubs";
+import {
+  clubCreationTransactions,
+  clubPriceAccount,
+} from "../../lib/club-multi-outcome";
+/** Public markets need an active protocol admin. With `club`, a member the
+ * club's policy allows creates a club market; club admins resolve it. */
+export function CreateMultiOutcome({ club }: { club?: string } = {}) {
   const { t } = useI18n();
+  const clubKey = useMemo(() => (club ? new PublicKey(club) : null), [club]);
   const { connection } = useConnection(),
     wallet = useAnchorWallet(),
     { role, loading, error: roleError } = useProtocolRole();
   const { signMessage } = useWallet();
+  const [clubAccess, setClubAccess] = useState<{
+    name: string;
+    allowed: boolean;
+  } | null>(null);
+  const [publicAccess, setPublicAccess] = useState(false);
+  // Club markets pick their token from the protocol's list.
+  const [tokens, setTokens] = useState<CollateralToken[] | null>(null);
+  // Why the club cannot create markets right now (deposit), if anything.
+  const [depositIssue, setDepositIssue] = useState<string | null>(null);
+  useEffect(() => {
+    if (!clubKey) return;
+    let dead = false;
+    const reader = getOutcomiaReadProgram(connection);
+    readCollateralTokens(reader)
+      .then((rows) => !dead && setTokens(rows.filter((r) => r.enabled)))
+      .catch(() => !dead && setTokens([]));
+    clubPriceAccount(reader, connection, clubKey)
+      .then(() => !dead && setDepositIssue(null))
+      .catch(
+        (cause) =>
+          !dead &&
+          setDepositIssue(
+            cause instanceof Error ? cause.message : String(cause),
+          ),
+      );
+    return () => {
+      dead = true;
+    };
+  }, [clubKey, connection]);
+  useEffect(() => {
+    if (!clubKey || !wallet) return;
+    let dead = false;
+    void readClub(getOutcomiaReadProgram(connection), clubKey)
+      .then((snapshot) => {
+        if (dead) return;
+        const member = snapshot?.members.find((m) =>
+          m.wallet.equals(wallet.publicKey),
+        );
+        setClubAccess(
+          snapshot
+            ? {
+                name: snapshot.club.name,
+                allowed: canCreateClubMarket(snapshot.club, member),
+              }
+            : { name: "", allowed: false },
+        );
+      })
+      .catch(() => !dead && setClubAccess({ name: "", allowed: false }));
+    return () => {
+      dead = true;
+    };
+  }, [clubKey, wallet, connection]);
   const p = useMemo(
     () => (wallet ? getOutcomiaProgram(connection, wallet) : null),
     [connection, wallet],
@@ -72,7 +138,7 @@ export function CreateMultiOutcome() {
     try {
       return {
         json: serializePredictionRulesDraft(
-          draft,
+          { ...draft, fallbackEnabled: !clubKey },
           creator,
           outcomeLabels.map((label) => ({
             label,
@@ -85,7 +151,7 @@ export function CreateMultiOutcome() {
     } catch (e) {
       return { json: null, issue: e instanceof Error ? e.message : String(e) };
     }
-  }, [draft, creator, outcomeLabels, criteria]);
+  }, [draft, creator, outcomeLabels, criteria, clubKey]);
   const [busy, setBusy] = useState(false),
     [stage, setStage] = useState(""),
     [error, setError] = useState(""),
@@ -107,16 +173,31 @@ export function CreateMultiOutcome() {
   useEffect(() => {
     setReviewed(false);
   }, [creator]);
-  const admin = role === "admin" || role === "super-admin";
+  const admin = clubKey
+    ? !!clubAccess?.allowed
+    : role === "admin" || role === "super-admin";
+  const checking = clubKey ? !!wallet && !clubAccess : loading;
+  const accessError = clubKey ? null : roleError;
   return (
     <div className="app-shell">
       <AppHeader />
       <main className="route-shell route-shell-narrow">
-        <Link className="market-type-back" href="/markets/new">
-          ← {t("Change market type")}
-        </Link>
+        {clubKey ? (
+          <Link className="market-type-back" href={`/clubs/${club}`}>
+            {t("← Club")}
+          </Link>
+        ) : (
+          <Link className="market-type-back" href="/markets/new">
+            ← {t("Change market type")}
+          </Link>
+        )}
         <div className="route-heading">
-          <h1>{t("Create a multi-outcome market")}</h1>
+          <h1>
+            {clubKey
+              ? t("Create a club multi-outcome market")
+              : t("Create a multi-outcome market")}
+          </h1>
+          {clubAccess?.name && <p>{clubAccess.name}</p>}
         </div>
         {!MULTI_OUTCOME_ENABLED && (
           <div className="access-card" role="status">
@@ -127,20 +208,29 @@ export function CreateMultiOutcome() {
         )}
         {!wallet ? (
           <div className="access-card">
-            {t("Connect your administrator wallet.")}
+            {clubKey
+              ? t("Connect a wallet to see your clubs.")
+              : t("Connect your administrator wallet.")}
           </div>
-        ) : loading ? (
+        ) : checking ? (
           <div className="access-card">{t("Checking role…")}</div>
         ) : (
           !admin && (
             <div className="access-card">
-              {t("An active administrator role is required.")}
+              {clubKey
+                ? t("This club's policy does not let you create markets.")
+                : t("An active administrator role is required.")}
             </div>
           )
         )}
-        {roleError && (
+        {clubKey && admin && depositIssue && (
           <div className="access-card access-denied" role="alert">
-            {roleError}
+            {t(depositIssue)}
+          </div>
+        )}
+        {accessError && (
+          <div className="access-card access-denied" role="alert">
+            {accessError}
           </div>
         )}
         {admin && (
@@ -157,7 +247,7 @@ export function CreateMultiOutcome() {
                 lock.current ||
                 !reviewed ||
                 !preview.json ||
-                roleError ||
+                accessError ||
                 (!externalRules && !signMessage)
               )
                 return;
@@ -186,19 +276,32 @@ export function CreateMultiOutcome() {
                     new TextEncoder().encode(content).buffer,
                     outcomeLabels,
                   );
-                  const unbounded = scheduleIssue(rules);
-                  if (unbounded) throw new Error(unbounded);
-                  const record = await getOutcomiaAccounts(
-                    p,
-                  ).adminRecord.fetchNullable(deriveAdminRecordPda(owner));
-                  if (
-                    !record ||
-                    !record.authority.equals(owner) ||
-                    !("active" in record.status)
-                  )
+                  if (clubKey && rules.fallback)
                     throw new Error(
-                      "An active administrator record is required before uploading rules",
+                      "Club markets have no fallback resolver; club admins resolve them",
                     );
+                  const unbounded = scheduleIssue(rules, !!clubKey);
+                  if (unbounded) throw new Error(unbounded);
+                  if (clubKey) {
+                    // Check the club's deposit before the paid rules upload.
+                    await clubPriceAccount(
+                      getOutcomiaReadProgram(connection),
+                      connection,
+                      clubKey,
+                    );
+                  } else {
+                    const record = await getOutcomiaAccounts(
+                      p,
+                    ).adminRecord.fetchNullable(deriveAdminRecordPda(owner));
+                    if (
+                      !record ||
+                      !record.authority.equals(owner) ||
+                      !("active" in record.status)
+                    )
+                      throw new Error(
+                        "An active administrator record is required before uploading rules",
+                      );
+                  }
                   assertCreator();
                   const mintKey = new PublicKey(mint),
                     info = await getMint(connection, mintKey),
@@ -210,7 +313,7 @@ export function CreateMultiOutcome() {
                   const count = outcomeLabels.length;
                   const terms: Terms = {
                     resolver: rules.resolver,
-                    fallback: rules.fallback,
+                    fallback: clubKey ? null : rules.fallback,
                     outcomeLabels,
                     questionHash: rules.questionHash,
                     rulesHash: rules.rulesHash,
@@ -231,15 +334,29 @@ export function CreateMultiOutcome() {
                   validateTerms(terms);
                   // Validate metadata and packet plans before any permanent upload.
                   id.current ??= crypto.getRandomValues(new Uint8Array(32));
-                  await creationTransactions(
-                    p,
-                    owner,
-                    id.current,
-                    mintKey,
-                    terms,
-                    name,
-                    symbol,
-                  );
+                  const plan = (priceUpdate: PublicKey | null) =>
+                    clubKey
+                      ? clubCreationTransactions(
+                          p,
+                          owner,
+                          clubKey,
+                          id.current!,
+                          mintKey,
+                          terms,
+                          name,
+                          !publicAccess,
+                          priceUpdate,
+                        )
+                      : creationTransactions(
+                          p,
+                          owner,
+                          id.current!,
+                          mintKey,
+                          terms,
+                          name,
+                          symbol,
+                        );
+                  await plan(null);
                   assertCreator();
                   if (!externalRules) {
                     let upload =
@@ -302,14 +419,15 @@ export function CreateMultiOutcome() {
                   }
                   assertCreator();
                   validateTerms(terms);
-                  const plan = await creationTransactions(
-                      p,
-                      owner,
-                      id.current,
-                      mintKey,
-                      terms,
-                      name,
-                      symbol,
+                  // Club markets re-check the deposit with a fresh SOL price.
+                  const steps = await plan(
+                      clubKey
+                        ? await clubPriceAccount(
+                            getOutcomiaReadProgram(connection),
+                            connection,
+                            clubKey,
+                          )
+                        : null,
                     ),
                     provider = p.provider as AnchorProvider;
                   const send = async (
@@ -324,16 +442,16 @@ export function CreateMultiOutcome() {
                     transactionBytes(tx, owner);
                     await provider.sendAndConfirm(tx);
                   };
-                  for (let i = 0; i < plan.uploads.length; i++)
+                  for (let i = 0; i < steps.uploads.length; i++)
                     await send(
-                      plan.uploads[i],
-                      `Approve terms upload ${i + 1} of ${plan.uploads.length}`,
+                      steps.uploads[i],
+                      `Approve terms upload ${i + 1} of ${steps.uploads.length}`,
                     );
-                  await send(plan.create, "Approve market creation");
+                  await send(steps.create, "Approve market creation");
                   if (mounted.current && identity.current === expected)
-                    setCreated(plan.market.toBase58());
-                  if (plan.cleanup)
-                    await send(plan.cleanup, "Recover terms buffer rent");
+                    setCreated(steps.market.toBase58());
+                  if (steps.cleanup)
+                    await send(steps.cleanup, "Recover terms buffer rent");
                   setStage(
                     "Market created as a draft. Initialize its book, then open trading.",
                   );
@@ -378,25 +496,61 @@ export function CreateMultiOutcome() {
                 onChange={(e) => setLabels(e.target.value)}
               />
             </label>
-            <label>
-              {t("Collateral mint")}
-              <input
-                disabled={busy}
-                required
-                value={mint}
-                onChange={(e) => setMint(e.target.value)}
-              />
-            </label>
-            <label>
-              {t("Collateral symbol")}
-              <input
-                disabled={busy}
-                required
-                maxLength={16}
-                value={symbol}
-                onChange={(e) => setSymbol(e.target.value)}
-              />
-            </label>
+            {clubKey ? (
+              <label>
+                {t("Collateral token")}
+                <select
+                  required
+                  value={mint}
+                  disabled={busy || !tokens?.length}
+                  onChange={(e) => {
+                    const token = tokens?.find(
+                      (x) => x.mint.toBase58() === e.target.value,
+                    );
+                    setMint(e.target.value);
+                    setSymbol(token?.symbol ?? "");
+                  }}
+                >
+                  <option value="">
+                    {tokens === null ? t("Loading…") : t("Choose a token")}
+                  </option>
+                  {tokens?.map((x) => (
+                    <option key={x.mint.toBase58()} value={x.mint.toBase58()}>
+                      {`${x.symbol} · ${x.mint.toBase58().slice(0, 4)}…${x.mint.toBase58().slice(-4)}`}
+                    </option>
+                  ))}
+                </select>
+                {tokens?.length === 0 && (
+                  <small role="alert">
+                    {t(
+                      "No tokens are listed for club markets yet. Ask the protocol admin to add one.",
+                    )}
+                  </small>
+                )}
+              </label>
+            ) : (
+              <>
+                <label>
+                  {t("Collateral mint")}
+                  <input
+                    disabled={busy}
+                    required
+                    value={mint}
+                    onChange={(e) => setMint(e.target.value)}
+                  />
+                </label>
+                <label>
+                  {t("Collateral symbol")}
+                  <input
+                    disabled={busy}
+                    required
+                    maxLength={16}
+                    value={symbol}
+                    onChange={(e) => setSymbol(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
             <label>
               {t("Price increment per contract")}
               <input
@@ -407,6 +561,26 @@ export function CreateMultiOutcome() {
                 onChange={(e) => setTick(e.target.value)}
               />
             </label>
+            {clubKey && (
+              <label className="rules-checkbox">
+                <input
+                  type="checkbox"
+                  checked={publicAccess}
+                  disabled={busy}
+                  onChange={(e) => setPublicAccess(e.target.checked)}
+                />
+                {t(
+                  "Public market: anyone can trade. Leave unchecked to admit only current club members.",
+                )}
+              </label>
+            )}
+            {clubKey && (
+              <p className="rules-help">
+                {t(
+                  "Club markets have no fallback resolver: any current club admin resolves them. After creation, open the market page to initialize its book and open trading.",
+                )}
+              </p>
+            )}
             <details className="inline-explainer">
               <summary>{t("Advanced trading settings")}</summary>
               <label>
@@ -433,6 +607,7 @@ export function CreateMultiOutcome() {
               </p>
             </details>
             <PredictionRulesEditor
+              clubMarket={!!clubKey}
               value={draft}
               creator={creator}
               disabled={busy}
@@ -557,7 +732,7 @@ export function CreateMultiOutcome() {
                 !wallet ||
                 !reviewed ||
                 !preview.json ||
-                !!roleError ||
+                !!accessError ||
                 (!externalRules && !signMessage) ||
                 !!created
               }
