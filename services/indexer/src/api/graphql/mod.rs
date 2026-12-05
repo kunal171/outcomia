@@ -3,6 +3,7 @@ mod accounts;
 mod challenges;
 mod charts;
 mod club_applications;
+mod documents;
 mod leaderboards;
 mod markets;
 mod profiles;
@@ -22,6 +23,7 @@ pub struct Query(
     leaderboards::LeaderboardsQuery,
     club_applications::ClubApplicationsQuery,
     challenges::ChallengesQuery,
+    documents::DocumentsQuery,
 );
 #[derive(MergedObject, Default)]
 pub struct Mutation(
