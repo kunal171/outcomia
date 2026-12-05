@@ -2180,6 +2180,8 @@ fn multi_outcome_dispute_is_overturned_by_an_eligible_admin() {
             mint: f.mint,
             disputer_token: wallet_owner,
             bond_vault: vault,
+            club_market: pda(CLUB_MARKET_SEED, &[market.as_ref()]),
+            club: None,
             token_program: anchor_spl::token::ID,
             system_program: anchor_lang::solana_program::system_program::ID,
         }
@@ -2218,6 +2220,10 @@ fn multi_outcome_dispute_is_overturned_by_an_eligible_admin() {
                 market,
                 dispute: record,
                 dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+                // A public market: no binding, so the club records are unused.
+                club_market: pda(CLUB_MARKET_SEED, &[market.as_ref()]),
+                admin_club_member: outcomia::ID,
+                admin_club_exit: outcomia::ID,
                 admin_position: pda(
                     MULTI_OUTCOME_POSITION_SEED,
                     &[market.as_ref(), ruler.as_ref()],
@@ -2225,6 +2231,7 @@ fn multi_outcome_dispute_is_overturned_by_an_eligible_admin() {
                 bond_vault: vault,
                 recipient: wallet_owner,
                 disputer: owner_key,
+                club: None,
                 token_program: anchor_spl::token::ID,
             }
             .to_account_metas(None),
@@ -2348,6 +2355,8 @@ fn an_unruled_multi_outcome_dispute_expires_and_loses_the_bond() {
             mint: f.mint,
             disputer_token: wallet_owner,
             bond_vault: vault,
+            club_market: pda(CLUB_MARKET_SEED, &[market.as_ref()]),
+            club: None,
             token_program: anchor_spl::token::ID,
             system_program: anchor_lang::solana_program::system_program::ID,
         }
@@ -2375,6 +2384,8 @@ fn an_unruled_multi_outcome_dispute_expires_and_loses_the_bond() {
                 bond_vault: vault,
                 recipient,
                 disputer: owner_key,
+                club_market: pda(CLUB_MARKET_SEED, &[market.as_ref()]),
+                club: None,
                 token_program: anchor_spl::token::ID,
             }
             .to_account_metas(None),
@@ -2428,6 +2439,9 @@ fn an_admin_voids_a_stranded_multi_outcome_market() {
                 admin,
                 admin_record: pda(ADMIN_SEED, &[admin.as_ref()]),
                 market,
+                club_market: pda(CLUB_MARKET_SEED, &[market.as_ref()]),
+                admin_club_member: outcomia::ID,
+                admin_club_exit: outcomia::ID,
                 admin_position: pda(
                     MULTI_OUTCOME_POSITION_SEED,
                     &[market.as_ref(), admin.as_ref()],
