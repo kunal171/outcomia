@@ -442,8 +442,19 @@ mod profiles_and_leaderboards {
             "INSERT INTO indexed_accounts(commitment,address,account_type,data,raw_base64,lamports,slot,revision) VALUES
              ('confirmed','{market}','PredictionMarket','{{\"collateralMint\":\"{mint}\",\"payoutPerContract\":\"100\",\"status\":{{\"resolved\":{{}}}},\"finalOutcome\":{{\"yes\":{{}}}},\"authority\":\"{d}\"}}','',0,5,1),
              ('confirmed','{multi}','MultiOutcomeMarket','{{\"collateralMint\":\"{mint}\",\"terms\":{{\"payoutPerContract\":\"90\",\"outcomeLabels\":[\"Red\",\"Blue\",\"Green\"]}},\"status\":{{\"resolved\":{{}}}},\"finalOutcome\":{{\"invalid\":{{}}}},\"authority\":\"{d}\"}}','',0,5,1),
-             ('confirmed','{key}','MarketMetadata','{{\"market\":\"{market}\",\"displayName\":\"Will it rain?\"}}','',0,5,1)",
+             ('confirmed','{key}','MarketMetadata','{{\"market\":\"{market}\",\"displayName\":\"Will it rain?\"}}','',0,5,1),
+             ('confirmed','{spot}','Market','{{\"quoteMint\":\"{mint}\",\"status\":{{\"active\":{{}}}},\"authority\":\"{d}\"}}','',0,5,1),
+             ('confirmed','{other}','PredictionMarket','{{\"collateralMint\":\"{other_mint}\",\"payoutPerContract\":\"100\",\"status\":{{\"active\":{{}}}},\"authority\":\"{d}\"}}','',0,5,1),
+             ('confirmed','{club}','Club','{{\"name\":\"Rain club\",\"memberCount\":2}}','',0,5,1),
+             ('confirmed','{binding}','ClubMarket','{{\"club\":\"{club}\",\"market\":\"{market}\",\"creator\":\"{d}\"}}','',0,5,1),
+             ('confirmed','{other_binding}','ClubMarket','{{\"club\":\"{club}\",\"market\":\"{other}\",\"creator\":\"{d}\"}}','',0,5,1)",
             key = key(12),
+            spot = key(13),
+            other = key(14),
+            other_mint = key(15),
+            club = key(16),
+            binding = key(17),
+            other_binding = key(18),
         )).await;
         for (signature, slot) in [("s1", 1), ("s2", 2), ("s3", 3), ("s4", 4), ("s5", 5)] {
             sql(pool, &format!(
@@ -467,7 +478,9 @@ mod profiles_and_leaderboards {
              ('s3:ix:0','s3',3,0,0,EXTRACT(EPOCH FROM NOW())::bigint,'{market}','SHARED_BINARY','1','{a}','{c}','bid',60,5,300,3),
              ('s3:ix:0:maker','s3',3,0,0,EXTRACT(EPOCH FROM NOW())::bigint,'{market}','SHARED_BINARY','0','{a}','{c}','bid',40,5,200,0),
              ('s5:1','s5',5,0,1,EXTRACT(EPOCH FROM NOW())::bigint,'{multi}','MULTI_OUTCOME','1','{e}','{f}','bid',20,1,20,0),
-             ('s5:2','s5',5,0,2,EXTRACT(EPOCH FROM NOW())::bigint,'{multi}','MULTI_OUTCOME','0','{set}','{f}','bid',50,1,50,1)"
+             ('s5:2','s5',5,0,2,EXTRACT(EPOCH FROM NOW())::bigint,'{multi}','MULTI_OUTCOME','0','{set}','{f}','bid',50,1,50,1),
+             ('s5:3','s5',5,0,3,EXTRACT(EPOCH FROM NOW())::bigint,'{spot}','SHARED_SPOT','spot','{e}','{d}','bid',7,1,7,0)",
+            spot = key(13),
         )).await;
     }
 
@@ -550,7 +563,16 @@ mod profiles_and_leaderboards {
             2,
             "invalid markets have no winning calls"
         );
-        let traders = run(&schema, format!("{{marketTraders(market:\"{market}\"){{wallet profit holdings{{label contracts}}}}}}")).await;
+        // A club counts only its markets in the board's token.
+        let clubs = run(
+            &schema,
+            format!("{{clubLeaderboard(period:ALL,mint:\"{mint}\"){{name markets volume}}}}"),
+        )
+        .await;
+        assert_eq!(clubs["clubLeaderboard"][0]["name"], "Rain club");
+        assert_eq!(clubs["clubLeaderboard"][0]["markets"], 1);
+        assert_eq!(clubs["clubLeaderboard"][0]["volume"], "800");
+        let traders = run(&schema, format!("{{marketTraders(market:\"{market}\"){{wallet profit netCash holdings{{label contracts}}}}}}")).await;
         let b_row = traders["marketTraders"]
             .as_array()
             .unwrap()
@@ -561,6 +583,21 @@ mod profiles_and_leaderboards {
             b_row["holdings"],
             serde_json::json!([{"label":"No","contracts":"10"}])
         );
+        // NO pays nothing on a YES market, so B's result is its net cash; for
+        // every row, profit = net cash + contracts held × each payout.
+        assert_eq!(b_row["profit"], b_row["netCash"]);
+        for row in traders["marketTraders"].as_array().unwrap() {
+            let held_yes: i64 = row["holdings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|h| h["label"] == "Yes")
+                .map(|h| h["contracts"].as_str().unwrap().parse::<i64>().unwrap())
+                .sum();
+            let net: i64 = row["netCash"].as_str().unwrap().parse().unwrap();
+            let profit: i64 = row["profit"].as_str().unwrap().parse().unwrap();
+            assert_eq!(profit, net + held_yes * 100, "{row}");
+        }
         let stats = run(&schema, format!("{{traderStats(wallet:\"{a}\"){{perMint{{mint volume profit wins}} settled{{title profit}} recentTrades{{role contracts}}}}}}")).await;
         assert_eq!(stats["traderStats"]["perMint"][0]["profit"], "997");
         assert_eq!(stats["traderStats"]["settled"][0]["title"], "Will it rain?");
@@ -583,6 +620,41 @@ mod profiles_and_leaderboards {
             .iter()
             .all(|r| r["wallet"] != b.as_str()));
         let _ = d;
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn club_multi_outcome_complete_sets_count_as_legs(pool: PgPool) {
+        seed(&pool).await;
+        let (multi, g) = (key(11), key(7));
+        sql(&pool, "INSERT INTO chain_transactions(signature,slot,transaction_index,block_time,raw_logs) VALUES('s6',6,0,EXTRACT(EPOCH FROM NOW())::bigint,'[]')").await;
+        sql(
+            &pool,
+            "INSERT INTO transaction_execution(signature,body) VALUES('s6','{}')",
+        )
+        .await;
+        sql(&pool, &format!(
+            "INSERT INTO decoded_instructions(signature,execution_index,instruction_name,arguments,accounts) VALUES
+             ('s6',0,'club_multi_outcome_complete_set','{{\"split\":true,\"quantity\":\"1\"}}','{{\"owner\":\"{g}\",\"market\":\"{multi}\"}}')"
+        )).await;
+        let (legs, cash): (i64, String) = sqlx::query_as(
+            "SELECT COUNT(*), SUM(cash)::text FROM complete_set_legs WHERE wallet=$1",
+        )
+        .bind(&g)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        // One set of three outcomes at a payout of 90.
+        assert_eq!((legs, cash.as_str()), (3, "-90"));
+        let profit: String = sqlx::query_scalar(
+            "SELECT profit::text FROM resolved_market_results WHERE wallet=$1 AND market=$2",
+        )
+        .bind(&g)
+        .bind(&multi)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(profit, "0", "an Invalid refund returns the set's cost");
     }
 
     #[sqlx::test(migrations = "./migrations")]

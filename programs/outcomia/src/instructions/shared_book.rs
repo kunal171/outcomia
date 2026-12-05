@@ -90,11 +90,14 @@ pub struct WithdrawSharedFees<'info> {
     #[account(seeds = [PROTOCOL_CONFIG_SEED], bump = protocol_config.bump,
         has_one = super_admin @ admin::UnauthorizedAdmin)]
     pub protocol_config: Account<'info, ProtocolConfig>,
+    #[account(seeds = [DISPUTE_CONFIG_SEED], bump = dispute_config.bump)]
+    pub dispute_config: Box<Account<'info, DisputeConfig>>,
     #[account(mut, seeds = [SHARED_BOOK_SEED, book.market.as_ref()], bump = book.bump)]
     pub book: Account<'info, SharedBook>,
     #[account(address = book.quote_mint)]
     pub mint: Account<'info, Mint>,
-    #[account(mut, token::mint = mint, token::authority = super_admin)]
+    /// Fees only ever go to the protocol treasury.
+    #[account(mut, token::mint = mint, token::authority = dispute_config.treasury)]
     pub destination: Account<'info, TokenAccount>,
     /// CHECK: Mint-specific global vault authority.
     #[account(seeds = [ASSET_AUTHORITY_SEED, mint.key().as_ref()], bump)]

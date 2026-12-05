@@ -11,13 +11,16 @@ pub struct WithdrawMultiOutcomeFees<'info> {
     pub super_admin: Signer<'info>,
     #[account(seeds=[PROTOCOL_CONFIG_SEED],bump=protocol_config.bump,has_one=super_admin @ admin::UnauthorizedAdmin)]
     pub protocol_config: Account<'info, ProtocolConfig>,
+    #[account(seeds = [DISPUTE_CONFIG_SEED], bump = dispute_config.bump)]
+    pub dispute_config: Box<Account<'info, DisputeConfig>>,
     #[account(seeds=[MULTI_OUTCOME_MARKET_SEED,market.market_id.as_ref()],bump=market.bump)]
     pub market: Box<Account<'info, MultiOutcomeMarket>>,
     #[account(mut,seeds=[MULTI_OUTCOME_BOOK_SEED,market.key().as_ref()],bump=book.bump,has_one=market @ multi::InvalidMultiOutcomeBook)]
     pub book: Box<Account<'info, MultiOutcomeBook>>,
     #[account(address=market.collateral_mint)]
     pub mint: Account<'info, Mint>,
-    #[account(mut,token::mint=mint,token::authority=super_admin)]
+    /// Fees only ever go to the protocol treasury.
+    #[account(mut, token::mint = mint, token::authority = dispute_config.treasury)]
     pub destination: Account<'info, TokenAccount>,
     /// CHECK: Canonical global mint authority.
     #[account(seeds=[ASSET_AUTHORITY_SEED,mint.key().as_ref()],bump)]

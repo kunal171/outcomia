@@ -3064,3 +3064,6 @@ body:has(.prediction-guide[open]) {
 .club-kind-option:has(input:checked) { border-color: var(--accent); box-shadow: var(--glow); background: rgb(var(--accent-rgb) / 0.06); }
 .club-kind-option span { display: grid; gap: 2px; }
 .club-kind-option small { color: var(--muted); }
+.market-traders-result { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-small); }
+.lb-table .market-traders-holding { min-width: 14ch; max-width: 26ch; color: var(--muted); font-size: var(--text-small); white-space: normal; }
+@media (max-width: 640px) { .market-traders .market-traders-holding, .market-traders .lb-num small { display: none; } }

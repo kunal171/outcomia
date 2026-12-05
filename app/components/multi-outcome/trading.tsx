@@ -33,6 +33,8 @@ import {
   type Side,
 } from "../../lib/multi-outcome";
 import { useMarketClock } from "./use-clock";
+import { clubCancelInstruction } from "../../lib/club-multi-outcome";
+import { departedOrder } from "../../lib/shared";
 import type { MultiSession } from "./use-market";
 import { useI18n } from "../preferences-provider";
 import { TokenSymbol } from "../token-symbol";
@@ -149,6 +151,12 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
     d.book?.rows.filter((r) => r.account.outcome[0] === outcome) ?? [];
   const mine = rows.filter((r) =>
     r.account.owner.equals(s.wallet?.publicKey ?? PROGRAM_ID),
+  );
+  // Every outcome: a full set also needs the other outcomes' queue heads.
+  const departed = (d.book?.rows ?? []).filter(
+    (r) =>
+      departedOrder(d.club?.trading, r.account) &&
+      !r.account.owner.equals(s.wallet?.publicKey ?? PROGRAM_ID),
   );
   const sorted = [...rows].sort(
     (a, b) =>
@@ -292,7 +300,10 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                     s.wallet.publicKey,
                     {
                       mints: [d.market.collateralMint],
-                      position: { kind: "multi", market: d.key },
+                      position: {
+                        kind: d.club ? "club-multi" : "multi",
+                        market: d.key,
+                      },
                     },
                   );
                   const owner = s.wallet.publicKey,
@@ -316,6 +327,7 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                       COMPLEMENTARY_MATCHING_ENABLED,
                       prefix,
                       table,
+                      d.club?.trading ?? null,
                     );
                     const instructions = [
                       ...prefix,
@@ -556,6 +568,24 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                 void s.send(async () => {
                   if (!s.signed || !s.wallet)
                     throw new Error("Connect a wallet.");
+                  if (d.club)
+                    return new Transaction().add(
+                      await clubCancelInstruction(
+                        s.signed,
+                        s.wallet.publicKey,
+                        d.key,
+                        d.market.collateralMint,
+                        d.club.trading,
+                        r,
+                      ),
+                      await s.signed.methods
+                        .closeFinishedMultiOutcomeOrder()
+                        .accountsStrict({
+                          order: r.publicKey,
+                          owner: s.wallet.publicKey,
+                        })
+                        .instruction(),
+                    );
                   return new Transaction().add(
                     await s.signed.methods
                       .cancelMultiOutcomeOrder()
@@ -589,6 +619,53 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
             </button>
           </p>
         ))}
+      {departed.length > 0 && (
+        <>
+          <h3 className="multi-orders-title">
+            {t("Orders from wallets that left the club")}
+          </h3>
+          <p className="multi-balance-hint">
+            {t(
+              "They can't fill and block the queue. Anyone can cancel them; the funds go back to their owner.",
+            )}
+          </p>
+          {departed.map((r) => (
+            <p key={r.publicKey.toBase58()}>
+              {d.market.terms.outcomeLabels[r.account.outcome[0]]}:{" "}
+              {t(
+                sideOf(r.account) === "bid"
+                  ? "Buy {quantity} at {price}"
+                  : "Sell {quantity} at {price}",
+                {
+                  quantity: r.account.remainingQuantity.toString(),
+                  price: readableAmount(r.account.price, d.decimals),
+                },
+              )}{" "}
+              <button
+                disabled={!ready}
+                onClick={() =>
+                  void s.send(async () => {
+                    if (!s.signed || !s.wallet || !d.club)
+                      throw new Error("Connect a wallet.");
+                    return new Transaction().add(
+                      await clubCancelInstruction(
+                        s.signed,
+                        s.wallet.publicKey,
+                        d.key,
+                        d.market.collateralMint,
+                        d.club.trading,
+                        r,
+                      ),
+                    );
+                  })
+                }
+              >
+                {t("Cancel")}
+              </button>
+            </p>
+          ))}
+        </>
+      )}
     </section>
   );
 }

@@ -120,6 +120,9 @@ fn pda(seed: &[u8], parts: &[&[u8]]) -> Pubkey {
 
 /// Installs dispute settings with 1-second windows, so finalization keeps
 /// waiting only for each market's review delay.
+/// The protocol treasury in the test dispute settings.
+const TREASURY: Pubkey = Pubkey::new_from_array([0x7e; 32]);
+
 fn install_dispute_config(svm: &mut LiteSVM) {
     let (address, bump) = Pubkey::find_program_address(&[DISPUTE_CONFIG_SEED], &outcomia::ID);
     let mut data = Vec::new();
@@ -128,7 +131,7 @@ fn install_dispute_config(svm: &mut LiteSVM) {
         regular_window_seconds: 1,
         bond_tokens: 1,
         ruling_deadline_seconds: 7 * 24 * 60 * 60,
-        treasury: Pubkey::new_unique(),
+        treasury: TREASURY,
         bump,
         reserved: [0; 64],
     }
@@ -859,6 +862,7 @@ impl Fixture {
             outcomia::accounts::WithdrawClubBookFees {
                 super_admin: *super_admin,
                 protocol_config: pda(PROTOCOL_CONFIG_SEED, &[]),
+                dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
                 book: self.book(),
                 mint: self.mint,
                 destination,
@@ -867,6 +871,20 @@ impl Fixture {
                 token_program: anchor_spl::token::ID,
             },
             outcomia::instruction::WithdrawClubBookFees { amount },
+        )
+    }
+    fn sweep_book(&self, destination: Pubkey) -> Instruction {
+        ix(
+            outcomia::accounts::SweepBookFees {
+                dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+                book: self.book(),
+                mint: self.mint,
+                destination,
+                vault_authority: pda(ASSET_AUTHORITY_SEED, &[self.mint.as_ref()]),
+                asset_vault: pda(ASSET_VAULT_SEED, &[self.mint.as_ref()]),
+                token_program: anchor_spl::token::ID,
+            },
+            outcomia::instruction::SweepBookFees {},
         )
     }
 
@@ -1976,17 +1994,34 @@ fn the_club_owner_and_the_super_admin_each_withdraw_only_their_fee_share() {
     assert_eq!(f.club_market().accrued_club_fees, 0);
     assert_eq!(f.vault_surplus(&wallets), 0);
 
-    let protocol_token = f.token_account(&super_admin.pubkey(), 0);
+    // Fees only ever go to the protocol treasury, even for the super admin.
+    let own_token = f.token_account(&super_admin.pubkey(), 0);
     f.fails(
         &super_admin,
-        f.withdraw_book(&super_admin.pubkey(), protocol_token, 9_001),
+        f.withdraw_book(&super_admin.pubkey(), own_token, 1),
+        "ConstraintTokenOwner",
+    );
+    let treasury_token = f.token_account(&TREASURY, 0);
+    f.fails(
+        &super_admin,
+        f.withdraw_book(&super_admin.pubkey(), treasury_token, 9_001),
         "InsufficientFreeBalance",
     );
     f.ok(
         &super_admin,
-        f.withdraw_book(&super_admin.pubkey(), protocol_token, 9_000),
+        f.withdraw_book(&super_admin.pubkey(), treasury_token, 4_000),
     );
-    assert_eq!(f.token_amount(&protocol_token), 9_000);
+    // Anyone can sweep the rest, and only to the treasury.
+    f.fails(&maker, f.sweep_book(admin_token), "ConstraintTokenOwner");
+    f.ok(&maker, f.sweep_book(treasury_token));
+    assert_eq!(f.token_amount(&treasury_token), 9_000);
     assert_eq!(f.club_book().accrued_quote_fees, 0);
     assert_eq!(f.vault_surplus(&wallets), 0);
+    // Nothing left to sweep; the club's own share was never touched.
+    f.fails(
+        &maker,
+        f.sweep_book(treasury_token),
+        "InvalidWithdrawalAmount",
+    );
+    assert_eq!(f.club_market().accrued_club_fees, 0);
 }

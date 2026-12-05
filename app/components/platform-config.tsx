@@ -35,6 +35,7 @@ import {
   setClubLiveMarketsInstruction,
 } from "../lib/club-deposits";
 import { TEST_USDC_MINT } from "../lib/collateral-display";
+import { FeeSweepAdmin } from "./fee-sweep-admin";
 import { CollateralTokensAdmin } from "./collateral-tokens-admin";
 import {
   readDisputeConfig,
@@ -493,6 +494,7 @@ export function PlatformConfig() {
       </section>
 
       <CollateralTokensAdmin />
+      <FeeSweepAdmin />
 
       <section className="admin-card">
         <div className="card-label">{t("Markets")}</div>

@@ -25,6 +25,9 @@ fn pda(seed: &[u8], parts: &[&[u8]]) -> Pubkey {
 
 /// Installs dispute settings with 1-second windows, so finalization keeps
 /// waiting only for each market's review delay.
+/// The protocol treasury in the test dispute settings.
+const TREASURY: Pubkey = Pubkey::new_from_array([0x7e; 32]);
+
 fn install_dispute_config(svm: &mut LiteSVM) {
     let (address, bump) = Pubkey::find_program_address(&[DISPUTE_CONFIG_SEED], &outcomia::ID);
     let mut data = Vec::new();
@@ -33,7 +36,7 @@ fn install_dispute_config(svm: &mut LiteSVM) {
         regular_window_seconds: 1,
         bond_tokens: 1,
         ruling_deadline_seconds: 7 * 24 * 60 * 60,
-        treasury: Pubkey::new_unique(),
+        treasury: TREASURY,
         bump,
         reserved: [0; 64],
     }
@@ -1623,14 +1626,33 @@ fn shared_bid_partial_fill_and_cancellation_preserve_other_cash_and_fees() {
     )]));
     assert_eq!((f.ledger().free, f.ledger().locked), (900, 0));
     assert_eq!(load::<AssetBalance>(&f, base).free, 1);
+    let treasury_token = Pubkey::new_unique();
+    token_account(&mut f.svm, treasury_token, quote, TREASURY, 0);
+    // Not even the super admin can pay fees to their own account.
+    let own = ix(
+        outcomia::accounts::WithdrawSharedFees {
+            super_admin: owner,
+            protocol_config: config,
+            dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+            book,
+            mint: quote,
+            destination: f.wallet_token,
+            vault_authority: f.authority,
+            asset_vault: f.vault,
+            token_program: anchor_spl::token::ID,
+        },
+        outcomia::instruction::WithdrawSharedFees { amount: 1 },
+    );
+    assert!(!f.send(&[own]));
     let withdraw = |amount| {
         ix(
             outcomia::accounts::WithdrawSharedFees {
                 super_admin: owner,
                 protocol_config: config,
+                dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
                 book,
                 mint: quote,
-                destination: f.wallet_token,
+                destination: treasury_token,
                 vault_authority: f.authority,
                 asset_vault: f.vault,
                 token_program: anchor_spl::token::ID,
@@ -1643,6 +1665,7 @@ fn shared_bid_partial_fill_and_cancellation_preserve_other_cash_and_fees() {
     assert!(!f.send(&[excess]));
     assert!(f.send(&[earned]));
     assert_eq!(f.tokens(f.vault), 999);
+    assert_eq!(f.tokens(treasury_token), 1);
     assert_eq!(
         f.tokens(f.vault),
         f.ledger().free + load::<AssetBalance>(&f, tq).free

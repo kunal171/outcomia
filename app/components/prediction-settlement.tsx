@@ -1,4 +1,5 @@
 "use client";
+import { sweepBookInstructions } from "../lib/fee-sweep";
 import { StrandedMarket } from "./stranded-market";
 import { useI18n } from "./preferences-provider";
 
@@ -15,6 +16,7 @@ import {
   assetBalancePda,
   assetVaultPda,
   sharedAccounts,
+  sharedBookPda,
   variant,
 } from "../lib/shared";
 import {
@@ -186,7 +188,7 @@ function Settlement({
             })
             .instruction(),
         );
-      else if (["freeze", "fallback", "finalize", "timeout"].includes(action))
+      else if (["freeze", "fallback", "finalize", "timeout"].includes(action)) {
         tx.add(
           await signed.methods
             .advancePrediction(
@@ -200,6 +202,22 @@ function Settlement({
             .accountsPartial({ market: address })
             .instruction(),
         );
+        // Finalizing also sweeps the market's earned fees to the treasury.
+        if (action === "finalize" || action === "timeout") {
+          const book = await sharedAccounts(signed)
+            .sharedBook.fetchNullable(sharedBookPda(address))
+            .catch(() => null);
+          if (book && !book.accruedQuoteFees.isZero())
+            tx.add(
+              ...(await sweepBookInstructions(
+                signed,
+                wallet.publicKey,
+                sharedBookPda(address),
+                book.quoteMint,
+              )),
+            );
+        }
+      }
       else {
         if (!SHARED_BALANCES_ENABLED)
           throw new Error("Enable shared custody after deploying the upgrade");
