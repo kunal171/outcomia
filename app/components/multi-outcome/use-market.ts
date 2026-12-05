@@ -21,6 +21,54 @@ import {
   readMultiBook,
   transactionBytes,
 } from "../../lib/multi-outcome";
+import { isClubMultiMarket } from "../../lib/club-multi-outcome";
+import {
+  clubAccounts,
+  clubMarketPda,
+  isAdmin,
+  membersOnly,
+} from "../../lib/clubs";
+import type { ClubTrading } from "../../lib/shared";
+
+/** The club context of a club multi-outcome market: its binding, members
+ * (for members-only checks) and the connected wallet's role. */
+async function loadClub(
+  reader: ReturnType<typeof getOutcomiaReadProgram>,
+  market: PublicKey,
+  wallet: PublicKey | null,
+) {
+  const a = clubAccounts(reader);
+  const binding = await a.clubMarket.fetchNullable(clubMarketPda(market));
+  if (!binding || !binding.market.equals(market))
+    throw new Error("Club market binding is missing.");
+  const byClub = [{ memcmp: { offset: 8, bytes: binding.club.toBase58() } }];
+  const [account, members] = await Promise.all([
+    a.club.fetchNullable(binding.club),
+    a.clubMember.all(byClub),
+  ]);
+  if (!account) throw new Error("Club not found.");
+  const list = members
+    .map((m) => m.account)
+    .filter((m) => m.club.equals(binding.club));
+  const me = wallet ? list.find((m) => m.wallet.equals(wallet)) : undefined;
+  const trading: ClubTrading = {
+    club: binding.club,
+    clubMarket: clubMarketPda(market),
+    membersOnly: membersOnly(binding),
+    members: new Set(list.map((m) => m.wallet.toBase58())),
+  };
+  return {
+    trading,
+    binding,
+    name: account.name,
+    owner: account.owner,
+    member: !!me,
+    admin: !!me && isAdmin(me),
+    /** Club admins and the market's creator manage its book and trading. */
+    manager: !!me && (isAdmin(me) || binding.creator.equals(me.wallet)),
+  };
+}
+export type MultiClub = NonNullable<Awaited<ReturnType<typeof loadClub>>>;
 
 export function useMultiMarket(address: string) {
   const { connection } = useConnection(),
@@ -59,7 +107,10 @@ export function useMultiMarket(address: string) {
       market = await a.multiOutcomeMarket.fetchNullable(key);
     if (!market)
       throw new Error("Multi-outcome market not found on this network.");
-    if (!multiMarketPda(Uint8Array.from(market.marketId)).equals(key))
+    const club = isClubMultiMarket(key, market.marketId)
+      ? await loadClub(reader, key, wallet?.publicKey ?? null)
+      : null;
+    if (!club && !multiMarketPda(Uint8Array.from(market.marketId)).equals(key))
       throw new Error("Invalid market identity.");
     const [metadata, book, mint, position, cash, config] = await Promise.all([
       getOutcomiaAccounts(reader).marketMetadata.fetchNullable(market.metadata),
@@ -93,6 +144,7 @@ export function useMultiMarket(address: string) {
       position,
       cash,
       feeBps: config.takerFeeBps,
+      club,
     };
   }, [reader, connection, wallet, address]);
   /** `quiet` (live updates) keeps the current data visible while reloading. */

@@ -1,4 +1,5 @@
 "use client";
+import { marketResult } from "../lib/market-results";
 import { TokenSymbol } from "./token-symbol";
 import { MarketTraders } from "./social/market-traders";
 import { useIndexerUpdates } from "./use-indexer-updates";
@@ -563,6 +564,12 @@ export function PredictionMarkets({
               market={key.toBase58()}
               decimals={decimals}
               symbol={metadata?.quoteSymbol ?? "collateral"}
+              result={marketResult(
+                market.finalOutcome,
+                market.proposal?.outcome,
+                ["YES", "NO"],
+                BigInt(market.payoutPerContract.toString()),
+              )}
             />
           }
           manage={

@@ -14,12 +14,14 @@ use borsh::BorshDeserialize;
 use serde::Serialize;
 use thiserror::Error;
 pub use types::{
-    AdminAddedEvent, AdminRemovedEvent, AdminStatusChangedEvent, DepositEvent, FillEvent,
-    MarketClosedEvent, MarketInitializedEvent, MarketMetadataClosedEvent,
-    MarketMetadataInitializedEvent, MarketMetadataUpdatedEvent, MarketStatusChangedEvent,
-    OrderCanceledEvent, OrderPlacedEvent, ProtocolFeesWithdrawnEvent, ProtocolInitializedEvent,
-    TakerFeeUpdatedEvent, TestFaucetClaimedEvent, TestFaucetClosedEvent,
-    TestFaucetInitializedEvent, TraderBalanceInitializedEvent, WithdrawalEvent,
+    AdminAddedEvent, AdminRemovedEvent, AdminStatusChangedEvent, CollateralMintSetEvent,
+    DepositEvent, FeesSweptEvent, FillEvent, MarketClosedEvent, MarketDisputeWindowSetEvent,
+    MarketInitializedEvent, MarketMetadataClosedEvent, MarketMetadataInitializedEvent,
+    MarketMetadataUpdatedEvent, MarketStatusChangedEvent, OrderCanceledEvent, OrderPlacedEvent,
+    ProtocolFeesWithdrawnEvent, ProtocolInitializedEvent, SuperAdminTransferCancelledEvent,
+    SuperAdminTransferProposedEvent, SuperAdminTransferredEvent, TakerFeeUpdatedEvent,
+    TestFaucetClaimedEvent, TestFaucetClosedEvent, TestFaucetInitializedEvent,
+    TraderBalanceInitializedEvent, WithdrawalEvent,
 };
 
 /// Anchor prefixes every serialized event body with an eight-byte
@@ -46,6 +48,12 @@ const ADMIN_ADDED_DISCRIMINATOR: [u8; 8] = [68, 183, 187, 200, 190, 214, 20, 77]
 const ADMIN_STATUS_CHANGED_DISCRIMINATOR: [u8; 8] = [103, 168, 116, 72, 83, 249, 142, 91];
 const ADMIN_REMOVED_DISCRIMINATOR: [u8; 8] = [226, 5, 12, 53, 69, 56, 172, 132];
 const TAKER_FEE_UPDATED_DISCRIMINATOR: [u8; 8] = [99, 217, 115, 77, 244, 244, 75, 248];
+const SUPER_ADMIN_TRANSFER_PROPOSED_DISCRIMINATOR: [u8; 8] = [207, 177, 17, 167, 134, 157, 232, 26];
+const SUPER_ADMIN_TRANSFER_CANCELLED_DISCRIMINATOR: [u8; 8] = [223, 229, 251, 83, 92, 134, 91, 70];
+const SUPER_ADMIN_TRANSFERRED_DISCRIMINATOR: [u8; 8] = [244, 158, 49, 121, 144, 200, 155, 240];
+const COLLATERAL_MINT_SET_DISCRIMINATOR: [u8; 8] = [14, 220, 229, 97, 75, 62, 125, 187];
+const MARKET_DISPUTE_WINDOW_SET_DISCRIMINATOR: [u8; 8] = [248, 157, 185, 171, 14, 40, 192, 99];
+const FEES_SWEPT_DISCRIMINATOR: [u8; 8] = [176, 158, 209, 67, 245, 224, 61, 65];
 const PROTOCOL_FEES_WITHDRAWN_DISCRIMINATOR: [u8; 8] = [142, 109, 101, 78, 169, 208, 188, 216];
 const TEST_FAUCET_INITIALIZED_DISCRIMINATOR: [u8; 8] = [247, 38, 39, 17, 66, 174, 194, 81];
 const TEST_FAUCET_CLAIMED_DISCRIMINATOR: [u8; 8] = [149, 47, 203, 239, 92, 155, 247, 96];
@@ -128,6 +136,10 @@ pub enum GovernanceEvent {
     AdminStatusChanged(AdminStatusChangedEvent),
     AdminRemoved(AdminRemovedEvent),
     TakerFeeUpdated(TakerFeeUpdatedEvent),
+    SuperAdminTransferProposed(SuperAdminTransferProposedEvent),
+    SuperAdminTransferCancelled(SuperAdminTransferCancelledEvent),
+    SuperAdminTransferred(SuperAdminTransferredEvent),
+    CollateralMintSet(CollateralMintSetEvent),
 }
 
 /// Observable market lifecycle transitions.
@@ -139,6 +151,7 @@ pub enum MarketEvent {
     MetadataInitialized(MarketMetadataInitializedEvent),
     MetadataUpdated(MarketMetadataUpdatedEvent),
     MetadataClosed(MarketMetadataClosedEvent),
+    DisputeWindowSet(MarketDisputeWindowSetEvent),
 }
 
 /// Observable order lifecycle transitions outside trade execution.
@@ -160,6 +173,7 @@ pub enum BalanceEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum FeeEvent {
     ProtocolFeesWithdrawn(ProtocolFeesWithdrawnEvent),
+    Swept(FeesSweptEvent),
 }
 
 /// Observable lifecycle and claim operations for devnet test faucets.
@@ -357,6 +371,46 @@ pub fn decode_event(raw_event: &RawEventLog) -> Result<DecodedEventLog, EventDec
             GovernanceEvent::TakerFeeUpdated(decode_body(&envelope.body, "TakerFeeUpdatedEvent")?),
         ),
 
+        SUPER_ADMIN_TRANSFER_PROPOSED_DISCRIMINATOR => {
+            OutcomiaEvent::Governance(GovernanceEvent::SuperAdminTransferProposed(decode_body(
+                &envelope.body,
+                "SuperAdminTransferProposedEvent",
+            )?))
+        }
+
+        SUPER_ADMIN_TRANSFER_CANCELLED_DISCRIMINATOR => {
+            OutcomiaEvent::Governance(GovernanceEvent::SuperAdminTransferCancelled(decode_body(
+                &envelope.body,
+                "SuperAdminTransferCancelledEvent",
+            )?))
+        }
+
+        SUPER_ADMIN_TRANSFERRED_DISCRIMINATOR => {
+            OutcomiaEvent::Governance(GovernanceEvent::SuperAdminTransferred(decode_body(
+                &envelope.body,
+                "SuperAdminTransferredEvent",
+            )?))
+        }
+
+        COLLATERAL_MINT_SET_DISCRIMINATOR => {
+            OutcomiaEvent::Governance(GovernanceEvent::CollateralMintSet(decode_body(
+                &envelope.body,
+                "CollateralMintSetEvent",
+            )?))
+        }
+
+        MARKET_DISPUTE_WINDOW_SET_DISCRIMINATOR => {
+            OutcomiaEvent::Market(MarketEvent::DisputeWindowSet(decode_body(
+                &envelope.body,
+                "MarketDisputeWindowSetEvent",
+            )?))
+        }
+
+        FEES_SWEPT_DISCRIMINATOR => OutcomiaEvent::Fee(FeeEvent::Swept(decode_body(
+            &envelope.body,
+            "FeesSweptEvent",
+        )?)),
+
         PROTOCOL_FEES_WITHDRAWN_DISCRIMINATOR => {
             OutcomiaEvent::Fee(FeeEvent::ProtocolFeesWithdrawn(decode_body(
                 &envelope.body,
@@ -457,6 +511,12 @@ impl OutcomiaEvent {
                 GovernanceEvent::AdminStatusChanged(_) => "AdminStatusChangedEvent",
                 GovernanceEvent::AdminRemoved(_) => "AdminRemovedEvent",
                 GovernanceEvent::TakerFeeUpdated(_) => "TakerFeeUpdatedEvent",
+                GovernanceEvent::SuperAdminTransferProposed(_) => "SuperAdminTransferProposedEvent",
+                GovernanceEvent::SuperAdminTransferCancelled(_) => {
+                    "SuperAdminTransferCancelledEvent"
+                }
+                GovernanceEvent::SuperAdminTransferred(_) => "SuperAdminTransferredEvent",
+                GovernanceEvent::CollateralMintSet(_) => "CollateralMintSetEvent",
             },
             Self::Market(event) => match event {
                 MarketEvent::Initialized(_) => "MarketInitializedEvent",
@@ -465,6 +525,7 @@ impl OutcomiaEvent {
                 MarketEvent::MetadataInitialized(_) => "MarketMetadataInitializedEvent",
                 MarketEvent::MetadataUpdated(_) => "MarketMetadataUpdatedEvent",
                 MarketEvent::MetadataClosed(_) => "MarketMetadataClosedEvent",
+                MarketEvent::DisputeWindowSet(_) => "MarketDisputeWindowSetEvent",
             },
             Self::Order(event) => match event {
                 OrderEvent::Placed(_) => "OrderPlacedEvent",
@@ -478,6 +539,7 @@ impl OutcomiaEvent {
             },
             Self::Fee(event) => match event {
                 FeeEvent::ProtocolFeesWithdrawn(_) => "ProtocolFeesWithdrawnEvent",
+                FeeEvent::Swept(_) => "FeesSweptEvent",
             },
             Self::Faucet(event) => match event {
                 FaucetEvent::Initialized(_) => "TestFaucetInitializedEvent",
@@ -493,6 +555,85 @@ mod tests {
     use super::*;
     use crate::decoder::types::{AdminStatus, MarketKind, MarketStatus, OrderSide};
     use solana_pubkey::Pubkey;
+
+    /// Every event the program can emit must route to a known type: an
+    /// unknown discriminator stops ingestion until the indexer is updated.
+    #[test]
+    fn every_idl_event_has_a_decoder() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../app/idl/outcomia.json");
+        let idl: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).expect("app IDL is readable"))
+                .expect("app IDL is JSON");
+        let events = idl["events"].as_array().expect("IDL lists events");
+        assert!(!events.is_empty());
+        for event in events {
+            let name = event["name"].as_str().expect("event name");
+            let discriminator: Vec<u8> = event["discriminator"]
+                .as_array()
+                .expect("event discriminator")
+                .iter()
+                .map(|b| b.as_u64().expect("byte") as u8)
+                .collect();
+            let raw = RawEventLog {
+                log_index: 0,
+                payload_base64: STANDARD.encode(&discriminator),
+            };
+            let result = decode_event(&raw);
+            assert!(
+                !matches!(result, Err(EventDecodeError::UnknownDiscriminator(_))),
+                "{name} has no decoder"
+            );
+        }
+    }
+
+    #[test]
+    fn decodes_fees_swept() {
+        let event = FeesSweptEvent {
+            book: Pubkey::new_from_array([1; 32]),
+            market: Pubkey::new_from_array([2; 32]),
+            mint: Pubkey::new_from_array([3; 32]),
+            amount: 7_500,
+            treasury: Pubkey::new_from_array([4; 32]),
+            destination: Pubkey::new_from_array([5; 32]),
+        };
+        let mut bytes = FEES_SWEPT_DISCRIMINATOR.to_vec();
+        for byte in 1..=3 {
+            bytes.extend_from_slice(&[byte; 32]);
+        }
+        bytes.extend_from_slice(&7_500u64.to_le_bytes());
+        bytes.extend_from_slice(&[4; 32]);
+        bytes.extend_from_slice(&[5; 32]);
+        let decoded = decode_event(&RawEventLog {
+            log_index: 0,
+            payload_base64: STANDARD.encode(&bytes),
+        })
+        .expect("decodes");
+        assert_eq!(decoded.event, OutcomiaEvent::Fee(FeeEvent::Swept(event)));
+        assert_eq!(decoded.event.event_type(), "FeesSweptEvent");
+    }
+
+    #[test]
+    fn decodes_market_dispute_window_set() {
+        let event = MarketDisputeWindowSetEvent {
+            market: Pubkey::new_from_array([1; 32]),
+            window_seconds: 3_600,
+            admin: Pubkey::new_from_array([2; 32]),
+        };
+        let mut bytes = MARKET_DISPUTE_WINDOW_SET_DISCRIMINATOR.to_vec();
+        bytes.extend_from_slice(&[1; 32]);
+        bytes.extend_from_slice(&3_600u64.to_le_bytes());
+        bytes.extend_from_slice(&[2; 32]);
+        let decoded = decode_event(&RawEventLog {
+            log_index: 3,
+            payload_base64: STANDARD.encode(&bytes),
+        })
+        .expect("decodes");
+        assert_eq!(
+            decoded.event,
+            OutcomiaEvent::Market(MarketEvent::DisputeWindowSet(event))
+        );
+        assert_eq!(decoded.event.event_type(), "MarketDisputeWindowSetEvent");
+    }
 
     // Fixtures are assembled byte by byte instead of serializing the same
     // off-chain structs we decode. This independently checks field order,

@@ -154,6 +154,9 @@ export type MarketTraderRow = {
   trades: number;
   holdings: { outcome: string; label: string | null; contracts: string }[];
   profit: string | null;
+  /** Net cash from the market's trades, splits and merges, in atoms; null
+   * from an indexer that predates the field. */
+  netCash: string | null;
 };
 
 export async function getProfile(by: {
@@ -342,13 +345,22 @@ export async function getTraderStats(wallet: string) {
 }
 
 export async function getMarketTraders(market: string, first = 25) {
-  const data = await graphql<{ marketTraders: MarketTraderRow[] }>(
-    `query MarketTraders($market: String!, $first: Int) {
-      marketTraders(market: $market, first: $first) {
-        rank wallet profile { ${PROFILE} } volume trades holdings { outcome label contracts } profit
-      }
-    }`,
-    { market, first },
-  );
-  return data.marketTraders;
+  const query = (fields: string) =>
+    graphql<{ marketTraders: MarketTraderRow[] }>(
+      `query MarketTraders($market: String!, $first: Int) {
+        marketTraders(market: $market, first: $first) {
+          rank wallet profile { ${PROFILE} } volume trades holdings { outcome label contracts } profit ${fields}
+        }
+      }`,
+      { market, first },
+    );
+  try {
+    return (await query("netCash")).marketTraders;
+  } catch {
+    // An indexer from before `netCash`: everything but the net result.
+    return (await query("")).marketTraders.map((r) => ({
+      ...r,
+      netCash: null,
+    }));
+  }
 }

@@ -242,6 +242,58 @@ pub struct TakerFeeUpdatedEvent {
     pub new_taker_fee_bps: u16,
 }
 
+/// The super admin proposed handing the role to another wallet.
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct SuperAdminTransferProposedEvent {
+    pub protocol_config: Pubkey,
+    pub super_admin: Pubkey,
+    pub new_super_admin: Pubkey,
+}
+
+/// The super admin cancelled a pending handover.
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct SuperAdminTransferCancelledEvent {
+    pub protocol_config: Pubkey,
+    pub super_admin: Pubkey,
+    pub new_super_admin: Pubkey,
+}
+
+/// The proposed wallet accepted and is now the super admin.
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct SuperAdminTransferredEvent {
+    pub protocol_config: Pubkey,
+    pub previous_super_admin: Pubkey,
+    pub new_super_admin: Pubkey,
+}
+
+/// The super admin listed a collateral token or changed its label or status.
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct CollateralMintSetEvent {
+    pub mint: Pubkey,
+    pub symbol: String,
+    pub enabled: bool,
+    pub super_admin: Pubkey,
+}
+
+/// An admin set a market's dispute window.
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct MarketDisputeWindowSetEvent {
+    pub market: Pubkey,
+    pub window_seconds: u64,
+    pub admin: Pubkey,
+}
+
+/// A book's earned fees moved to the protocol treasury.
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct FeesSweptEvent {
+    pub book: Pubkey,
+    pub market: Pubkey,
+    pub mint: Pubkey,
+    pub amount: u64,
+    pub treasury: Pubkey,
+    pub destination: Pubkey,
+}
+
 /// Records quote-denominated protocol revenue leaving market custody.
 #[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
 pub struct ProtocolFeesWithdrawnEvent {

@@ -1,4 +1,5 @@
 "use client";
+import { sweepBookInstructions } from "../lib/fee-sweep";
 import { useIndexerUpdates } from "./use-indexer-updates";
 import { useI18n } from "./preferences-provider";
 
@@ -172,35 +173,14 @@ function Market(props: Props) {
         const current = await readSharedBook(p, props.market, props.club);
         if (!current) throw new Error("Shared book is not initialized");
         if (action === "fees") {
-          const destination = getAssociatedTokenAddressSync(
-            props.quoteMint,
-            wallet.publicKey,
-          );
+          // The whole balance goes to the protocol treasury.
           tx.add(
-            createAssociatedTokenAccountIdempotentInstruction(
+            ...(await sweepBookInstructions(
+              p,
               wallet.publicKey,
-              destination,
-              wallet.publicKey,
+              current.key,
               props.quoteMint,
-            ),
-          );
-          tx.add(
-            await (
-              props.club
-                ? p.methods.withdrawClubBookFees
-                : p.methods.withdrawSharedFees
-            )(current.book.accruedQuoteFees)
-              .accountsPartial({
-                superAdmin: wallet.publicKey,
-                protocolConfig: deriveProtocolConfigPda(),
-                book: current.key,
-                mint: props.quoteMint,
-                destination,
-                vaultAuthority: assetAuthorityPda(props.quoteMint),
-                assetVault: assetVaultPda(props.quoteMint),
-                tokenProgram: TOKEN_PROGRAM_ID,
-              })
-              .instruction(),
+            )),
           );
         } else if (action === "cancel")
           tx.add(
@@ -445,19 +425,22 @@ function Market(props: Props) {
       onCancel={(order) => void transact("cancel", order)}
     />
   );
+  // Any admin may sweep: the program only pays the protocol treasury.
   const fees =
-    snapshot && role.role === "super-admin" ? (
+    snapshot && (role.role === "super-admin" || role.role === "admin") ? (
       <details className="prediction-fees">
         <summary>{t("Protocol fees")}</summary>
         <p>
-          {`${readableAmount(snapshot.book.accruedQuoteFees, props.quoteDecimals)} ${props.quoteSymbol}`}
+          {t("{value0} earned. Sweeping sends it to the protocol treasury.", {
+            value0: `${readableAmount(snapshot.book.accruedQuoteFees, props.quoteDecimals)} ${props.quoteSymbol}`,
+          })}
         </p>
         <button
           type="button"
           disabled={pending || snapshot.book.accruedQuoteFees.isZero()}
           onClick={() => void transact("fees")}
         >
-          {t("Withdraw earned fees")}
+          {t("Sweep fees to treasury")}
         </button>
       </details>
     ) : null;

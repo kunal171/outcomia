@@ -31,6 +31,7 @@ import {
   deriveVaultPda,
 } from "./outcomia";
 import type { PredictionMarketAccount } from "./prediction";
+import type { MultiMarket } from "./multi-outcome";
 import type {
   ClubDepositAccount,
   ClubDepositRulesAccount,
@@ -192,6 +193,7 @@ export function clubAccounts(p: Program) {
     clubCreatorGrant: Reader<ClubCreatorGrantAccount>;
     clubMarketSettlement: Reader<{ clubMarket: PublicKey }>;
     predictionMarket: Reader<PredictionMarketAccount>;
+    multiOutcomeMarket: Reader<MultiMarket>;
     marketMetadata: Reader<MarketMetadata>;
   };
 }
@@ -314,6 +316,15 @@ export const clubJoinRequestPda = (club: PublicKey, wallet: PublicKey) =>
   address("club_join_request", club.toBytes(), wallet.toBytes());
 export const clubMarketPda = (market: PublicKey) =>
   address("club_market", market.toBytes());
+/** Club multi-outcome markets (#68) live in their own namespace. */
+export const clubMultiMarketPda = (marketId: Uint8Array) =>
+  address("club_multi_market", marketId);
+export const isClubMultiMarket = (
+  key: PublicKey,
+  marketId: number[] | Uint8Array,
+) => clubMultiMarketPda(Uint8Array.from(marketId)).equals(key);
+export const clubMarketSettlementPda = (market: PublicKey) =>
+  address("club_market_settled", clubMarketPda(market).toBytes());
 export const clubPredictionMarketPda = (marketId: Uint8Array) =>
   address("club_prediction_market", marketId);
 export { clubBookPda, clubMemberPda };
@@ -411,6 +422,17 @@ export async function readWalletClubs(p: Program, wallet: PublicKey) {
   };
 }
 
+export interface ClubMultiMarketRow {
+  address: PublicKey;
+  binding: ClubMarketAccount;
+  market: MultiMarket;
+  metadata: Awaited<
+    ReturnType<
+      ReturnType<typeof clubAccounts>["marketMetadata"]["fetchNullable"]
+    >
+  >;
+  settled: boolean;
+}
 export interface ClubMarketRow {
   address: PublicKey;
   binding: ClubMarketAccount;
@@ -435,11 +457,35 @@ export async function readClub(p: Program, club: PublicKey) {
     a.clubJoinRequest.all(byClub).catch(() => []),
   ]);
   const markets: ClubMarketRow[] = [];
+  const multiMarkets: ClubMultiMarketRow[] = [];
   for (const { account: binding } of bindings) {
     if (!binding.club.equals(club)) continue;
-    const market = await a.predictionMarket.fetchNullable(binding.market);
-    if (!market || !isClubPredictionMarket(binding.market, market.marketId))
+    const market = await a.predictionMarket
+      .fetchNullable(binding.market)
+      .catch(() => null);
+    if (!market) {
+      // Not a binary market: a club multi-outcome market, or nothing.
+      const multi = await a.multiOutcomeMarket
+        .fetchNullable(binding.market)
+        .catch(() => null);
+      if (!multi || !isClubMultiMarket(binding.market, multi.marketId))
+        continue;
+      const [metadata, settlement] = await Promise.all([
+        a.marketMetadata.fetchNullable(multi.metadata),
+        a.clubMarketSettlement
+          .fetchNullable(clubMarketSettlementPda(binding.market))
+          .catch(() => null),
+      ]);
+      multiMarkets.push({
+        address: binding.market,
+        binding,
+        market: multi,
+        metadata,
+        settled: !!settlement,
+      });
       continue;
+    }
+    if (!isClubPredictionMarket(binding.market, market.marketId)) continue;
     const [metadata, settlement] = await Promise.all([
       a.marketMetadata.fetchNullable(market.metadata),
       a.clubMarketSettlement
@@ -475,6 +521,7 @@ export async function readClub(p: Program, club: PublicKey) {
     listing: listing && listing.club.equals(club) ? listing : null,
     requests: requests.map((r) => r.account).filter((r) => r.club.equals(club)),
     markets,
+    multiMarkets,
   };
 }
 export type ClubSnapshot = NonNullable<Awaited<ReturnType<typeof readClub>>>;

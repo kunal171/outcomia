@@ -304,17 +304,16 @@ try {
         submissions.filter((n) => n === "matchMultiOutcomeOrder").length,
         5,
       );
-      // Fee withdrawal sits on the super-admin Manage market tab.
+      // The fee sweep sits on the admin Manage market tab.
       await page.getByRole("tab", { name: "Manage market" }).click();
       await page.getByText("Protocol fees", { exact: true }).click();
-      await page.getByLabel(/Fee withdrawal/).fill("0.01");
       await page
-        .getByRole("button", { name: "Withdraw earned fees", exact: true })
+        .getByRole("button", { name: "Sweep fees to treasury", exact: true })
         .click();
       await page.waitForFunction(() =>
         document.body.textContent.includes("Transaction confirmed"),
       );
-      assert.ok(submissions.includes("withdrawMultiOutcomeFees"));
+      assert.ok(submissions.includes("sweepMultiOutcomeFees"));
       await page.clock.setFixedTime(new Date(2000000005 * 1000));
       setLedgerNow(2000000005);
       // Resolution actions sit on the Rules & outcome tab.

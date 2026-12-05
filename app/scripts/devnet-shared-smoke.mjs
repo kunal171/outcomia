@@ -788,18 +788,20 @@ async function main() {
   ]) {
     const root = await a.account.sharedBook.fetch(book);
     if (root.accruedQuoteFees.gtn(0)) {
+      // Fees can only go to the protocol treasury.
+      const treasury = (await a.account.disputeConfig.fetch(pda("dispute_config"))).treasury;
       const destination = await getOrCreateAssociatedTokenAccount(
         connection,
         payer,
         quote,
-        payer.publicKey,
+        treasury,
+        true,
       );
-      await send(`withdraw_${label}_fees`, a, [
+      await send(`sweep_${label}_fees`, a, [
         await a.methods
-          .withdrawSharedFees(root.accruedQuoteFees)
+          .sweepBookFees()
           .accountsPartial({
-            superAdmin: payer.publicKey,
-            protocolConfig: pda("protocol_config"),
+            disputeConfig: pda("dispute_config"),
             book,
             mint: quote,
             destination: destination.address,

@@ -132,6 +132,16 @@ test("multi-outcome dispute instructions use the multi position and outcome ids"
   assert.equal(args(rule).ruling.overturn[0][0], 2);
   const expire = await d.expireDisputeInstruction(p, "multi", mkt, recipient, disputer, null);
   assert.equal(name(expire), "expireMultiOutcomeDispute");
+  // A public market passes no club; a club market passes its club and the
+  // ruler's club records.
+  assert(account(open, "club").equals(programId));
+  assert(account(open, "club_market").equals(derive("club_market", mkt.toBuffer())));
+  const club = key(8);
+  const clubRule = await d.ruleDisputeInstruction(p, "multi", admin, mkt, "uphold", recipient, disputer, club);
+  assert(account(clubRule, "club").equals(club));
+  assert(account(clubRule, "admin_club_member").equals(derive("club_member", club.toBuffer(), admin.toBuffer())));
+  const clubExpire = await d.expireDisputeInstruction(p, "multi", mkt, recipient, disputer, club);
+  assert(account(clubExpire, "club").equals(club));
 });
 
 test("dispute settings encode in seconds and whole tokens", async () => {
