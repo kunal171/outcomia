@@ -134,6 +134,14 @@ fn only_well_formed_arweave_references_are_read() {
     assert_eq!(arweave_id("ar://short"), None);
     assert_eq!(arweave_id(&format!("ar://{}", id("a/b"))), None);
     assert_eq!(arweave_id("https://arweave.net/x"), None);
+    // 43 valid characters, but the last one's unused bits are set.
+    assert_eq!(arweave_id(&format!("ar://{}", "e".repeat(43))), None);
+    assert_eq!(initial_status(&format!("ar://{}", id("a"))), "pending");
+    assert_eq!(
+        initial_status(&format!("ar://{}", "r".repeat(43))),
+        "invalid"
+    );
+    assert_eq!(initial_status("https://e.com/x"), "external");
 }
 
 #[tokio::test]
@@ -266,4 +274,23 @@ async fn archive_passes_store_confirm_and_warn(pool: PgPool) {
     assert!(has("big", "status=too_large") && has("other", "status=mismatch"));
     assert!(has("bad", "in an Arweave block=false"));
     assert!(warn_overdue(&pool).await.unwrap().is_empty());
+
+    // An ID no upload can have is never sent to a gateway or to GraphQL,
+    // whether it is new or was recorded before the check.
+    let invalid = format!("ar://{}", "e".repeat(43));
+    sqlx::query("INSERT INTO indexed_accounts(commitment,address,account_type,data,raw_base64,lamports,slot,revision) VALUES('finalized','m3','PredictionMarket',$1,'',0,1,1)")
+        .bind(json!({"rulesUri": invalid, "rulesHash": good}))
+        .execute(&pool).await.unwrap();
+    assert_eq!(discover(&pool).await.unwrap(), 1);
+    assert_eq!(status(invalid).await.0, "invalid");
+    let old = format!("ar://{}", "r".repeat(43));
+    sqlx::query("INSERT INTO archived_documents(reference,sha256,kind,status) VALUES($1,$2,'rules','unreachable')")
+        .bind(&old)
+        .bind(vec![0u8; 32])
+        .execute(&pool)
+        .await
+        .unwrap();
+    fetch_due(&pool, &archive).await.unwrap();
+    assert_eq!(status(old).await.0, "invalid");
+    assert_eq!(confirm(&pool, &archive).await.unwrap(), 0);
 }

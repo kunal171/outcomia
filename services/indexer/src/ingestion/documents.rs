@@ -38,14 +38,28 @@ pub struct Reference {
     pub kind: &'static str,
 }
 
-/// The 43-character transaction ID of an `ar://` reference.
+/// The transaction ID of an `ar://` reference. An ID is 32 bytes in
+/// unpadded base64url: 43 characters, the last of which carries 2 unused
+/// bits that must be zero. No upload has any other ID, and arweave.net's
+/// GraphQL fails on one.
 pub fn arweave_id(reference: &str) -> Option<&str> {
     let id = reference.strip_prefix("ar://")?;
     (id.len() == 43
         && id
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        && b"AEIMQUYcgkosw048".contains(&id.as_bytes()[42]))
     .then_some(id)
+}
+
+/// The starting status: `ar://` documents are fetched, HTTPS ones only
+/// recorded, and an `ar://` reference without a valid ID can never resolve.
+fn initial_status(reference: &str) -> &'static str {
+    match arweave_id(reference) {
+        Some(_) => "pending",
+        None if reference.starts_with("ar://") => "invalid",
+        None => "external",
+    }
 }
 
 fn hash32(value: &Value) -> Option<[u8; 32]> {
@@ -177,13 +191,7 @@ pub async fn discover(pool: &PgPool) -> Result<u64> {
     }
     found.sort();
     found.dedup_by(|a, b| a.reference == b.reference && a.sha256 == b.sha256);
-    let statuses: Vec<&str> = found
-        .iter()
-        .map(|r| match arweave_id(&r.reference) {
-            Some(_) => "pending",
-            None => "external",
-        })
-        .collect();
+    let statuses: Vec<&str> = found.iter().map(|r| initial_status(&r.reference)).collect();
     let added = sqlx::query(
         "INSERT INTO archived_documents(reference,sha256,kind,status) \
          SELECT * FROM UNNEST($1::text[],$2::bytea[],$3::text[],$4::text[]) ON CONFLICT DO NOTHING",
@@ -350,6 +358,12 @@ pub async fn fetch_due(pool: &PgPool, archive: &Archive) -> Result<usize> {
         let reference: String = row.get("reference");
         let sha256: Vec<u8> = row.get("sha256");
         let Some(id) = arweave_id(&reference) else {
+            sqlx::query("UPDATE archived_documents SET status=$3 WHERE reference=$1 AND sha256=$2")
+                .bind(&reference)
+                .bind(&sha256)
+                .bind(initial_status(&reference))
+                .execute(pool)
+                .await?;
             continue;
         };
         let (status, content) = match archive.read(id, &sha256).await {
@@ -378,7 +392,7 @@ pub async fn fetch_due(pool: &PgPool, archive: &Archive) -> Result<usize> {
 pub async fn confirm(pool: &PgPool, archive: &Archive) -> Result<usize> {
     let references: Vec<String> = sqlx::query_scalar(
         "SELECT reference FROM archived_documents \
-         WHERE block_height IS NULL AND reference LIKE 'ar://%' \
+         WHERE block_height IS NULL AND reference LIKE 'ar://%' AND status<>'invalid' \
          AND (checked_at IS NULL OR checked_at<NOW()-INTERVAL '10 minutes') \
          GROUP BY reference ORDER BY MIN(checked_at) NULLS FIRST LIMIT 50",
     )
