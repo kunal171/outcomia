@@ -2372,5 +2372,9 @@
   "Pro reflexes": "Réflexes de pro",
   "Fast": "Rapide",
   "Good": "Bien",
-  "Keep practising": "Continuez à vous entraîner"
+  "Keep practising": "Continuez à vous entraîner",
+  "Proposed result: {value0}. These amounts become final if it stands after the review and dispute window.": "Résultat proposé : {value0}. Ces montants deviennent définitifs s'il est maintenu après la période de revue et de contestation.",
+  "Won": "Gagné",
+  "Would win": "Gagnerait",
+  "Would net": "Gain net"
 }

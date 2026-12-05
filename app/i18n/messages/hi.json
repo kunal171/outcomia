@@ -2372,5 +2372,9 @@
   "Pro reflexes": "प्रो रिफ़्लेक्स",
   "Fast": "तेज़",
   "Good": "अच्छा",
-  "Keep practising": "अभ्यास जारी रखें"
+  "Keep practising": "अभ्यास जारी रखें",
+  "Proposed result: {value0}. These amounts become final if it stands after the review and dispute window.": "प्रस्तावित नतीजा: {value0}। समीक्षा और विवाद अवधि के बाद यह बना रहा तो ये रकम अंतिम हो जाएगी।",
+  "Won": "जीता",
+  "Would win": "जीतेगा",
+  "Would net": "शुद्ध नतीजा"
 }

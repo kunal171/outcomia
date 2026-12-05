@@ -226,6 +226,11 @@ pub struct MarketTraderRow {
     pub holdings: Vec<OutcomeHolding>,
     /// Realized profit once the market is resolved.
     pub profit: Option<String>,
+    /// Net cash from this market's trades, splits and merges, in collateral
+    /// atoms: negative when the wallet paid in more than it took out. Profit
+    /// is this plus contracts held times each outcome's payout, so clients
+    /// can show the result a proposed outcome would give before it is final.
+    pub net_cash: String,
 }
 
 fn page(first: Option<i32>, offset: Option<i32>) -> async_graphql::Result<(i64, i64)> {
@@ -852,6 +857,14 @@ impl LeaderboardsQuery {
         .bind(&wallets)
         .fetch_all(pool)
         .await?;
+        let cash = sqlx::query(
+            "SELECT wallet, SUM(cash)::text AS cash FROM position_legs
+              WHERE market = $1 AND wallet = ANY($2) GROUP BY wallet",
+        )
+        .bind(&market)
+        .bind(&wallets)
+        .fetch_all(pool)
+        .await?;
         let profits = sqlx::query(
             "SELECT wallet, profit::text AS profit FROM resolved_market_results WHERE market = $1 AND wallet = ANY($2)",
         )
@@ -883,6 +896,11 @@ impl LeaderboardsQuery {
                         .iter()
                         .find(|p| p.get::<String, _>("wallet") == wallet)
                         .map(|p| p.get("profit")),
+                    net_cash: cash
+                        .iter()
+                        .find(|c| c.get::<String, _>("wallet") == wallet)
+                        .map(|c| c.get("cash"))
+                        .unwrap_or_else(|| "0".into()),
                     wallet,
                 }
             })
