@@ -13,7 +13,7 @@ const check = async (...args) =>
 const sha = (bytes) => [...createHash("sha256").update(bytes).digest()];
 let next = 0;
 // A fresh Arweave ID per test, so the module cache never carries over.
-const arId = () => `ar://${String(next++).padStart(43, "a")}`;
+const arId = () => `ar://${String(next++).padStart(42, "a")}A`;
 function transport(...responses) {
   const calls = [];
   const fetch = async (url) => {

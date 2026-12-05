@@ -43,7 +43,9 @@ PostgreSQL → GraphQL queries and SSE → app readers and charts
   three gateways, kept in `archived_documents` when its SHA-256 matches the
   chain, and checked on Arweave GraphQL until it is in a block. Failed reads
   retry with backoff, up to once a day. HTTPS references are recorded but not
-  fetched, so the indexer never requests a host a creator chose.
+  fetched, so the indexer never requests a host a creator chose. An `ar://`
+  ID must be canonical base64url (the last character's two unused bits are
+  zero); any other is marked `invalid` and never sent to Arweave.
 - **Binding:** the database is bound to the devnet genesis, program and IDL hash
   before workers start. Run one indexer per program and database.
 

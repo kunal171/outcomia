@@ -2,7 +2,7 @@
  * `NEXT_PUBLIC_REQUIRE_ARWEAVE=true`, so new documents stay retrievable after
  * a website changes or goes away. Existing markets with HTTPS references are
  * still read and checked as before. */
-import { documentReadUrls } from "./arweave-read";
+import { arweaveId, documentReadUrls } from "./arweave-read";
 
 export const ARWEAVE_REQUIRED =
   process.env.NEXT_PUBLIC_REQUIRE_ARWEAVE === "true";
@@ -10,7 +10,7 @@ export const ARWEAVE_REQUIRED =
 export const MAX_REFERENCE_BYTES = 200;
 
 export const isArweaveReference = (reference: string) =>
-  /^ar:\/\/[A-Za-z0-9_-]{43}$/.test(reference);
+  arweaveId(reference) !== null;
 
 /** Why `reference` cannot be used for new rules or evidence, or null. */
 export function referenceIssue(

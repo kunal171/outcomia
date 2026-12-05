@@ -23,7 +23,7 @@ export function arweaveUploader(keypair, { cacheFile, dryRun = false } = {}) {
     { documentType, contentType = "application/json" },
   ) {
     const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
-    if (dryRun) return { uri: `ar://${"x".repeat(43)}`, id: null, sha256 };
+    if (dryRun) return { uri: `ar://${"x".repeat(42)}A`, id: null, sha256 };
     if (cache[sha256]) return { ...cache[sha256], sha256 };
     if (!turbo) {
       const { TurboFactory } = await import(
@@ -45,7 +45,7 @@ export function arweaveUploader(keypair, { cacheFile, dryRun = false } = {}) {
         ],
       },
     });
-    if (!/^[A-Za-z0-9_-]{43}$/.test(receipt.id))
+    if (!/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(receipt.id))
       throw new Error(`Turbo returned an invalid upload ID: ${receipt.id}`);
     for (let i = 0; i < 30; i++) {
       const r = await fetch(`${GATEWAY}${receipt.id}`).catch(() => null);

@@ -206,7 +206,7 @@ test("club market creation opens the market and its book in one packet", async (
       resolutionDelaySeconds: new BN(3600),
       payoutPerContract: new BN(1_000_000),
       priceTick: new BN(10_000),
-      rulesUri: `ar://${"a".repeat(43)}`,
+      rulesUri: `ar://${"a".repeat(42)}A`,
       questionHash: Array(32).fill(1),
       rulesHash: Array(32).fill(2),
     },

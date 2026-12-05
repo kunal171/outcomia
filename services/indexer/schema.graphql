@@ -20,7 +20,8 @@ type ArchivedDocument {
 	kind: String!
 	"""
 	`pending`, `stored` (a matching copy is kept), `mismatch`,
-	`unreachable`, `too_large`, or `external` (HTTPS; not fetched).
+	`unreachable`, `too_large`, `external` (HTTPS; not fetched), or
+	`invalid` (an `ar://` reference no upload can have).
 	"""
 	status: String!
 	"""

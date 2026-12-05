@@ -9,8 +9,12 @@ import { loadTypeScript } from "./support/typescript.mjs";
 const require = createRequire(import.meta.url);
 const { PublicKey, SystemProgram, Transaction } = require("@solana/web3.js");
 const TURBO_SOLANA = "HepiT2k93CFQaSB7i3ZNXhybZKn5MeWiv3UkLsaJKk4i";
+const UPLOAD_ID = `${"a".repeat(42)}A`;
 const draft = loadTypeScript(
   new URL("../lib/prediction-rules-draft.ts", import.meta.url),
+);
+const arweaveRead = loadTypeScript(
+  new URL("../lib/arweave-read.ts", import.meta.url),
 );
 const code = ts.transpileModule(
   readFileSync(new URL("../lib/arweave-rules.ts", import.meta.url), "utf8"),
@@ -67,6 +71,7 @@ function fixture({
     },
     require: (name) => {
       if (name === "./prediction-rules-draft") return draft;
+      if (name === "./arweave-read") return arweaveRead;
       if (name === "@ardrive/turbo-sdk/web")
         return {
           TurboFactory: {
@@ -109,7 +114,7 @@ function fixture({
                   await options.walletAdapter.signMessage(
                     new Uint8Array([1, 2, 3]),
                   );
-                  return { id: "a".repeat(43) };
+                  return { id: UPLOAD_ID };
                 },
               };
             },
@@ -142,7 +147,7 @@ test("rules upload preserves reviewed bytes and receipt and cannot authorize SOL
   assert.equal(f.calls.signatures, 1);
   assert.equal(receipt.content, "{}\n");
   assert.equal(receipt.owner, f.wallet.publicKey.toBase58());
-  assert.equal(receipt.uri, `ar://${"a".repeat(43)}`);
+  assert.equal(receipt.uri, `ar://${UPLOAD_ID}`);
   await assert.rejects(
     f.calls.adapter.signTransaction(),
     /cannot authorize Solana payments/,
@@ -256,12 +261,12 @@ test("a top-up transaction to another address or for more is refused", async () 
 test("gateway verification rejects changed bytes and honors navigation cancellation", async () => {
   const f = fixture({ response: "{}" });
   await assert.rejects(
-    f.verifyArweaveRules({ id: "a".repeat(43), content: "{}\n" }),
+    f.verifyArweaveRules({ id: UPLOAD_ID, content: "{}\n" }),
     /incomplete/,
   );
   const mismatch = fixture({ response: "[]\n" });
   await assert.rejects(
-    mismatch.verifyArweaveRules({ id: "a".repeat(43), content: "{}\n" }),
+    mismatch.verifyArweaveRules({ id: UPLOAD_ID, content: "{}\n" }),
     /do not match/,
   );
   const canceled = fixture({ signalCheck: true }),
@@ -269,7 +274,7 @@ test("gateway verification rejects changed bytes and honors navigation cancellat
   controller.abort();
   await assert.rejects(
     canceled.verifyArweaveRules(
-      { id: "a".repeat(43), content: "{}\n" },
+      { id: UPLOAD_ID, content: "{}\n" },
       controller.signal,
     ),
     { name: "AbortError" },
@@ -297,7 +302,7 @@ test("evidence upload keeps the exact bytes, type and hash", async () => {
     ),
   );
   assert.deepEqual([...receipt.sha256], sha(evidence));
-  assert.equal(receipt.uri, `ar://${"a".repeat(43)}`);
+  assert.equal(receipt.uri, `ar://${UPLOAD_ID}`);
   assert.equal(receipt.size, evidence.byteLength);
   await f.verifyArweaveEvidence(receipt, evidence);
 });
@@ -305,11 +310,11 @@ test("evidence upload keeps the exact bytes, type and hash", async () => {
 test("evidence verification rejects changed bytes and waits for a delayed gateway", async () => {
   const changed = fixture({ response: '{"source":"y"}\n' });
   await assert.rejects(
-    changed.verifyArweaveEvidence({ id: "a".repeat(43) }, evidence),
+    changed.verifyArweaveEvidence({ id: UPLOAD_ID }, evidence),
     /does not match/,
   );
   const delayed = fixture({ responses: [404, '{"source":"x"}\n'] });
-  await delayed.verifyArweaveEvidence({ id: "a".repeat(43) }, evidence);
+  await delayed.verifyArweaveEvidence({ id: UPLOAD_ID }, evidence);
   assert.equal(delayed.calls.reads, 2);
 });
 

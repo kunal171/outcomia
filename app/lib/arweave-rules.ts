@@ -9,6 +9,7 @@ import {
   type Transaction,
 } from "@solana/web3.js";
 import { MAX_RULES_UPLOAD_BYTES } from "./prediction-rules-draft";
+import { ARWEAVE_ID } from "./arweave-read";
 
 export interface ArweaveRulesUpload {
   id: string;
@@ -68,7 +69,6 @@ export interface UploadPayment {
   topUpEnabled?: boolean;
 }
 export const RULES_GATEWAY = "https://turbo-gateway.com/raw/";
-const ARWEAVE_ID = /^[A-Za-z0-9_-]{43}$/;
 /** Below Turbo's free 100 KiB per item, leaving room for headers and tags. */
 export const MAX_EVIDENCE_UPLOAD_BYTES = 96 * 1024;
 /** Evidence file types the app uploads and later shows or links. */

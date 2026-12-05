@@ -13,7 +13,8 @@ pub struct ArchivedDocument {
     /// `rules` or `evidence`.
     pub kind: String,
     /// `pending`, `stored` (a matching copy is kept), `mismatch`,
-    /// `unreachable`, `too_large`, or `external` (HTTPS; not fetched).
+    /// `unreachable`, `too_large`, `external` (HTTPS; not fetched), or
+    /// `invalid` (an `ar://` reference no upload can have).
     pub status: String,
     /// Bytes of the stored copy.
     pub size: Option<i32>,

@@ -29,7 +29,7 @@ if (!["localhost", "127.0.0.1"].includes(base.hostname))
   throw new Error("Local fixtures only.");
 // Resolution evidence, referenced as an already published Arweave item.
 const evidence = Buffer.from('{"winner":"0"}\n'),
-  evidenceUri = `ar://${"e".repeat(43)}`;
+  evidenceUri = `ar://${"e".repeat(42)}A`;
 const browser = await chromium.launch({
   executablePath: process.env.MULTI_BROWSER_EXECUTABLE,
   headless: true,

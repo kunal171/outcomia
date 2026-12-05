@@ -10,14 +10,22 @@ export const ARWEAVE_GATEWAYS = [
   "https://ar-io.dev",
 ];
 
-const ARWEAVE_REFERENCE = /^ar:\/\/([A-Za-z0-9_-]{43})$/;
+/** An Arweave ID is 32 bytes in unpadded base64url: 43 characters, the last
+ * of which carries 2 unused bits that must be zero. No upload has any other
+ * ID, and arweave.net's GraphQL fails on one. */
+export const ARWEAVE_ID = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
+
+/** The ID in an `ar://` reference, or null. */
+export function arweaveId(reference: string): string | null {
+  const id = reference.startsWith("ar://") ? reference.slice(5) : "";
+  return ARWEAVE_ID.test(id) ? id : null;
+}
 
 /** Where to read a reference: each gateway for `ar://`, the URL itself for
  * HTTPS, nothing for anything else. */
 export function documentReadUrls(reference: string): string[] {
-  const arweave = ARWEAVE_REFERENCE.exec(reference);
-  if (arweave)
-    return ARWEAVE_GATEWAYS.map((gateway) => `${gateway}/raw/${arweave[1]}`);
+  const id = arweaveId(reference);
+  if (id) return ARWEAVE_GATEWAYS.map((gateway) => `${gateway}/raw/${id}`);
   try {
     const url = new URL(reference);
     return url.protocol === "https:" ? [url.href] : [];
