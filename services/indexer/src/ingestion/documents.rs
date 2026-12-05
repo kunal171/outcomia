@@ -289,8 +289,10 @@ impl Archive {
         result
     }
 
-    /// Block height and time of each ID already included in a block.
-    pub async fn blocks(&self, ids: &[&str]) -> Result<HashMap<String, (i64, i64)>> {
+    /// Block height and time of each ID already included in a block, or
+    /// `None` when Arweave rejects the query. One ID it can't resolve makes
+    /// it reject the whole batch.
+    pub async fn blocks(&self, ids: &[&str]) -> Result<Option<HashMap<String, (i64, i64)>>> {
         let body = json!({
             "query": "query($ids:[ID!]){transactions(ids:$ids,first:100){edges{node{id block{height timestamp}}}}}",
             "variables": { "ids": ids },
@@ -308,22 +310,29 @@ impl Archive {
     }
 }
 
-pub fn parse_blocks(response: &Value) -> HashMap<String, (i64, i64)> {
-    response["data"]["transactions"]["edges"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|edge| {
-            let node = &edge["node"];
-            Some((
-                node["id"].as_str()?.to_owned(),
-                (
-                    node["block"]["height"].as_i64()?,
-                    node["block"]["timestamp"].as_i64()?,
-                ),
-            ))
-        })
-        .collect()
+pub fn parse_blocks(response: &Value) -> Option<HashMap<String, (i64, i64)>> {
+    if response
+        .get("errors")
+        .is_some_and(|errors| !errors.is_null())
+    {
+        return None;
+    }
+    let edges = response["data"]["transactions"]["edges"].as_array()?;
+    Some(
+        edges
+            .iter()
+            .filter_map(|edge| {
+                let node = &edge["node"];
+                Some((
+                    node["id"].as_str()?.to_owned(),
+                    (
+                        node["block"]["height"].as_i64()?,
+                        node["block"]["timestamp"].as_i64()?,
+                    ),
+                ))
+            })
+            .collect(),
+    )
 }
 
 /// Reads documents that are due and stores verified copies. A failed read is
@@ -379,11 +388,20 @@ pub async fn confirm(pool: &PgPool, archive: &Archive) -> Result<usize> {
         return Ok(0);
     }
     let ids: Vec<&str> = references.iter().filter_map(|r| arweave_id(r)).collect();
-    let blocks = if ids.is_empty() {
-        HashMap::new()
-    } else {
-        archive.blocks(&ids).await?
-    };
+    let mut blocks = HashMap::new();
+    if !ids.is_empty() {
+        match archive.blocks(&ids).await? {
+            Some(found) => blocks = found,
+            // A rejected batch: ask for each ID alone, so one bad ID can't
+            // hide the rest. An ID rejected on its own counts as not in a
+            // block yet. Network and HTTP failures still stop the pass.
+            None => {
+                for id in &ids {
+                    blocks.extend(archive.blocks(&[id]).await?.unwrap_or_default());
+                }
+            }
+        }
+    }
     let (mut heights, mut times) = (Vec::new(), Vec::new());
     for reference in &references {
         let block = arweave_id(reference).and_then(|id| blocks.get(id));
