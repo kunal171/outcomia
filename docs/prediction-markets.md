@@ -200,6 +200,11 @@ Permissions:
   only (`NEXT_PUBLIC_REQUIRE_ARWEAVE`).
 - **Check:** market pages read the evidence from several gateways and show
   whether it matches the on-chain hash.
+- **Backup:** the indexer keeps a copy of every `ar://` rules and evidence
+  document whose hash matches the chain, and records the Arweave block that
+  includes it. A document still without a copy or a block after 24 hours is
+  logged as a warning and listed by `archivedDocuments(problems: true)`. HTTPS
+  references are recorded but not fetched.
 - **Storage cost:** rules and evidence uploads use Turbo's free allowance. Past
   it the creator pays: the app shows the cost first, then uses the wallet's
   Turbo credits. Mainnet builds can also top up with SOL

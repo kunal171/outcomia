@@ -38,6 +38,12 @@ PostgreSQL → GraphQL queries and SSE → app readers and charts
 - **Charts:** finalized fills and replayed instructions feed OHLCV candles.
   - **Complementary fills:** a complementary YES/NO fill records two trades.
   - **Gaps:** missing history returns `INCOMPLETE` rather than invented prices.
+- **Documents:** rules and evidence references found in finalized markets
+  and proposal instructions are archived. Each `ar://` document is read from
+  three gateways, kept in `archived_documents` when its SHA-256 matches the
+  chain, and checked on Arweave GraphQL until it is in a block. Failed reads
+  retry with backoff, up to once a day. HTTPS references are recorded but not
+  fetched, so the indexer never requests a host a creator chose.
 - **Binding:** the database is bound to the devnet genesis, program and IDL hash
   before workers start. Run one indexer per program and database.
 
