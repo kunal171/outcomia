@@ -25,6 +25,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { loadTypeScript } from "./support/typescript.mjs";
+import { arweaveUploader } from "./support/arweave.mjs";
 
 const require = createRequire(import.meta.url);
 const { AnchorProvider, BN, Program, Wallet } = require("@anchor-lang/core");
@@ -36,7 +37,6 @@ const {
   Transaction,
   sendAndConfirmTransaction,
 } = require("@solana/web3.js");
-const bs58 = require("bs58").default ?? require("bs58");
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const lib = (p) => loadTypeScript(new URL(`../lib/${p}`, import.meta.url));
@@ -135,33 +135,12 @@ async function sendTx(label, instructions, signers = [admin]) {
 }
 
 // ---- Arweave ------------------------------------------------------------------
-let turbo;
-async function upload(bytes, documentType) {
-  if (!send) return { uri: `ar://${"x".repeat(43)}`, id: null };
-  if (!turbo) {
-    const { TurboFactory } = await import(require.resolve("@ardrive/turbo-sdk"));
-    turbo = TurboFactory.authenticated({ privateKey: bs58.encode(admin.secretKey), token: "solana" });
-  }
-  const receipt = await turbo.upload({
-    data: bytes,
-    dataItemOpts: {
-      tags: [
-        { name: "Content-Type", value: "application/json" },
-        { name: "App-Name", value: "Outcomia" },
-        { name: "Document-Type", value: documentType },
-        { name: "Schema-Version", value: "1" },
-      ],
-    },
-  });
-  assert.match(receipt.id, /^[A-Za-z0-9_-]{43}$/);
-  // Read it back until the gateway serves the exact bytes.
-  for (let i = 0; i < 30; i++) {
-    const r = await fetch(`https://turbo-gateway.com/raw/${receipt.id}`).catch(() => null);
-    if (r?.ok && Buffer.from(await r.arrayBuffer()).equals(bytes)) return { uri: `ar://${receipt.id}`, id: receipt.id };
-    await new Promise((resolve) => setTimeout(resolve, 4000));
-  }
-  throw new Error(`${documentType} ${receipt.id} was not served back in time`);
-}
+// Uploads are remembered, so a restarted runner doesn't upload twice.
+const uploader = arweaveUploader(admin, {
+  cacheFile: path.join(root, "target/devnet/arweave-uploads.json"),
+  dryRun: !send,
+});
+const upload = (bytes, documentType) => uploader(bytes, { documentType });
 
 // ---- Accounts -------------------------------------------------------------------
 const manage = (market) => ({

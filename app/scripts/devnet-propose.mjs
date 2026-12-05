@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /** Proposes or finalizes outcomes on past-due devnet markets.
- *   EVIDENCE_REF=<pushed commit> node scripts/devnet-propose.mjs propose [--send]
+ *   node scripts/devnet-propose.mjs propose [--send]
  *   node scripts/devnet-propose.mjs finalize [--send]
- * Without --send every transaction is only simulated. Evidence files live in
- * devnet/evidence and name the market, the outcome and its sources. */
+ * Without --send every transaction is only simulated and nothing is uploaded.
+ * Evidence files live in devnet/evidence and name the market, the outcome and
+ * its sources; proposing uploads each one to Arweave and commits to its
+ * exact bytes. */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,6 +14,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { loadTypeScript } from "./support/typescript.mjs";
+import { arweaveUploader } from "./support/arweave.mjs";
 
 const require = createRequire(import.meta.url);
 const { AnchorProvider, Program, Wallet } = require("@anchor-lang/core");
@@ -47,6 +50,10 @@ const programFor = (kp) =>
     new AnchorProvider(conn, new Wallet(kp), { commitment: "confirmed" }),
   );
 const P = programFor(admin);
+const upload = arweaveUploader(admin, {
+  cacheFile: path.join(root, "target/devnet/arweave-uploads.json"),
+  dryRun: flag !== "--send",
+});
 
 for (const file of fs
   .readdirSync(dir)
@@ -54,6 +61,8 @@ for (const file of fs
   .sort()) {
   const bytes = fs.readFileSync(path.join(dir, file));
   const e = JSON.parse(bytes);
+  // Smoke-test reports share the folder; only evidence names an outcome.
+  if (!e.outcome || !e.market) continue;
   const market = new PublicKey(e.market);
   const multi = e.kind === "multi";
   const account = multi
@@ -67,9 +76,9 @@ for (const file of fs
       console.log(`skip ${file}: already proposed`);
       continue;
     }
-    const uri = `https://raw.githubusercontent.com/kunal171/outcomia/${process.env.EVIDENCE_REF}/devnet/evidence/${file}`;
-    const remote = Buffer.from(await (await fetch(uri)).arrayBuffer());
-    assert.ok(remote.equals(bytes), `${file}: published evidence differs`);
+    const { uri } = await upload(bytes, {
+      documentType: "Prediction-Market-Evidence",
+    });
     const hash = [...crypto.createHash("sha256").update(bytes).digest()];
     const resolver = (multi ? mk.terms : mk).resolver;
     // The club smoke test belongs to a generated wallet kept under target/.
