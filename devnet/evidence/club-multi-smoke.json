@@ -1,0 +1,125 @@
+{
+  "club": "4vuhxHEuWiWnKNQPrruuc1v1MmESGKUSPKW6wqDzZG8g",
+  "owner": "BX6RJHGbi7msj7t1ECCX6T1ZvvetHDK6UkjzAhPfWngq",
+  "steps": [
+    {
+      "step": "club deposit 100 tUSDC",
+      "signature": "4xrFEst2gkqjxDvpVC94JXKN3afJLQ8J3WS3JwcB9k6ynDh7C8wAwTW7q9xtnPJHssPbqJ43e6WUeVE2sRsiBQ7Q"
+    },
+    {
+      "step": "fund trader",
+      "signature": "3yUUTkSgSVx3KQj29wdRgYsdaG8WsjfRTyfoEZkms8z6RJQaPz5N3xhZvMRoaT5iRjfYdFrdixoEY4GxRa87LwBy"
+    },
+    {
+      "step": "invite trader",
+      "signature": "2oZ9LtAYUsvWSrFjodkpNcP73XptSeuiZThMWVq1rjghvRaueVBmiYKkPb2EN1n5a1TXe73hCG925RGRcTRypvMu"
+    },
+    {
+      "step": "trader accepts",
+      "signature": "H3Bw7XezDsfzvvw1JcY5kt3NmGfGoRUC8iTh8H5dPco25pbYZKAJNv8E8uMTx1iqKzkNPEmGKnXumgmG3netAV4"
+    },
+    {
+      "step": "market: terms upload 1",
+      "signature": "2Kg5huFBeXaZS1cQSFspiq3Vp6WMyVK1jmcSGTVWAob3XNTgwLgyNBxsur4FPYE8dbKkPBpDJTgv9XFtwsWjUKPA"
+    },
+    {
+      "step": "market: create",
+      "signature": "3HLsrvbrnC1x7vHKy38sQsEQJt28H41t7SD1zDq8gTVLY41WqDYs2AGt1txM6cLUMSLVvVmjaexdLCq5vVpVpQkT"
+    },
+    {
+      "step": "market: recover terms rent",
+      "signature": "3HFXqEWG1hFz9JvZ9e49cstb13dXMFufaSdMJdQk2ETe5GT4x7AA2cBCgvtUCRmLQ4YgmaPAN4Nn94mzegv5KKY3"
+    },
+    {
+      "step": "init book",
+      "signature": "2R8LvhELxqMo9EganKFHHnv7CgzW2n6zpkTrfADsyVTY8kybVosrGZcNoGwC8f8UsuvybSMeSEnMWKiyVhrFEC5G"
+    },
+    {
+      "step": "open",
+      "signature": "UvUYHG7UdZbhJkJUkKCwSRypEFmASZ5sKZ7tQDvBqYWY2EEjd7VevzqZYtGkxF4VX2xWihgrjU4eUCAyVCY9T6s"
+    },
+    {
+      "step": "setup owner",
+      "signature": "3c9KStcY124Rdm2DMSB4zEXY3dsMJVLZawjDHasFBJuNdn1U2S6iDdscuhrgJdMJRmt1zb47MZroLQHmxJZvNWGr"
+    },
+    {
+      "step": "setup trader",
+      "signature": "34RAjVR1KFDtMjhxThrm1ktZRV8M54swYqbJ8Tjrh24Aw14GBZkVuM3dG2xTzqR1pTpTDRJQgcGJJUnuGEervFX9"
+    },
+    {
+      "step": "deposit trader",
+      "signature": "5t3TQwDFWdp6sPnHfiU4JkmJCnS53JwpjgbHqsrpuB91asyXogUTkYB4RP2DMfztMgZnVWkEu8iGCBmSUjGRqDzB"
+    },
+    {
+      "step": "owner splits 6 sets",
+      "signature": "36GNsVnD4fY296qQTzuj56WFnFqYndn5zRr5bmYXehNs47vL3pz5HVi4GJc1p8xd5nYyBHUEVrwe5oj6dDKRTwjM"
+    },
+    {
+      "step": "owner offers 3 Alpha at 0.40",
+      "signature": "5QFvHAnheeiJJBv5vSz6sitk9P2fvrsVtdaDruKRamije6V23ZUNrY5udN39nBr66txj3WfJwus3SBKrP1BBNqmm"
+    },
+    {
+      "step": "trader buys 3 Alpha",
+      "signature": "4f5UFBHUnojYyNcnBJgMFNiNBhteB8pSoXzTfgUTYTGPg7ffYKedx2x8Ua73LPTPdoVF9JqxfZabKFekmpVm5Y9u"
+    },
+    {
+      "step": "deposit trader",
+      "signature": "2L2kUjjvPjUtxNANmDR9dKhURAs1jJnNZvj4dGo92yiPG9VDcZFCx5mpU83PvoyF6xKrvwMqVP4haqaQew5gM8TH"
+    },
+    {
+      "step": "trader bids 3 Beta at 0.10",
+      "signature": "dtGk8d548QhS7iAcaMRG1eDoynaMCJyiGocWb73GmfwbxggqwU1m6Rt8yJFUzMLLqgokDF1Prqw4YHZwpVL6xPN"
+    },
+    {
+      "step": "trader leaves the club",
+      "signature": "LSF7mX6ZCWTELcCcmwrC3jQPrQ123rQ3vnjfjGeDi69hL92n5d9VmBTT1LbTr1DH2HMgX1JtZbxNJDoho5Lo7pj"
+    },
+    {
+      "step": "a departed member can't split",
+      "refused": "NotClubMember|ClubMember|AccountNotInitialized"
+    },
+    {
+      "step": "owner cancels the departed member's order",
+      "signature": "66kL9umGDPSHJPjSttTRsncnrSk7cEBSuZBLEdSjLnirp8SPn2QELgMQPFcuJNpdrRBFNVdkGfXTRNuPG3gamtMA"
+    },
+    {
+      "step": "club fee share is 0 (no club fee config)"
+    },
+    {
+      "step": "trader sweeps the book fees to the treasury",
+      "signature": "3WEJBGGPfgrcFCQ22itp1D83QVk7UcaLGTkLAvdKKYBWZXUpFavPZtbuYVGPkFLimJJvLynViqpMT8ud1gupA6bE"
+    },
+    {
+      "step": "empty draft: terms upload 1",
+      "signature": "ujHNNdmVuX3d1H2KGyUkbrSyU3PtqEJMTsioBU2RP3VKZ8gnTntV9S788KRmr3v5XH8Ja1hsH271SNr1YcH683s"
+    },
+    {
+      "step": "empty draft: create",
+      "signature": "RBo2eM1YaiaCFwJBsQTewkeunwQUP69R6HBsjvU3W5AjfKSycgbKFgb4JT5Zp8r1BKpnFJPUFy5segBpqGjyy4z"
+    },
+    {
+      "step": "empty draft: recover terms rent",
+      "signature": "3MNLPjEsSesXh162denHMQzc7EBr7zVZRUbBei6N6fcx87T3oEPQxBKjRhd4iaqEE6gix7rHJtnjpsQXLPc3y6Rh"
+    },
+    {
+      "step": "anyone settles the empty draft",
+      "signature": "7ujCSGbXeitLe6H2QHc23w9qJnUkdQod6z7WLfLMqsK4NWZ4neZSDUFNAejY4sULnbARugGZkr4ZEDzE2ArrSZd"
+    },
+    {
+      "step": "close trading",
+      "signature": "4KC7NsusXapZZ8Gj4CHPDHm8SwNwFqsmZd3p6sEinsPJmS6Gy396CKCc3rVrHXZjBW3EtUuoKYLNUUe6TCGR2VL1"
+    },
+    {
+      "step": "club admin proposes Alpha",
+      "signature": "2qPB77m1feRZkn8SnqYxrMjxEmuvQTpK2mkX6tmm48uoE88AnPNCzqQiL3kHW2s7iZPm4urvDQpEKy95N8ACS4mn"
+    }
+  ],
+  "trader": "CZ9Aquoe9GPTTz2K6q8KuTcBk7V3eJ1aYxgWKKr7HdT7",
+  "market": "FsW6x1aPsYSwnNF9HVFoy6inYtVzFDqFXF3wx2ncC3Uj",
+  "fees": {
+    "club": "0",
+    "book": "1200",
+    "takerFeeBps": 10
+  },
+  "emptyDraft": "AQv6WouQrpCvA8S2s85ro96ne55dQrxMVFWfLKCn9Tth"
+}
