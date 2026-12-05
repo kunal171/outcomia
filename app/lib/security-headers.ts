@@ -41,6 +41,7 @@ const CONNECT = [
   "https://*.ardrive.io",
   "https://turbo-gateway.com",
   "https://arweave.net",
+  "https://ar-io.dev",
   // Google Analytics 4.
   "https://www.googletagmanager.com",
   "https://*.google-analytics.com",

@@ -167,7 +167,7 @@ try {
         return;
       }
     }
-    if (url.href === `https://arweave.net/${evidenceUri.slice(5)}`)
+    if (url.href === `https://arweave.net/raw/${evidenceUri.slice(5)}`)
       return route.fulfill({
         body: evidence,
         contentType: "application/json",

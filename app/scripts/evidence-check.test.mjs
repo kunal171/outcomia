@@ -18,7 +18,8 @@ function transport(...responses) {
   const calls = [];
   const fetch = async (url) => {
     calls.push(url);
-    const r = responses.shift();
+    // Once the scripted responses run out, every other gateway is offline.
+    const r = responses.shift() ?? new TypeError("offline");
     if (r instanceof Error) throw r;
     return r;
   };
@@ -35,7 +36,7 @@ test("verified JSON is shown as text; the ar:// reference resolves to HTTPS", as
     result.json,
     JSON.stringify({ source: "https://example.com", value: 3 }, null, 2),
   );
-  assert.deepEqual(t.calls, [`https://arweave.net/${uri.slice(5)}`]);
+  assert.deepEqual(t.calls, [`https://arweave.net/raw/${uri.slice(5)}`]);
   // Cached per reference and hash.
   await check(uri, sha(bytes), t.fetch);
   assert.equal(t.calls.length, 1);
@@ -85,19 +86,32 @@ test("files over the cap are not downloaded or hashed", async () => {
 test("unreachable evidence is retried on the next check", async () => {
   const uri = arId();
   const bytes = Buffer.from("evidence");
+  // One failure per gateway, then a working gateway on the next view.
   const t = transport(
     new TypeError("Failed to fetch"),
     new Response("gone", { status: 404 }),
+    new Response("down", { status: 502 }),
     new Response(bytes),
   );
-  const unreachable = { state: "unavailable", reason: "unreachable" };
-  assert.deepEqual(await check(uri, sha(bytes), t.fetch), unreachable);
+  assert.deepEqual(await check(uri, sha(bytes), t.fetch), {
+    state: "unavailable",
+    reason: "unreachable",
+  });
+  assert.equal(t.calls.length, 3);
   // The failed result is dropped from the cache once it settles.
   await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.deepEqual(await check(uri, sha(bytes), t.fetch), unreachable);
-  await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal((await check(uri, sha(bytes), t.fetch)).state, "verified");
-  assert.equal(t.calls.length, 3);
+  assert.equal(t.calls.length, 4);
+});
+
+test("an HTTPS reference is read from its own URL only", async () => {
+  const t = transport();
+  const uri = "https://example.com/evidence.json";
+  assert.deepEqual(await check(uri, sha("x"), t.fetch), {
+    state: "unavailable",
+    reason: "unreachable",
+  });
+  assert.deepEqual(t.calls, [uri]);
 });
 
 test("only ar:// and HTTPS references are fetched", async () => {
