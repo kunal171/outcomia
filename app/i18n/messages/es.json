@@ -2377,5 +2377,9 @@
   "Orders from wallets that left the club": "Órdenes de carteras que dejaron el club",
   "They can't fill and block the queue. Anyone can cancel them; the funds go back to their owner.": "No pueden ejecutarse y bloquean la cola. Cualquiera puede cancelarlas; los fondos vuelven a su propietario.",
   "Create a club multi-outcome market": "Crear un mercado de club de varios resultados",
-  "Club markets have no fallback resolver: any current club admin resolves them. After creation, open the market page to initialize its book and open trading.": "Los mercados de club no tienen resolutor de respaldo: cualquier administrador actual del club los resuelve. Tras crearlo, abre la página del mercado para inicializar su libro y abrir la negociación."
+  "Club markets have no fallback resolver: any current club admin resolves them. After creation, open the market page to initialize its book and open trading.": "Los mercados de club no tienen resolutor de respaldo: cualquier administrador actual del club los resuelve. Tras crearlo, abre la página del mercado para inicializar su libro y abrir la negociación.",
+  "Proposed result: {value0}. These amounts become final if it stands after the review and dispute window.": "Resultado propuesto: {value0}. Estos importes serán definitivos si se mantiene tras el periodo de revisión y disputa.",
+  "Won": "Ganó",
+  "Would win": "Ganaría",
+  "Would net": "Resultado neto"
 }
