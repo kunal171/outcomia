@@ -381,6 +381,28 @@ pub mod outcomia {
         )
     }
 
+    /// Splits collateral into a complete set (members only when the market is)
+    /// or merges one back (anyone holding it).
+    pub fn club_multi_outcome_complete_set(
+        ctx: Context<ClubMultiOutcomeCustody>,
+        quantity: u64,
+        split: bool,
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome_custody::handle_club_multi_outcome_complete_set(
+            ctx, quantity, split,
+        )
+    }
+
+    /// Redeems contracts of a resolved club multi-outcome market.
+    pub fn redeem_club_multi_outcome(
+        ctx: Context<ClubMultiOutcomeCustody>,
+        quantities: [u64; 8],
+    ) -> Result<()> {
+        crate::instructions::club_multi_outcome_custody::handle_redeem_club_multi_outcome(
+            ctx, quantities,
+        )
+    }
+
     /// Rests an order on a club multi-outcome book (members only when the market is).
     pub fn place_club_multi_outcome_order(
         ctx: Context<PlaceClubMultiOutcomeOrder>,

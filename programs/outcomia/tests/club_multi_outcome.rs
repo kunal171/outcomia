@@ -734,3 +734,115 @@ fn a_maker_who_left_is_not_filled_through_a_full_set() {
     c.f.fails(&t, ix, "ClubMembershipRequired");
     assert_eq!(&c.market().supplies[..3], &[0, 0, 0]);
 }
+
+// ---------------------------------------------------------------------------
+// MC3: complete sets and redemption.
+
+impl Clubs {
+    fn custody(&self, owner: &Pubkey) -> outcomia::accounts::ClubMultiOutcomeCustody {
+        let mint = self.f.mint;
+        outcomia::accounts::ClubMultiOutcomeCustody {
+            owner: *owner,
+            market: key(),
+            club_market: pda(&[CLUB_MARKET_SEED, key().as_ref()]),
+            member: self.member(owner),
+            position: position(owner),
+            mint,
+            asset_balance: cash(owner, &mint),
+            asset_authority: pda(&[ASSET_AUTHORITY_SEED, mint.as_ref()]),
+            asset_vault: pda(&[ASSET_VAULT_SEED, mint.as_ref()]),
+            market_authority: pda(&[VAULT_AUTHORITY_SEED, key().as_ref()]),
+            market_vault: pda(&[VAULT_SEED, key().as_ref(), mint.as_ref()]),
+            token_program: anchor_spl::token::ID,
+        }
+    }
+    fn set(&self, owner: &Pubkey, quantity: u64, split: bool) -> Instruction {
+        ix(
+            self.custody(owner),
+            outcomia::instruction::ClubMultiOutcomeCompleteSet { quantity, split },
+        )
+    }
+    fn redeem(&self, owner: &Pubkey, quantities: [u64; 8]) -> Instruction {
+        ix(
+            self.custody(owner),
+            outcomia::instruction::RedeemClubMultiOutcome { quantities },
+        )
+    }
+    /// Writes a final result into the market (resolution itself is MC4).
+    fn resolve(&mut self, result: MultiOutcomeResolution) {
+        let mut m = self.market();
+        m.status = PredictionStatus::Resolved;
+        m.final_outcome = Some(result);
+        let mut data = Vec::new();
+        m.try_serialize(&mut data).unwrap();
+        self.f.store(key(), data, outcomia::ID);
+    }
+}
+
+#[test]
+fn members_split_anyone_merges_and_redeems_including_former_members() {
+    let mut c = Clubs::ready();
+    let (a, b) = (c.trader(true), c.trader(true));
+    let stranger = c.trader(false);
+    let vault = pda(&[VAULT_SEED, key().as_ref(), c.f.mint.as_ref()]);
+
+    // Splitting is an entry: members only.
+    let ix = c.set(&stranger.pubkey(), 3, true);
+    c.f.fails(&stranger, ix, "ClubMembershipRequired");
+    let ix = c.set(&a.pubkey(), 6, true);
+    c.f.ok(&a, ix);
+    let ix = c.set(&b.pubkey(), 3, true);
+    c.f.ok(&b, ix);
+    assert_eq!(c.free(&a.pubkey()), 4_000_000);
+    assert_eq!(c.f.token_amount(&vault), 9_000_000);
+    assert_eq!(&c.market().supplies[..3], &[9, 9, 9]);
+
+    // Merging is an exit: a member who left still merges.
+    c.leave(&a.pubkey());
+    let ix = c.set(&a.pubkey(), 3, false);
+    c.f.ok(&a, ix);
+    assert_eq!(c.free(&a.pubkey()), 7_000_000);
+    assert_eq!(c.f.token_amount(&vault), 6_000_000);
+
+    // Redemption never needs membership: Draw wins.
+    c.resolve(MultiOutcomeResolution::Winner(outcome(1)));
+    let ix = c.redeem(&a.pubkey(), [3, 3, 3, 0, 0, 0, 0, 0]);
+    c.f.ok(&a, ix);
+    assert_eq!(
+        c.free(&a.pubkey()),
+        10_000_000,
+        "3 winning contracts paid 3 tokens"
+    );
+    let ix = c.redeem(&b.pubkey(), [3, 3, 3, 0, 0, 0, 0, 0]);
+    c.f.ok(&b, ix);
+    assert_eq!(c.f.token_amount(&vault), 0, "the reserve is fully paid out");
+    // Nothing left to redeem.
+    let ix = c.redeem(&b.pubkey(), [0, 3, 0, 0, 0, 0, 0, 0]);
+    assert!(c.f.send(&b, ix).is_err());
+}
+
+#[test]
+fn public_custody_never_reaches_a_club_market() {
+    let mut c = Clubs::ready();
+    let a = c.trader(true);
+    let mint = c.f.mint;
+    let public = ix(
+        outcomia::accounts::MultiOutcomeCustody {
+            owner: a.pubkey(),
+            market: key(),
+            position: position(&a.pubkey()),
+            mint,
+            asset_balance: cash(&a.pubkey(), &mint),
+            asset_authority: pda(&[ASSET_AUTHORITY_SEED, mint.as_ref()]),
+            asset_vault: pda(&[ASSET_VAULT_SEED, mint.as_ref()]),
+            market_authority: pda(&[VAULT_AUTHORITY_SEED, key().as_ref()]),
+            market_vault: pda(&[VAULT_SEED, key().as_ref(), mint.as_ref()]),
+            token_program: anchor_spl::token::ID,
+        },
+        outcomia::instruction::MultiOutcomeCompleteSet {
+            quantity: 3,
+            split: true,
+        },
+    );
+    c.f.fails(&a, public, "ConstraintSeeds");
+}
