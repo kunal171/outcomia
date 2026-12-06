@@ -2488,5 +2488,6 @@
   "{value0} active in 24h": "{value0} activos en 24 h",
   "{value0} open": "{value0} abiertos",
   "{value0} resolved": "{value0} resueltos",
-  "{value0}% of users": "{value0}% de los usuarios"
+  "{value0}% of users": "{value0}% de los usuarios",
+  "How Trending works": "Cómo funciona Tendencias"
 }

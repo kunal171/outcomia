@@ -2488,5 +2488,6 @@
   "{value0} active in 24h": "24 घंटे में {value0} सक्रिय",
   "{value0} open": "{value0} खुले",
   "{value0} resolved": "{value0} तय",
-  "{value0}% of users": "{value0}% यूज़र"
+  "{value0}% of users": "{value0}% यूज़र",
+  "How Trending works": "ट्रेंडिंग कैसे काम करता है"
 }

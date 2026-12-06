@@ -2,6 +2,11 @@
 .trending-page .route-heading p:not(.eyebrow) {
   max-width: 62ch;
 }
+/* "How Trending works": the same pill as "How predictions work". */
+.tr-help {
+  margin-top: var(--space-4);
+  text-decoration: none;
+}
 .tr-live {
   display: inline-flex;
   align-items: center;
