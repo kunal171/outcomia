@@ -53,7 +53,11 @@ const OPEN_ROUTES = new Set([
   "/contact",
 ]);
 const isOpenRoute = (path: string) =>
-  OPEN_ROUTES.has(path) || path.startsWith("/c/") || path.startsWith("/d/");
+  OPEN_ROUTES.has(path) ||
+  path.startsWith("/c/") ||
+  path.startsWith("/d/") ||
+  path === "/guide" ||
+  path.startsWith("/guide/");
 export { APP_HOME };
 
 export function NetworkBoundary({ children }: { children: ReactNode }) {

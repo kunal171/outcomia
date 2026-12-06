@@ -390,3 +390,16 @@ html[data-sidebar-collapsed="true"] {
     animation: none;
   }
 }
+/* "How to use" sits at the bottom, just above the network label. */
+.sidebar-nav.sidebar-help {
+  margin-top: auto;
+  padding-top: var(--space-4);
+}
+.sidebar-help + .sidebar-footer {
+  margin-top: var(--space-3);
+}
+@media (min-width: 1201px) {
+  html[data-sidebar-collapsed="true"] .app-sidebar .sidebar-nav.sidebar-help {
+    margin-top: auto;
+  }
+}
