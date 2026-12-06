@@ -528,6 +528,13 @@ function Content() {
             "The markets people are trading and watching right now, ranked by volume, traders, trades and page views.",
           )}
         </p>
+        <Link
+          className="help-trigger tr-help"
+          href="/guide/find-markets#trending"
+        >
+          <span aria-hidden="true">?</span>
+          {t("How Trending works")}
+        </Link>
       </div>
       {!INDEXER_ENABLED ? (
         <div className="access-card">

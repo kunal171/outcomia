@@ -2488,5 +2488,6 @@
   "{value0} active in 24h": "{value0} ativos em 24 h",
   "{value0} open": "{value0} abertos",
   "{value0} resolved": "{value0} resolvidos",
-  "{value0}% of users": "{value0}% dos usuários"
+  "{value0}% of users": "{value0}% dos usuários",
+  "How Trending works": "Como funciona o Em alta"
 }
