@@ -1374,10 +1374,14 @@ summary:focus-visible {
 .market-filter-notes .text-button:hover:enabled {
   color: var(--accent);
 }
+/* Search on its own row, then the five dropdowns side by side. */
 .market-filter-bar {
   display: grid;
-  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(140px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
+}
+.market-filter-search {
+  grid-column: 1 / -1;
 }
 .market-filter-bar label {
   display: grid;
@@ -1427,9 +1431,6 @@ summary:focus-visible {
 @media (max-width: 900px) {
   .market-filter-bar {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .market-filter-search {
-    grid-column: 1 / -1;
   }
 }
 @media (max-width: 560px) {
