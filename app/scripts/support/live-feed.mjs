@@ -65,39 +65,50 @@ export function desiredOutcome(spec, goals, over, abandoned) {
   return over ? "no" : null;
 }
 
-const ORDINAL = ["1st", "2nd", "3rd"];
-/** The markets of one match, with a rough fair YES price for the seed bids. */
-export function slate(home, away) {
-  const out = [];
-  const prior = { 1: 0.45, 2: 0.33, 3: 0.22 };
-  for (const n of [1, 2, 3])
-    for (const side of ["home", "away"]) {
-      const team = side === "home" ? home : away;
-      const other = side === "home" ? away : home;
-      out.push({
-        slug: `goal-${n}-${side}`,
-        kind: "goal",
-        n,
-        side,
-        name: `${team} score the ${ORDINAL[n - 1]} goal`,
-        question: `Will ${team} score the ${ORDINAL[n - 1]} goal of ${home} v ${away}?`,
-        yes: `Resolve YES if the ${ORDINAL[n - 1]} goal of the match in regulation time (including stoppage time) counts for ${team}. Own goals count for the team credited with them.`,
-        no: `Resolve NO if the ${ORDINAL[n - 1]} goal counts for ${other}, or if regulation time ends with fewer than ${n} goals.`,
-        p: prior[n],
-      });
-    }
-  for (const n of [2, 3])
-    out.push({
-      slug: `goals-${n}`,
-      kind: "goals",
+/** The pair of markets on the next goal at `score` (one per team), with a
+ * rough fair YES price for the seed bids: the chance of another goal in the
+ * minutes left (about 2.6 goals a match), split between the teams. GameDay
+ * live opens the first pair at kickoff and the next one after each goal. */
+export function nextGoal(home, away, score, minute = 0) {
+  const n = score.home + score.away + 1;
+  const at = `${score.home}-${score.away}`;
+  const left = Math.max(0, 90 - minute) / 90;
+  const p = Math.max(0.03, 0.5 * (1 - Math.exp(-2.6 * left)));
+  return ["home", "away"].map((side) => {
+    const team = side === "home" ? home : away;
+    const other = side === "home" ? away : home;
+    const mine = score[side];
+    const theirs = score[side === "home" ? "away" : "home"];
+    const after =
+      side === "home"
+        ? `${score.home + 1}-${score.away}`
+        : `${score.home}-${score.away + 1}`;
+    const name =
+      n === 1
+        ? `${team} score first`
+        : mine === theirs
+          ? `${team} take the lead from ${at}`
+          : mine + 1 === theirs
+            ? `${team} equalise from ${at}`
+            : mine < theirs
+              ? `${team} pull one back from ${at}`
+              : `${team} make it ${after}`;
+    return {
+      // From the 2nd goal on the slug carries the score it starts from.
+      slug: n === 1 ? `goal-1-${side}` : `goal-${n}-${side}-${at}`,
+      kind: "goal",
       n,
-      name: `${n} or more goals in ${home} v ${away}`.slice(0, 64),
-      question: `Will ${home} v ${away} have ${n} or more goals in regulation time?`,
-      yes: `Resolve YES once the match has ${n} goals in regulation time (including stoppage time).`,
-      no: `Resolve NO if regulation time ends with fewer than ${n} goals.`,
-      p: n === 2 ? 0.62 : 0.38,
-    });
-  return out;
+      side,
+      name: name.slice(0, 64),
+      question:
+        n === 1
+          ? `Will ${team} score the first goal of ${home} v ${away}?`
+          : `Will ${team} score the next goal of ${home} v ${away} at ${at}?`,
+      yes: `Resolve YES if the ${n === 1 ? "first goal of the match" : `next goal after ${at}`} in regulation time (including stoppage time) counts for ${team}, making it ${after}. Own goals count for the team credited with them.`,
+      no: `Resolve NO if that goal counts for ${other}, or if regulation time ends at ${at}.`,
+      p,
+    };
+  });
 }
 
 /** The parts of an API-Football fixture response that decide a market: kept

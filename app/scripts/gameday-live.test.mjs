@@ -186,26 +186,62 @@ test("goals keep the order seen; a taken-back goal drops that team's latest", ()
 });
 
 test("each market's outcome follows the goals, full time and abandonment", () => {
-  const specs = Object.fromEntries(
-    feed.slate("Athletic Club", "Real Madrid").map((s) => [s.slug, s]),
-  );
-  assert.equal(specs["goal-1-home"].name, "Athletic Club score the 1st goal");
-  assert.equal(Object.keys(specs).length, 8);
-  for (const s of Object.values(specs))
-    assert.ok(Buffer.byteLength(s.name) <= 64, s.name);
+  const goalSpec = (n, side) => ({ kind: "goal", n, side });
+  const totals = (n) => ({ kind: "goals", n });
   const goals = [{ side: "away" }, { side: "away" }];
-  const out = (slug, over = false, abandoned = false) =>
-    feed.desiredOutcome(specs[slug], goals, over, abandoned);
-  assert.equal(out("goal-1-home"), "no");
-  assert.equal(out("goal-1-away"), "yes");
-  assert.equal(out("goal-2-away"), "yes");
-  assert.equal(out("goals-2"), "yes");
-  assert.equal(out("goal-3-home"), null);
-  assert.equal(out("goals-3"), null);
-  assert.equal(out("goal-3-home", true), "no");
-  assert.equal(out("goals-3", true), "no");
-  assert.equal(out("goals-3", false, true), "invalid");
-  assert.equal(out("goal-1-away", false, true), "yes");
+  const out = (spec, over = false, abandoned = false) =>
+    feed.desiredOutcome(spec, goals, over, abandoned);
+  assert.equal(out(goalSpec(1, "home")), "no");
+  assert.equal(out(goalSpec(1, "away")), "yes");
+  assert.equal(out(goalSpec(2, "away")), "yes");
+  assert.equal(out(totals(2)), "yes");
+  assert.equal(out(goalSpec(3, "home")), null);
+  assert.equal(out(totals(3)), null);
+  assert.equal(out(goalSpec(3, "home"), true), "no");
+  assert.equal(out(totals(3), true), "no");
+  assert.equal(out(totals(3), false, true), "invalid");
+  assert.equal(out(goalSpec(1, "away"), false, true), "yes");
+});
+
+test("the next-goal pair is named from the score", () => {
+  const names = (h, a, minute) =>
+    feed
+      .nextGoal("Tottenham Hotspur", "Arsenal", { home: h, away: a }, minute)
+      .map((s) => [s.slug, s.name]);
+  assert.deepEqual(names(0, 0), [
+    ["goal-1-home", "Tottenham Hotspur score first"],
+    ["goal-1-away", "Arsenal score first"],
+  ]);
+  assert.deepEqual(names(0, 1), [
+    ["goal-2-home-0-1", "Tottenham Hotspur equalise from 0-1"],
+    ["goal-2-away-0-1", "Arsenal make it 0-2"],
+  ]);
+  assert.deepEqual(names(1, 1), [
+    ["goal-3-home-1-1", "Tottenham Hotspur take the lead from 1-1"],
+    ["goal-3-away-1-1", "Arsenal take the lead from 1-1"],
+  ]);
+  assert.deepEqual(names(0, 2), [
+    ["goal-3-home-0-2", "Tottenham Hotspur pull one back from 0-2"],
+    ["goal-3-away-0-2", "Arsenal make it 0-3"],
+  ]);
+  const [home] = feed.nextGoal("A", "B", { home: 2, away: 1 }, 30);
+  assert.match(home.question, /next goal of A v B at 2-1/);
+  assert.match(home.yes, /next goal after 2-1 .* making it 3-1/);
+  assert.match(home.no, /regulation time ends at 2-1/);
+  // The fair price falls as the minutes run out, never below 3 cents.
+  const price = (minute) =>
+    feed.nextGoal("A", "B", { home: 0, away: 0 }, minute)[0].p;
+  assert.ok(price(0) > 0.45 && price(0) < 0.5);
+  assert.ok(price(60) < price(0));
+  assert.equal(price(95), 0.03);
+  for (const h of [0, 3, 9])
+    for (const s of feed.nextGoal(
+      "Brighton & Hove Albion",
+      "Nottingham Forest",
+      { home: h, away: 9 },
+      0,
+    ))
+      assert.ok(Buffer.byteLength(s.name) <= 64, s.name);
 });
 
 test("evidence keeps what decides a market and drops the rest", () => {
