@@ -68,7 +68,8 @@ Invalid while the delay runs, as the rules say; trading had already stopped.
   ones are folded away below them.
 - Admins and live operators also see the controls on that page: pause all,
   pause one, send back open orders, reopen, settle or correct with evidence.
-  They are the manual fallback for the bot.
+  They are the manual fallback for the bot. Paid-out markets with no orders
+  left drop out of that list.
 
 ## Bot
 
