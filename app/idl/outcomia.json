@@ -8630,7 +8630,8 @@
     {
       "name": "match_club_complement",
       "docs": [
-        "Fills the best maker of the other outcome on a club book through the complete set."
+        "Fills the best maker of the other outcome on a club book through the complete set.",
+        "`expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`)."
       ],
       "discriminator": [
         19,
@@ -9004,7 +9005,8 @@
     {
       "name": "match_club_order",
       "docs": [
-        "Fills the best maker of the same outcome on a club book."
+        "Fills the best maker of the same outcome on a club book.",
+        "`expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`)."
       ],
       "discriminator": [
         126,
@@ -9242,7 +9244,8 @@
         "",
         "# Returns",
         "`Ok(())` after one maker-price fill and fee accrual; partial priority is preserved and",
-        "excess taker quantity is not posted."
+        "excess taker quantity is not posted.",
+        "`expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`)."
       ],
       "discriminator": [
         56,
@@ -10210,7 +10213,8 @@
         "",
         "# Returns",
         "`Ok(())` after up to one maker fills at its resting price; excess stays unposted and next",
-        "order ID is unchanged."
+        "order ID is unchanged.",
+        "`expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`)."
       ],
       "discriminator": [
         222,
@@ -10582,7 +10586,8 @@
         "Fills one maker of the other outcome on the same side of a binary shared book:",
         "two buys mint a YES+NO pair into the reserve, two sells merge one out of it.",
         "Inputs: taker outcome/side/limit/contracts and the maker's FIFO hints.",
-        "Errors: priority/crossing/funds/accounts/overflow. Returns: atomic maker-price fill."
+        "Errors: priority/crossing/funds/accounts/overflow. Returns: atomic maker-price fill.",
+        "`expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`)."
       ],
       "discriminator": [
         3,
@@ -10890,7 +10895,8 @@
       "name": "match_shared_order",
       "docs": [
         "Fills one shared-wallet maker. Inputs: taker/book/config, both users' claims, FIFO hints",
-        "and exact order units. Errors: priority/funds/accounts/overflow. Returns: atomic maker-price fill."
+        "and exact order units. Errors: priority/funds/accounts/overflow. Returns: atomic maker-price fill.",
+        "`expected_fee_bps` must equal the configured taker fee (`FeeQuoteChanged`)."
       ],
       "discriminator": [
         158,
@@ -18638,6 +18644,9 @@
         },
         {
           "name": "destination",
+          "docs": [
+            "Fees only ever go to the protocol treasury."
+          ],
           "writable": true
         },
         {
@@ -19026,6 +19035,9 @@
         },
         {
           "name": "destination",
+          "docs": [
+            "Fees only ever go to the protocol treasury."
+          ],
           "writable": true
         },
         {
@@ -19590,6 +19602,9 @@
         },
         {
           "name": "destination",
+          "docs": [
+            "Fees only ever go to the protocol treasury."
+          ],
           "writable": true
         },
         {
@@ -19661,10 +19676,6 @@
           "name": "amount",
           "type": "u64"
         }
-      ],
-      "docs": [
-        "Withdraws book-earned shared fees. Inputs: super-admin/config, book/vault and raw amount.",
-        "Errors: ownership, amount or CPI. Returns: equal fee/custody debit, no trader claim change."
       ]
     },
     {
@@ -24886,6 +24897,899 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "add_live_operator",
+      "docs": [
+        "Lets an active admin give a bot key the live-operator role."
+      ],
+      "discriminator": [
+        185,
+        42,
+        44,
+        140,
+        204,
+        48,
+        106,
+        210
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "live_operator",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  118,
+                  101,
+                  95,
+                  111,
+                  112,
+                  101,
+                  114,
+                  97,
+                  116,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "operator"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "operator",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "cancel_live_order",
+      "docs": [
+        "Cancels a resting order of a paused live market, refunding its owner."
+      ],
+      "discriminator": [
+        150,
+        169,
+        251,
+        113,
+        166,
+        72,
+        142,
+        134
+      ],
+      "accounts": [
+        {
+          "name": "operator",
+          "signer": true
+        },
+        {
+          "name": "operator_record",
+          "docs": [
+            "`require_live_operator`."
+          ]
+        },
+        {
+          "name": "market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  101,
+                  100,
+                  105,
+                  99,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "PredictionMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "live_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  118,
+                  101,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "book",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  97,
+                  114,
+                  101,
+                  100,
+                  95,
+                  98,
+                  111,
+                  111,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "base_balance",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "quote_balance",
+          "writable": true
+        },
+        {
+          "name": "position",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "order",
+          "writable": true
+        },
+        {
+          "name": "price_level",
+          "writable": true
+        },
+        {
+          "name": "previous_order",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "next_order",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "better_level",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "worse_level",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "level_rent_recipient",
+          "writable": true,
+          "optional": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "pause_live_prediction",
+      "docs": [
+        "Pauses a live market's trading at once (admin or live operator)."
+      ],
+      "discriminator": [
+        147,
+        246,
+        248,
+        130,
+        127,
+        216,
+        215,
+        3
+      ],
+      "accounts": [
+        {
+          "name": "operator",
+          "signer": true
+        },
+        {
+          "name": "operator_record",
+          "docs": [
+            "`require_live_operator`."
+          ]
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  101,
+                  100,
+                  105,
+                  99,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "PredictionMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "live_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  118,
+                  101,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "register_live_prediction",
+      "docs": [
+        "Makes a public binary market a GameDay live market of one fixture.",
+        "The market's resolver signs; payout comes 15 minutes after a result."
+      ],
+      "discriminator": [
+        175,
+        198,
+        90,
+        120,
+        245,
+        53,
+        130,
+        150
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "docs": [
+            "A public binary market; club markets live under another seed."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  101,
+                  100,
+                  105,
+                  99,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "PredictionMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "live_market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  118,
+                  101,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute",
+          "docs": [
+            "Created here with the live window unless an admin already gave the",
+            "market a window of 15 minutes or less."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "fixture_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "remove_live_operator",
+      "docs": [
+        "Lets an active admin take the live-operator role away from a key."
+      ],
+      "discriminator": [
+        107,
+        245,
+        120,
+        228,
+        39,
+        154,
+        44,
+        145
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "live_operator",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  118,
+                  101,
+                  95,
+                  111,
+                  112,
+                  101,
+                  114,
+                  97,
+                  116,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "live_operator.operator",
+                "account": "LiveOperator"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "resume_live_prediction",
+      "docs": [
+        "Reopens a paused live market once its order book is empty."
+      ],
+      "discriminator": [
+        143,
+        237,
+        123,
+        247,
+        80,
+        128,
+        214,
+        179
+      ],
+      "accounts": [
+        {
+          "name": "operator",
+          "signer": true
+        },
+        {
+          "name": "operator_record",
+          "docs": [
+            "`require_live_operator`."
+          ]
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  101,
+                  100,
+                  105,
+                  99,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "PredictionMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "live_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  118,
+                  101,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "book",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  97,
+                  114,
+                  101,
+                  100,
+                  95,
+                  98,
+                  111,
+                  111,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "settle_live_prediction",
+      "docs": [
+        "Stops a live market and proposes its result in one step, before or",
+        "after its close time (admin or live operator)."
+      ],
+      "discriminator": [
+        77,
+        237,
+        34,
+        229,
+        31,
+        252,
+        20,
+        42
+      ],
+      "accounts": [
+        {
+          "name": "operator",
+          "signer": true
+        },
+        {
+          "name": "operator_record",
+          "docs": [
+            "`require_live_operator`."
+          ]
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  101,
+                  100,
+                  105,
+                  99,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.market_id",
+                "account": "PredictionMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "live_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  118,
+                  101,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute",
+          "docs": [
+            "Created at registration, so the operator pays no rent here."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "outcome",
+          "type": {
+            "defined": {
+              "name": "PredictionResolution"
+            }
+          }
+        },
+        {
+          "name": "evidence_uri",
+          "type": "string"
+        },
+        {
+          "name": "evidence_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "correction",
+          "type": "bool"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -25408,6 +26312,32 @@
         138,
         81
       ]
+    },
+    {
+      "name": "LiveMarket",
+      "discriminator": [
+        11,
+        135,
+        34,
+        116,
+        74,
+        53,
+        127,
+        156
+      ]
+    },
+    {
+      "name": "LiveOperator",
+      "discriminator": [
+        203,
+        4,
+        197,
+        14,
+        223,
+        244,
+        102,
+        99
+      ]
     }
   ],
   "events": [
@@ -25877,6 +26807,71 @@
         224,
         61,
         65
+      ]
+    },
+    {
+      "name": "LiveOperatorChangedEvent",
+      "discriminator": [
+        66,
+        172,
+        203,
+        57,
+        105,
+        94,
+        220,
+        27
+      ]
+    },
+    {
+      "name": "LiveOrderCanceledEvent",
+      "discriminator": [
+        194,
+        183,
+        190,
+        200,
+        241,
+        137,
+        29,
+        189
+      ]
+    },
+    {
+      "name": "LivePredictionRegisteredEvent",
+      "discriminator": [
+        181,
+        142,
+        205,
+        222,
+        80,
+        167,
+        134,
+        95
+      ]
+    },
+    {
+      "name": "LivePredictionSettledEvent",
+      "discriminator": [
+        159,
+        18,
+        240,
+        27,
+        97,
+        187,
+        176,
+        219
+      ]
+    },
+    {
+      "name": "LivePredictionStatusEvent",
+      "discriminator": [
+        155,
+        254,
+        212,
+        229,
+        241,
+        92,
+        202,
+        125
       ]
     }
   ],
@@ -27090,6 +28085,26 @@
       "code": 6241,
       "name": "InvalidMarketDisputeWindow",
       "msg": "A market's own dispute window must be 15 minutes to the regular window, set before any proposal"
+    },
+    {
+      "code": 6242,
+      "name": "LiveOperatorRequired",
+      "msg": "Only an active admin or a live operator can run live markets"
+    },
+    {
+      "code": 6243,
+      "name": "LiveMarketUnavailable",
+      "msg": "A live market must be an unresolved public binary market of the signing resolver, with a review delay and dispute window of at most 15 minutes"
+    },
+    {
+      "code": 6244,
+      "name": "LiveTradingOpen",
+      "msg": "Pause the live market before cancelling its orders"
+    },
+    {
+      "code": 6245,
+      "name": "LiveResumeUnavailable",
+      "msg": "A paused live market reopens only before its close time, with no proposal and an empty order book"
     }
   ],
   "types": [
@@ -31919,6 +32934,201 @@
           }
         ]
       }
+    },
+    {
+      "name": "LiveMarket",
+      "docs": [
+        "Marks one public binary market as part of a live match. Its resolver",
+        "registers it, which lets admins and live operators settle it before its",
+        "close time.",
+        "",
+        "PDA: [\"live_market\", market]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "fixture_id",
+            "docs": [
+              "The match's id at the live data provider (an API-Football fixture id)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "registered_by",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LiveOperator",
+      "docs": [
+        "A key, usually a match-feed bot, that may pause, clear, reopen and settle",
+        "live markets. Added and removed by active admins.",
+        "",
+        "PDA: [\"live_operator\", operator]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "operator",
+            "type": "pubkey"
+          },
+          {
+            "name": "added_by",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LiveOperatorChangedEvent",
+      "docs": [
+        "An admin added (`active`) or removed a live operator key."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "operator",
+            "type": "pubkey"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LiveOrderCanceledEvent",
+      "docs": [
+        "A paused live market's resting order went back to its owner."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "order",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "operator",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LivePredictionRegisteredEvent",
+      "docs": [
+        "A market's resolver made it a live market of one fixture."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "fixture_id",
+            "type": "u64"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "dispute_window_seconds",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LivePredictionSettledEvent",
+      "docs": [
+        "A live market's result was proposed (or corrected) during or after the match."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "operator",
+            "type": "pubkey"
+          },
+          {
+            "name": "outcome",
+            "type": {
+              "defined": {
+                "name": "PredictionResolution"
+              }
+            }
+          },
+          {
+            "name": "correction",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LivePredictionStatusEvent",
+      "docs": [
+        "A live market was paused (Frozen) or reopened (Open)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "operator",
+            "type": "pubkey"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "PredictionStatus"
+              }
+            }
+          }
+        ]
+      }
     }
   ],
   "constants": [
@@ -32319,6 +33529,22 @@
       ],
       "type": "bytes",
       "value": "[118, 97, 117, 108, 116]"
+    },
+    {
+      "name": "LIVE_MARKET_SEED",
+      "docs": [
+        "Marks a public binary market as a GameDay live market: [\"live_market\", market]."
+      ],
+      "type": "bytes",
+      "value": "[108, 105, 118, 101, 95, 109, 97, 114, 107, 101, 116]"
+    },
+    {
+      "name": "LIVE_OPERATOR_SEED",
+      "docs": [
+        "Bot key allowed to run GameDay live markets: [\"live_operator\", operator]."
+      ],
+      "type": "bytes",
+      "value": "[108, 105, 118, 101, 95, 111, 112, 101, 114, 97, 116, 111, 114]"
     }
   ]
 }

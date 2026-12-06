@@ -454,3 +454,54 @@ pub struct MultiOutcomeRedeemedEvent {
     pub payout: u64,
     pub backing_reserve: u64,
 }
+
+/// Binary prediction result tags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub enum PredictionResolution {
+    Yes,
+    No,
+    Invalid,
+}
+
+/// GameDay live: an admin added (`active`) or removed a live operator key.
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct LiveOperatorChangedEvent {
+    pub operator: Pubkey,
+    pub admin: Pubkey,
+    pub active: bool,
+}
+
+/// GameDay live: a market's resolver made it a live market of one fixture.
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct LivePredictionRegisteredEvent {
+    pub market: Pubkey,
+    pub fixture_id: u64,
+    pub admin: Pubkey,
+    pub dispute_window_seconds: u64,
+}
+
+/// GameDay live: a live market was paused (Frozen) or reopened (Open).
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct LivePredictionStatusEvent {
+    pub market: Pubkey,
+    pub operator: Pubkey,
+    pub status: PredictionStatus,
+}
+
+/// GameDay live: a paused market's resting order went back to its owner.
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct LiveOrderCanceledEvent {
+    pub market: Pubkey,
+    pub order: Pubkey,
+    pub owner: Pubkey,
+    pub operator: Pubkey,
+}
+
+/// GameDay live: a live market's result was proposed or corrected.
+#[derive(Debug, Clone, PartialEq, Eq, BorshDeserialize, Serialize)]
+pub struct LivePredictionSettledEvent {
+    pub market: Pubkey,
+    pub operator: Pubkey,
+    pub outcome: PredictionResolution,
+    pub correction: bool,
+}
