@@ -197,16 +197,35 @@
   /* Draw in from left to right when a market or range first appears. */
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: pc-draw 0.8s var(--ease-out) forwards;
+  animation: pc-draw 1.4s cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
-/* The area is a low-alpha wash of the series colour. */
+/* The area is a low-alpha wash of the series colour, filling in behind the
+ * line as it draws. */
 .prediction-chart .pc-area {
   opacity: 0;
-  animation: pc-fade var(--dur-slow) var(--ease-out) 0.35s forwards;
+  animation: pc-fade 0.9s var(--ease-out) 0.6s forwards;
 }
 .prediction-chart .pc-live {
   /* Live updates glide the latest point to its new place. */
   transition: transform var(--dur-slow) var(--ease-out);
+}
+/* The live point appears when the line reaches it. */
+.prediction-chart .pc-live circle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.prediction-chart .pc-live circle:last-child {
+  transform: scale(0);
+  animation: pc-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 1.3s forwards;
+}
+/* Charts often load below the fold: hold every animation until the chart
+ * is on screen, so the reader sees it draw. */
+.prediction-chart:not(.pc-in-view) :is(.pc-line, .pc-area, .pc-pulse),
+.prediction-chart:not(.pc-in-view) .pc-live circle:last-child {
+  animation-play-state: paused;
+}
+.prediction-chart .pc-headline strong {
+  font-variant-numeric: tabular-nums;
 }
 .prediction-chart .pc-live circle {
   fill: currentColor;
@@ -216,10 +235,11 @@
   stroke-width: 2;
 }
 .prediction-chart .pc-pulse {
-  opacity: 0.45;
+  opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
-  animation: pc-pulse 1.8s var(--ease-out) infinite;
+  /* Starts once the drawn line has reached the live point. */
+  animation: pc-pulse 1.8s var(--ease-out) 1.6s infinite;
 }
 .prediction-chart .pc-cross line {
   stroke: var(--muted);
@@ -266,6 +286,11 @@
     stroke-dashoffset: 0;
   }
 }
+@keyframes pc-pop {
+  to {
+    transform: scale(1);
+  }
+}
 @keyframes pc-fade {
   to {
     opacity: 0.1;
@@ -293,6 +318,10 @@
   .prediction-chart .pc-pulse {
     animation: none;
     opacity: 0;
+  }
+  .prediction-chart .pc-live circle:last-child {
+    animation: none;
+    transform: none;
   }
   .prediction-chart .pc-live,
   .prediction-chart .pc-legend button[type="button"] {

@@ -43,12 +43,52 @@ const DAY = 86_400;
 /** Earlier history used to start a window at the price it already had. */
 const PRIOR_DAYS = 89;
 
+/** Animates a number toward `value`. Until `active` it shows `start`; then it
+ * moves from `start` to `value` in step with the line drawing in, and from
+ * the previous value on each later change. Jumps straight there when the
+ * reader prefers reduced motion. */
+function useCountUp(
+  value: number | null,
+  start: number | null,
+  active: boolean,
+  ms = 1400,
+) {
+  const [shown, setShown] = useState<number | null>(null);
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    if (value === null || !active) return;
+    const from = last.current ?? start ?? value;
+    last.current = value;
+    if (
+      from === value ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setShown(value);
+      return;
+    }
+    let frame = 0;
+    const began = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - began) / ms);
+      // The line's easing (cubic-bezier(0.65, 0, 0.35, 1)), near enough.
+      const eased = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
+      setShown(from + (value - from) * eased);
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+    // `start` only seeds the first run, so it is not a dependency.
+  }, [value, active, ms]);
+  return active ? shown : start;
+}
+
 /**
  * Prediction-market chart in the Polymarket style: a probability line per
  * outcome (one for binary markets), range tabs, a headline with the change
  * over the range, a hover crosshair and a pulsing live point. The line draws
- * itself in when a market or range first appears; live updates move it
- * without replaying that animation.
+ * itself in when a market or range first appears, but only once the chart is
+ * on screen (it often loads below the fold); live updates move it without
+ * replaying that animation.
  */
 export function PredictionChart(props: Props) {
   const [range, setRange] = useState<RangeLabel>("1D");
@@ -61,6 +101,8 @@ export function PredictionChart(props: Props) {
   const [hover, setHover] = useState<number | null>(null);
   const [width, setWidth] = useState(720);
   const box = useRef<HTMLDivElement | null>(null);
+  /** The chart has been on screen: animations hold until then. */
+  const [inView, setInView] = useState(false);
   // Earlier history changes rarely: reuse it for a minute per market/range
   // instead of refetching it on every live update.
   const priorCache = useRef<{
@@ -192,8 +234,6 @@ export function PredictionChart(props: Props) {
     revision,
   ]);
 
-  if (!INDEXER_ENABLED) return null;
-
   // Keep the previous range on screen until the new one arrives.
   const data = loaded;
   const series = (data?.lines ?? []).map((line, i) => ({
@@ -227,6 +267,28 @@ export function PredictionChart(props: Props) {
     ? current[0]
     : (current.find((s) => s.label === focused?.label) ?? null);
   const change = headline ? (headline.now - headline.start) * 100 : 0;
+  // Watch for the chart coming on screen only once its line exists: while
+  // it loads, the page above it is still shifting.
+  const hasLine = drawn.length > 0;
+  useEffect(() => {
+    if (!INDEXER_ENABLED || !hasLine || !box.current || inView) return;
+    if (typeof IntersectionObserver === "undefined") return setInView(true);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setInView(true);
+      },
+      { threshold: 0.35 },
+    );
+    observer.observe(box.current);
+    return () => observer.disconnect();
+  }, [hasLine, inView]);
+  const counted = useCountUp(
+    headline?.now ?? null,
+    headline?.start ?? null,
+    inView,
+  );
+
+  if (!INDEXER_ENABLED) return null;
   const timeLabel = (t: number) =>
     new Date(t * 1000).toLocaleString(
       undefined,
@@ -240,7 +302,10 @@ export function PredictionChart(props: Props) {
       : drawn.map((s) => ({ ...s, value: valueAt(s.line, hover) }));
 
   return (
-    <section className="prediction-chart pc-root" aria-labelledby={title}>
+    <section
+      className={`prediction-chart pc-root${inView ? " pc-in-view" : ""}`}
+      aria-labelledby={title}
+    >
       <div className="pc-head">
         <div>
           <h2 id={title} className="pc-title">
@@ -252,7 +317,7 @@ export function PredictionChart(props: Props) {
           </h2>
           {headline && (
             <p className="pc-headline">
-              <strong>{percent(headline.now)}</strong> chance
+              <strong>{percent(counted ?? headline.now)}</strong> chance
               {Math.abs(change) >= 0.05 && (
                 <span className={change > 0 ? "pc-up" : "pc-down"}>
                   {change > 0 ? "▲" : "▼"} {Math.abs(change).toFixed(1)} pts{" "}
