@@ -21,7 +21,8 @@ import {
   createChallengeInstruction,
   newChallengeId,
 } from "../../lib/challenges";
-import { FIXTURES, fixtureFor } from "../../lib/gameday-fixtures";
+import { fixtureFor, type Fixture } from "../../lib/gameday-fixtures";
+import { useGameDayFixtures } from "../gameday/use-fixtures";
 import { readableAmount } from "../../lib/market-display";
 import { getOutcomiaProgram } from "../../lib/outcomia";
 import { predictionCloseLabel } from "../../lib/prediction-display";
@@ -37,6 +38,7 @@ import { useCalloutMarket } from "./use-callout-market";
 
 export function CalloutCreate({ market }: { market: string | null }) {
   const { t } = useI18n();
+  const fixtures = useGameDayFixtures();
   if (!market)
     return (
       <CalloutShell>
@@ -44,7 +46,7 @@ export function CalloutCreate({ market }: { market: string | null }) {
           <p className="ui-eyebrow">{t("Callout")}</p>
           <h1 className="callout-question">{t("Pick a match to call")}</h1>
           <ul className="callout-fixtures">
-            {FIXTURES.flatMap((f) =>
+            {(fixtures ?? []).flatMap((f) =>
               f.markets.map((m) => (
                 <li key={m.address}>
                   <Link href={`/c/new?market=${m.address}`}>
@@ -58,13 +60,19 @@ export function CalloutCreate({ market }: { market: string | null }) {
         </section>
       </CalloutShell>
     );
-  return <Form market={market} />;
+  return <Form market={market} fixtures={fixtures ?? []} />;
 }
 
 /** Who may take the other side: whoever has the link, one wallet, or anyone. */
 type Who = "link" | "wallet" | "anyone";
 
-function Form({ market }: { market: string }) {
+function Form({
+  market,
+  fixtures,
+}: {
+  market: string;
+  fixtures: readonly Fixture[];
+}) {
   const { t, locale } = useI18n();
   const { data: m, error } = useCalloutMarket(market);
   const wallet = useAnchorWallet(),
@@ -82,7 +90,7 @@ function Form({ market }: { market: string }) {
       DIRECT_CHALLENGES_ENABLED ? "link" : "anyone",
     ),
     [friend, setFriend] = useState<PickedFriend | null>(null);
-  const fixture = fixtureFor(market);
+  const fixture = fixtureFor(fixtures, market);
 
   // Whole cents from 1 to 99, and whole contracts up to 10,000.
   const parsed = useMemo(() => {

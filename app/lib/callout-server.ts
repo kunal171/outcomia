@@ -6,22 +6,8 @@ import outcomiaIdl from "../idl/outcomia.json";
 import { calloutState, calloutTerms, parseOrderId } from "./callouts";
 import { challengePda, challengeTerms } from "./challenges";
 import { displayMetadata } from "./collateral-display";
-import { resolveHeliusDevnetUrl } from "./rpc-config";
+import { serverRpcUrl } from "./rpc-config";
 import { sharedBookPda, sharedOrderPda } from "./shared";
-
-function endpoint() {
-  const helius = resolveHeliusDevnetUrl(
-    process.env.HELIUS_RPC_URL,
-    process.env.HELIUS_API_KEY,
-  );
-  const configured = process.env.NEXT_PUBLIC_SOLANA_RPC_URL?.trim();
-  return (
-    helius ??
-    (configured?.startsWith("https://")
-      ? configured
-      : "https://api.devnet.solana.com")
-  );
-}
 
 export interface CalloutSummary {
   question: string;
@@ -56,7 +42,7 @@ export async function calloutSummary(
     if (!id) return null;
     const market = new PublicKey(marketAddress);
     const program = new Program(outcomiaIdl as Idl, {
-      connection: new Connection(endpoint(), "confirmed"),
+      connection: new Connection(serverRpcUrl(), "confirmed"),
     });
     const coder = program.coder.accounts;
     const connection = program.provider.connection;
@@ -132,7 +118,7 @@ export async function challengeSummary(
     const market = new PublicKey(marketAddress);
     const creator = new PublicKey(creatorAddress);
     const program = new Program(outcomiaIdl as Idl, {
-      connection: new Connection(endpoint(), "confirmed"),
+      connection: new Connection(serverRpcUrl(), "confirmed"),
     });
     const coder = program.coder.accounts;
     const connection = program.provider.connection;

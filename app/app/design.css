@@ -965,6 +965,12 @@ textarea.ui-input {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* The live score, from the match feed. */
+.gd-score {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .gd-fixture[data-live="paused"] {
   border-color: rgb(var(--warn-rgb) / 0.4);
 }

@@ -15,6 +15,80 @@ test("a fixture moves from open to closed, in play and full time", () => {
   assert.equal(g.fixtureStage(f, 1900 + g.MATCH_SECONDS), "full-time");
 });
 
-test("every fixture stops trading before kickoff", () => {
-  for (const f of g.FIXTURES) assert.ok(f.close < f.kickoff, f.home);
+test("the match feed's state wins over the clock", () => {
+  const f = { close: 1000, kickoff: 1900 };
+  const status = (state) => ({ state, clock: "", home: 0, away: 0 });
+  // A late kickoff: still before the match, so trading stays closed.
+  assert.equal(g.fixtureStage({ ...f, status: status("pre") }, 2000), "closed");
+  assert.equal(g.fixtureStage({ ...f, status: status("pre") }, 999), "open");
+  // A long stoppage: still in play past the usual length.
+  const late = 1900 + g.MATCH_SECONDS + 600;
+  assert.equal(g.fixtureStage({ ...f, status: status("in") }, late), "in-play");
+  assert.equal(
+    g.fixtureStage({ ...f, status: status("post") }, 1950),
+    "full-time",
+  );
+});
+
+test("an ESPN summary gives the match details", () => {
+  const summary = (state, slug = "eng.1") => ({
+    header: {
+      id: "401879209",
+      league: { name: "English Premier League", slug },
+      competitions: [
+        {
+          date: "2026-12-06T16:30Z",
+          status: {
+            displayClock: "67'",
+            type: { state, shortDetail: "67'" },
+          },
+          competitors: [
+            {
+              homeAway: "away",
+              score: "1",
+              team: { displayName: "Arsenal" },
+            },
+            {
+              homeAway: "home",
+              score: "2",
+              team: { displayName: "Tottenham Hotspur" },
+            },
+          ],
+        },
+      ],
+    },
+  });
+  const m = g.espnMatch(summary("in"));
+  assert.equal(m.fixtureId, 401879209);
+  assert.equal(m.home, "Tottenham Hotspur");
+  assert.equal(m.away, "Arsenal");
+  assert.equal(m.competition, "Premier League");
+  assert.equal(m.kickoff, Date.UTC(2026, 11, 6, 16, 30) / 1000);
+  assert.deepEqual(
+    { ...m.status },
+    { state: "in", clock: "67'", home: 2, away: 1 },
+  );
+  assert.equal(g.espnMatch(summary("pre")).status.clock, "");
+  assert.equal(
+    g.espnMatch(summary("pre", "por.1")).competition,
+    "English Premier League",
+  );
+});
+
+test("each pre-match market belongs to one match", () => {
+  const addresses = g.MATCH_MARKETS.flatMap((l) =>
+    l.markets.map((m) => m.address),
+  );
+  assert.equal(new Set(addresses).size, addresses.length);
+  const ids = g.MATCH_MARKETS.map((l) => l.fixtureId);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of ids) assert.ok(Number.isSafeInteger(id) && id > 0);
+});
+
+test("a market finds its match", () => {
+  const fixtures = [
+    { fixtureId: 1, markets: [{ address: "A", label: "Home to win" }] },
+  ];
+  assert.equal(g.fixtureFor(fixtures, "A").fixture.fixtureId, 1);
+  assert.equal(g.fixtureFor(fixtures, "B"), null);
 });

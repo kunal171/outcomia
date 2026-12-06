@@ -16,7 +16,8 @@ import {
   getOutcomiaReadProgram,
   type MarketMetadataAccount,
 } from "../../lib/outcomia";
-import { FIXTURES, fixtureStage } from "../../lib/gameday-fixtures";
+import { fixtureStage } from "../../lib/gameday-fixtures";
+import { useGameDayFixtures } from "./use-fixtures";
 import {
   bestBuyPrice,
   bestSellPrice,
@@ -137,7 +138,7 @@ function LiveMatchContent({ fixtureId }: { fixtureId: number }) {
     [connection],
   );
   const now = useNow();
-  const fixture = FIXTURES.find((f) => f.fixtureId === fixtureId);
+  const fixture = useGameDayFixtures()?.find((f) => f.fixtureId === fixtureId);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((v) => v + 1), []);
@@ -191,6 +192,12 @@ function LiveMatchContent({ fixtureId }: { fixtureId: number }) {
           )}
           {stage === "full-time" && (
             <span className="ui-badge">{t("Full time")}</span>
+          )}
+          {fixture?.status && fixture.status.state !== "pre" && (
+            <span className="gd-score">
+              {`${fixture.status.home}–${fixture.status.away}`}
+              {fixture.status.clock && ` · ${fixture.status.clock}`}
+            </span>
           )}
         </p>
         <h1 id="gd-match-title" className="ui-h2">
