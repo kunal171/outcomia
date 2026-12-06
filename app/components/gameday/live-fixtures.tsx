@@ -1,14 +1,46 @@
 "use client";
 /** The part of GameDay that works today: real devnet matches you can call. */
 import Link from "next/link";
-import { FIXTURES } from "../../lib/gameday-fixtures";
+import { useEffect, useState } from "react";
+import {
+  FIXTURES,
+  SHOWN_AFTER_KICKOFF,
+  fixtureStage,
+  type FixtureStage,
+} from "../../lib/gameday-fixtures";
 import { useI18n } from "../preferences-provider";
+
+/** The time in Unix seconds, updated every 15 seconds so a card moves from
+ * open to in play without a reload. */
+function useNow() {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now() / 1000), 15_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
 
 export function LiveFixtures() {
   const { t, locale } = useI18n();
-  const now = Date.now() / 1000;
-  const upcoming = FIXTURES.filter((f) => f.kickoff > now - 3 * 3600);
+  const now = useNow();
+  const upcoming = FIXTURES.filter(
+    (f) => f.kickoff > now - SHOWN_AFTER_KICKOFF,
+  );
   if (!upcoming.length) return null;
+  const badge: Record<FixtureStage, [string, string] | null> = {
+    open: null,
+    closed: ["ui-badge-warn", t("Trading closed")],
+    "in-play": ["ui-badge-no gd-in-play", t("In play")],
+    "full-time": ["", t("Full time")],
+  };
+  const note: Record<Exclude<FixtureStage, "open">, string> = {
+    closed: t("Trading closed before kickoff."),
+    "in-play": t("Trading is closed. The market settles after full time."),
+    "full-time": t(
+      "The result is proposed with evidence, then open to dispute before payouts.",
+    ),
+  };
   return (
     <section
       id="gd-live"
@@ -29,37 +61,65 @@ export function LiveFixtures() {
         </p>
       </div>
       <div className="gd-live-grid">
-        {upcoming.map((f) => (
-          <article key={`${f.home}-${f.away}`} className="ui-card gd-fixture">
-            <p className="ui-eyebrow">{f.competition}</p>
-            <h3>{`${f.home} v ${f.away}`}</h3>
-            <p className="gd-note">
-              {new Date(f.kickoff * 1000).toLocaleString(locale, {
-                weekday: "short",
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </p>
-            {f.markets.map((m) => (
-              <div key={m.address} className="gd-fixture-market">
-                <span>{t(m.label)}</span>
-                <div className="ui-actions">
-                  <Link
-                    className="ui-btn ui-btn-primary"
-                    href={`/c/new?market=${m.address}`}
-                  >
-                    {t("Call a friend")}
-                  </Link>
-                  <Link className="ui-btn" href={`/predictions/${m.address}`}>
-                    {t("Trade")}
-                  </Link>
-                </div>
+        {upcoming.map((f) => {
+          const stage = fixtureStage(f, now);
+          const status = badge[stage];
+          return (
+            <article
+              key={`${f.home}-${f.away}`}
+              className="ui-card gd-fixture"
+              data-stage={stage}
+            >
+              <div className="gd-fixture-head">
+                <p className="ui-eyebrow">{f.competition}</p>
+                {status && (
+                  <span className={`ui-badge ${status[0]}`}>{status[1]}</span>
+                )}
               </div>
-            ))}
-          </article>
-        ))}
+              <h3>{`${f.home} v ${f.away}`}</h3>
+              <p className="gd-note">
+                {new Date(f.kickoff * 1000).toLocaleString(locale, {
+                  weekday: "short",
+                  day: "numeric",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </p>
+              {f.markets.map((m) => (
+                <div key={m.address} className="gd-fixture-market">
+                  <span>{t(m.label)}</span>
+                  {stage !== "open" && <p className="gd-note">{note[stage]}</p>}
+                  <div className="ui-actions">
+                    {stage === "open" ? (
+                      <>
+                        <Link
+                          className="ui-btn ui-btn-primary"
+                          href={`/c/new?market=${m.address}`}
+                        >
+                          {t("Call a friend")}
+                        </Link>
+                        <Link
+                          className="ui-btn"
+                          href={`/predictions/${m.address}`}
+                        >
+                          {t("Trade")}
+                        </Link>
+                      </>
+                    ) : (
+                      <Link
+                        className="ui-btn"
+                        href={`/predictions/${m.address}`}
+                      >
+                        {t("View market")}
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </article>
+          );
+        })}
       </div>
     </section>
   );

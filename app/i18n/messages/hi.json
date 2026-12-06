@@ -2492,5 +2492,9 @@
   "{value0} open": "{value0} खुले",
   "{value0} resolved": "{value0} तय",
   "{value0}% of users": "{value0}% यूज़र",
-  "How Trending works": "ट्रेंडिंग कैसे काम करता है"
+  "How Trending works": "ट्रेंडिंग कैसे काम करता है",
+  "In play": "मैच जारी",
+  "Trading closed before kickoff.": "किकऑफ़ से पहले ट्रेडिंग बंद हो गई।",
+  "Trading is closed. The market settles after full time.": "ट्रेडिंग बंद है। मैच ख़त्म होने के बाद मार्केट सेटल होगा।",
+  "The result is proposed with evidence, then open to dispute before payouts.": "नतीजा सबूत के साथ प्रस्तावित होता है, फिर भुगतान से पहले उस पर विवाद किया जा सकता है।"
 }
