@@ -45,9 +45,10 @@
  * no key, for devnet demos: fixture ids are then ESPN match ids. The CLI
  * wallet (~/.config/solana/id.json) creates the markets and must be an
  * active admin. Report: target/devnet/live-<fixture>.json.
- * SOLANA_RPC_URL is the RPC endpoint (public devnet by default);
- * SOLANA_RPC_BACKUP_URL, if set, takes over when it rate-limits or fails
- * and carries the websocket subscriptions.
+ * SOLANA_RPC_URL is the RPC endpoint (public devnet by default). A backup
+ * endpoint takes over when it rate-limits or fails and carries the websocket
+ * subscriptions: Helius devnet with HELIUS_BACKUP_API_KEY, or any endpoint
+ * named by SOLANA_RPC_BACKUP_URL (which wins when both are set).
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -118,10 +119,19 @@ const rpc =
   env.HELIUS_RPC_URL ??
   env.NEXT_PUBLIC_SOLANA_RPC_URL ??
   "https://api.devnet.solana.com";
-/** A second RPC endpoint (SOLANA_RPC_BACKUP_URL), used when the first one
- * rate-limits, fails or is unreachable, and for websocket subscriptions,
- * which the public endpoint often refuses during a match. */
-const backup = env.SOLANA_RPC_BACKUP_URL;
+/** A second RPC endpoint, used when the first one rate-limits, fails or is
+ * unreachable, and for websocket subscriptions, which the public endpoint
+ * often refuses during a match: SOLANA_RPC_BACKUP_URL, else Helius devnet
+ * with HELIUS_BACKUP_API_KEY. */
+function backupUrl() {
+  if (env.SOLANA_RPC_BACKUP_URL) return env.SOLANA_RPC_BACKUP_URL;
+  const key = env.HELIUS_BACKUP_API_KEY?.trim();
+  if (!key) return undefined;
+  const url = new URL("https://devnet.helius-rpc.com/");
+  url.searchParams.set("api-key", key);
+  return url.toString();
+}
+const backup = backupUrl();
 const conn = new Connection(rpc, {
   commitment: "confirmed",
   ...(backup && {

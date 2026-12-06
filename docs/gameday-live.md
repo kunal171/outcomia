@@ -97,10 +97,11 @@ public scoreboard instead and needs no key; fixture ids are then ESPN match
 ids (`find` lists them; leagues are slugs such as `eng.1` or `esp.1`). That
 feed is for devnet demos only. `SOLANA_RPC_URL` picks the RPC endpoint (public
 devnet by default). The public endpoint rate-limits a bot during a match, so
-`SOLANA_RPC_BACKUP_URL` can name a second one (e.g. a Helius URL with its API
-key): requests fall back to it on a 429, a server error or no answer, and
-websocket subscriptions use it. Keep the key out of the repo; pass it from the
-environment. `run` polls the fixture every
+the bot can use a backup: requests fall back to it on a 429, a server error or
+no answer, and websocket subscriptions use it. Set `HELIUS_BACKUP_API_KEY` (a
+second Helius key, in the environment or `app/.env`) to use Helius devnet, or
+`SOLANA_RPC_BACKUP_URL` for any other endpoint; the URL wins when both are
+set. Keep keys out of the repo. `run` polls the fixture every
 `LIVE_POLL_SECONDS` (30):
 
 1. A goal, a red card, a VAR event or a suspension pauses every trading
