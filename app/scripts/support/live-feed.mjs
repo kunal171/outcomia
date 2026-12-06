@@ -115,3 +115,115 @@ export function evidenceView(body) {
     })),
   };
 }
+
+/** ESPN's soccer statuses as API-Football's short codes. */
+const ESPN_STATUS = {
+  STATUS_SCHEDULED: "NS",
+  STATUS_FIRST_HALF: "1H",
+  STATUS_HALFTIME: "HT",
+  STATUS_SECOND_HALF: "2H",
+  STATUS_END_OF_REGULATION: "BT",
+  STATUS_OVERTIME: "ET",
+  STATUS_FIRST_HALF_EXTRA_TIME: "ET",
+  STATUS_SECOND_HALF_EXTRA_TIME: "ET",
+  STATUS_HALFTIME_EXTRA_TIME: "BT",
+  STATUS_END_OF_EXTRATIME: "BT",
+  STATUS_SHOOTOUT: "P",
+  STATUS_FULL_TIME: "FT",
+  STATUS_FINAL: "FT",
+  STATUS_FINAL_AET: "AET",
+  STATUS_FINAL_PEN: "PEN",
+  STATUS_ABANDONED: "ABD",
+  STATUS_CANCELED: "CANC",
+  STATUS_POSTPONED: "PST",
+  STATUS_SUSPENDED: "SUSP",
+};
+
+/** "45'+3'" as API-Football's { elapsed, extra }. */
+function espnClock(text) {
+  const m = /(\d+)'(?:\+(\d+)')?/.exec(text ?? "");
+  return m
+    ? { elapsed: Number(m[1]), extra: m[2] ? Number(m[2]) : null }
+    : { elapsed: null, extra: null };
+}
+
+/** An ESPN match summary (site.api.espn.com …/soccer/all/summary?event=<id>)
+ * as an API-Football fixtures response, so the bot runs the same on either
+ * feed. Only what the bot reads is kept: status, teams, score and the goal,
+ * red card and VAR events. */
+export function fromEspn(summary) {
+  const c = summary.header.competitions[0];
+  const type = c.status.type;
+  const short =
+    ESPN_STATUS[type.name] ??
+    (type.state === "pre" ? "NS" : type.state === "post" ? "FT" : "LIVE");
+  const team = (side) => {
+    const t = c.competitors.find((x) => x.homeAway === side);
+    return {
+      id: Number(t.team.id),
+      name: t.team.displayName,
+      score: Number(t.score ?? 0),
+    };
+  };
+  const home = team("home"),
+    away = team("away");
+  const events = [];
+  for (const k of summary.keyEvents ?? []) {
+    const kind = k.type?.type ?? "";
+    const base = {
+      team: k.team?.id ? { id: Number(k.team.id) } : null,
+      time: espnClock(k.clock?.displayValue),
+      period: k.period?.number ?? null,
+    };
+    if (k.scoringPlay && !/shootout/.test(kind))
+      events.push({
+        ...base,
+        type: "Goal",
+        detail: /own/.test(kind)
+          ? "Own Goal"
+          : /penalty/.test(kind)
+            ? "Penalty"
+            : "Normal Goal",
+      });
+    else if (/red-card/.test(kind))
+      events.push({ ...base, type: "Card", detail: "Red Card" });
+    else if (/var/.test(kind))
+      events.push({ ...base, type: "Var", detail: k.type?.text ?? "VAR" });
+  }
+  // The regulation score once extra time starts: goals of the two halves.
+  const extra = ["ET", "BT", "P", "AET", "PEN"].includes(short);
+  const inRegulation = (side) =>
+    Math.min(
+      side.score,
+      events.filter(
+        (e) => e.type === "Goal" && e.team?.id === side.id && e.period <= 2,
+      ).length,
+    );
+  return {
+    response: [
+      {
+        fixture: {
+          id: Number(summary.header.id),
+          date: c.date,
+          status: {
+            short,
+            long: type.description,
+            elapsed: espnClock(c.status.displayClock).elapsed,
+          },
+        },
+        league: { name: summary.header.league?.name ?? "" },
+        teams: {
+          home: { id: home.id, name: home.name },
+          away: { id: away.id, name: away.name },
+        },
+        goals: { home: home.score, away: away.score },
+        score: {
+          fulltime: extra
+            ? { home: inRegulation(home), away: inRegulation(away) }
+            : { home: null, away: null },
+        },
+        events,
+      },
+    ],
+  };
+}

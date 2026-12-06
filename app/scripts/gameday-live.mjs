@@ -31,7 +31,9 @@
  * Without --send nothing is sent (transactions are simulated, uploads are
  * dry runs). LIVE_FIXTURE_FILE replaces the feed with a saved fixtures
  * response, for a rehearsal on devnet. API_FOOTBALL_KEY comes from the environment or ENV_FILE
- * (app/.env); API_FOOTBALL_HOST picks RapidAPI when it names it. The CLI
+ * (app/.env); API_FOOTBALL_HOST picks RapidAPI when it names it.
+ * LIVE_FEED=espn follows the match on ESPN's public scoreboard instead, with
+ * no key, for devnet demos: fixture ids are then ESPN match ids. The CLI
  * wallet (~/.config/solana/id.json) creates the markets and must be an
  * active admin. Report: target/devnet/live-<fixture>.json.
  */
@@ -50,6 +52,7 @@ import {
   STOPPED,
   desiredOutcome,
   evidenceView,
+  fromEspn,
   reconcileGoals,
   regulationScore,
   slate,
@@ -176,6 +179,33 @@ async function football(pathAndQuery) {
     remaining: r.headers.get("x-ratelimit-requests-remaining"),
   };
 }
+// ---- ESPN (keyless, devnet demos) -----------------------------------------------
+const espn = env.LIVE_FEED === "espn";
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer";
+async function espnGet(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`ESPN ${r.status}: ${url}`);
+  return r.json();
+}
+const FEED = espn
+  ? {
+      name: "ESPN",
+      source: (id) => `${ESPN}/all/summary?event=${id}`,
+      async fixture(id) {
+        const body = fromEspn(await espnGet(this.source(id)));
+        return {
+          body,
+          bytes: Buffer.from(JSON.stringify(body)),
+          remaining: "no limit",
+        };
+      },
+    }
+  : {
+      name: "API-Football",
+      source: (id) => `https://${host}/fixtures?id=${id}`,
+      fixture: (id) => football(`fixtures?id=${id}`),
+    };
+
 /** LIVE_FIXTURE_FILE stands in for the feed in a rehearsal: an API-Football
  * fixtures response saved to a file, edited by hand to play a match. */
 const fixtureOf = async (id) => {
@@ -185,9 +215,9 @@ const fixtureOf = async (id) => {
         const bytes = fs.readFileSync(file);
         return { body: JSON.parse(bytes), bytes, remaining: "rehearsal" };
       })()
-    : await football(`fixtures?id=${id}`);
+    : await FEED.fixture(id);
   const fx = r.body.response?.[0];
-  if (!fx) throw new Error(`API-Football has no fixture ${id}`);
+  if (!fx) throw new Error(`${FEED.name} has no fixture ${id}`);
   return { ...r, fx };
 };
 
@@ -210,6 +240,21 @@ async function find(date, league) {
     /^\d{4}-\d{2}-\d{2}$/,
     "usage: find <YYYY-MM-DD> [league-id]",
   );
+  if (espn) {
+    // ESPN leagues are slugs: eng.1, esp.1, ita.1, ger.1, uefa.champions…
+    const body = await espnGet(
+      `${ESPN}/${league ?? "all"}/scoreboard?dates=${date.replaceAll("-", "")}`,
+    );
+    for (const e of body.events ?? []) {
+      const c = e.competitions[0];
+      const side = (s) =>
+        c.competitors.find((x) => x.homeAway === s).team.displayName;
+      console.log(
+        `${e.id}\t${e.date.slice(11, 16)} UTC\t${e.season?.slug ?? ""}\t${side("home")} v ${side("away")}\t${c.status.type.name}`,
+      );
+    }
+    return log(`${body.events?.length ?? 0} matches (ESPN)`);
+  }
   const season =
     Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < 7 ? 1 : 0);
   const q = league
@@ -269,14 +314,13 @@ function rulesDocument(spec, fx, kickoff, competition) {
     schemaVersion: 1,
     question: spec.question,
     description: `${fx.teams.home.name} v ${fx.teams.away.name}, ${competition}, kickoff ${new Date(kickoff * 1000).toISOString().replace(".000Z", "Z")}. A GameDay live market: trading pauses when a goal, a red card or a VAR review is reported, orders resting at that moment go back to their owners before trading reopens, and the market settles as soon as its result is known.`,
-    resolutionSource: `API-Football fixture ${fx.fixture.id} (score and events), checked against the competition's official match report.`,
+    resolutionSource: `${FEED.name} match ${fx.fixture.id} (score and events), checked against the competition's official match report.`,
     resolutionRules: {
       yesCriteria: spec.yes,
       noCriteria: spec.no,
       invalidCriteria:
         "Resolve Invalid if the match is abandoned or not completed on its scheduled day, or if a goal that decided this market is overturned after trading stopped and the market can no longer be settled on the corrected score.",
-      evidenceRequirements:
-        "Provide the API-Football response for the fixture at the time of the decision (score and events) and the observation time in UTC.",
+      evidenceRequirements: `Provide the ${FEED.name} data for the match at the time of the decision (score and events) and the observation time in UTC.`,
       conflictingEvidencePolicy:
         "The official match report prevails over the data feed. A result proposed from the feed may be corrected during the review delay.",
     },
@@ -606,7 +650,7 @@ async function run(fixtureId) {
     const now = Math.floor(Date.now() / 1000);
     if (goalsChanged || alerts !== state.alerts)
       log(
-        `${status} ${fx.fixture.status.elapsed ?? "-"}' ${rec.home} ${score.home}-${score.away} ${rec.away}${goalsChanged ? " GOAL CHANGE" : ""}${alerts !== state.alerts ? " ALERT" : ""} (API left ${remaining ?? "?"})`,
+        `${status} ${fx.fixture.status.elapsed ?? "-"}' ${rec.home} ${score.home}-${score.away} ${rec.away}${goalsChanged ? " GOAL CHANGE" : ""}${alerts !== state.alerts ? " ALERT" : ""} (feed requests left ${remaining ?? "?"})`,
       );
 
     const addresses = specs.map((s) => new PublicKey(s.address));
@@ -664,7 +708,7 @@ async function run(fixtureId) {
           {
             fixture: id,
             observedAt: new Date().toISOString(),
-            source: `https://${host}/fixtures?id=${id}`,
+            source: FEED.source(id),
             regulationScore: score,
             goalOrder: goals.map((g) => g.side),
             decisions: decisions.map((d) => ({

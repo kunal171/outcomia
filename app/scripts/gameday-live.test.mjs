@@ -236,3 +236,75 @@ test("evidence keeps what decides a market and drops the rest", () => {
   ]);
   assert.equal(view.get, "fixtures");
 });
+
+test("an ESPN match reads like an API-Football fixture", () => {
+  const side = (homeAway, id, name, score) => ({
+    homeAway,
+    score: String(score),
+    team: { id: String(id), displayName: name },
+  });
+  const event = (type, team, clock, period, scoringPlay = false) => ({
+    type: { type },
+    team: team ? { id: String(team) } : undefined,
+    clock: { displayValue: clock },
+    period: { number: period },
+    scoringPlay,
+  });
+  const summary = (status, home, away, keyEvents) => ({
+    header: {
+      id: "401879209",
+      league: { name: "English Premier League" },
+      competitions: [
+        {
+          date: "2026-12-06T16:30Z",
+          status: { displayClock: "95'", type: status },
+          competitors: [
+            side("home", 367, "Tottenham Hotspur", home),
+            side("away", 359, "Arsenal", away),
+          ],
+        },
+      ],
+    },
+    keyEvents,
+  });
+  const second = { name: "STATUS_SECOND_HALF", state: "in" };
+  const fx = feed.fromEspn(
+    summary(second, 1, 1, [
+      event("yellow-card", 367, "10'", 1),
+      event("goal---header", 359, "45'+2'", 1, true),
+      event("penalty---scored", 367, "60'", 2, true),
+      event("red-card", 359, "70'", 2),
+      event("var---goal-disallowed", 367, "75'", 2),
+    ]),
+  ).response[0];
+  assert.equal(fx.fixture.id, 401879209);
+  assert.equal(fx.fixture.status.short, "2H");
+  assert.equal(fx.fixture.status.elapsed, 95);
+  assert.deepEqual(fx.teams.home, { id: 367, name: "Tottenham Hotspur" });
+  assert.deepEqual(fx.goals, { home: 1, away: 1 });
+  assert.deepEqual(
+    fx.events.map((e) => [e.type, e.detail, e.team.id, e.time.elapsed]),
+    [
+      ["Goal", "Normal Goal", 359, 45],
+      ["Goal", "Penalty", 367, 60],
+      ["Card", "Red Card", 359, 70],
+      ["Var", "VAR", 367, 75],
+    ],
+  );
+  assert.deepEqual(feed.regulationScore(fx), { home: 1, away: 1 });
+  // In extra time only the goals of the two halves count.
+  const et = feed.fromEspn(
+    summary({ name: "STATUS_FINAL_AET", state: "post" }, 2, 1, [
+      event("goal", 359, "30'", 1, true),
+      event("goal", 367, "80'", 2, true),
+      event("goal", 367, "105'", 3, true),
+    ]),
+  ).response[0];
+  assert.equal(et.fixture.status.short, "AET");
+  assert.deepEqual(feed.regulationScore(et), { home: 1, away: 1 });
+  // Unknown statuses fall back on the match state.
+  const done = feed.fromEspn(
+    summary({ name: "STATUS_SOMETHING", state: "post" }, 0, 0, []),
+  ).response[0];
+  assert.equal(done.fixture.status.short, "FT");
+});

@@ -8,7 +8,7 @@ minutes later. Admins and a bot they name run the markets; nobody else can.
 ## Markets
 
 Each match gets eight public binary markets, registered on chain under the
-match's API-Football fixture id:
+match's id in the live feed (API-Football, or ESPN on devnet):
 
 | Market | YES | NO |
 | --- | --- | --- |
@@ -67,8 +67,11 @@ node scripts/gameday-live.mjs run <fixture> --send      # follow the match
 
 Without `--send` it only simulates. It reads `API_FOOTBALL_KEY` from the
 environment or `app/.env`; the bot key is `~/.config/solana/outcomia-live-bot.json`
-(`BOT_KEY` to change it). `run` polls the fixture every `LIVE_POLL_SECONDS`
-(30):
+(`BOT_KEY` to change it). With `LIVE_FEED=espn` it follows the match on ESPN's
+public scoreboard instead and needs no key; fixture ids are then ESPN match
+ids (`find` lists them; leagues are slugs such as `eng.1` or `esp.1`). That
+feed is for devnet demos only. `run` polls the fixture every
+`LIVE_POLL_SECONDS` (30):
 
 1. A goal, a red card, a VAR event or a suspension pauses every trading
    market in one transaction.
@@ -87,5 +90,5 @@ bot before settling by hand, or it will put the feed's result back.
 **Limits.** API-Football updates live fixtures about every 15 seconds and the
 bot polls every 30, so trading can stay open for up to a minute after a goal.
 The free API plan allows 100 requests a day, which is not enough for a match
-at this rate. Markets are binary for now; first-goalscorer markets need
+at this rate; ESPN has no quota but no guarantee either. Markets are binary for now; first-goalscorer markets need
 lineups and are not created yet.
