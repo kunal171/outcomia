@@ -56,9 +56,11 @@ const CLOSING_SECONDS: Record<Closing, number> = {
 const CATEGORY_COLORS: Record<Category, string> = {
   football: "rgb(var(--hue-3-rgb))",
   crypto: "rgb(var(--hue-4-rgb))",
-  economy: "rgb(var(--hue-2-rgb))",
+  finance: "rgb(var(--hue-2-rgb))",
   sports: "rgb(var(--hue-1-rgb))",
-  other: "rgb(var(--hue-6-rgb))",
+  politics: "rgb(var(--hue-5-rgb))",
+  science: "rgb(var(--hue-6-rgb))",
+  other: "var(--muted)",
 };
 
 

@@ -106,10 +106,33 @@ test("payment token filter: list, counts, and a picked token with no markets", (
   assert.equal(none.list.length, 0);
   assert.ok(none.tokens.some(([t, n]) => t === other && n === 0));
 });
+test("category filter: list, counts, and markets without a category", () => {
+  const topics = ["sports", "crypto", undefined, "sports", "finance", "crypto", "politics", "sports"];
+  const tagged = all.map((i, n) => ({ ...i, topic: topics[n] }));
+  const pick = (over) =>
+    m.filterMarkets(tagged, { ...m.DEFAULT_FILTERS, ...over }, NOW);
+  // Live: alpha 10 (crypto), Beta (sports), alpha 2 (no category, so other).
+  assert.deepEqual([...pick({ topic: "sports" }).list].map((i) => i.name), ["Beta"]);
+  assert.deepEqual([...pick({ topic: "other" }).list].map((i) => i.name), ["alpha 2"]);
+  const r = pick({});
+  assert.deepEqual(Object.fromEntries(r.topics), {
+    all: 3, sports: 1, crypto: 1, finance: 0, politics: 0, science: 0, other: 1,
+  });
+  // Tabs, types and tokens count within the picked category.
+  const crypto = pick({ topic: "crypto" });
+  for (const [stage, n] of crypto.stages)
+    assert.equal(pick({ topic: "crypto", stage }).list.length, n, stage);
+  for (const [kind, n] of crypto.kinds)
+    assert.equal(pick({ topic: "crypto", kind }).list.length, n, kind);
+  // Categories count within the picked tab.
+  for (const [topic, n] of pick({ stage: "all" }).topics)
+    assert.equal(pick({ stage: "all", topic }).list.length, n, topic);
+});
 test("filters survive the address; bad values fall back", () => {
   const f = {
     stage: "expired",
     kind: "multi",
+    topic: "politics",
     sort: "popular",
     range: "7",
     query: "btc & eth",
@@ -120,7 +143,7 @@ test("filters survive the address; bad values fall back", () => {
   assert.deepEqual({ ...m.readFilters(search) }, f);
   assert.equal(m.writeFilters(search, m.DEFAULT_FILTERS), "?market=1");
   assert.deepEqual(
-    { ...m.readFilters("?status=x&sort=__proto__&days=9&type=&token=<script>") },
+    { ...m.readFilters("?status=x&sort=__proto__&days=9&type=&token=<script>&topic=football") },
     { ...m.DEFAULT_FILTERS },
   );
   assert.equal(m.writeFilters("", m.DEFAULT_FILTERS), "");

@@ -17,6 +17,7 @@ import { PredictionChart } from "./prediction-chart";
 import { SHARED_BALANCES_ENABLED } from "../lib/shared";
 import { useI18n } from "./preferences-provider";
 import { visibleMarket } from "../lib/market-visibility";
+import { topicOf } from "../lib/market-categories";
 import { tokenLabel } from "../lib/collateral-display";
 import {
   clubAccounts,
@@ -367,6 +368,7 @@ export function PredictionMarkets({
         close: binary.market.closeTs.toNumber(),
         name: binary.metadata?.displayName ?? binary.address.toBase58(),
         text: `${binary.metadata?.displayName ?? ""} ${binary.address.toBase58()}`,
+        topic: topicOf(binary.metadata?.displayName ?? ""),
         token: binary.market.collateralMint.toBase58(),
         // Yes and no are minted in pairs; after a payout one side remains.
         contracts: Math.max(
@@ -383,6 +385,7 @@ export function PredictionMarkets({
       text: [row.name, row.address, ...row.market.terms.outcomeLabels].join(
         " ",
       ),
+      topic: topicOf(row.name),
       token: row.market.collateralMint.toBase58(),
       contracts: Math.max(
         ...row.market.supplies.map((n) => Number(n.toString())),
@@ -712,6 +715,7 @@ export function PredictionMarkets({
             filters={filters}
             stages={result.stages}
             kinds={result.kinds}
+            topics={result.topics}
             tokens={result.tokens.map(([token, count]) => [
               token,
               count,

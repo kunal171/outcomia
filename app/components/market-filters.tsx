@@ -6,7 +6,10 @@ import {
   type Filters,
   type MarketKind,
   type StageTab,
+  type TopicTab,
+  writeFilters,
 } from "../lib/market-filter";
+import { TOPIC_LABELS } from "../lib/market-categories";
 import { useI18n } from "./preferences-provider";
 
 /** Status and type tabs, search, date range and sorting for a market list. */
@@ -14,12 +17,14 @@ export function MarketFilters({
   filters: f,
   stages,
   kinds,
+  topics,
   tokens,
   onChange,
 }: {
   filters: Filters;
   stages: (readonly [StageTab, number])[];
   kinds: (readonly [MarketKind, number])[];
+  topics: (readonly [TopicTab, number])[];
   /** Payment tokens: mint (or "all"), market count, display name. */
   tokens: [string, number, string][];
   onChange: (filters: Filters) => void;
@@ -52,7 +57,9 @@ export function MarketFilters({
   };
   // In past tabs "Latest close date" repeats "Recently closed".
   const sorts = past ? SORTS.filter((s) => s !== "latest") : SORTS;
-  const dirty = JSON.stringify(f) !== JSON.stringify(DEFAULT_FILTERS);
+  // Key order differs between parsed and default filters, so compare the
+  // address form instead.
+  const dirty = writeFilters("", f) !== "";
   return (
     <div className="market-filters">
       <div
@@ -88,6 +95,25 @@ export function MarketFilters({
             value={f.query}
             onChange={(e) => onChange({ ...f, query: e.target.value })}
           />
+        </label>
+        <label>
+          <span>{t("Category")}</span>
+          <select
+            value={f.topic}
+            onChange={(e) =>
+              onChange({ ...f, topic: e.target.value as TopicTab })
+            }
+          >
+            {topics.map(([value, count]) => (
+              <option
+                key={value}
+                value={value}
+                disabled={count === 0 && value !== f.topic && value !== "all"}
+              >
+                {`${value === "all" ? t("All categories") : t(TOPIC_LABELS[value])} (${count})`}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           <span>{t("Market type")}</span>
