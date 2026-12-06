@@ -8,6 +8,7 @@ mod leaderboards;
 mod markets;
 mod profiles;
 mod receipts;
+mod stats;
 mod subscriptions;
 mod wallet;
 use async_graphql::MergedObject;
@@ -24,6 +25,7 @@ pub struct Query(
     club_applications::ClubApplicationsQuery,
     challenges::ChallengesQuery,
     documents::DocumentsQuery,
+    stats::StatsQuery,
 );
 #[derive(MergedObject, Default)]
 pub struct Mutation(

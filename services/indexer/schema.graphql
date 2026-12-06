@@ -194,6 +194,17 @@ type CreatorRow {
 	traders: Int!
 }
 
+type DailyActivity {
+	"""
+	Unix seconds at 00:00 UTC.
+	"""
+	day: Int!
+	mint: String!
+	volume: String!
+	trades: Int!
+	traders: Int!
+}
+
 type IndexedAccount {
 	address: String!
 	accountType: String!
@@ -289,6 +300,18 @@ type MintStats {
 	biggestLoss: String
 }
 
+type MintVolume {
+	mint: String!
+	decimals: Int
+	"""
+	Most common quote symbol in its markets' metadata, if any.
+	"""
+	symbol: String
+	volume: String!
+	volume24h: String!
+	trades: Int!
+}
+
 type Mutation {
 	"""
 	Creates or replaces the signed-in user's profile (Solana or Canton sign-in).
@@ -338,6 +361,61 @@ enum Period {
 	WEEK
 	MONTH
 	ALL
+}
+
+type PlatformStats {
+	"""
+	Wallets the indexer knows: signed in, or seen registering on chain.
+	"""
+	users: Int!
+	"""
+	Of those, first seen in the last 24 hours.
+	"""
+	newUsers24h: Int!
+	profiles: Int!
+	"""
+	Distinct wallets on either side of a trade.
+	"""
+	traders: Int!
+	traders24h: Int!
+	"""
+	Fills between two different wallets.
+	"""
+	trades: Int!
+	trades24h: Int!
+	"""
+	Binary and multi-outcome markets, any status.
+	"""
+	predictionMarkets: Int!
+	spotMarkets: Int!
+	"""
+	Prediction markets still open, including ones past their close time
+	that wait for a result.
+	"""
+	openMarkets: Int!
+	resolvedMarkets: Int!
+	"""
+	Callouts (challenges) created, and how many were accepted.
+	"""
+	callouts: Int!
+	calloutsAccepted: Int!
+	clubs: Int!
+	"""
+	Unix seconds of the first indexed trade.
+	"""
+	firstTradeAt: Int
+	"""
+	The latest indexed trade slot; totals are current as of it.
+	"""
+	slot: String
+	"""
+	Volume per collateral mint, largest first.
+	"""
+	volume: [MintVolume!]!
+	"""
+	The last 30 days, oldest first; days without trades are left out.
+	"""
+	daily: [DailyActivity!]!
 }
 
 type Profile {
@@ -497,6 +575,11 @@ type Query {
 	or, for `ar://`, not yet in an Arweave block.
 	"""
 	archivedDocuments(problems: Boolean! = false, first: Int! = 50): [ArchivedDocument!]!
+	"""
+	Totals across the whole platform: users, traders, trades, markets,
+	callouts, clubs, volume per mint and the last 30 days of activity.
+	"""
+	platformStats: PlatformStats!
 }
 
 enum ReviewedTrack {
