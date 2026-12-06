@@ -27,9 +27,12 @@ devnet matches on it, and
   - **Needs a contract change:** a head-to-head account holding both stakes and
     both teams, settled by a proposal of each side's points from the published
     match report, with the usual review and dispute window.
+- **In-play trading:** [GameDay live](gameday-live.md) is built (live
+  operator role, pause and resume, operator cancellation, settling before the
+  close time, a match bot). Still to do: an order delay, order expiry,
+  first-goalscorer markets and multi-outcome live markets.
 - **Later, needing contract changes:** club GameDay
-  ([#68](https://github.com/kunal171/outcomia/issues/68)) and in-play trading
-  (order delay, pause and resume, order expiry, earlier proposals).
+  ([#68](https://github.com/kunal171/outcomia/issues/68)).
 
 ## Clubs
 

@@ -110,3 +110,129 @@ test("instructions pack into as few transactions as fit, in order", () => {
     tx.serialize({ requireAllSignatures: false, verifySignatures: false });
   }
 });
+
+const feed = await import("./support/live-feed.mjs");
+
+test("only regulation-time goals count", () => {
+  const fx = (short, goals, fulltime) => ({
+    fixture: { status: { short } },
+    goals,
+    score: { fulltime },
+  });
+  assert.deepEqual(feed.regulationScore(fx("2H", { home: 1, away: 0 })), {
+    home: 1,
+    away: 0,
+  });
+  assert.deepEqual(
+    feed.regulationScore(fx("AET", { home: 2, away: 1 }, { home: 1, away: 1 })),
+    { home: 1, away: 1 },
+  );
+  assert.deepEqual(feed.regulationScore(fx("NS", { home: null, away: null })), {
+    home: 0,
+    away: 0,
+  });
+});
+
+test("goals keep the order seen; a taken-back goal drops that team's latest", () => {
+  let goals = feed.reconcileGoals([], { home: 1, away: 0 });
+  assert.deepEqual(
+    goals.map((g) => g.side),
+    ["home"],
+  );
+  goals = feed.reconcileGoals(goals, { home: 1, away: 1 });
+  assert.deepEqual(
+    goals.map((g) => g.side),
+    ["home", "away"],
+  );
+  // Two goals between polls are ordered by their events' minutes.
+  const events = [
+    {
+      type: "Goal",
+      detail: "Normal Goal",
+      side: "home",
+      time: { elapsed: 10 },
+    },
+    {
+      type: "Goal",
+      detail: "Normal Goal",
+      side: "away",
+      time: { elapsed: 30 },
+    },
+    {
+      type: "Goal",
+      detail: "Missed Penalty",
+      side: "away",
+      time: { elapsed: 40 },
+    },
+    { type: "Goal", detail: "Penalty", side: "away", time: { elapsed: 61 } },
+    {
+      type: "Goal",
+      detail: "Normal Goal",
+      side: "home",
+      time: { elapsed: 58 },
+    },
+  ];
+  goals = feed.reconcileGoals(goals, { home: 2, away: 2 }, events);
+  assert.deepEqual(
+    goals.map((g) => g.side),
+    ["home", "away", "home", "away"],
+  );
+  // VAR takes the second home goal back.
+  goals = feed.reconcileGoals(goals, { home: 1, away: 2 }, events);
+  assert.deepEqual(
+    goals.map((g) => g.side),
+    ["home", "away", "away"],
+  );
+});
+
+test("each market's outcome follows the goals, full time and abandonment", () => {
+  const specs = Object.fromEntries(
+    feed.slate("Athletic Club", "Real Madrid").map((s) => [s.slug, s]),
+  );
+  assert.equal(specs["goal-1-home"].name, "Athletic Club score the 1st goal");
+  assert.equal(Object.keys(specs).length, 8);
+  for (const s of Object.values(specs))
+    assert.ok(Buffer.byteLength(s.name) <= 64, s.name);
+  const goals = [{ side: "away" }, { side: "away" }];
+  const out = (slug, over = false, abandoned = false) =>
+    feed.desiredOutcome(specs[slug], goals, over, abandoned);
+  assert.equal(out("goal-1-home"), "no");
+  assert.equal(out("goal-1-away"), "yes");
+  assert.equal(out("goal-2-away"), "yes");
+  assert.equal(out("goals-2"), "yes");
+  assert.equal(out("goal-3-home"), null);
+  assert.equal(out("goals-3"), null);
+  assert.equal(out("goal-3-home", true), "no");
+  assert.equal(out("goals-3", true), "no");
+  assert.equal(out("goals-3", false, true), "invalid");
+  assert.equal(out("goal-1-away", false, true), "yes");
+});
+
+test("evidence keeps what decides a market and drops the rest", () => {
+  const body = {
+    get: "fixtures",
+    response: [
+      {
+        fixture: { id: 1 },
+        league: {},
+        teams: {},
+        goals: {},
+        score: {},
+        events: [],
+        lineups: [1],
+        statistics: [2],
+        players: [3],
+      },
+    ],
+  };
+  const view = feed.evidenceView(body);
+  assert.deepEqual(Object.keys(view.response[0]), [
+    "fixture",
+    "league",
+    "teams",
+    "goals",
+    "score",
+    "events",
+  ]);
+  assert.equal(view.get, "fixtures");
+});

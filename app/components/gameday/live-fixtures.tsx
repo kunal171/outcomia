@@ -64,6 +64,26 @@ export function LiveFixtures() {
         {upcoming.map((f) => {
           const stage = fixtureStage(f, now);
           const status = badge[stage];
+          // GameDay live opens at kickoff, for matches with live markets.
+          const liveButton =
+            f.fixtureId === undefined ? null : stage === "open" ||
+              stage === "closed" ? (
+              <button
+                type="button"
+                className="ui-btn gd-live-button"
+                disabled
+                title={t("Opens at kickoff")}
+              >
+                {t("GameDay live")}
+              </button>
+            ) : (
+              <Link
+                className={`ui-btn gd-live-button${stage === "in-play" ? " ui-btn-primary" : ""}`}
+                href={`/gameday/match/${f.fixtureId}`}
+              >
+                {t("GameDay live")}
+              </Link>
+            );
           return (
             <article
               key={`${f.home}-${f.away}`}
@@ -114,28 +134,16 @@ export function LiveFixtures() {
                         {t("View market")}
                       </Link>
                     )}
-                    {i === f.markets.length - 1 &&
-                      f.fixtureId !== undefined &&
-                      (stage === "open" || stage === "closed" ? (
-                        <button
-                          type="button"
-                          className="ui-btn gd-live-button"
-                          disabled
-                          title={t("Opens at kickoff")}
-                        >
-                          {t("GameDay live")}
-                        </button>
-                      ) : (
-                        <Link
-                          className={`ui-btn gd-live-button${stage === "in-play" ? " ui-btn-primary" : ""}`}
-                          href={`/gameday/match/${f.fixtureId}`}
-                        >
-                          {t("GameDay live")}
-                        </Link>
-                      ))}
+                    {i === f.markets.length - 1 && liveButton}
                   </div>
                 </div>
               ))}
+              {f.markets.length === 0 && liveButton && (
+                <div className="gd-fixture-market">
+                  <span>{t("GameDay live")}</span>
+                  <div className="ui-actions">{liveButton}</div>
+                </div>
+              )}
             </article>
           );
         })}
