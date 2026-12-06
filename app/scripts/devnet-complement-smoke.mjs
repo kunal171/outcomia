@@ -111,9 +111,10 @@ const report = resuming
       resumedAt: new Date().toISOString(),
     }
   : { program: idl.address, startedAt: new Date().toISOString(), steps: [] };
-const save = () =>
+const save = () => {
   fs.mkdirSync(path.dirname(reportFile), { recursive: true });
   fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
+};
 const done = (label) => report.steps.some((s) => s.label === label);
 async function send(label, tx, signers) {
   if (done(label)) return console.log(`skip ${label}`);
