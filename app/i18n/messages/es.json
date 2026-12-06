@@ -2492,5 +2492,9 @@
   "{value0} open": "{value0} abiertos",
   "{value0} resolved": "{value0} resueltos",
   "{value0}% of users": "{value0}% de los usuarios",
-  "How Trending works": "Cómo funciona Tendencias"
+  "How Trending works": "Cómo funciona Tendencias",
+  "In play": "En juego",
+  "Trading closed before kickoff.": "La negociación cerró antes del inicio.",
+  "Trading is closed. The market settles after full time.": "La negociación está cerrada. El mercado se liquida al final del partido.",
+  "The result is proposed with evidence, then open to dispute before payouts.": "El resultado se propone con pruebas y se puede disputar antes de los pagos."
 }

@@ -2492,5 +2492,9 @@
   "{value0} open": "{value0} open",
   "{value0} resolved": "{value0} resolved",
   "{value0}% of users": "{value0}% of users",
-  "How Trending works": "How Trending works"
+  "How Trending works": "How Trending works",
+  "In play": "In play",
+  "Trading closed before kickoff.": "Trading closed before kickoff.",
+  "Trading is closed. The market settles after full time.": "Trading is closed. The market settles after full time.",
+  "The result is proposed with evidence, then open to dispute before payouts.": "The result is proposed with evidence, then open to dispute before payouts."
 }

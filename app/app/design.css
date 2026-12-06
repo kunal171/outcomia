@@ -921,6 +921,32 @@ textarea.ui-input {
   display: grid;
   gap: var(--space-2);
 }
+.gd-fixture-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+/* A pulsing dot while the match is being played. */
+.gd-in-play::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: gd-in-play 1.6s ease-in-out infinite;
+}
+@keyframes gd-in-play {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gd-in-play::before {
+    animation: none;
+  }
+}
 .gd-fixture-market {
   display: grid;
   gap: var(--space-2);
