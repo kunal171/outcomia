@@ -86,7 +86,7 @@ body:has(.ui-standalone) {
 }
 .ui-h3 {
   margin: 0 0 var(--space-3);
-  font-size: var(--text-h3);
+  font-size: var(--text-h2);
   font-weight: 600;
 }
 .ui-grid {
@@ -535,7 +535,7 @@ textarea.ui-input {
 }
 .design-face-sample {
   color: var(--ink);
-  font-size: var(--text-h3);
+  font-size: var(--text-h2);
   font-weight: 400;
 }
 .design-face[data-face="display"] .design-face-sample {
@@ -636,7 +636,7 @@ textarea.ui-input {
 }
 .rules-dialog-head h2 {
   margin: 0;
-  font-size: var(--text-h3);
+  font-size: var(--text-h2);
   font-weight: 600;
   line-height: 1.35;
 }
@@ -952,6 +952,35 @@ textarea.ui-input {
   gap: var(--space-2);
   padding-top: var(--space-3);
   border-top: 1px solid var(--line);
+}
+/* GameDay live: one match's in-play markets. */
+.gd-match .ui-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.gd-live-price {
+  font-size: var(--text-h2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.gd-fixture[data-live="paused"] {
+  border-color: rgb(var(--warn-rgb) / 0.4);
+}
+.gd-live-console {
+  margin-top: var(--space-5);
+}
+.gd-live-row {
+  display: grid;
+  gap: var(--space-2);
+}
+.gd-live-settle {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 @media (max-width: 480px) {
   .callout-card.callout-card {

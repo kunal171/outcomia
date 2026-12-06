@@ -245,3 +245,15 @@ pub const MIN_MARKET_DISPUTE_WINDOW_SECONDS: u64 = 15 * 60;
 
 /// Seed for a direct challenge: one creator's stake, acceptable by one key.
 pub const CHALLENGE_SEED: &[u8] = b"challenge";
+
+/// Bot key allowed to run GameDay live markets: ["live_operator", operator].
+#[constant]
+pub const LIVE_OPERATOR_SEED: &[u8] = b"live_operator";
+
+/// Marks a public binary market as a GameDay live market: ["live_market", market].
+#[constant]
+pub const LIVE_MARKET_SEED: &[u8] = b"live_market";
+
+/// Longest review delay and dispute window of a live market (15 minutes), so
+/// a result proposed during a match pays out 15 minutes later.
+pub const LIVE_PAYOUT_SECONDS: u64 = 15 * 60;

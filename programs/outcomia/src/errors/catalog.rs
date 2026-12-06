@@ -636,4 +636,12 @@ pub enum OutcomiaError {
     NotProposedSuperAdmin = 240,
     #[msg("A market's own dispute window must be 15 minutes to the regular window, set before any proposal")]
     InvalidMarketDisputeWindow = 241,
+    #[msg("Only an active admin or a live operator can run live markets")]
+    LiveOperatorRequired = 242,
+    #[msg("A live market must be an unresolved public binary market of the signing resolver, with a review delay and dispute window of at most 15 minutes")]
+    LiveMarketUnavailable = 243,
+    #[msg("Pause the live market before cancelling its orders")]
+    LiveTradingOpen = 244,
+    #[msg("A paused live market reopens only before its close time, with no proposal and an empty order book")]
+    LiveResumeUnavailable = 245,
 }

@@ -146,23 +146,28 @@ function Content() {
 }
 
 export function GameDayPage() {
+  return (
+    <GameDayShell>
+      <Content />
+    </GameDayShell>
+  );
+}
+
+/** Inside the app for a connected Solana wallet; standalone otherwise. */
+export function GameDayShell({ children }: { children: ReactNode }) {
   const { chain } = useNetworkWallet();
   if (chain === "solana")
     return (
       <div className="app-shell">
         <AppHeader />
-        <main className="route-shell">
-          <Content />
-        </main>
+        <main className="route-shell">{children}</main>
       </div>
     );
   return (
     <div className="ui-standalone gd-standalone">
       <div className="entry-shell">
         <NetworkHeader />
-        <main>
-          <Content />
-        </main>
+        <main>{children}</main>
       </div>
     </div>
   );

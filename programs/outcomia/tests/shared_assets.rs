@@ -2660,3 +2660,488 @@ fn markets_without_their_own_window_keep_the_regular_one() {
     clock(&mut f, 86_500);
     assert!(f.send(&[advance(market, 2)]));
 }
+
+// ----- GameDay live markets -----
+
+fn live_book(f: &mut Fixture, market: Pubkey) -> Pubkey {
+    let (book, bump) =
+        Pubkey::find_program_address(&[SHARED_BOOK_SEED, market.as_ref()], &outcomia::ID);
+    store(
+        &mut f.svm,
+        book,
+        &SharedBook {
+            market,
+            authority: f.owner.pubkey(),
+            kind: MarketKind::Prediction,
+            base_mint: Pubkey::default(),
+            quote_mint: f.mint,
+            base_decimals: 0,
+            quote_decimals: 6,
+            price_tick: 10_000,
+            quantity_lot: 1,
+            payout_per_contract: 1_000_000,
+            best_prices: [None; 4],
+            next_order_id: 1,
+            open_order_count: 0,
+            accrued_quote_fees: 0,
+            bump,
+        },
+    );
+    book
+}
+fn live_bid(f: &Fixture, market: Pubkey, book: Pubkey, position: Pubkey, id: u64) -> Instruction {
+    ix(
+        outcomia::accounts::PlaceSharedOrder {
+            owner: f.owner.pubkey(),
+            market,
+            book,
+            base_balance: None,
+            quote_balance: f.balance,
+            position: Some(position),
+            order: pda(SHARED_ORDER_SEED, &[book.as_ref(), &id.to_le_bytes()]),
+            price_level: pda(
+                SHARED_LEVEL_SEED,
+                &[book.as_ref(), b"yes", b"bid", &400_000u64.to_le_bytes()],
+            ),
+            tail: None,
+            better_level: None,
+            worse_level: None,
+            system_program: system_program::ID,
+        },
+        outcomia::instruction::PlaceSharedOrder {
+            outcome: SharedOutcome::Yes,
+            side: OrderSide::Bid,
+            price: 400_000,
+            quantity: 3,
+            order_id: id,
+        },
+    )
+}
+fn add_operator(f: &Fixture, operator: Pubkey) -> Instruction {
+    ix(
+        outcomia::accounts::AddLiveOperator {
+            admin: f.owner.pubkey(),
+            admin_record: pda(ADMIN_SEED, &[f.owner.pubkey().as_ref()]),
+            live_operator: pda(LIVE_OPERATOR_SEED, &[operator.as_ref()]),
+            system_program: system_program::ID,
+        },
+        outcomia::instruction::AddLiveOperator { operator },
+    )
+}
+fn register_live(admin: Pubkey, market: Pubkey) -> Instruction {
+    ix(
+        outcomia::accounts::RegisterLivePrediction {
+            admin,
+            admin_record: pda(ADMIN_SEED, &[admin.as_ref()]),
+            market,
+            live_market: pda(LIVE_MARKET_SEED, &[market.as_ref()]),
+            dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+            dispute: pda(MARKET_DISPUTE_SEED, &[market.as_ref()]),
+            system_program: system_program::ID,
+        },
+        outcomia::instruction::RegisterLivePrediction { fixture_id: 1_234 },
+    )
+}
+/// The signer's live-operator record, or its admin record when `admin`.
+fn operator_record(signer: Pubkey, admin: bool) -> Pubkey {
+    let seed = if admin {
+        ADMIN_SEED
+    } else {
+        LIVE_OPERATOR_SEED
+    };
+    pda(seed, &[signer.as_ref()])
+}
+fn pause(signer: Pubkey, admin: bool, market: Pubkey) -> Instruction {
+    ix(
+        outcomia::accounts::OperateLivePrediction {
+            operator: signer,
+            operator_record: operator_record(signer, admin),
+            market,
+            live_market: pda(LIVE_MARKET_SEED, &[market.as_ref()]),
+        },
+        outcomia::instruction::PauseLivePrediction {},
+    )
+}
+fn resume(signer: Pubkey, admin: bool, market: Pubkey, book: Pubkey) -> Instruction {
+    ix(
+        outcomia::accounts::ResumeLivePrediction {
+            operator: signer,
+            operator_record: operator_record(signer, admin),
+            market,
+            live_market: pda(LIVE_MARKET_SEED, &[market.as_ref()]),
+            book,
+        },
+        outcomia::instruction::ResumeLivePrediction {},
+    )
+}
+fn cancel_live(
+    f: &Fixture,
+    signer: Pubkey,
+    market: Pubkey,
+    book: Pubkey,
+    position: Pubkey,
+    id: u64,
+) -> Instruction {
+    ix(
+        outcomia::accounts::CancelLiveOrder {
+            operator: signer,
+            operator_record: operator_record(signer, false),
+            market,
+            live_market: pda(LIVE_MARKET_SEED, &[market.as_ref()]),
+            book,
+            base_balance: None,
+            quote_balance: f.balance,
+            position: Some(position),
+            order: pda(SHARED_ORDER_SEED, &[book.as_ref(), &id.to_le_bytes()]),
+            price_level: pda(
+                SHARED_LEVEL_SEED,
+                &[book.as_ref(), b"yes", b"bid", &400_000u64.to_le_bytes()],
+            ),
+            previous_order: None,
+            next_order: None,
+            better_level: None,
+            worse_level: None,
+            level_rent_recipient: Some(f.owner.pubkey()),
+        },
+        outcomia::instruction::CancelLiveOrder {},
+    )
+}
+fn settle(
+    signer: Pubkey,
+    admin: bool,
+    market: Pubkey,
+    outcome: PredictionResolution,
+    correction: bool,
+) -> Instruction {
+    ix(
+        outcomia::accounts::SettleLivePrediction {
+            operator: signer,
+            operator_record: operator_record(signer, admin),
+            market,
+            live_market: pda(LIVE_MARKET_SEED, &[market.as_ref()]),
+            dispute_config: pda(DISPUTE_CONFIG_SEED, &[]),
+            dispute: pda(MARKET_DISPUTE_SEED, &[market.as_ref()]),
+        },
+        outcomia::instruction::SettleLivePrediction {
+            outcome,
+            evidence_uri: "ar://goal".into(),
+            evidence_hash: [9; 32],
+            correction,
+        },
+    )
+}
+/// Sends one instruction signed by `signer` and checks it fails with `error`.
+fn live_fails(f: &mut Fixture, signer: &Keypair, instruction: Instruction, error: &str) {
+    f.svm.expire_blockhash();
+    let msg = Message::new_with_blockhash(
+        &[instruction],
+        Some(&signer.pubkey()),
+        &f.svm.latest_blockhash(),
+    );
+    let tx = VersionedTransaction::try_new(VersionedMessage::Legacy(msg), &[signer]).unwrap();
+    let logs = f
+        .svm
+        .send_transaction(tx)
+        .expect_err("transaction should fail")
+        .meta
+        .logs;
+    let needle = format!("Error Code: {error}.");
+    assert!(
+        logs.iter().any(|l| l.contains(&needle)),
+        "expected {error}: {logs:#?}"
+    );
+}
+fn bot(f: &mut Fixture) -> Keypair {
+    let bot = Keypair::new();
+    f.svm
+        .airdrop(&bot.pubkey(), 1_000_000_000)
+        .expect("bot fees");
+    bot
+}
+
+/// A goal mid-match: the bot pauses the market, sends the resting order back
+/// to its owner, reopens it on an empty book, then settles it before the close
+/// time; the result pays out after the 10-second delay.
+#[test]
+fn a_live_operator_pauses_clears_reopens_and_settles_before_the_close() {
+    let mut f = Fixture::new();
+    clock(&mut f, 1);
+    assert!(f.send(&[f.init(), f.transfer(10_000_000, false)]));
+    let (market, position) = prediction(&mut f);
+    let book = live_book(&mut f, market);
+    let bot = bot(&mut f);
+    let b = bot.pubkey();
+
+    // Not a live market and not an operator yet.
+    assert!(!send_as(&mut f, &bot, |_| pause(b, false, market)));
+    assert!(f.send(&[add_operator(&f, b)]));
+    assert!(!f.send(&[add_operator(&f, b)]));
+    assert!(!send_as(&mut f, &bot, |_| pause(b, false, market)));
+
+    let owner = f.owner.pubkey();
+    assert!(f.send(&[register_live(owner, market)]));
+    let live: LiveMarket = load(&f, pda(LIVE_MARKET_SEED, &[market.as_ref()]));
+    assert_eq!(
+        (live.market, live.fixture_id, live.registered_by),
+        (market, 1_234, owner)
+    );
+    // The test dispute settings' 1-second regular window is under 15 minutes.
+    let dispute: MarketDispute = load(&f, pda(MARKET_DISPUTE_SEED, &[market.as_ref()]));
+    assert_eq!((dispute.market, dispute.window_seconds), (market, 1));
+    assert!(!f.send(&[register_live(owner, market)]));
+
+    clock(&mut f, 10);
+    assert!(f.send(&[live_bid(&f, market, book, position, 1)]));
+    assert_eq!((f.ledger().free, f.ledger().locked), (8_800_000, 1_200_000));
+    // Orders are cancelled only while the market is paused; it reopens only
+    // from a pause.
+    let call = cancel_live(&f, b, market, book, position, 1);
+    live_fails(&mut f, &bot, call, "LiveTradingOpen");
+    live_fails(
+        &mut f,
+        &bot,
+        resume(b, false, market, book),
+        "LiveResumeUnavailable",
+    );
+
+    clock(&mut f, 20);
+    assert!(send_as(&mut f, &bot, |_| pause(b, false, market)));
+    let m: PredictionMarket = load(&f, market);
+    assert_eq!(m.status, PredictionStatus::Frozen);
+    assert!(!send_as(&mut f, &bot, |_| pause(b, false, market)));
+    assert!(!f.send(&[live_bid(&f, market, book, position, 2)]));
+    // The old order must go before trading resumes.
+    live_fails(
+        &mut f,
+        &bot,
+        resume(b, false, market, book),
+        "LiveResumeUnavailable",
+    );
+    assert!(send_as(&mut f, &bot, |f| cancel_live(
+        f, b, market, book, position, 1
+    )));
+    assert_eq!((f.ledger().free, f.ledger().locked), (10_000_000, 0));
+    let order: SharedOrder = load(
+        &f,
+        pda(SHARED_ORDER_SEED, &[book.as_ref(), &1u64.to_le_bytes()]),
+    );
+    assert_eq!((order.owner, order.status), (owner, OrderStatus::Canceled));
+    assert!(send_as(&mut f, &bot, |_| resume(b, false, market, book)));
+    let m: PredictionMarket = load(&f, market);
+    assert_eq!(m.status, PredictionStatus::Open);
+    assert!(f.send(&[live_bid(&f, market, book, position, 2)]));
+
+    // A wallet that is neither admin nor operator cannot use the bot's record.
+    let stranger = Keypair::new();
+    f.svm.airdrop(&stranger.pubkey(), 1_000_000_000).unwrap();
+    let s = stranger.pubkey();
+    let forged = ix(
+        outcomia::accounts::OperateLivePrediction {
+            operator: s,
+            operator_record: operator_record(b, false),
+            market,
+            live_market: pda(LIVE_MARKET_SEED, &[market.as_ref()]),
+        },
+        outcomia::instruction::PauseLivePrediction {},
+    );
+    live_fails(&mut f, &stranger, forged, "LiveOperatorRequired");
+    live_fails(
+        &mut f,
+        &stranger,
+        pause(s, true, market),
+        "LiveOperatorRequired",
+    );
+    let call = settle(s, false, market, PredictionResolution::Yes, false);
+    live_fails(&mut f, &stranger, call, "LiveOperatorRequired");
+
+    // The goal decides it: one step stops trading and proposes YES at 50,
+    // before the close at 100.
+    clock(&mut f, 50);
+    assert!(send_as(&mut f, &bot, |_| settle(
+        b,
+        false,
+        market,
+        PredictionResolution::Yes,
+        false
+    )));
+    let m: PredictionMarket = load(&f, market);
+    assert_eq!(m.status, PredictionStatus::Proposed);
+    let p = m.proposal.expect("proposal");
+    assert_eq!(
+        (p.outcome, p.proposed_at, p.evidence_uri.as_str()),
+        (PredictionResolution::Yes, 50, "ar://goal")
+    );
+    assert!(!f.send(&[live_bid(&f, market, book, position, 3)]));
+    assert!(!send_as(&mut f, &bot, |_| resume(b, false, market, book)));
+    // The order left from before the result goes back to its owner too.
+    assert!(send_as(&mut f, &bot, |f| cancel_live(
+        f, b, market, book, position, 2
+    )));
+    assert_eq!((f.ledger().free, f.ledger().locked), (10_000_000, 0));
+
+    clock(&mut f, 59);
+    assert!(!f.send(&[advance(market, 2)]));
+    clock(&mut f, 60);
+    assert!(f.send(&[advance(market, 2)]));
+    let m: PredictionMarket = load(&f, market);
+    assert_eq!(
+        (m.status, m.final_outcome),
+        (PredictionStatus::Resolved, Some(PredictionResolution::Yes))
+    );
+}
+
+/// VAR rules the goal out: the result is corrected inside the review delay.
+/// Admins run live markets too, unless disabled, and a removed bot cannot.
+#[test]
+fn live_results_are_corrected_in_the_delay_and_only_live_roles_run_them() {
+    let mut f = Fixture::new();
+    clock(&mut f, 1);
+    let (market, _) = prediction(&mut f);
+    let book = live_book(&mut f, market);
+    let bot = bot(&mut f);
+    let b = bot.pubkey();
+    let owner = f.owner.pubkey();
+    assert!(f.send(&[add_operator(&f, b), register_live(owner, market)]));
+
+    // The admin pauses and reopens with its admin record.
+    clock(&mut f, 20);
+    assert!(f.send(&[pause(owner, true, market)]));
+    assert!(f.send(&[resume(owner, true, market, book)]));
+
+    clock(&mut f, 30);
+    assert!(send_as(&mut f, &bot, |_| settle(
+        b,
+        false,
+        market,
+        PredictionResolution::Yes,
+        false
+    )));
+    // A second first proposal is refused; a correction replaces it and
+    // restarts the delay.
+    assert!(!send_as(&mut f, &bot, |_| settle(
+        b,
+        false,
+        market,
+        PredictionResolution::No,
+        false
+    )));
+    clock(&mut f, 35);
+    assert!(send_as(&mut f, &bot, |_| settle(
+        b,
+        false,
+        market,
+        PredictionResolution::No,
+        true
+    )));
+    let m: PredictionMarket = load(&f, market);
+    let p = m.proposal.expect("proposal");
+    assert_eq!((p.outcome, p.proposed_at), (PredictionResolution::No, 35));
+    clock(&mut f, 44);
+    assert!(!f.send(&[advance(market, 2)]));
+
+    // A removed bot can no longer correct.
+    let remove = ix(
+        outcomia::accounts::RemoveLiveOperator {
+            admin: owner,
+            admin_record: pda(ADMIN_SEED, &[owner.as_ref()]),
+            live_operator: pda(LIVE_OPERATOR_SEED, &[b.as_ref()]),
+        },
+        outcomia::instruction::RemoveLiveOperator {},
+    );
+    assert!(f.send(&[remove]));
+    let call = settle(b, false, market, PredictionResolution::Yes, true);
+    live_fails(&mut f, &bot, call, "LiveOperatorRequired");
+    // Nor can a disabled admin.
+    let admin = pda(ADMIN_SEED, &[owner.as_ref()]);
+    let mut record: AdminRecord = load(&f, admin);
+    record.status = AdminStatus::Disabled;
+    store(&mut f.svm, admin, &record);
+    let owner_key = f.owner.insecure_clone();
+    let call = settle(owner, true, market, PredictionResolution::Yes, true);
+    live_fails(&mut f, &owner_key, call, "LiveOperatorRequired");
+    record.status = AdminStatus::Active;
+    store(&mut f.svm, admin, &record);
+    assert!(f.send(&[settle(owner, true, market, PredictionResolution::Yes, true)]));
+    // No correction once the delay is over.
+    clock(&mut f, 54);
+    assert!(!f.send(&[settle(owner, true, market, PredictionResolution::No, true)]));
+    assert!(f.send(&[advance(market, 2)]));
+    let m: PredictionMarket = load(&f, market);
+    assert_eq!(m.final_outcome, Some(PredictionResolution::Yes));
+}
+
+/// Only the market's resolver registers it, before any result, with a delay
+/// and dispute window of 15 minutes or less. A paused market does not reopen
+/// after its close time.
+#[test]
+fn live_registration_and_reopening_have_limits() {
+    let mut f = Fixture::new();
+    clock(&mut f, 1);
+    let (market, _) = prediction(&mut f);
+    let owner = f.owner.pubkey();
+
+    // Another admin is not the resolver.
+    let other = Keypair::new();
+    f.svm.airdrop(&other.pubkey(), 1_000_000_000).unwrap();
+    let (other_admin, bump) =
+        Pubkey::find_program_address(&[ADMIN_SEED, other.pubkey().as_ref()], &outcomia::ID);
+    store(
+        &mut f.svm,
+        other_admin,
+        &AdminRecord {
+            authority: other.pubkey(),
+            added_by: owner,
+            status: AdminStatus::Active,
+            bump,
+        },
+    );
+    let o = other.pubkey();
+    let call = register_live(o, market);
+    live_fails(&mut f, &other, call, "LiveMarketUnavailable");
+
+    // A delay over 15 minutes is refused.
+    let mut m: PredictionMarket = load(&f, market);
+    m.resolution_delay_seconds = LIVE_PAYOUT_SECONDS + 1;
+    store(&mut f.svm, market, &m);
+    let me = f.owner.insecure_clone();
+    let call = register_live(owner, market);
+    live_fails(&mut f, &me, call, "LiveMarketUnavailable");
+    m.resolution_delay_seconds = LIVE_PAYOUT_SECONDS;
+    store(&mut f.svm, market, &m);
+
+    // So is a dispute window over 15 minutes set earlier.
+    let config_address = pda(DISPUTE_CONFIG_SEED, &[]);
+    let mut config: DisputeConfig = load(&f, config_address);
+    config.regular_window_seconds = 86_400;
+    store(&mut f.svm, config_address, &config);
+    assert!(f.send(&[set_market_window(&f, market, 1_800)]));
+    let call = register_live(owner, market);
+    live_fails(&mut f, &me, call, "LiveMarketUnavailable");
+
+    // A fresh market takes the 15-minute window, even with a longer regular one.
+    let mut fresh = f.svm.get_account(&market).unwrap();
+    let id = [92; 32];
+    let (second, bump) =
+        Pubkey::find_program_address(&[PREDICTION_MARKET_SEED, &id], &outcomia::ID);
+    m.market_id = id;
+    m.bump = bump;
+    m.close_ts = 100;
+    let mut data = Vec::new();
+    m.try_serialize(&mut data).unwrap();
+    fresh.data = data;
+    f.svm.set_account(second, fresh).unwrap();
+    assert!(f.send(&[register_live(owner, second)]));
+    let dispute: MarketDispute = load(&f, pda(MARKET_DISPUTE_SEED, &[second.as_ref()]));
+    assert_eq!(dispute.window_seconds, LIVE_PAYOUT_SECONDS);
+    let second_book = live_book(&mut f, second);
+
+    // Paused, then the close time passes: it stays paused.
+    assert!(f.send(&[pause(owner, true, second)]));
+    clock(&mut f, 100);
+    live_fails(
+        &mut f,
+        &me,
+        resume(owner, true, second, second_book),
+        "LiveResumeUnavailable",
+    );
+}

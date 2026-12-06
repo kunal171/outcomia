@@ -69,6 +69,12 @@ const MULTI_6: [u8; 8] = [63, 148, 127, 50, 3, 76, 147, 148];
 const MULTI_7: [u8; 8] = [236, 211, 218, 224, 126, 182, 41, 242];
 const MULTI_8: [u8; 8] = [44, 245, 73, 48, 146, 85, 170, 39];
 
+const LIVE_OPERATOR_CHANGED_DISCRIMINATOR: [u8; 8] = [66, 172, 203, 57, 105, 94, 220, 27];
+const LIVE_PREDICTION_REGISTERED_DISCRIMINATOR: [u8; 8] = [181, 142, 205, 222, 80, 167, 134, 95];
+const LIVE_PREDICTION_STATUS_DISCRIMINATOR: [u8; 8] = [155, 254, 212, 229, 241, 92, 202, 125];
+const LIVE_ORDER_CANCELED_DISCRIMINATOR: [u8; 8] = [194, 183, 190, 200, 241, 137, 29, 189];
+const LIVE_PREDICTION_SETTLED_DISCRIMINATOR: [u8; 8] = [159, 18, 240, 27, 97, 187, 176, 219];
+
 /// Valid Base64 split into its Anchor discriminator and still-untyped body.
 ///
 /// The raw Base64 and original log position remain attached so later storage
@@ -113,6 +119,17 @@ pub enum OutcomiaEvent {
     Fee(FeeEvent),
     Faucet(FaucetEvent),
     MultiOutcome(MultiOutcomeEvent),
+    Live(LiveEvent),
+}
+
+/// GameDay live: bot roles and in-play market operations.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub enum LiveEvent {
+    OperatorChanged(LiveOperatorChangedEvent),
+    Registered(LivePredictionRegisteredEvent),
+    Status(LivePredictionStatusEvent),
+    OrderCanceled(LiveOrderCanceledEvent),
+    Settled(LivePredictionSettledEvent),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -465,6 +482,21 @@ pub fn decode_event(raw_event: &RawEventLog) -> Result<DecodedEventLog, EventDec
             &envelope.body,
             "MultiOutcomeRedeemedEvent",
         )?)),
+        LIVE_OPERATOR_CHANGED_DISCRIMINATOR => OutcomiaEvent::Live(LiveEvent::OperatorChanged(
+            decode_body(&envelope.body, "LiveOperatorChangedEvent")?,
+        )),
+        LIVE_PREDICTION_REGISTERED_DISCRIMINATOR => OutcomiaEvent::Live(LiveEvent::Registered(
+            decode_body(&envelope.body, "LivePredictionRegisteredEvent")?,
+        )),
+        LIVE_PREDICTION_STATUS_DISCRIMINATOR => OutcomiaEvent::Live(LiveEvent::Status(
+            decode_body(&envelope.body, "LivePredictionStatusEvent")?,
+        )),
+        LIVE_ORDER_CANCELED_DISCRIMINATOR => OutcomiaEvent::Live(LiveEvent::OrderCanceled(
+            decode_body(&envelope.body, "LiveOrderCanceledEvent")?,
+        )),
+        LIVE_PREDICTION_SETTLED_DISCRIMINATOR => OutcomiaEvent::Live(LiveEvent::Settled(
+            decode_body(&envelope.body, "LivePredictionSettledEvent")?,
+        )),
         discriminator => {
             return Err(EventDecodeError::UnknownDiscriminator(discriminator));
         }
@@ -494,6 +526,13 @@ impl OutcomiaEvent {
     /// identity.
     pub fn event_type(&self) -> &'static str {
         match self {
+            Self::Live(event) => match event {
+                LiveEvent::OperatorChanged(_) => "LiveOperatorChangedEvent",
+                LiveEvent::Registered(_) => "LivePredictionRegisteredEvent",
+                LiveEvent::Status(_) => "LivePredictionStatusEvent",
+                LiveEvent::OrderCanceled(_) => "LiveOrderCanceledEvent",
+                LiveEvent::Settled(_) => "LivePredictionSettledEvent",
+            },
             Self::MultiOutcome(event) => match event {
                 MultiOutcomeEvent::MarketInitialized(_) => "MultiOutcomeMarketInitializedEvent",
                 MultiOutcomeEvent::MarketStatus(_) => "MultiOutcomeMarketStatusEvent",
@@ -610,6 +649,61 @@ mod tests {
         .expect("decodes");
         assert_eq!(decoded.event, OutcomiaEvent::Fee(FeeEvent::Swept(event)));
         assert_eq!(decoded.event.event_type(), "FeesSweptEvent");
+    }
+
+    #[test]
+    fn decodes_live_events() {
+        let mut bytes = LIVE_PREDICTION_SETTLED_DISCRIMINATOR.to_vec();
+        bytes.extend_from_slice(&[1; 32]);
+        bytes.extend_from_slice(&[2; 32]);
+        bytes.push(1); // No
+        bytes.push(1); // correction
+        let decoded = decode_event(&RawEventLog {
+            log_index: 0,
+            payload_base64: STANDARD.encode(&bytes),
+        })
+        .expect("decodes");
+        assert_eq!(
+            decoded.event,
+            OutcomiaEvent::Live(LiveEvent::Settled(LivePredictionSettledEvent {
+                market: Pubkey::new_from_array([1; 32]),
+                operator: Pubkey::new_from_array([2; 32]),
+                outcome: PredictionResolution::No,
+                correction: true,
+            }))
+        );
+        assert_eq!(decoded.event.event_type(), "LivePredictionSettledEvent");
+
+        let mut bytes = LIVE_PREDICTION_REGISTERED_DISCRIMINATOR.to_vec();
+        bytes.extend_from_slice(&[3; 32]);
+        bytes.extend_from_slice(&1_234u64.to_le_bytes());
+        bytes.extend_from_slice(&[4; 32]);
+        bytes.extend_from_slice(&900u64.to_le_bytes());
+        let decoded = decode_event(&RawEventLog {
+            log_index: 1,
+            payload_base64: STANDARD.encode(&bytes),
+        })
+        .expect("decodes");
+        assert_eq!(
+            decoded.event,
+            OutcomiaEvent::Live(LiveEvent::Registered(LivePredictionRegisteredEvent {
+                market: Pubkey::new_from_array([3; 32]),
+                fixture_id: 1_234,
+                admin: Pubkey::new_from_array([4; 32]),
+                dispute_window_seconds: 900,
+            }))
+        );
+
+        let mut bytes = LIVE_PREDICTION_STATUS_DISCRIMINATOR.to_vec();
+        bytes.extend_from_slice(&[5; 32]);
+        bytes.extend_from_slice(&[6; 32]);
+        bytes.push(2); // Frozen
+        let decoded = decode_event(&RawEventLog {
+            log_index: 2,
+            payload_base64: STANDARD.encode(&bytes),
+        })
+        .expect("decodes");
+        assert_eq!(decoded.event.event_type(), "LivePredictionStatusEvent");
     }
 
     #[test]

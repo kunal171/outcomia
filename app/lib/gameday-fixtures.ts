@@ -9,6 +9,9 @@ export interface Fixture {
   kickoff: number;
   /** When its markets stop trading, in Unix seconds: the close set on chain. */
   close: number;
+  /** The live feed's match id (API-Football, or ESPN for the keyless devnet
+   * feed), when the match has GameDay live markets registered under it. */
+  fixtureId?: number;
   markets: {
     /** A binary market: YES means the named club wins. */
     address: string;
@@ -49,6 +52,7 @@ export const FIXTURES: readonly Fixture[] = [
     competition: "Premier League",
     kickoff: Date.UTC(2026, 11, 6, 16, 30) / 1000,
     close: Date.UTC(2026, 11, 6, 16, 15) / 1000,
+    fixtureId: 401879209,
     markets: [
       {
         address: "5kF4a1oYUFoFcH5BoarfSMwrUPGy6y1TXTPuTFJBRbvM",

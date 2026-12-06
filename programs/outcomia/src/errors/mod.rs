@@ -11,6 +11,7 @@ pub mod club;
 pub mod dispute;
 pub mod faucet;
 pub mod fee;
+pub mod live;
 pub mod market;
 pub mod matching;
 pub mod metadata;
