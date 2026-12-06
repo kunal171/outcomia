@@ -2,6 +2,7 @@
  * short cache in Redis (Upstash REST). Server only. */
 import { createHash } from "node:crypto";
 import { PublicKey } from "@solana/web3.js";
+import { liveMarketPda } from "./gameday-live";
 import { clientIdentityHeaders } from "./graphql/proxy";
 import { visibleMarket } from "./market-visibility";
 import { PROGRAM_ID } from "./solana";
@@ -112,10 +113,15 @@ const PUBLIC_SEED: Record<string, string> = {
   MULTI: "multi_market",
 };
 
-/** Only markets the public lists show: no smoke tests (see market-visibility)
- * and no club markets. A market's id is the first field after the 8-byte
- * account discriminator; a market is kept only at its public address. Any
- * market that cannot be read is left out. */
+/** Markets per rawAccounts query: each is sent with its GameDay live
+ * account address, and the indexer takes at most 100 addresses. */
+const RAW_CHUNK = 50;
+
+/** Only markets the public lists show: no smoke tests (see market-visibility),
+ * no club markets and no GameDay live markets (the in-play sub-markets of a
+ * match, which have a LiveMarket account). A market's id is the first field
+ * after the 8-byte account discriminator; a market is kept only at its public
+ * address. Any market that cannot be read is left out. */
 async function publicOnly<T extends MarketActivity>(
   request: Request,
   rows: T[],
@@ -125,27 +131,36 @@ async function publicOnly<T extends MarketActivity>(
   );
   const addresses = [...new Set(shown.map((r) => r.market))];
   const chunks = Array.from(
-    { length: Math.ceil(addresses.length / 100) },
-    (_, i) => addresses.slice(i * 100, i * 100 + 100),
+    { length: Math.ceil(addresses.length / RAW_CHUNK) },
+    (_, i) => addresses.slice(i * RAW_CHUNK, (i + 1) * RAW_CHUNK),
   );
   const raw = await Promise.all(
     chunks.map((chunk) =>
       indexer<{ rawAccounts: ({ rawBase64: string } | null)[] }>(
         request,
         "query ($addresses: [String!]!) { rawAccounts(addresses: $addresses) }",
-        { addresses: chunk },
+        {
+          addresses: [
+            ...chunk,
+            ...chunk.map((a) => liveMarketPda(new PublicKey(a)).toBase58()),
+          ],
+        },
       ),
     ),
   );
   const ids = new Map<string, Buffer>();
+  const live = new Set<string>();
   chunks.forEach((chunk, c) =>
     chunk.forEach((address, i) => {
-      const account = raw[c]?.rawAccounts?.[i];
+      const accounts = raw[c]?.rawAccounts;
+      const account = accounts?.[i];
       const data = account ? Buffer.from(account.rawBase64, "base64") : null;
       if (data && data.length >= 40) ids.set(address, data.subarray(8, 40));
+      if (accounts?.[chunk.length + i]) live.add(address);
     }),
   );
   return shown.filter((r) => {
+    if (live.has(r.market)) return false;
     const id = ids.get(r.market);
     if (!id) return false;
     const [canonical] = PublicKey.findProgramAddressSync(
@@ -205,19 +220,31 @@ async function priceLine(
   return { price, change: (price - spark[0]) * 100, spark };
 }
 
+/** The collateral mints change rarely, so one list serves many refreshes and
+ * saves a round trip before the per-mint queries. */
+const MINTS_SECONDS = 60 * 60;
+let mintCache: { at: number; value: Mint[] } | null = null;
+
+async function leaderboardMints(request: Request): Promise<Mint[]> {
+  if (mintCache && Date.now() - mintCache.at < MINTS_SECONDS * 1000)
+    return mintCache.value;
+  const value = (
+    await indexer<{ leaderboardMints: Mint[] }>(
+      request,
+      "{ leaderboardMints { mint decimals symbol } }",
+      {},
+    )
+  )?.leaderboardMints.slice(0, MAX_MINTS);
+  if (value?.length) mintCache = { at: Date.now(), value };
+  return value ?? mintCache?.value ?? [];
+}
+
 async function compute(
   request: Request,
   window: TrendingWindow,
 ): Promise<TrendingResponse> {
   const period = window === "24h" ? "DAY" : "WEEK";
-  const mints =
-    (
-      await indexer<{ leaderboardMints: Mint[] }>(
-        request,
-        "{ leaderboardMints { mint decimals symbol } }",
-        {},
-      )
-    )?.leaderboardMints.slice(0, MAX_MINTS) ?? [];
+  const mints = await leaderboardMints(request);
   const [perMint, counts] = await Promise.all([
     Promise.all(
       mints.map(async (m) => {
@@ -256,15 +283,19 @@ async function compute(
   return { window, updatedAt: Date.now(), rows };
 }
 
-/** How long a computed list is kept for serving while a newer one is made. */
-const KEEP_SECONDS = 15 * 60;
+/** How long a computed list is kept for serving while a newer one is made.
+ * A list is computed from scratch (several seconds of indexer queries) only
+ * when none is kept, so keep one well past any quiet spell: an old list is
+ * shown at once and replaced on the page's next poll. */
+const KEEP_SECONDS = 7 * 86_400;
 
 const memory = new Map<string, TrendingResponse>();
 const computing = new Map<string, Promise<TrendingResponse>>();
 
 /** Bump the version when old cached lists must not be served again. */
 function listKey(window: TrendingWindow) {
-  return `${prefix()}:list:v2:${window}`;
+  // v3: GameDay live markets are left out.
+  return `${prefix()}:list:v3:${window}`;
 }
 
 /** Computes and stores a fresh list. One computation per window at a time in
