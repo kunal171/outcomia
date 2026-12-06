@@ -122,6 +122,58 @@ pub mod outcomia {
         crate::instructions::disputes::handle_set_market_dispute_window(ctx, window_seconds)
     }
 
+    /// Lets an active admin give a bot key the live-operator role.
+    pub fn add_live_operator(ctx: Context<AddLiveOperator>, operator: Pubkey) -> Result<()> {
+        crate::instructions::live_markets::handle_add_live_operator(ctx, operator)
+    }
+
+    /// Lets an active admin take the live-operator role away from a key.
+    pub fn remove_live_operator(ctx: Context<RemoveLiveOperator>) -> Result<()> {
+        crate::instructions::live_markets::handle_remove_live_operator(ctx)
+    }
+
+    /// Makes a public binary market a GameDay live market of one fixture.
+    /// The market's resolver signs; payout comes 15 minutes after a result.
+    pub fn register_live_prediction(
+        ctx: Context<RegisterLivePrediction>,
+        fixture_id: u64,
+    ) -> Result<()> {
+        crate::instructions::live_markets::handle_register_live_prediction(ctx, fixture_id)
+    }
+
+    /// Pauses a live market's trading at once (admin or live operator).
+    pub fn pause_live_prediction(ctx: Context<OperateLivePrediction>) -> Result<()> {
+        crate::instructions::live_markets::handle_pause_live_prediction(ctx)
+    }
+
+    /// Reopens a paused live market once its order book is empty.
+    pub fn resume_live_prediction(ctx: Context<ResumeLivePrediction>) -> Result<()> {
+        crate::instructions::live_markets::handle_resume_live_prediction(ctx)
+    }
+
+    /// Cancels a resting order of a paused live market, refunding its owner.
+    pub fn cancel_live_order(ctx: Context<CancelLiveOrder>) -> Result<()> {
+        crate::instructions::live_markets::handle_cancel_live_order(ctx)
+    }
+
+    /// Stops a live market and proposes its result in one step, before or
+    /// after its close time (admin or live operator).
+    pub fn settle_live_prediction(
+        ctx: Context<SettleLivePrediction>,
+        outcome: PredictionResolution,
+        evidence_uri: String,
+        evidence_hash: [u8; 32],
+        correction: bool,
+    ) -> Result<()> {
+        crate::instructions::live_markets::handle_settle_live_prediction(
+            ctx,
+            outcome,
+            evidence_uri,
+            evidence_hash,
+            correction,
+        )
+    }
+
     /// Lets a holder dispute a binary market's proposal during its window, with a bond.
     pub fn open_prediction_dispute(ctx: Context<OpenPredictionDispute>) -> Result<()> {
         crate::instructions::disputes::handle_open_prediction_dispute(ctx)
