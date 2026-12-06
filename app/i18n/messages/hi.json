@@ -2496,5 +2496,10 @@
   "In play": "मैच जारी",
   "Trading closed before kickoff.": "किकऑफ़ से पहले ट्रेडिंग बंद हो गई।",
   "Trading is closed. The market settles after full time.": "ट्रेडिंग बंद है। मैच ख़त्म होने के बाद मार्केट सेटल होगा।",
-  "The result is proposed with evidence, then open to dispute before payouts.": "नतीजा सबूत के साथ प्रस्तावित होता है, फिर भुगतान से पहले उस पर विवाद किया जा सकता है।"
+  "The result is proposed with evidence, then open to dispute before payouts.": "नतीजा सबूत के साथ प्रस्तावित होता है, फिर भुगतान से पहले उस पर विवाद किया जा सकता है।",
+  "Your free balance of {value0} {value1} covers this order, but the program rejected it ({value2}). Refresh and try again.": "आपका {value0} {value1} का फ़्री बैलेंस इस ऑर्डर के लिए काफ़ी है, लेकिन प्रोग्राम ने इसे अस्वीकार कर दिया ({value2})। रीफ़्रेश करके फिर से कोशिश करें।",
+  "Preparing your order. Approve it in your wallet when it asks.": "आपका ऑर्डर तैयार हो रहा है। वॉलेट पूछे तो उसे मंज़ूरी दें।",
+  "Connect a wallet that can sign transactions to place orders.": "ऑर्डर देने के लिए ऐसा वॉलेट जोड़ें जो ट्रांज़ैक्शन साइन कर सके।",
+  "Loading the market…": "मार्केट लोड हो रहा है…",
+  "This market's order book is not set up yet.": "इस मार्केट की ऑर्डर बुक अभी सेट नहीं है।"
 }

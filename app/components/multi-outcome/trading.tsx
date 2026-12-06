@@ -145,6 +145,19 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
   const d = s.data;
   if (!d) return null;
   const ready = !!s.signed && !!s.wallet && !s.busy && !s.loading;
+  // Why the order button can't be used right now; a disabled button alone
+  // looks like nothing happened.
+  const blocked = s.busy
+    ? t("Preparing your order. Approve it in your wallet when it asks.")
+    : !s.wallet
+      ? t(
+          "Connect a wallet that can sign transactions to place orders.",
+        )
+      : s.loading
+        ? t("Loading the market…")
+        : !d.book
+          ? t("This market's order book is not set up yet.")
+          : "";
   const trading =
     "open" in d.market.status && now < d.market.terms.closeTs.toNumber();
   const rows =
@@ -387,13 +400,29 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                     );
                     if (!top.instruction)
                       throw failEarly({
-                        message: t(
-                          "Not enough {value0}: add {value1} more to your wallet for this order.",
-                          {
-                            value0: d.metadata?.quoteSymbol ?? t("collateral"),
-                            value1: readableAmount(top.walletShort, d.decimals),
-                          },
-                        ),
+                        // A zero gap means the free balance covers this
+                        // order, so the wallet is not the problem.
+                        message: top.walletShort.isZero()
+                          ? t(
+                              "Your free balance of {value0} {value1} covers this order, but the program rejected it ({value2}). Refresh and try again.",
+                              {
+                                value0: readableAmount(top.free, d.decimals),
+                                value1:
+                                  d.metadata?.quoteSymbol ?? t("collateral"),
+                                value2: programErrorName(failure) ?? "",
+                              },
+                            )
+                          : t(
+                              "Not enough {value0}: add {value1} more to your wallet for this order.",
+                              {
+                                value0:
+                                  d.metadata?.quoteSymbol ?? t("collateral"),
+                                value1: readableAmount(
+                                  top.walletShort,
+                                  d.decimals,
+                                ),
+                              },
+                            ),
                         code: programErrorName(failure) ?? undefined,
                         detail: failure.logs.join("\n"),
                       });
@@ -492,9 +521,16 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                 { fee: d.feeBps / 100 },
               )}
             </p>
-            <button disabled={!ready || !trading || !d.book || !d.cash}>
+            {/* A first order creates the trading balance itself, so a
+                missing balance does not block it. */}
+            <button disabled={!ready || !trading || !d.book}>
               {t("Review in wallet")}
             </button>
+            {blocked && (
+              <p className="multi-order-hint" role="status">
+                {blocked}
+              </p>
+            )}
             {left && s.signature && <p role="status">{left}</p>}
           </form>
           )}

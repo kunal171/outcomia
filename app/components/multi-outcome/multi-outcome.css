@@ -236,7 +236,8 @@
   color: var(--ink);
   white-space: pre-wrap;
 }
-.multi-outcome .multi-full-set {
+.multi-outcome .multi-full-set,
+.multi-outcome .multi-order-hint {
   color: var(--muted);
   font-size: var(--text-small);
 }

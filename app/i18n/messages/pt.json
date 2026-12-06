@@ -2496,5 +2496,10 @@
   "In play": "Em andamento",
   "Trading closed before kickoff.": "A negociação fechou antes do início.",
   "Trading is closed. The market settles after full time.": "A negociação está fechada. O mercado é liquidado após o fim do jogo.",
-  "The result is proposed with evidence, then open to dispute before payouts.": "O resultado é proposto com evidências e pode ser contestado antes dos pagamentos."
+  "The result is proposed with evidence, then open to dispute before payouts.": "O resultado é proposto com evidências e pode ser contestado antes dos pagamentos.",
+  "Your free balance of {value0} {value1} covers this order, but the program rejected it ({value2}). Refresh and try again.": "Seu saldo livre de {value0} {value1} cobre esta ordem, mas o programa a rejeitou ({value2}). Atualize e tente novamente.",
+  "Preparing your order. Approve it in your wallet when it asks.": "Preparando sua ordem. Aprove-a na sua carteira quando ela pedir.",
+  "Connect a wallet that can sign transactions to place orders.": "Conecte uma carteira que possa assinar transações para criar ordens.",
+  "Loading the market…": "Carregando o mercado…",
+  "This market's order book is not set up yet.": "O livro de ordens deste mercado ainda não está configurado."
 }

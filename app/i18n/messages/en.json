@@ -2496,5 +2496,10 @@
   "In play": "In play",
   "Trading closed before kickoff.": "Trading closed before kickoff.",
   "Trading is closed. The market settles after full time.": "Trading is closed. The market settles after full time.",
-  "The result is proposed with evidence, then open to dispute before payouts.": "The result is proposed with evidence, then open to dispute before payouts."
+  "The result is proposed with evidence, then open to dispute before payouts.": "The result is proposed with evidence, then open to dispute before payouts.",
+  "Your free balance of {value0} {value1} covers this order, but the program rejected it ({value2}). Refresh and try again.": "Your free balance of {value0} {value1} covers this order, but the program rejected it ({value2}). Refresh and try again.",
+  "Preparing your order. Approve it in your wallet when it asks.": "Preparing your order. Approve it in your wallet when it asks.",
+  "Connect a wallet that can sign transactions to place orders.": "Connect a wallet that can sign transactions to place orders.",
+  "Loading the market…": "Loading the market…",
+  "This market's order book is not set up yet.": "This market's order book is not set up yet."
 }
