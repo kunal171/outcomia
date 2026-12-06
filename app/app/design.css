@@ -1033,6 +1033,10 @@ textarea.ui-input {
   width: min(100%, 1080px);
   margin-inline: auto;
 }
+/* In the app shell, keep the frame's gutter (see .app-shell > main). */
+.app-shell > main.callout-page-wide {
+  width: min(100% - 2 * var(--content-gutter), 1080px);
+}
 .callouts-mine {
   width: 100%;
   margin-bottom: var(--space-5);
