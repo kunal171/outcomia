@@ -79,7 +79,7 @@ export const GUIDE: GuidePage[] = [
               "**Trade** binary (YES/NO) and multi-outcome markets, with limit orders on a public order book.",
               "**Call out a friend**: turn any market into a head-to-head bet with a private link, one wallet, or a public order.",
               "**Run a club**: a community with its own members-only or public markets.",
-              "**Follow the action** on Trending and the Leaderboard.",
+              "**Follow the action** on Trending, the Leaderboard and Platform stats.",
               "**Check every result**: rules are published before trading, evidence is recorded, and there is a review window with disputes before any payout.",
             ],
           },
@@ -675,8 +675,9 @@ export const GUIDE: GuidePage[] = [
   {
     slug: "track-record",
     group: "Social",
-    title: "Profiles and leaderboards",
-    summary: "Your public record and the rankings.",
+    title: "Profiles, leaderboards and stats",
+    summary:
+      "Your public record, the rankings, and the numbers for the whole platform.",
     sections: [
       {
         id: "profile",
@@ -697,6 +698,20 @@ export const GUIDE: GuidePage[] = [
             text: "Rankings come from every indexed trade, per token, never added across tokens. Boards include top traders by volume, profit on settled markets, forecasters, best calls, markets, clubs and creators, over 24 hours, 7 days, 30 days or all time.",
           },
           img("leaderboard", "The leaderboard with the profit board selected"),
+        ],
+      },
+      {
+        id: "stats",
+        title: "Platform stats",
+        blocks: [
+          {
+            kind: "p",
+            text: "**Stats** shows the whole platform: users, traders, trades and volume with their 24 hour change, a 30 day chart of daily activity, and totals for markets, callouts, clubs and profiles.",
+          },
+          img(
+            "stats",
+            "The platform stats page with headline numbers and a daily chart",
+          ),
         ],
       },
     ],

@@ -427,6 +427,42 @@ mod profiles_and_leaderboards {
             .unwrap();
     }
 
+    /// The seed has six fills between six wallets (the set placeholder is
+    /// not a wallet), all on mint 9: 300 + 300 + 200 + 20 + 50 + 7 = 877.
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn platform_stats_count_every_fill_once(pool: PgPool) {
+        seed(&pool).await;
+        let mint = key(9);
+        let stats = run(
+            &schema(&pool),
+            "{platformStats{users traders traders24h trades trades24h predictionMarkets spotMarkets \
+              openMarkets resolvedMarkets callouts clubs \
+              volume{mint volume volume24h trades} daily{mint volume trades traders}}}"
+                .into(),
+        )
+        .await;
+        let s = &stats["platformStats"];
+        assert_eq!(s["traders"], 6);
+        assert_eq!(s["traders24h"], 6);
+        assert_eq!(s["trades"], 6);
+        assert_eq!(s["trades24h"], 6);
+        assert_eq!(s["predictionMarkets"], 3);
+        assert_eq!(s["spotMarkets"], 1);
+        assert_eq!(s["openMarkets"], 0);
+        assert_eq!(s["resolvedMarkets"], 2);
+        assert_eq!(s["callouts"], 0);
+        assert_eq!(s["clubs"], 1);
+        assert_eq!(s["volume"].as_array().unwrap().len(), 1);
+        assert_eq!(s["volume"][0]["mint"], mint.as_str());
+        assert_eq!(s["volume"][0]["volume"], "877");
+        assert_eq!(s["volume"][0]["volume24h"], "877");
+        assert_eq!(s["volume"][0]["trades"], 6);
+        assert_eq!(s["daily"].as_array().unwrap().len(), 1);
+        assert_eq!(s["daily"][0]["volume"], "877");
+        assert_eq!(s["daily"][0]["traders"], 6);
+    }
+
     /// Binary market M (payout 100, resolved YES) and multi-outcome market N
     /// (3 outcomes, payout 90, resolved invalid so each outcome pays 30).
     /// Expected binary results, worked by hand:
@@ -854,6 +890,7 @@ mod public_limits {
             format!("traderStats(wallet:\"{key}\"){{wallet}}"),
             "myClubProgress{wallet}".into(),
             "leaderboardMints{mint}".into(),
+            "platformStats{users}".into(),
         ] {
             let aliases: String = (0..3).map(|i| format!(" a{i}:{field}")).collect();
             let (_, body) = post("/graphql", format!("{{{aliases}}}")).await;

@@ -39,6 +39,7 @@ type NavigationItem = {
     | "wallet"
     | "faucet"
     | "leaderboard"
+    | "stats"
     | "guide"
     | "profile"
     | "orders"
@@ -66,6 +67,7 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
     faucet: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z",
     leaderboard:
       "M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0V4Z M7 6H4v1a3 3 0 0 0 3 3 M17 6h3v1a3 3 0 0 1-3 3",
+    stats: "M4 20h16 M7 16v-4 M12 16V7 M17 16v-7",
     guide:
       "M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2V5Z M20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2V5Z",
     profile:
@@ -211,6 +213,12 @@ export function AppHeader() {
       label: "Leaderboard",
       icon: "leaderboard",
       active: pathname === "/leaderboard",
+    },
+    {
+      href: "/stats",
+      label: "Stats",
+      icon: "stats",
+      active: pathname === "/stats",
     },
     ...(owner
       ? [
