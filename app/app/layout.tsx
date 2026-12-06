@@ -17,6 +17,7 @@ import "./gameday.css";
 import "./esports.css";
 import "./callouts-hub.css";
 import "./price-reference.css";
+import "./trending.css";
 import { SolanaProvider } from "@/components/solana-provider";
 import { CantonWalletProvider } from "@/components/canton-wallet-provider";
 import { NetworkWalletProvider } from "@/components/network-wallet-provider";

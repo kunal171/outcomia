@@ -75,6 +75,7 @@ const ROUTE_WORDS = new Set([
   "settings",
   "spot",
   "terms",
+  "trending",
   "u",
   "wallet",
 ]);
