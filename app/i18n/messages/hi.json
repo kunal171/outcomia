@@ -2501,5 +2501,14 @@
   "Preparing your order. Approve it in your wallet when it asks.": "आपका ऑर्डर तैयार हो रहा है। वॉलेट पूछे तो उसे मंज़ूरी दें।",
   "Connect a wallet that can sign transactions to place orders.": "ऑर्डर देने के लिए ऐसा वॉलेट जोड़ें जो ट्रांज़ैक्शन साइन कर सके।",
   "Loading the market…": "मार्केट लोड हो रहा है…",
-  "This market's order book is not set up yet.": "इस मार्केट की ऑर्डर बुक अभी सेट नहीं है।"
+  "This market's order book is not set up yet.": "इस मार्केट की ऑर्डर बुक अभी सेट नहीं है।",
+  "That price would fill your own buy orders on the other outcomes. Set a price below {price} or cancel those orders.": "यह कीमत दूसरे नतीजों पर आपके अपने खरीद ऑर्डर भर देगी। {price} से कम कीमत रखें या वे ऑर्डर रद्द करें।",
+  "That price would fill your own sell orders on the other outcomes. Set a price above {price} or cancel those orders.": "यह कीमत दूसरे नतीजों पर आपके अपने बिक्री ऑर्डर भर देगी। {price} से ज़्यादा कीमत रखें या वे ऑर्डर रद्द करें।",
+  "That price would fill your own buy order on another outcome. Set a price below {price} or cancel that order.": "यह कीमत किसी दूसरे नतीजे पर आपका अपना खरीद ऑर्डर भर देगी। {price} से कम कीमत रखें या वह ऑर्डर रद्द करें।",
+  "That price would fill your own sell order on another outcome. Set a price above {price} or cancel that order.": "यह कीमत किसी दूसरे नतीजे पर आपका अपना बिक्री ऑर्डर भर देगी। {price} से ज़्यादा कीमत रखें या वह ऑर्डर रद्द करें।",
+  "That price would fill your own sell order at {price}. Set a price below {price} or cancel that order.": "यह कीमत {price} पर आपका अपना बिक्री ऑर्डर भर देगी। {price} से कम कीमत रखें या वह ऑर्डर रद्द करें।",
+  "That price would fill your own buy order at {price}. Set a price above {price} or cancel that order.": "यह कीमत {price} पर आपका अपना खरीद ऑर्डर भर देगी। {price} से ज़्यादा कीमत रखें या वह ऑर्डर रद्द करें।",
+  "(includes your orders)": "(आपके ऑर्डर शामिल)",
+  "At {price} or more this would fill your own orders, so the price starts below it.": "{price} या उससे ज़्यादा पर यह आपके अपने ऑर्डर भर देगा, इसलिए कीमत उससे नीचे से शुरू होती है।",
+  "At {price} or less this would fill your own orders, so the price starts above it.": "{price} या उससे कम पर यह आपके अपने ऑर्डर भर देगा, इसलिए कीमत उससे ऊपर से शुरू होती है।"
 }

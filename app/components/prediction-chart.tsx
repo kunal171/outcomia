@@ -25,6 +25,9 @@ type Props = {
   /** Outcome labels; binary markets pass ["YES", "NO"] and chart YES. */
   outcomes: string[];
   binary?: boolean;
+  /** Order-book chance per line (binary: YES only), drawn dotted for a line
+   * with no trades yet. Pass only while trading is open. */
+  quotes?: (number | null)[];
 };
 type Loaded = {
   key: string;
@@ -236,14 +239,26 @@ export function PredictionChart(props: Props) {
 
   // Keep the previous range on screen until the new one arrives.
   const data = loaded;
-  const series = (data?.lines ?? []).map((line, i) => ({
-    label: props.binary ? "Yes" : props.outcomes[i],
-    line,
-    color: props.binary
-      ? "var(--yes)"
-      : `rgb(var(--hue-${(i % 6) + 1}-rgb))`,
-  }));
+  const series = (data?.lines ?? []).map((line, i) => {
+    // No trades in this range: hold the order book's chance across it.
+    const quote = line.length ? null : (props.quotes?.[i] ?? null);
+    return {
+      label: props.binary ? "Yes" : props.outcomes[i],
+      line:
+        quote === null
+          ? line
+          : [
+              { t: data!.from, v: quote },
+              { t: data!.to, v: quote },
+            ],
+      quoted: quote !== null,
+      color: props.binary
+        ? "var(--yes)"
+        : `rgb(var(--hue-${(i % 6) + 1}-rgb))`,
+    };
+  });
   const traded = series.filter((s) => s.line.length > 0);
+  const anyQuoted = traded.some((s) => s.quoted);
   // A selected outcome hides the others and rezooms the axis to its line.
   const focused = traded.find((s) => s.label === focus) ?? null;
   const drawn = focused ? [focused] : traded;
@@ -318,6 +333,11 @@ export function PredictionChart(props: Props) {
           {headline && (
             <p className="pc-headline">
               <strong>{percent(counted ?? headline.now)}</strong> chance
+              {headline.quoted && (
+                <span className="pc-quote-note">
+                  from the order book, no trades yet
+                </span>
+              )}
               {Math.abs(change) >= 0.05 && (
                 <span className={change > 0 ? "pc-up" : "pc-down"}>
                   {change > 0 ? "▲" : "▼"} {Math.abs(change).toFixed(1)} pts{" "}
@@ -360,7 +380,14 @@ export function PredictionChart(props: Props) {
                         setFocus(focused?.label === s.label ? null : s.label)
                       }
                     >
-                      <i style={{ background: s.color }} />
+                      <i
+                        className={s.quoted ? "pc-dot-quote" : undefined}
+                        style={
+                          s.quoted
+                            ? { borderColor: s.color }
+                            : { background: s.color }
+                        }
+                      />
                       {s.label} <strong>{percent(s.now)}</strong>
                     </button>
                   </li>
@@ -409,7 +436,10 @@ export function PredictionChart(props: Props) {
             viewBox={`0 0 ${width} ${HEIGHT}`}
             role="img"
             aria-label={`${props.binary ? "Chance of Yes" : "Outcome chances"} over ${range}: ${current
-              .map((s) => `${s.label} ${percent(s.now)}`)
+              .map(
+                (s) =>
+                  `${s.label} ${percent(s.now)}${s.quoted ? " (order book, no trades yet)" : ""}`,
+              )
               .join(", ")}.`}
           >
             {axis.ticks.map((v) => (
@@ -434,7 +464,15 @@ export function PredictionChart(props: Props) {
                 </text>
               );
             })}
-            {drawn.map((s) => (
+            {drawn.map((s) =>
+              s.quoted ? (
+                <path
+                  key={`${data!.key}:${focused?.label ?? "all"}:${s.label}:quote`}
+                  className="pc-quote"
+                  d={stepPath(s.line, x, y)}
+                  style={{ stroke: s.color }}
+                />
+              ) : (
               <g
                 key={`${data!.key}:${focused?.label ?? "all"}:${s.label}`}
                 className="pc-series"
@@ -463,7 +501,8 @@ export function PredictionChart(props: Props) {
                   <circle r="4" />
                 </g>
               </g>
-            ))}
+              ),
+            )}
             {hover !== null && (
               <g className="pc-cross">
                 <line
@@ -522,6 +561,8 @@ export function PredictionChart(props: Props) {
           ? "Updating…"
           : `Indexed trades · ${data?.coverage ?? "loading"}`}{" "}
         · Prices are the last trade; the line holds it until the next fill.
+        {anyQuoted &&
+          " Dotted: no trades yet, so the midpoint of the best buy and sell prices on the order book."}
       </p>
     </section>
   );

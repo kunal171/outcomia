@@ -19,6 +19,9 @@ const idl = JSON.parse(
   p = new Program(idl, { connection: new Connection("http://127.0.0.1:8899") });
 const derive = (seed, ...parts) =>
   PublicKey.findProgramAddressSync([Buffer.from(seed), ...parts], programId)[0];
+const selfTrade = loadTypeScript(
+  new URL("../lib/self-trade.ts", import.meta.url),
+);
 const mod = { exports: {} };
 runInNewContext(
   ts.transpileModule(
@@ -38,29 +41,31 @@ runInNewContext(
     require: (name) =>
       name === "./indexed-accounts"
         ? indexed
-        : name === "./solana"
-          ? { PROGRAM_ID: programId }
-          : name === "./outcomia"
-            ? {
-                deriveProtocolConfigPda: () => derive("protocol_config"),
-                deriveVaultAuthorityPda: (m) =>
-                  derive("vault-authority", m.toBuffer()),
-                deriveVaultPda: (m, mint) =>
-                  derive("vault", m.toBuffer(), mint.toBuffer()),
-                TOKEN_PROGRAM_ID: new PublicKey(
-                  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
-                ),
-              }
-            : name === "./prediction"
+        : name === "./self-trade"
+          ? selfTrade
+          : name === "./solana"
+            ? { PROGRAM_ID: programId }
+            : name === "./outcomia"
               ? {
-                  derivePredictionPositionPda: (market, owner) =>
-                    derive(
-                      "prediction_position",
-                      market.toBuffer(),
-                      owner.toBuffer(),
-                    ),
+                  deriveProtocolConfigPda: () => derive("protocol_config"),
+                  deriveVaultAuthorityPda: (m) =>
+                    derive("vault-authority", m.toBuffer()),
+                  deriveVaultPda: (m, mint) =>
+                    derive("vault", m.toBuffer(), mint.toBuffer()),
+                  TOKEN_PROGRAM_ID: new PublicKey(
+                    "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                  ),
                 }
-              : require(name),
+              : name === "./prediction"
+                ? {
+                    derivePredictionPositionPda: (market, owner) =>
+                      derive(
+                        "prediction_position",
+                        market.toBuffer(),
+                        owner.toBuffer(),
+                      ),
+                  }
+                : require(name),
   },
 );
 const s = mod.exports,
@@ -298,7 +303,21 @@ test("self-trade and bad increments fail before building a signed transaction", 
   add(f, 1, 100, 1, "ask", "spot", owner);
   await assert.rejects(
     s.buildSharedTrade(p, f, owner, "spot", "bid", bn(100), bn(1)),
-    /Your order/,
+    (e) =>
+      e instanceof selfTrade.SelfTradeError &&
+      e.own === 0 &&
+      e.price.toString() === "100" &&
+      /your own sell order/.test(e.message),
+  );
+  // Your NO bid at 0.40 is what a YES buy at 0.60 or more would fill.
+  const g = fixture(true);
+  add(g, 1, 400_000, 2, "bid", "no", owner);
+  await assert.rejects(
+    s.buildSharedTrade(p, g, owner, "yes", "bid", bn(650_000), bn(1), [], true),
+    (e) =>
+      e.own === 1 &&
+      e.price.toString() === "600000" &&
+      /own buy order on another outcome/.test(e.message),
   );
   await assert.rejects(
     s.buildSharedTrade(p, fixture(), owner, "spot", "bid", bn(101), bn(1)),

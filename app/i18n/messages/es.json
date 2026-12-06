@@ -2501,5 +2501,14 @@
   "Preparing your order. Approve it in your wallet when it asks.": "Preparando tu orden. Apruébala en tu billetera cuando te lo pida.",
   "Connect a wallet that can sign transactions to place orders.": "Conecta una billetera que pueda firmar transacciones para crear órdenes.",
   "Loading the market…": "Cargando el mercado…",
-  "This market's order book is not set up yet.": "El libro de órdenes de este mercado aún no está configurado."
+  "This market's order book is not set up yet.": "El libro de órdenes de este mercado aún no está configurado.",
+  "That price would fill your own buy orders on the other outcomes. Set a price below {price} or cancel those orders.": "Ese precio llenaría tus propias órdenes de compra en los otros resultados. Pon un precio por debajo de {price} o cancela esas órdenes.",
+  "That price would fill your own sell orders on the other outcomes. Set a price above {price} or cancel those orders.": "Ese precio llenaría tus propias órdenes de venta en los otros resultados. Pon un precio por encima de {price} o cancela esas órdenes.",
+  "That price would fill your own buy order on another outcome. Set a price below {price} or cancel that order.": "Ese precio llenaría tu propia orden de compra en otro resultado. Pon un precio por debajo de {price} o cancela esa orden.",
+  "That price would fill your own sell order on another outcome. Set a price above {price} or cancel that order.": "Ese precio llenaría tu propia orden de venta en otro resultado. Pon un precio por encima de {price} o cancela esa orden.",
+  "That price would fill your own sell order at {price}. Set a price below {price} or cancel that order.": "Ese precio llenaría tu propia orden de venta a {price}. Pon un precio por debajo de {price} o cancela esa orden.",
+  "That price would fill your own buy order at {price}. Set a price above {price} or cancel that order.": "Ese precio llenaría tu propia orden de compra a {price}. Pon un precio por encima de {price} o cancela esa orden.",
+  "(includes your orders)": "(incluye tus órdenes)",
+  "At {price} or more this would fill your own orders, so the price starts below it.": "A {price} o más esto llenaría tus propias órdenes, así que el precio empieza por debajo.",
+  "At {price} or less this would fill your own orders, so the price starts above it.": "A {price} o menos esto llenaría tus propias órdenes, así que el precio empieza por encima."
 }

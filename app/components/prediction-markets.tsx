@@ -186,6 +186,8 @@ export function PredictionMarkets({
   const [loading, setLoading] = useState(!seeded);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
+  /** YES's order-book chance from the trade panel, for the chart. */
+  const [bookQuote, setBookQuote] = useState<number | null>(null);
   // The filters live in the address, so Back and shared links keep them.
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [now, setNow] = useState(() => Date.now() / 1000);
@@ -472,12 +474,14 @@ export function PredictionMarkets({
                 priceDecimals={decimals}
                 outcomes={["YES", "NO"]}
                 binary
+                quotes={[bookQuote]}
               />
               <SharedMarket
                 market={key}
                 kind="prediction"
                 refreshKey={refresh}
                 view="trade"
+                onBookChance={setBookQuote}
                 onChanged={() => setRefresh((v) => v + 1)}
                 entryDisabled={loading || !!error}
                 tradingOpen={tradingOpen}

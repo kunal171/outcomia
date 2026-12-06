@@ -144,3 +144,12 @@ export function percent(v: number): string {
   if (p > 99 && p < 100) return `${p.toFixed(1)}%`;
   return `${Math.round(p)}%`;
 }
+
+/** A chance read from the order book, for an outcome with no trades yet:
+ * the midpoint of the best price to buy and the best price to sell, or
+ * whichever one exists. Prices are fractions of the payout (0 to 1).
+ * Null when the book has neither. */
+export function bookChance(buy: number | null, sell: number | null) {
+  if (buy !== null && sell !== null) return (buy + sell) / 2;
+  return buy ?? sell;
+}

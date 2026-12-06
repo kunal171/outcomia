@@ -79,6 +79,8 @@ export function ClubMarket({
     [loaded, setLoaded] = useState(false),
     [loadIssue, setLoadIssue] = useState<string | null>(null),
     [revision, setRevision] = useState(0),
+    /** YES's order-book chance from the trade panel, for the chart. */
+    [bookQuote, setBookQuote] = useState<number | null>(null),
     [position, setPosition] = useState<PredictionPositionAccount | null>(null),
     [quantity, setQuantity] = useState(""),
     [outcome, setOutcome] = useState<"yes" | "no" | "invalid">("yes"),
@@ -271,11 +273,13 @@ export function ClubMarket({
         priceDecimals={decimals}
         outcomes={["YES", "NO"]}
         binary
+        quotes={[bookQuote]}
       />
       <div className="prediction-detail-grid">
         {canEnter && tradingOpen && (
           <SharedMarket
             view="trade"
+            onBookChance={setBookQuote}
             market={market}
             tradingOpen={tradingOpen}
             kind="prediction"
