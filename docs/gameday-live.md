@@ -45,8 +45,14 @@ Invalid while the delay runs, as the rules say; trading had already stopped.
 
 ## App
 
-- GameDay fixture cards with a `fixtureId` (`app/lib/gameday-fixtures.ts`)
-  show a third button, **GameDay live**. It is disabled until kickoff.
+- GameDay's match list is built by `/api/gameday/fixtures`
+  (`app/lib/gameday-server.ts`): matches with live markets on chain, plus
+  the matches `MATCH_MARKETS` (`app/lib/gameday-fixtures.ts`) links
+  pre-match markets to. Teams, kickoff, live state and score come from ESPN;
+  pre-match closing times come from the chain. A match whose live markets are
+  registered shows up without a code change.
+- Cards of matches with live markets show a third button, **GameDay live**.
+  It is disabled until kickoff.
 - `/gameday/match/<fixture id>` lists the fixture's live markets, read from
   chain, with their price and state: trading, paused, result in (with the
   payout time) or paid out.

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "question": "Will Tottenham Hotspur v Arsenal have 3 or more goals in regulation time?",
+  "description": "Tottenham Hotspur v Arsenal, English Premier League, kickoff 2026-12-06T16:30:00Z. A GameDay live market: trading pauses when a goal, a red card or a VAR review is reported, orders resting at that moment go back to their owners before trading reopens, and the market settles as soon as its result is known.",
+  "resolutionSource": "ESPN match 401879209 (score and events), checked against the competition's official match report.",
+  "resolutionRules": {
+    "yesCriteria": "Resolve YES once the match has 3 goals in regulation time (including stoppage time).",
+    "noCriteria": "Resolve NO if regulation time ends with fewer than 3 goals.",
+    "invalidCriteria": "Resolve Invalid if the match is abandoned or not completed on its scheduled day, or if a goal that decided this market is overturned after trading stopped and the market can no longer be settled on the corrected score.",
+    "evidenceRequirements": "Provide the ESPN data for the match at the time of the decision (score and events) and the observation time in UTC.",
+    "conflictingEvidencePolicy": "The official match report prevails over the data feed. A result proposed from the feed may be corrected during the review delay."
+  },
+  "closeTimestamp": 1796582700,
+  "earliestResolutionTimestamp": 1796582700,
+  "primaryResolver": "BX6RJHGbi7msj7t1ECCX6T1ZvvetHDK6UkjzAhPfWngq",
+  "fallback": {
+    "resolver": "3V3LA5R2YW8oVtfMEnQsDCTgQTUkz4N3JDFKEsoFFx9d",
+    "availableTimestamp": 1796669100,
+    "proposalDeadlineTimestamp": 1797273900,
+    "activation": "No primary proposal exists at the activation time",
+    "procedure": "The fallback resolver applies the same criteria and evidence requirements.",
+    "noProposalOutcome": "Invalid after the proposal deadline"
+  },
+  "resolutionDelaySeconds": 900
+}

@@ -21,3 +21,24 @@ export function resolveHeliusDevnetUrl(
   if (!url.searchParams.get("api-key")) return null;
   return url.toString();
 }
+
+/** The RPC endpoint for server-side reads: Helius when configured, else the
+ * configured HTTPS endpoint, else public devnet. Never sent to the browser. */
+export function serverRpcUrl(): string {
+  let helius: string | null = null;
+  try {
+    helius = resolveHeliusDevnetUrl(
+      process.env.HELIUS_RPC_URL,
+      process.env.HELIUS_API_KEY,
+    );
+  } catch {
+    helius = null;
+  }
+  const configured = process.env.NEXT_PUBLIC_SOLANA_RPC_URL?.trim();
+  return (
+    helius ??
+    (configured?.startsWith("https://")
+      ? configured
+      : "https://api.devnet.solana.com")
+  );
+}

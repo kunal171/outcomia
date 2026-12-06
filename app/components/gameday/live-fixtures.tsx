@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
-  FIXTURES,
   SHOWN_AFTER_KICKOFF,
   fixtureStage,
   type FixtureStage,
 } from "../../lib/gameday-fixtures";
 import { useI18n } from "../preferences-provider";
+import { useGameDayFixtures } from "./use-fixtures";
 
 /** The time in Unix seconds, updated every 15 seconds so a card moves from
  * open to in play without a reload. */
@@ -24,7 +24,8 @@ function useNow() {
 export function LiveFixtures() {
   const { t, locale } = useI18n();
   const now = useNow();
-  const upcoming = FIXTURES.filter(
+  const fixtures = useGameDayFixtures();
+  const upcoming = (fixtures ?? []).filter(
     (f) => f.kickoff > now - SHOWN_AFTER_KICKOFF,
   );
   if (!upcoming.length) return null;
@@ -65,28 +66,27 @@ export function LiveFixtures() {
           const stage = fixtureStage(f, now);
           const status = badge[stage];
           // GameDay live opens at kickoff, for matches with live markets.
-          const liveButton =
-            f.fixtureId === undefined ? null : stage === "open" ||
-              stage === "closed" ? (
-              <button
-                type="button"
-                className="ui-btn gd-live-button"
-                disabled
-                title={t("Opens at kickoff")}
-              >
-                {t("GameDay live")}
-              </button>
-            ) : (
-              <Link
-                className={`ui-btn gd-live-button${stage === "in-play" ? " ui-btn-primary" : ""}`}
-                href={`/gameday/match/${f.fixtureId}`}
-              >
-                {t("GameDay live")}
-              </Link>
-            );
+          const liveButton = !f.live ? null : stage === "open" ||
+            stage === "closed" ? (
+            <button
+              type="button"
+              className="ui-btn gd-live-button"
+              disabled
+              title={t("Opens at kickoff")}
+            >
+              {t("GameDay live")}
+            </button>
+          ) : (
+            <Link
+              className={`ui-btn gd-live-button${stage === "in-play" ? " ui-btn-primary" : ""}`}
+              href={`/gameday/match/${f.fixtureId}`}
+            >
+              {t("GameDay live")}
+            </Link>
+          );
           return (
             <article
-              key={`${f.home}-${f.away}`}
+              key={f.fixtureId}
               className="ui-card gd-fixture"
               data-stage={stage}
             >
@@ -97,6 +97,12 @@ export function LiveFixtures() {
                 )}
               </div>
               <h3>{`${f.home} v ${f.away}`}</h3>
+              {f.status && f.status.state !== "pre" && (
+                <p className="gd-score">
+                  {`${f.status.home}–${f.status.away}`}
+                  {f.status.clock && ` · ${f.status.clock}`}
+                </p>
+              )}
               <p className="gd-note">
                 {new Date(f.kickoff * 1000).toLocaleString(locale, {
                   weekday: "short",
