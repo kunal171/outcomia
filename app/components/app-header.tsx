@@ -33,6 +33,7 @@ type NavigationItem = {
   href: string;
   label: string;
   icon:
+    | "trending"
     | "prediction"
     | "spot"
     | "wallet"
@@ -48,12 +49,16 @@ type NavigationItem = {
     | "callouts";
   active: boolean;
   soon?: boolean;
+  /** Changes on its own; shown with a pulsing dot. */
+  live?: boolean;
   /** Something waiting for the wallet, such as challenges to answer. */
   count?: number;
 };
 
 function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
   const paths = {
+    trending:
+      "M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4.2-3.1-6.6-4.3-10.6-1.9 1.6-2.8 3.6-2.9 5.6-.9-.7-1.5-1.7-1.7-2.7C7.7 8.6 5.5 11.3 5.5 14.5A6.5 6.5 0 0 0 12 21Z M12 21a2.6 2.6 0 0 1-2.6-2.6c0-1.5 1.1-2.4 2.6-4.2 1.5 1.8 2.6 2.7 2.6 4.2A2.6 2.6 0 0 1 12 21Z",
     prediction: "M12 3 21 12 12 21 3 12 12 3Z M8 12h8 M12 8v8",
     spot: "M4 8h15l-4-4 M20 16H5l4 4",
     wallet: "M20 8V5H5a2 2 0 0 0 0 4h15v11H5a2 2 0 0 1-2-2V7 M16 12h5v5h-5z",
@@ -145,6 +150,13 @@ export function AppHeader() {
   }, [pathname]);
 
   const items: NavigationItem[] = [
+    {
+      href: "/trending",
+      label: "Trending",
+      icon: "trending",
+      live: true,
+      active: pathname === "/trending",
+    },
     {
       href: "/predictions",
       label: "Predictions",
@@ -293,6 +305,8 @@ export function AppHeader() {
             <span>{t(item.label)}</span>
             {item.soon ? (
               <span className="sidebar-soon">{t("Soon")}</span>
+            ) : item.live ? (
+              <span className="sidebar-live" aria-hidden="true" />
             ) : item.count ? (
               <span
                 className="sidebar-count"
