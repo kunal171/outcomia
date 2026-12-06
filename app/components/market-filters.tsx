@@ -7,6 +7,7 @@ import {
   type MarketKind,
   type StageTab,
   type TopicTab,
+  writeFilters,
 } from "../lib/market-filter";
 import { TOPIC_LABELS } from "../lib/market-categories";
 import { useI18n } from "./preferences-provider";
@@ -56,7 +57,9 @@ export function MarketFilters({
   };
   // In past tabs "Latest close date" repeats "Recently closed".
   const sorts = past ? SORTS.filter((s) => s !== "latest") : SORTS;
-  const dirty = JSON.stringify(f) !== JSON.stringify(DEFAULT_FILTERS);
+  // Key order differs between parsed and default filters, so compare the
+  // address form instead.
+  const dirty = writeFilters("", f) !== "";
   return (
     <div className="market-filters">
       <div
