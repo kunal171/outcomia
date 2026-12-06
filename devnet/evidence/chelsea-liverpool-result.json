@@ -1,0 +1,39 @@
+{
+  "market": "FPtKr8aXNyKoWbUXndxPt9bmXzF8Jc9oRw1T8tXBpDUT",
+  "kind": "binary",
+  "outcome": "yes",
+  "result": "Chelsea 3-0 Liverpool at Stamford Bridge. Goals: Caicedo 17, Emegha, Estevao. Liverpool's Barcola was sent off in the 60th minute.",
+  "playedAt": "2026-12-05T12:30:00Z",
+  "sources": [
+    {
+      "url": "https://www.premierleague.com/en/match/2645328/chelsea-vs-liverpool",
+      "retrievedAt": "2026-12-06T10:44:33.613Z",
+      "status": 200,
+      "sha256": "5ac48f2569684399894e38b94c3e3d16058d232dc014873a6093625b815973eb",
+      "size": 86771
+    },
+    {
+      "url": "https://www.premierleague.com/en/news/4778091/rampant-chelsea-beat-10-man-liverpool",
+      "retrievedAt": "2026-12-06T10:44:34.439Z",
+      "status": 200,
+      "sha256": "49a649880cfedb2e0fc08e92a5654336f4ca14da0ea300ac83cd882e190b8652",
+      "size": 89144
+    },
+    {
+      "url": "https://www.skysports.com/football/chelsea-vs-liverpool/report/559577",
+      "retrievedAt": "2026-12-06T10:44:35.180Z",
+      "status": 200,
+      "sha256": "60db8f9506b77ea8e3520ffa8fd72befbbbd24ba80461a0ecdf27449e6bdd809",
+      "size": 565164
+    },
+    {
+      "url": "https://www.liverpoolfc.com/news/match-report-chelsea-liverpool-premier-league-dec-2026",
+      "retrievedAt": "2026-12-06T10:44:36.468Z",
+      "status": 200,
+      "sha256": "5fae0bef6aebe94ee64871c9a8f8d4fe047eb6125b74dee84f5c25cd59d01e66",
+      "size": 556292
+    }
+  ],
+  "observedAt": "2026-12-06",
+  "ruleNote": "Chelsea won in regulation time. The match kicked off at 12:30 UTC on 5 December, after trading closed at 12:15 UTC, and was completed."
+}
