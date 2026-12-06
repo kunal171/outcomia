@@ -45,6 +45,9 @@
  * no key, for devnet demos: fixture ids are then ESPN match ids. The CLI
  * wallet (~/.config/solana/id.json) creates the markets and must be an
  * active admin. Report: target/devnet/live-<fixture>.json.
+ * SOLANA_RPC_URL is the RPC endpoint (public devnet by default);
+ * SOLANA_RPC_BACKUP_URL, if set, takes over when it rate-limits or fails
+ * and carries the websocket subscriptions.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -115,7 +118,26 @@ const rpc =
   env.HELIUS_RPC_URL ??
   env.NEXT_PUBLIC_SOLANA_RPC_URL ??
   "https://api.devnet.solana.com";
-const conn = new Connection(rpc, "confirmed");
+/** A second RPC endpoint (SOLANA_RPC_BACKUP_URL), used when the first one
+ * rate-limits, fails or is unreachable, and for websocket subscriptions,
+ * which the public endpoint often refuses during a match. */
+const backup = env.SOLANA_RPC_BACKUP_URL;
+const conn = new Connection(rpc, {
+  commitment: "confirmed",
+  ...(backup && {
+    disableRetryOnRateLimit: true,
+    wsEndpoint: backup.replace(/^http/, "ws"),
+    fetch: async (url, init) => {
+      try {
+        const r = await fetch(url, init);
+        if (r.status !== 429 && r.status < 500) return r;
+      } catch {
+        // Unreachable: try the backup.
+      }
+      return fetch(backup, init);
+    },
+  }),
+});
 const keyFrom = (file) =>
   Keypair.fromSecretKey(
     Uint8Array.from(JSON.parse(fs.readFileSync(file, "utf8"))),
