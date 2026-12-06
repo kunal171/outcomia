@@ -17,6 +17,7 @@ import {
   type MarketMetadataAccount,
 } from "../../lib/outcomia";
 import { fixtureStage } from "../../lib/gameday-fixtures";
+import { TeamLogo } from "./team-logo";
 import { useGameDayFixtures } from "./use-fixtures";
 import {
   bestBuyPrice,
@@ -188,16 +189,11 @@ function LiveMatchContent({ fixtureId }: { fixtureId: number }) {
           {stage === "in-play" && (
             <span className="ui-badge ui-badge-no gd-in-play">
               {t("In play")}
+              {fixture?.status?.clock && ` · ${fixture.status.clock}`}
             </span>
           )}
           {stage === "full-time" && (
             <span className="ui-badge">{t("Full time")}</span>
-          )}
-          {fixture?.status && fixture.status.state !== "pre" && (
-            <span className="gd-score">
-              {`${fixture.status.home}–${fixture.status.away}`}
-              {fixture.status.clock && ` · ${fixture.status.clock}`}
-            </span>
           )}
         </p>
         <h1 id="gd-match-title" className="ui-h2">
@@ -205,6 +201,17 @@ function LiveMatchContent({ fixtureId }: { fixtureId: number }) {
             ? `${fixture.home} v ${fixture.away}`
             : t("Match {value0}", { value0: fixtureId })}
         </h1>
+        {fixture && (
+          <p className="gd-scoreline">
+            <TeamLogo logo={fixture.logos.home} />
+            <span className="gd-scoreline-score">
+              {fixture.status && fixture.status.state !== "pre"
+                ? `${fixture.status.home}–${fixture.status.away}`
+                : "v"}
+            </span>
+            <TeamLogo logo={fixture.logos.away} />
+          </p>
+        )}
         <p className="ui-lead">
           {t(
             "Markets on what happens next in this match. Trading stops the moment something happens on the pitch, and each market settles as soon as its result is known. Payouts follow 15 minutes later.",

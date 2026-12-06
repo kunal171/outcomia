@@ -51,7 +51,19 @@ test("an ESPN summary gives the match details", () => {
             {
               homeAway: "home",
               score: "2",
-              team: { displayName: "Tottenham Hotspur" },
+              team: {
+                displayName: "Tottenham Hotspur",
+                logos: [
+                  {
+                    rel: ["full", "default"],
+                    href: "https://a.espncdn.com/i/teamlogos/soccer/500/367.png",
+                  },
+                  {
+                    rel: ["full", "dark"],
+                    href: "https://a.espncdn.com/i/teamlogos/soccer/500-dark/367.png",
+                  },
+                ],
+              },
             },
           ],
         },
@@ -69,6 +81,20 @@ test("an ESPN summary gives the match details", () => {
     { state: "in", clock: "67'", home: 2, away: 1 },
   );
   assert.equal(g.espnMatch(summary("pre")).status.clock, "");
+  assert.deepEqual(
+    { ...m.logos.home },
+    {
+      onLight: "https://a.espncdn.com/i/teamlogos/soccer/500/367.png",
+      onDark: "https://a.espncdn.com/i/teamlogos/soccer/500-dark/367.png",
+    },
+  );
+  // No crest from the feed (or one from another host): none shown.
+  assert.equal(m.logos.away, null);
+  const other = summary("in");
+  other.header.competitions[0].competitors[1].team.logos = [
+    { rel: ["full", "default"], href: "https://example.com/crest.png" },
+  ];
+  assert.equal(g.espnMatch(other).logos.home, null);
   assert.equal(
     g.espnMatch(summary("pre", "por.1")).competition,
     "English Premier League",
