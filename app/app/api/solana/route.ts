@@ -1,4 +1,7 @@
-import { resolveHeliusDevnetUrl } from "../../../lib/rpc-config";
+import {
+  resolveHeliusDevnetUrl,
+  serverRpcBackupUrl,
+} from "../../../lib/rpc-config";
 import { handleRpcProxy, upstashRpcLimit } from "../../../lib/rpc-proxy";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +23,7 @@ export async function POST(request: Request) {
           process.env.HELIUS_RPC_URL,
           process.env.HELIUS_API_KEY,
         ) ?? "https://api.devnet.solana.com",
+      backup: serverRpcBackupUrl(),
       programId:
         process.env.NEXT_PUBLIC_OUTCOMIA_PROGRAM_ID ??
         process.env.NEXT_PUBLIC_TIDEBOOK_PROGRAM_ID ??

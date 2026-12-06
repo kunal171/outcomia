@@ -260,3 +260,108 @@ test("the Upstash limiter counts per client and window, and fails open", async (
   const bad = upstashRpcLimit("https://redis.example", "tok", async () => new Response("nope", { status: 500 }));
   assert.equal(await bad("x", 1), null);
 });
+
+const backupSecret = "backup-key-never-public",
+  backup = "https://devnet.helius-rpc.com/?api-key=" + backupSecret;
+/** A fetcher that answers per endpoint key: a Response, or a thrown error. */
+const upstreams = (answers) => {
+  const seen = [];
+  return {
+    seen,
+    fetcher: async (url) => {
+      const key = new URL(url).searchParams.get("api-key");
+      seen.push(key === secret ? "primary" : "backup");
+      const answer = answers[key === secret ? "primary" : "backup"];
+      if (answer instanceof Error) throw answer;
+      return answer();
+    },
+  };
+};
+
+test("a read the primary refuses or cannot answer goes to the backup, and neither key leaks", async () => {
+  for (const primary of [
+    () => new Response(secret, { status: 429 }),
+    () => new Response(secret, { status: 401 }),
+    () => new Response(secret, { status: 502 }),
+    new Error(endpoint),
+  ]) {
+    const u = upstreams({
+      primary,
+      backup: () =>
+        Response.json({
+          jsonrpc: "2.0",
+          id: 1,
+          result: `from backup ${backup} ${endpoint}`,
+        }),
+    });
+    const r = await handleRpcProxy(request("getGenesisHash"), {
+      endpoint,
+      backup,
+      programId,
+      fetcher: u.fetcher,
+    });
+    assert.equal(r.status, 200);
+    assert.deepEqual(u.seen, ["primary", "backup"]);
+    const text = await r.text();
+    assert(!text.includes(secret) && !text.includes(backupSecret));
+    assert(text.includes("from backup <redacted>"));
+  }
+});
+
+test("a signed transaction goes to the backup only when the primary refused it", async () => {
+  const send = () =>
+    request("sendTransaction", ["signed-bytes", { encoding: "base64" }]);
+  const ok = () => Response.json({ jsonrpc: "2.0", id: 1, result: "sig" });
+  // A server error or no answer: it may already be on its way. No replay.
+  for (const primary of [
+    () => new Response("", { status: 503 }),
+    new Error("timeout"),
+  ]) {
+    const u = upstreams({ primary, backup: ok });
+    const r = await handleRpcProxy(send(), {
+      endpoint,
+      backup,
+      programId,
+      fetcher: u.fetcher,
+    });
+    assert.equal(r.status, 503);
+    assert.deepEqual(u.seen, ["primary"]);
+  }
+  // Refused outright (rate limit): never processed, so the backup sends it.
+  const u = upstreams({
+    primary: () => new Response("", { status: 429 }),
+    backup: ok,
+  });
+  const r = await handleRpcProxy(send(), {
+    endpoint,
+    backup,
+    programId,
+    fetcher: u.fetcher,
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual(u.seen, ["primary", "backup"]);
+});
+
+test("the backup's own failure is reported like the primary's, and a bad backup URL is ignored", async () => {
+  const u = upstreams({
+    primary: () => new Response("", { status: 429 }),
+    backup: () => new Response("", { status: 429 }),
+  });
+  const r = await handleRpcProxy(request("getGenesisHash"), {
+    endpoint,
+    backup,
+    programId,
+    fetcher: u.fetcher,
+  });
+  assert.equal(r.status, 429);
+  assert.deepEqual(u.seen, ["primary", "backup"]);
+  const v = upstreams({ primary: () => new Response("", { status: 429 }) });
+  const s = await handleRpcProxy(request("getGenesisHash"), {
+    endpoint,
+    backup: "https://evil.example/?api-key=x",
+    programId,
+    fetcher: v.fetcher,
+  });
+  assert.equal(s.status, 429);
+  assert.deepEqual(v.seen, ["primary"]);
+});

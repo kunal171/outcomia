@@ -6,7 +6,7 @@ import outcomiaIdl from "../idl/outcomia.json";
 import { calloutState, calloutTerms, parseOrderId } from "./callouts";
 import { challengePda, challengeTerms } from "./challenges";
 import { displayMetadata } from "./collateral-display";
-import { serverRpcUrl } from "./rpc-config";
+import { serverConnectionConfig, serverRpcUrl } from "./rpc-config";
 import { sharedBookPda, sharedOrderPda } from "./shared";
 
 export interface CalloutSummary {
@@ -42,7 +42,7 @@ export async function calloutSummary(
     if (!id) return null;
     const market = new PublicKey(marketAddress);
     const program = new Program(outcomiaIdl as Idl, {
-      connection: new Connection(serverRpcUrl(), "confirmed"),
+      connection: new Connection(serverRpcUrl(), serverConnectionConfig()),
     });
     const coder = program.coder.accounts;
     const connection = program.provider.connection;
@@ -118,7 +118,7 @@ export async function challengeSummary(
     const market = new PublicKey(marketAddress);
     const creator = new PublicKey(creatorAddress);
     const program = new Program(outcomiaIdl as Idl, {
-      connection: new Connection(serverRpcUrl(), "confirmed"),
+      connection: new Connection(serverRpcUrl(), serverConnectionConfig()),
     });
     const coder = program.coder.accounts;
     const connection = program.provider.connection;

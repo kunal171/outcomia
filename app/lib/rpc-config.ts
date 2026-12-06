@@ -1,3 +1,6 @@
+import type { ConnectionConfig } from "@solana/web3.js";
+import { mayFallBack } from "./rpc-proxy";
+
 /** Resolve a browser Helius endpoint without logging its key. */
 export function resolveHeliusDevnetUrl(
   configuredUrl?: string,
@@ -41,4 +44,43 @@ export function serverRpcUrl(): string {
       ? configured
       : "https://api.devnet.solana.com")
   );
+}
+
+/** The backup RPC endpoint for the server: Helius devnet with
+ * HELIUS_BACKUP_API_KEY, or null when it is not set. Never sent to the
+ * browser. */
+export function serverRpcBackupUrl(): string | null {
+  try {
+    return resolveHeliusDevnetUrl(undefined, process.env.HELIUS_BACKUP_API_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** A fetch for web3.js that sends a failed request to `backup` instead, when
+ * mayFallBack allows it (reads after any failure; signed transactions only
+ * after an outright refusal). Undefined when there is no backup. */
+export function fallbackFetch(backup: string | null): typeof fetch | undefined {
+  if (!backup) return undefined;
+  return async (input, init) => {
+    const broadcast =
+      typeof init?.body === "string" && init.body.includes('"sendTransaction"');
+    try {
+      const response = await fetch(input, init);
+      if (response.ok || !mayFallBack(response.status, broadcast))
+        return response;
+    } catch (error) {
+      if (!mayFallBack(null, broadcast)) throw error;
+    }
+    return fetch(backup, init);
+  };
+}
+
+/** Connection settings for server-side RPC: confirmed commitment, with the
+ * backup endpoint (if set) taking over failed requests. */
+export function serverConnectionConfig(): ConnectionConfig {
+  const fetchWithBackup = fallbackFetch(serverRpcBackupUrl());
+  return fetchWithBackup
+    ? { commitment: "confirmed", fetch: fetchWithBackup }
+    : { commitment: "confirmed" };
 }
