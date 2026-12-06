@@ -1,3 +1,4 @@
+import { TrendingViewBeacon } from "../../../../components/trending/view-beacon";
 import { MultiOutcomeDetail } from "../../../../components/multi-outcome/detail";
 export default async function Page({
   params,
@@ -5,5 +6,10 @@ export default async function Page({
   params: Promise<{ address: string }>;
 }) {
   const { address } = await params;
-  return <MultiOutcomeDetail address={address} />;
+  return (
+    <>
+      <TrendingViewBeacon market={address} />
+      <MultiOutcomeDetail address={address} />
+    </>
+  );
 }
