@@ -375,6 +375,14 @@ function LiveConsole({
     }
   }
   const trading = rows.filter((r) => liveState(r.market, now) === "trading");
+  // A paid-out market with no orders left needs nothing from an operator.
+  const shown = rows
+    .map((r) => ({ r, state: liveState(r.market, now) }))
+    .filter(
+      ({ r, state }) =>
+        state !== "paid" || (r.book?.openOrderCount.toNumber() ?? 0) > 0,
+    )
+    .sort((x, y) => liveOrder(x.state, y.state));
 
   return (
     <section className="admin-card gd-live-console">
@@ -398,9 +406,8 @@ function LiveConsole({
         {t("Pause all trading")}
       </button>
       <ul className="admin-list">
-        {rows.map((r) => {
+        {shown.map(({ r, state }) => {
           const key = r.address.toBase58();
-          const state = liveState(r.market, now);
           const orders = r.book?.openOrderCount.toNumber() ?? 0;
           const matured =
             state === "result" &&
