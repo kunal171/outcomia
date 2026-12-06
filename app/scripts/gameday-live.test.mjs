@@ -32,6 +32,19 @@ test("a live market trades, pauses, waits for its payout and pays out", () => {
   assert.equal(g.payoutAt(1000, 900, 60), 1900);
 });
 
+test("a match page lists trading markets first and settled ones last", () => {
+  const states = ["paid", "result", "closed", "trading", "paused", "draft"];
+  assert.deepEqual([...states].sort(g.liveOrder), [
+    "trading",
+    "paused",
+    "draft",
+    "closed",
+    "result",
+    "paid",
+  ]);
+  assert.deepEqual(states.filter(g.isSettled), ["paid", "result"]);
+});
+
 const key = () => Keypair.generate().publicKey;
 function book(spec) {
   const orders = [],

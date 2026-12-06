@@ -2516,6 +2516,8 @@
   "Markets on what happens next in this match. Trading stops the moment something happens on the pitch, and each market settles as soon as its result is known. Payouts follow 15 minutes later.": "इस मैच में आगे क्या होगा, उस पर बाज़ार। मैदान पर कुछ होते ही ट्रेडिंग रुक जाती है, और नतीजा पता चलते ही हर बाज़ार सेटल होता है। भुगतान 15 मिनट बाद होता है।",
   "Match {value0}": "मैच {value0}",
   "No live markets for this match yet.": "इस मैच के लिए अभी कोई लाइव बाज़ार नहीं है।",
+  "No markets are trading right now.": "अभी कोई बाज़ार ट्रेडिंग के लिए खुला नहीं है।",
+  "Settled markets ({value0})": "सेटल हुए बाज़ार ({value0})",
   "Opens at kickoff": "किकऑफ़ पर खुलेगा",
   "Paid out": "भुगतान हो गया",
   "Pause all trading": "सारी ट्रेडिंग रोकें",
