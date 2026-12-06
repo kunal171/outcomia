@@ -39,6 +39,7 @@ type NavigationItem = {
     | "wallet"
     | "faucet"
     | "leaderboard"
+    | "guide"
     | "profile"
     | "orders"
     | "admins"
@@ -65,6 +66,8 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
     faucet: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z",
     leaderboard:
       "M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0V4Z M7 6H4v1a3 3 0 0 0 3 3 M17 6h3v1a3 3 0 0 1-3 3",
+    guide:
+      "M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2V5Z M20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2V5Z",
     profile:
       "M4 4h16v16H4z M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M7 18a5 5 0 0 1 10 0",
     orders: "M8 6h12 M8 12h12 M8 18h12 M3 6h1 M3 12h1 M3 18h1",
@@ -326,6 +329,27 @@ export function AppHeader() {
       </nav>
     );
   }
+  /** Help sits at the bottom of the sidebar, apart from the app sections. */
+  function help() {
+    const active = pathname === "/guide" || pathname.startsWith("/guide/");
+    return (
+      <nav className="sidebar-nav sidebar-help" aria-label={t("Help")}>
+        <Link
+          href="/guide/welcome"
+          aria-label={t("How to use")}
+          title={t("How to use")}
+          aria-current={active ? "page" : undefined}
+          onClick={() => drawer.current?.close()}
+        >
+          <NavigationIcon name="guide" />
+          <span>{t("How to use")}</span>
+          <span className="sidebar-link-arrow" aria-hidden="true">
+            ↗
+          </span>
+        </Link>
+      </nav>
+    );
+  }
   function footer() {
     return (
       <div className="sidebar-footer">
@@ -357,6 +381,7 @@ export function AppHeader() {
         </div>
 
         {navigation("outcomia-desktop-navigation")}
+        {help()}
         {footer()}
       </aside>
       <header className="topbar">
@@ -448,6 +473,7 @@ export function AppHeader() {
         </div>
 
         {navigation()}
+        {help()}
         {footer()}
       </dialog>
     </>
