@@ -1,7 +1,10 @@
 /** Server side of Trending: activity from the indexer, page views and a
  * short cache in Redis (Upstash REST). Server only. */
 import { createHash } from "node:crypto";
+import { PublicKey } from "@solana/web3.js";
 import { clientIdentityHeaders } from "./graphql/proxy";
+import { visibleMarket } from "./market-visibility";
+import { PROGRAM_ID } from "./solana";
 import {
   currentBuckets,
   rankTrending,
@@ -102,6 +105,57 @@ type MarketActivity = {
   traders: number;
 };
 
+/** Seeds of public markets. Club markets have the same account layout under
+ * club seeds, so the address is the only way to tell them apart. */
+const PUBLIC_SEED: Record<string, string> = {
+  BINARY: "prediction_market",
+  MULTI: "multi_market",
+};
+
+/** Only markets the public lists show: no smoke tests (see market-visibility)
+ * and no club markets. A market's id is the first field after the 8-byte
+ * account discriminator; a market is kept only at its public address. Any
+ * market that cannot be read is left out. */
+async function publicOnly<T extends MarketActivity>(
+  request: Request,
+  rows: T[],
+): Promise<T[]> {
+  const shown = rows.filter(
+    (r) => r.kind in PUBLIC_SEED && visibleMarket(r.market, r.title ?? ""),
+  );
+  const addresses = [...new Set(shown.map((r) => r.market))];
+  const chunks = Array.from(
+    { length: Math.ceil(addresses.length / 100) },
+    (_, i) => addresses.slice(i * 100, i * 100 + 100),
+  );
+  const raw = await Promise.all(
+    chunks.map((chunk) =>
+      indexer<{ rawAccounts: ({ rawBase64: string } | null)[] }>(
+        request,
+        "query ($addresses: [String!]!) { rawAccounts(addresses: $addresses) }",
+        { addresses: chunk },
+      ),
+    ),
+  );
+  const ids = new Map<string, Buffer>();
+  chunks.forEach((chunk, c) =>
+    chunk.forEach((address, i) => {
+      const account = raw[c]?.rawAccounts?.[i];
+      const data = account ? Buffer.from(account.rawBase64, "base64") : null;
+      if (data && data.length >= 40) ids.set(address, data.subarray(8, 40));
+    }),
+  );
+  return shown.filter((r) => {
+    const id = ids.get(r.market);
+    if (!id) return false;
+    const [canonical] = PublicKey.findProgramAddressSync(
+      [Buffer.from(PUBLIC_SEED[r.kind]), id],
+      PROGRAM_ID,
+    );
+    return canonical.toBase58() === r.market;
+  });
+}
+
 /** View counts per market over the window, from Redis. */
 async function views(window: TrendingWindow): Promise<Map<string, number>> {
   const keys = viewBuckets(window).map((b) => `${prefix()}:views:${b}`);
@@ -188,7 +242,8 @@ async function compute(
     ),
     views(window),
   ]);
-  const ranked = rankTrending(withViews(perMint.flat(), counts));
+  const candidates = await publicOnly(request, perMint.flat());
+  const ranked = rankTrending(withViews(candidates, counts));
   const rows: TrendingRow[] = await Promise.all(
     ranked.map(async ({ score: _, ...r }) => {
       const line =
@@ -207,8 +262,9 @@ const KEEP_SECONDS = 15 * 60;
 const memory = new Map<string, TrendingResponse>();
 const computing = new Map<string, Promise<TrendingResponse>>();
 
+/** Bump the version when old cached lists must not be served again. */
 function listKey(window: TrendingWindow) {
-  return `${prefix()}:list:${window}`;
+  return `${prefix()}:list:v2:${window}`;
 }
 
 /** Computes and stores a fresh list. One computation per window at a time in
