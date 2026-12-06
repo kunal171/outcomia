@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   binarySeries,
+  bookChance,
   heldLine,
   percent,
   pointsFrom,
@@ -113,4 +114,11 @@ test("the bucket still open now keeps its trade, clamped to the window end", () 
   ]);
   assert.equal(tickLabel(0.275), "27.5%");
   assert.equal(tickLabel(0.3), "30%");
+});
+
+test("before the first trade the chance is the book's midpoint, or its one side", () => {
+  assert.equal(bookChance(0.3, 0.2), 0.25);
+  assert.equal(bookChance(null, 0.17), 0.17);
+  assert.equal(bookChance(0.29, null), 0.29);
+  assert.equal(bookChance(null, null), null);
 });

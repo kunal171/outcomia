@@ -2501,5 +2501,14 @@
   "Preparing your order. Approve it in your wallet when it asks.": "Preparing your order. Approve it in your wallet when it asks.",
   "Connect a wallet that can sign transactions to place orders.": "Connect a wallet that can sign transactions to place orders.",
   "Loading the market…": "Loading the market…",
-  "This market's order book is not set up yet.": "This market's order book is not set up yet."
+  "This market's order book is not set up yet.": "This market's order book is not set up yet.",
+  "That price would fill your own buy orders on the other outcomes. Set a price below {price} or cancel those orders.": "That price would fill your own buy orders on the other outcomes. Set a price below {price} or cancel those orders.",
+  "That price would fill your own sell orders on the other outcomes. Set a price above {price} or cancel those orders.": "That price would fill your own sell orders on the other outcomes. Set a price above {price} or cancel those orders.",
+  "That price would fill your own buy order on another outcome. Set a price below {price} or cancel that order.": "That price would fill your own buy order on another outcome. Set a price below {price} or cancel that order.",
+  "That price would fill your own sell order on another outcome. Set a price above {price} or cancel that order.": "That price would fill your own sell order on another outcome. Set a price above {price} or cancel that order.",
+  "That price would fill your own sell order at {price}. Set a price below {price} or cancel that order.": "That price would fill your own sell order at {price}. Set a price below {price} or cancel that order.",
+  "That price would fill your own buy order at {price}. Set a price above {price} or cancel that order.": "That price would fill your own buy order at {price}. Set a price above {price} or cancel that order.",
+  "(includes your orders)": "(includes your orders)",
+  "At {price} or more this would fill your own orders, so the price starts below it.": "At {price} or more this would fill your own orders, so the price starts below it.",
+  "At {price} or less this would fill your own orders, so the price starts above it.": "At {price} or less this would fill your own orders, so the price starts above it."
 }

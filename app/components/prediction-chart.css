@@ -199,6 +199,24 @@
   stroke-dashoffset: 1;
   animation: pc-draw 1.4s cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
+/* An outcome with no trades yet: the order book's chance, dotted, so it
+ * never reads as a traded price. Fades in rather than drawing. */
+.prediction-chart .pc-quote {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 0.5 6;
+  opacity: 0;
+  animation: pc-show 0.9s var(--ease-out) 0.2s forwards;
+}
+.prediction-chart .pc-legend i.pc-dot-quote {
+  border: 2px solid;
+  background: transparent;
+  box-sizing: border-box;
+}
+.prediction-chart .pc-quote-note {
+  font-size: var(--text-small);
+}
 /* The area is a low-alpha wash of the series colour, filling in behind the
  * line as it draws. */
 .prediction-chart .pc-area {
@@ -220,7 +238,8 @@
 }
 /* Charts often load below the fold: hold every animation until the chart
  * is on screen, so the reader sees it draw. */
-.prediction-chart:not(.pc-in-view) :is(.pc-line, .pc-area, .pc-pulse),
+.prediction-chart:not(.pc-in-view)
+  :is(.pc-line, .pc-area, .pc-pulse, .pc-quote),
 .prediction-chart:not(.pc-in-view) .pc-live circle:last-child {
   animation-play-state: paused;
 }
@@ -291,6 +310,11 @@
     transform: scale(1);
   }
 }
+@keyframes pc-show {
+  to {
+    opacity: 1;
+  }
+}
 @keyframes pc-fade {
   to {
     opacity: 0.1;
@@ -314,6 +338,10 @@
   .prediction-chart .pc-area {
     animation: none;
     opacity: 0.1;
+  }
+  .prediction-chart .pc-quote {
+    animation: none;
+    opacity: 1;
   }
   .prediction-chart .pc-pulse {
     animation: none;

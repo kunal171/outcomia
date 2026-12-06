@@ -18,6 +18,8 @@ import {
   requireMakers,
 } from "./club-multi-outcome";
 import { PROGRAM_ID } from "./solana";
+import { SelfTradeError } from "./self-trade";
+export { SelfTradeError };
 import {
   COMPLEMENTARY_MATCHING_ENABLED,
   SHARED_BALANCES_ENABLED,
@@ -324,7 +326,8 @@ export async function readMultiBook(p: Program, market: PublicKey) {
 /** Effective price and size to buy (`side` "bid") or sell ("ask") `outcome`
  * through a full set with every other outcome's best same-side order, or null.
  * Buying takes payout minus the others' best bids; selling, minus their asks.
- * Size is the smallest head remaining. Reads only the book's signed heads. */
+ * Size is the smallest head remaining; `makers` own those heads. Reads only
+ * the book's signed heads. */
 export function fullSetQuote(
   m: MultiMarket,
   book: Book,
@@ -336,19 +339,21 @@ export function fullSetQuote(
   const byKey = new Map(rows.map((r) => [r.publicKey.toBase58(), r.account]));
   let sum = new BN(0),
     size: BN | null = null;
+  const makers: PublicKey[] = [];
   for (let j = 0; j < count; j++) {
     if (j === outcome) continue;
     const ref = book.heads[slot(j, side)];
     const order = ref && byKey.get(ref.order.toBase58());
     if (!ref || !order) return null;
     sum = sum.add(ref.price);
+    makers.push(order.owner);
     size = size
       ? BN.min(size, order.remainingQuantity)
       : order.remainingQuantity;
   }
   const payout = m.terms.payoutPerContract;
   if (!size || sum.gte(payout)) return null;
-  return { price: payout.sub(sum), quantity: size };
+  return { price: payout.sub(sum), quantity: size, makers };
 }
 /** Best price a new order on `outcome` would fill at right now: the opposite
  * side of the same outcome, or (with complementary matching) the full set
@@ -369,6 +374,31 @@ export function bestFillPrice(
     : null;
   if (!direct || !full) return direct ?? full;
   return side === "bid" ? BN.min(direct, full) : BN.max(direct, full);
+}
+/** The price a new order on `outcome` would fill at first, when that fill
+ * is against `owner`'s own order (the program refuses it); otherwise null.
+ * Picks between the direct and full-set candidates as buildMultiTrade does:
+ * the direct order wins ties. */
+export function ownBestPrice(
+  m: MultiMarket,
+  book: Book,
+  rows: Row[],
+  outcome: number,
+  side: Side,
+  complementary: boolean,
+  owner: PublicKey,
+): BN | null {
+  const ref = book.heads[slot(outcome, side === "bid" ? "ask" : "bid")];
+  const set = complementary ? fullSetQuote(m, book, outcome, side, rows) : null;
+  if (
+    set &&
+    (!ref ||
+      (side === "bid" ? set.price.lt(ref.price) : set.price.gt(ref.price)))
+  )
+    return set.makers.some((k) => k.equals(owner)) ? set.price : null;
+  if (!ref) return null;
+  const direct = rows.find((r) => r.publicKey.equals(ref.order));
+  return direct?.account.owner.equals(owner) ? ref.price : null;
 }
 /** Packs a bounded maker path and safe remainder. Never skips a crossing FIFO order.
  * With complementary matching, the best same-side order of every other outcome
@@ -510,10 +540,8 @@ export async function buildMultiTrade(
           : set!.effective.gt(direct!.account.price)));
     if (useSet) {
       const s = set!;
-      if (s.heads.some((h) => h.account.owner.equals(owner)))
-        throw new Error(
-          "Your own order heads another outcome's queue. Cancel it first.",
-        );
+      const own = s.heads.filter((h) => h.account.owner.equals(owner)).length;
+      if (own) throw new SelfTradeError(side, s.effective, own);
       const smallest = s.heads.reduce(
         (a, h) => BN.min(a, h.account.remainingQuantity),
         s.heads[0].account.remainingQuantity,
@@ -607,10 +635,7 @@ export async function buildMultiTrade(
       continue;
     }
     const o = direct!.account;
-    if (o.owner.equals(owner))
-      throw new Error(
-        "Your own order is next in FIFO priority. Cancel it first.",
-      );
+    if (o.owner.equals(owner)) throw new SelfTradeError(side, o.price);
     const fill = BN.min(remaining, o.remainingQuantity),
       notional = o.price.mul(fill),
       fee = notional.muln(feeBps).addn(9999).divn(10000);

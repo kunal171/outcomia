@@ -27,6 +27,7 @@ import {
   buildMultiTrade,
   fullSetQuote,
   multiBookPda,
+  ownBestPrice,
   multiPositionPda,
   sideOf,
   whole,
@@ -47,6 +48,7 @@ import {
 import { programErrorName } from "../../lib/transactions/errors";
 import { failEarly } from "../../lib/transactions/status";
 import { simulationFailure } from "../../lib/transactions/provider";
+import { explainSelfTrade } from "../self-trade";
 export function MultiTrading({ session: s }: { session: MultiSession }) {
   const [outcome, setOutcome] = useState(0),
     [side, setSide] = useState<Side>("bid"),
@@ -115,6 +117,27 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
         COMPLEMENTARY_MATCHING_ENABLED,
       )
     : null;
+  // When that best price is the trader's own order, filling it is refused:
+  // start one tick clear of it instead, so the order rests.
+  const ownBest =
+    s.data?.book && s.wallet
+      ? ownBestPrice(
+          s.data.market,
+          s.data.book.book,
+          s.data.book.rows,
+          outcome,
+          side,
+          COMPLEMENTARY_MATCHING_ENABLED,
+          s.wallet.publicKey,
+        )
+      : null;
+  const clear = (() => {
+    if (!ownBest || !s.data) return null;
+    const { priceTick, payoutPerContract } = s.data.market.terms;
+    const v = side === "bid" ? ownBest.sub(priceTick) : ownBest.add(priceTick);
+    return v.gtn(0) && v.lt(payoutPerContract) ? v : null;
+  })();
+  const start = ownBest ? clear : best;
   const contractsFor = (amount: string, limit: string) => {
     try {
       const spend = parseTokenAmount(amount, decimals, "Total"),
@@ -128,13 +151,13 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
   };
   useEffect(() => {
     const key = `${marketKey}:${outcome}:${side}`;
-    if (!best || prefilled.current === key) return;
+    if (!start || prefilled.current === key) return;
     prefilled.current = key;
-    const filled = plainAmount(best, decimals);
+    const filled = plainAmount(start, decimals);
     setPrice(filled);
     if (total !== null) setQuantity(contractsFor(total, filled));
     // Only a market, outcome or side change triggers a new fill.
-  }, [marketKey, outcome, side, best?.toString(), decimals]);
+  }, [marketKey, outcome, side, start?.toString(), decimals]);
   let orderValue = "";
   try {
     orderValue = plainAmount(
@@ -189,17 +212,21 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
               q,
               d.book!.rows,
             );
-            return quote
-              ? t(
-                  q === "bid"
-                    ? "Buy via other outcomes: {price} × {quantity}"
-                    : "Sell via other outcomes: {price} × {quantity}",
-                  {
-                    price: readableAmount(quote.price, d.decimals),
-                    quantity: quote.quantity.toString(),
-                  },
-                )
-              : null;
+            if (!quote) return null;
+            const text = t(
+              q === "bid"
+                ? "Buy via other outcomes: {price} × {quantity}"
+                : "Sell via other outcomes: {price} × {quantity}",
+              {
+                price: readableAmount(quote.price, d.decimals),
+                quantity: quote.quantity.toString(),
+              },
+            );
+            // These are the other outcomes' best orders; yours can't fill you.
+            return s.wallet &&
+              quote.makers.some((k) => k.equals(s.wallet!.publicKey))
+              ? `${text} ${t("(includes your orders)")}`
+              : text;
           })
           .filter(Boolean)
           .join(" · ")
@@ -249,7 +276,15 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                     key={r.publicKey.toBase58()}
                     data-side={sideOf(r.account)}
                   >
-                    <td>{t(sideOf(r.account) === "bid" ? "Buy" : "Sell")}</td>
+                    <td>
+                      {t(sideOf(r.account) === "bid" ? "Buy" : "Sell")}
+                      {s.wallet &&
+                        r.account.owner.equals(s.wallet.publicKey) && (
+                          <span className="ui-badge multi-yours">
+                            {t("You")}
+                          </span>
+                        )}
+                    </td>
                     <td>{readableAmount(r.account.price, d.decimals)}</td>
                     <td>{r.account.remainingQuantity.toString()}</td>
                   </tr>
@@ -364,7 +399,9 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                       ),
                     };
                   };
-                  let built = await build(setup);
+                  let built = await build(setup).catch((e: unknown) => {
+                    throw explainSelfTrade(e, t, d.decimals);
+                  });
                   // Short of free collateral: deposit the gap from the wallet
                   // in this same transaction instead of failing.
                   const failure = await simulationFailure(
@@ -483,6 +520,16 @@ export function MultiTrading({ session: s }: { session: MultiSession }) {
                 }}
               />
             </label>
+            {ownBest && (
+              <p className="multi-order-hint">
+                {t(
+                  side === "bid"
+                    ? "At {price} or more this would fill your own orders, so the price starts below it."
+                    : "At {price} or less this would fill your own orders, so the price starts above it.",
+                  { price: readableAmount(ownBest, d.decimals) },
+                )}
+              </p>
+            )}
             <label>
               {t("Contracts (multiples of {lot})", {
                 lot: d.market.terms.quantityLot.toString(),

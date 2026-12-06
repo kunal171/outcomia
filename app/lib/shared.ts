@@ -9,6 +9,7 @@ import {
   type TransactionInstruction,
 } from "@solana/web3.js";
 import { PROGRAM_ID } from "./solana";
+import { SelfTradeError } from "./self-trade";
 import {
   TOKEN_PROGRAM_ID,
   deriveProtocolConfigPda,
@@ -473,10 +474,9 @@ export async function buildSharedTrade(
     const l = best.level;
     const maker = orders.find((r) => r.publicKey.equals(l.account.firstOrder!));
     if (!maker) throw new Error("FIFO head missing; refresh");
+    // A complete-set maker is your own order on the other outcome.
     if (maker.account.owner.equals(owner))
-      throw new Error(
-        "Your order is first in this queue. Cancel it before trading against this price.",
-      );
+      throw new SelfTradeError(side, best.effective, best.complement ? 1 : 0);
     if (departedOrder(club, maker.account))
       throw new Error(
         "A former member's order is first in this queue. Clear departed members' orders, then retry.",

@@ -55,6 +55,9 @@ function load(file, modules) {
 }
 const base = {
   "./indexed-accounts": indexed,
+  "./self-trade": loadTypeScript(
+    new URL("../lib/self-trade.ts", import.meta.url),
+  ),
   "./solana": { PROGRAM_ID: programId },
   "./outcomia": outcomia,
   "./prediction": {

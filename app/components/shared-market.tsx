@@ -25,6 +25,8 @@ import {
   programErrorName,
 } from "../lib/transactions/errors";
 import { failEarly, showFailure } from "../lib/transactions/status";
+import { explainSelfTrade } from "./self-trade";
+import { bookChance } from "../lib/prediction-series";
 import { simulationFailure } from "../lib/transactions/provider";
 import {
   readSharedBook,
@@ -40,6 +42,8 @@ import {
   assetAuthorityPda,
   assetVaultPda,
   departedOrder,
+  bestBuyPrice,
+  bestSellPrice,
   type ClubTrading,
   type Outcome,
   type Side,
@@ -86,6 +90,9 @@ interface Props {
   baseSymbol?: string;
   /** Club markets trade on their club book under the program's membership rules. */
   club?: ClubTrading;
+  /** Receives YES's chance from the order book (null when there is none or
+   * trading is closed), which the chart shows until the first trade. */
+  onBookChance?: (chance: number | null) => void;
 }
 export function SharedMarket(props: Props) {
   const { connection } = useConnection(),
@@ -128,6 +135,21 @@ function Market(props: Props) {
   // only a first load or a different market shows the loading state.
   const shown = useRef("");
   useIndexerUpdates(() => setRevision((v) => v + 1), [props.market.toBase58()]);
+  const chance =
+    snapshot && props.kind === "prediction" && props.tradingOpen
+      ? (() => {
+          const payout = Number(snapshot.book.payoutPerContract.toString());
+          const at = (v: BN | null) =>
+            v ? Number(v.toString()) / payout : null;
+          return bookChance(
+            at(bestBuyPrice(snapshot.book, "yes")),
+            at(bestSellPrice(snapshot.book, "yes")),
+          );
+        })()
+      : null;
+  const reportChance = props.onBookChance;
+  useEffect(() => reportChance?.(chance), [reportChance, chance]);
+  useEffect(() => () => reportChance?.(null), [reportChance]);
   useEffect(() => {
     let dead = false;
     const identity = `${props.market.toBase58()}:${props.club?.club.toBase58() ?? ""}`;
@@ -270,7 +292,9 @@ function Market(props: Props) {
               undefined,
               props.club,
             );
-          let plan = await planWith(setup);
+          let plan = await planWith(setup).catch((e: unknown) => {
+            throw explainSelfTrade(e, t, props.quoteDecimals);
+          });
           tx.add(...plan.instructions);
           // Short of free collateral: deposit the gap from the wallet in this
           // same transaction instead of failing.

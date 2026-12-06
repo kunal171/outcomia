@@ -5,11 +5,15 @@ import Link from "next/link";
 import { PredictionChart } from "../prediction-chart";
 import { AppHeader } from "../app-header";
 import { readableAmount } from "../../lib/market-display";
+import type { BN } from "@anchor-lang/core";
 import {
   MULTI_OUTCOME_ENABLED,
+  bestFillPrice,
   statusLabel,
   statusOf,
 } from "../../lib/multi-outcome";
+import { COMPLEMENTARY_MATCHING_ENABLED } from "../../lib/shared";
+import { bookChance } from "../../lib/prediction-series";
 import { useI18n } from "../preferences-provider";
 import { useMultiMarket } from "./use-market";
 import { SharedAssetFunds } from "../shared-wallet";
@@ -39,6 +43,26 @@ export function MultiOutcomeDetail({ address }: { address: string }) {
         ? "Open for trading"
         : "Trading closed"
       : statusLabel(d.market);
+  // Chances from the order book for outcomes that have not traded yet; only
+  // while trading is open, since a closed book's prices are stale.
+  const quotes =
+    d?.book && status === "Open for trading"
+      ? d.market.terms.outcomeLabels.map((_, i) => {
+          const payout = Number(d.market.terms.payoutPerContract.toString());
+          const at = (side: "bid" | "ask") => {
+            const v: BN | null = bestFillPrice(
+              d.market,
+              d.book!.book,
+              d.book!.rows,
+              i,
+              side,
+              COMPLEMENTARY_MATCHING_ENABLED,
+            );
+            return v ? Number(v.toString()) / payout : null;
+          };
+          return bookChance(at("bid"), at("ask"));
+        })
+      : undefined;
   return (
     <div className="app-shell">
       <AppHeader />
@@ -131,6 +155,7 @@ export function MultiOutcomeDetail({ address }: { address: string }) {
                         engine="MULTI_OUTCOME"
                         priceDecimals={d.decimals}
                         outcomes={d.market.terms.outcomeLabels}
+                        quotes={quotes}
                       />
                       <div className="multi-outcome">
                         <MultiTrading session={s} />

@@ -116,7 +116,13 @@ test("broken FIFO links, missing orders, self trades and invalid lots fail close
       new BN(3),
       100,
     ),
-    /own order/,
+    // Buying into your own ask at 0.10: lower the price below 0.10.
+    (e) =>
+      e instanceof m.SelfTradeError &&
+      e.side === "bid" &&
+      e.own === 0 &&
+      e.price.toString() === "100000" &&
+      /own sell order\. Lower your price/.test(e.message),
   );
   assert.throws(
     () => m.validateOrder(terms, 0, new BN(100000), new BN(1)),
@@ -596,7 +602,79 @@ test("own orders heading another outcome block a full set", async () => {
     [1, "bid", 300000, 3, owner],
     [2, "bid", 250000, 3, maker],
   ]);
-  await assert.rejects(plan(f, 0, "bid", 500000, 3), /heads another outcome/);
+  // The set fills at 1 − 0.30 − 0.25 = 0.45: a buy below 0.45 stays clear.
+  await assert.rejects(
+    plan(f, 0, "bid", 500000, 3),
+    (e) =>
+      e instanceof m.SelfTradeError &&
+      e.own === 1 &&
+      e.price.toString() === "450000" &&
+      /own buy order on another outcome/.test(e.message),
+  );
+  const all = linkedBook([
+    [1, "bid", 300000, 3, owner],
+    [2, "bid", 250000, 3, owner],
+  ]);
+  await assert.rejects(
+    plan(all, 0, "bid", 500000, 3),
+    (e) => e.own === 2 && /buy orders on the other outcomes/.test(e.message),
+  );
+  // Below the set price the order rests, so it never meets them.
+  assert.deepEqual(names(await plan(all, 0, "bid", 440000, 3)), [
+    "placeMultiOutcomeOrder",
+  ]);
+});
+
+test("own best price flags only when the first fill is the trader's own", () => {
+  const own = (rows, side) => {
+    const f = linkedBook(rows);
+    return m
+      .ownBestPrice(f.market, f.book, f.rows, 0, side, true, owner)
+      ?.toString();
+  };
+  // Seeded book: the trader bids on every other outcome (0.47 + 0.19 here).
+  const seeded = [
+    [1, "bid", 470000, 1, owner],
+    [2, "bid", 190000, 1, owner],
+    [0, "bid", 170000, 1, owner],
+  ];
+  assert.equal(own(seeded, "bid"), "340000");
+  // Selling outcome 0 meets the trader's own 0.17 bid.
+  assert.equal(own(seeded, "ask"), "170000");
+  // Someone else's cheaper ask comes first: no self-trade at the best price.
+  assert.equal(
+    own([...seeded, [0, "ask", 300000, 1, maker]], "bid"),
+    undefined,
+  );
+  // Another maker in the set: the set still includes the trader's order.
+  assert.equal(
+    own(
+      [
+        [1, "bid", 470000, 1, owner],
+        [2, "bid", 190000, 1, maker],
+      ],
+      "bid",
+    ),
+    "340000",
+  );
+  assert.equal(
+    own(
+      [
+        [1, "bid", 470000, 1, maker],
+        [2, "bid", 190000, 1, key(6)],
+      ],
+      "bid",
+    ),
+    undefined,
+  );
+  const f = linkedBook(seeded);
+  assert.deepEqual(
+    Array.from(
+      m.fullSetQuote(f.market, f.book, 0, "bid", f.rows).makers,
+      String,
+    ),
+    [owner, owner].map(String),
+  );
 });
 
 test("with complementary matching disabled only direct liquidity is used", async () => {
