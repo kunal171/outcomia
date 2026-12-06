@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "question": "Will Real Madrid beat Athletic Club in the LaLiga match scheduled for 6 December 2026 at 15:15 UTC?",
+  "description": "Athletic Club v Real Madrid at San Mamés, LaLiga matchday 15.",
+  "resolutionSource": "Official LaLiga match result at laliga.com.",
+  "resolutionRules": {
+    "yesCriteria": "Resolve YES if Real Madrid win in regulation time (including stoppage time).",
+    "noCriteria": "Resolve NO if the match ends in a draw or an Athletic Club win.",
+    "invalidCriteria": "If the match is moved or postponed, its result still counts when it is completed by 13 December 2026. Resolve Invalid if it is not completed by then, if it is abandoned, or if it kicks off before trading closes.",
+    "evidenceRequirements": "Provide the source URL, observation time in UTC, and a copy or reference to the published result.",
+    "conflictingEvidencePolicy": "Use the named source as authoritative. Document any revisions and apply the same cutoff to both outcomes."
+  },
+  "closeTimestamp": 1796569200,
+  "earliestResolutionTimestamp": 1796580900,
+  "primaryResolver": "BX6RJHGbi7msj7t1ECCX6T1ZvvetHDK6UkjzAhPfWngq",
+  "fallback": {
+    "resolver": "3V3LA5R2YW8oVtfMEnQsDCTgQTUkz4N3JDFKEsoFFx9d",
+    "availableTimestamp": 1796667300,
+    "proposalDeadlineTimestamp": 1797272100,
+    "activation": "No primary proposal exists at the activation time",
+    "procedure": "The fallback resolver applies the same criteria and evidence requirements.",
+    "noProposalOutcome": "Invalid after the proposal deadline"
+  },
+  "resolutionDelaySeconds": 3600
+}

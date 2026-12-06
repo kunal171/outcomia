@@ -31,6 +31,19 @@ export const FIXTURES: readonly Fixture[] = [
     ],
   },
   {
+    home: "Athletic Club",
+    away: "Real Madrid",
+    competition: "LaLiga",
+    kickoff: Date.UTC(2026, 11, 6, 15, 15) / 1000,
+    close: Date.UTC(2026, 11, 6, 15, 0) / 1000,
+    markets: [
+      {
+        address: "6ZPL8LVzPRcaixcEEbxJqGyyRyJ1JRdiBs93GnVYAkHZ",
+        label: "Real Madrid to win",
+      },
+    ],
+  },
+  {
     home: "Tottenham Hotspur",
     away: "Arsenal",
     competition: "Premier League",

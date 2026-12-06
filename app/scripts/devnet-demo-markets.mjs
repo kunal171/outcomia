@@ -74,7 +74,7 @@ const CRYPTO =
 const MOVED_MATCH =
   "If the match is moved or postponed, its result still counts when it is completed by 13 December 2026. Resolve Invalid if it is not completed by then, if it is abandoned, or if it kicks off before trading closes.";
 // Only this slate is written and seeded; earlier slates are already on chain.
-const SLATE = "December";
+const SLATE = "GameDay 6 December";
 // The program requires a fallback that ends: the second active admin, from one
 // day after the earliest resolution, for seven days.
 const FALLBACK = "3V3LA5R2YW8oVtfMEnQsDCTgQTUkz4N3JDFKEsoFFx9d";
@@ -82,7 +82,10 @@ const DAY = 86_400_000;
 const after = (iso, days) =>
   new Date(Date.parse(iso) + days * DAY).toISOString();
 const rand = (a, b) => a + Math.random() * (b - a);
-const rest = (a, b) => new Promise((r) => setTimeout(r, rand(a, b) * 1000));
+// PACE=0 places a slate's orders without the pauses (a match about to start).
+const PACE = Number(process.env.PACE ?? 1);
+const rest = (a, b) =>
+  new Promise((r) => setTimeout(r, rand(a, b) * PACE * 1000));
 const binary = [
   {
     slug: "btc-80k-before-christmas",
@@ -224,6 +227,21 @@ const binary = [
     close: "2026-12-06T16:15:00Z",
     resolve: "2026-12-06T19:30:00Z",
     p: 0.55,
+  },
+  {
+    slug: "real-madrid-beat-athletic-6-dec",
+    dated: "GameDay 6 December",
+    name: "Real Madrid to beat Athletic on 6 December?",
+    question:
+      "Will Real Madrid beat Athletic Club in the LaLiga match scheduled for 6 December 2026 at 15:15 UTC?",
+    description: "Athletic Club v Real Madrid at San Mamés, LaLiga matchday 15.",
+    source: "Official LaLiga match result at laliga.com.",
+    yes: "Resolve YES if Real Madrid win in regulation time (including stoppage time).",
+    no: "Resolve NO if the match ends in a draw or an Athletic Club win.",
+    invalid: MOVED_MATCH,
+    close: "2026-12-06T15:00:00Z",
+    resolve: "2026-12-06T18:15:00Z",
+    p: 0.48,
   },
   {
     slug: "chelsea-beat-liverpool-5-dec",
@@ -651,9 +669,10 @@ async function seed() {
         markets: {},
         steps: [],
       };
-  const save = () =>
+  const save = () => {
     fs.mkdirSync(path.dirname(reportFile), { recursive: true });
     fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
+  };
   const done = (label) => report.steps.some((s) => s.label === label);
   async function send(label, ixs, signers) {
     if (done(label)) return console.log(`skip ${label}`);
