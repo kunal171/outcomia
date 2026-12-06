@@ -86,7 +86,7 @@ export function LiveFixtures() {
                   minute: "2-digit",
                 })}
               </p>
-              {f.markets.map((m) => (
+              {f.markets.map((m, i) => (
                 <div key={m.address} className="gd-fixture-market">
                   <span>{t(m.label)}</span>
                   {stage !== "open" && <p className="gd-note">{note[stage]}</p>}
@@ -114,6 +114,25 @@ export function LiveFixtures() {
                         {t("View market")}
                       </Link>
                     )}
+                    {i === f.markets.length - 1 &&
+                      f.fixtureId !== undefined &&
+                      (stage === "open" || stage === "closed" ? (
+                        <button
+                          type="button"
+                          className="ui-btn gd-live-button"
+                          disabled
+                          title={t("Opens at kickoff")}
+                        >
+                          {t("GameDay live")}
+                        </button>
+                      ) : (
+                        <Link
+                          className={`ui-btn gd-live-button${stage === "in-play" ? " ui-btn-primary" : ""}`}
+                          href={`/gameday/match/${f.fixtureId}`}
+                        >
+                          {t("GameDay live")}
+                        </Link>
+                      ))}
                   </div>
                 </div>
               ))}

@@ -9,6 +9,9 @@ export interface Fixture {
   kickoff: number;
   /** When its markets stop trading, in Unix seconds: the close set on chain. */
   close: number;
+  /** The match's API-Football fixture id, when it has GameDay live markets
+   * (registered on chain under this id). */
+  fixtureId?: number;
   markets: {
     /** A binary market: YES means the named club wins. */
     address: string;
