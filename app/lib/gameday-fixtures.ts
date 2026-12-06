@@ -56,6 +56,12 @@ export interface MatchStatus {
   away: number;
 }
 
+/** A club crest from ESPN, for light and for dark backgrounds. */
+export interface TeamLogo {
+  onLight: string;
+  onDark: string;
+}
+
 export interface Fixture {
   /** ESPN match id; GameDay live markets are registered under it. */
   fixtureId: number;
@@ -68,6 +74,7 @@ export interface Fixture {
    * in Unix seconds; the kickoff when it has none. */
   close: number;
   status: MatchStatus | null;
+  logos: { home: TeamLogo | null; away: TeamLogo | null };
   /** Whether the match has GameDay live markets on chain. */
   live: boolean;
   markets: readonly MatchMarket[];
@@ -97,10 +104,26 @@ export interface EspnSummary {
       competitors: {
         homeAway: string;
         score?: string;
-        team: { displayName: string };
+        team: {
+          displayName: string;
+          logos?: { href?: string; rel?: string[] }[];
+        };
       }[];
     }[];
   };
+}
+
+/** Crests are only taken from ESPN's image host. */
+const LOGO_HOST = "https://a.espncdn.com/";
+function teamLogo(
+  logos: { href?: string; rel?: string[] }[] | undefined,
+): TeamLogo | null {
+  const pick = (rel: string) =>
+    logos?.find((l) => l.rel?.includes(rel) && l.href?.startsWith(LOGO_HOST))
+      ?.href;
+  const onLight = pick("default");
+  if (!onLight) return null;
+  return { onLight, onDark: pick("dark") ?? onLight };
 }
 
 /** The match details of an ESPN summary (…/soccer/all/summary?event=<id>). */
@@ -124,6 +147,7 @@ export function espnMatch(
     competition:
       COMPETITIONS[h.league?.slug ?? ""] ?? h.league?.name ?? "Football",
     kickoff: Math.floor(Date.parse(c.date) / 1000),
+    logos: { home: teamLogo(home.team.logos), away: teamLogo(away.team.logos) },
     status:
       state === "pre" || state === "in" || state === "post"
         ? {

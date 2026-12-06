@@ -8,6 +8,7 @@ import {
   type FixtureStage,
 } from "../../lib/gameday-fixtures";
 import { useI18n } from "../preferences-provider";
+import { TeamLogo } from "./team-logo";
 import { useGameDayFixtures } from "./use-fixtures";
 
 /** The time in Unix seconds, updated every 15 seconds so a card moves from
@@ -93,16 +94,28 @@ export function LiveFixtures() {
               <div className="gd-fixture-head">
                 <p className="ui-eyebrow">{f.competition}</p>
                 {status && (
-                  <span className={`ui-badge ${status[0]}`}>{status[1]}</span>
+                  <span className={`ui-badge ${status[0]}`}>
+                    {status[1]}
+                    {stage === "in-play" &&
+                      f.status?.clock &&
+                      ` · ${f.status.clock}`}
+                  </span>
                 )}
               </div>
-              <h3>{`${f.home} v ${f.away}`}</h3>
-              {f.status && f.status.state !== "pre" && (
-                <p className="gd-score">
-                  {`${f.status.home}–${f.status.away}`}
-                  {f.status.clock && ` · ${f.status.clock}`}
-                </p>
-              )}
+              <h3 className="gd-teams">
+                {(["home", "away"] as const).map((side, i) => (
+                  <span key={side} className="gd-team">
+                    <TeamLogo logo={f.logos[side]} />
+                    <span className="gd-team-name">
+                      {side === "home" ? f.home : f.away}
+                    </span>
+                    {f.status && f.status.state !== "pre" && (
+                      <span className="gd-team-score">{f.status[side]}</span>
+                    )}
+                    {i === 0 && <span className="sr-only"> v </span>}
+                  </span>
+                ))}
+              </h3>
               <p className="gd-note">
                 {new Date(f.kickoff * 1000).toLocaleString(locale, {
                   weekday: "short",
