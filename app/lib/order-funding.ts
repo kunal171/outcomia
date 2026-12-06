@@ -1,8 +1,15 @@
 /** Tops up a trader's free balance inside the order's own transaction, so a
  * first order (or one slightly over the balance) needs no separate deposit. */
 import { BN, type Program } from "@anchor-lang/core";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
-import type { PublicKey, TransactionInstruction } from "@solana/web3.js";
+import {
+  AccountLayout,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
+import type {
+  Connection,
+  PublicKey,
+  TransactionInstruction,
+} from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID } from "./outcomia";
 import { assetBalancePda, assetCustody, sharedAccounts } from "./shared";
 
@@ -14,9 +21,33 @@ export function maxBuyCost(args: { price: BN; quantity: BN; feeBps: number }) {
   return notional.add(notional.muln(args.feeBps).addn(9999).divn(10000));
 }
 
+/** What an order needs on top of the free balance (`deposit`), and how much
+ * of that the wallet cannot cover (`walletShort`). A zero deposit means the
+ * free balance already covers the order. */
+export function fundingGap(needed: BN, free: BN, wallet: BN) {
+  const deposit = needed.gt(free) ? needed.sub(free) : new BN(0);
+  return {
+    deposit,
+    walletShort: deposit.gt(wallet) ? deposit.sub(wallet) : new BN(0),
+  };
+}
+
+/** Tokens in a wallet's token account; 0 when the account does not exist.
+ * A failed read throws: guessing 0 would report a balance the wallet has
+ * as missing. */
+export async function walletTokenAmount(
+  connection: Pick<Connection, "getAccountInfo">,
+  address: PublicKey,
+) {
+  const info = await connection.getAccountInfo(address, "confirmed");
+  return info
+    ? new BN(AccountLayout.decode(info.data).amount.toString())
+    : new BN(0);
+}
+
 /** The deposit that brings free balance up to `needed`, or how much the
- * wallet is missing. `balanceExists` is false when the order's own
- * transaction creates the balance first. */
+ * wallet is missing. A missing balance account counts as 0 free: the
+ * order's own transaction creates it first. */
 export async function depositShortfall(
   program: Program,
   owner: PublicKey,
@@ -25,20 +56,15 @@ export async function depositShortfall(
 ) {
   const walletToken = getAssociatedTokenAddressSync(mint, owner);
   const [balance, token] = await Promise.all([
-    sharedAccounts(program)
-      .assetBalance.fetchNullable(assetBalancePda(owner, mint))
-      .catch(() => null),
-    program.provider.connection
-      .getTokenAccountBalance(walletToken, "confirmed")
-      .then((r) => new BN(r.value.amount))
-      .catch(() => new BN(0)),
+    sharedAccounts(program).assetBalance.fetchNullable(
+      assetBalancePda(owner, mint),
+    ),
+    walletTokenAmount(program.provider.connection, walletToken),
   ]);
   const free: BN = balance?.free ?? new BN(0);
-  const deposit = needed.gt(free) ? needed.sub(free) : new BN(0);
-  if (deposit.isZero())
-    return { deposit, walletShort: new BN(0), instruction: null };
-  if (deposit.gt(token))
-    return { deposit, walletShort: deposit.sub(token), instruction: null };
+  const { deposit, walletShort } = fundingGap(needed, free, token);
+  if (deposit.isZero() || walletShort.gtn(0))
+    return { deposit, walletShort, free, instruction: null };
   const instruction: TransactionInstruction = await program.methods
     .depositAsset(deposit)
     .accountsPartial({
@@ -47,7 +73,7 @@ export async function depositShortfall(
       tokenProgram: TOKEN_PROGRAM_ID,
     })
     .instruction();
-  return { deposit, walletShort: new BN(0), instruction };
+  return { deposit, walletShort, free, instruction };
 }
 
 /** Program errors that mean "not enough free collateral". */

@@ -7,6 +7,7 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PublicKey, type TransactionInstruction } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID } from "./outcomia";
 import { buildSetup, readMissing } from "./trading-setup";
+import { fundingGap, walletTokenAmount } from "./order-funding";
 import {
   assetBalancePda,
   assetCustody,
@@ -272,10 +273,7 @@ export async function fundingInstructions(
     sharedAccounts(program).assetBalance.fetchNullable(
       assetBalancePda(owner, mint),
     ),
-    connection
-      .getTokenAccountBalance(wallet, "confirmed")
-      .then((r) => new BN(r.value.amount))
-      .catch(() => new BN(0)),
+    walletTokenAmount(connection, wallet),
   ]);
   const { transaction, omitted } = await buildSetup(
     program,
@@ -286,9 +284,8 @@ export async function fundingInstructions(
   if (omitted) throw new Error("Account setup does not fit one transaction.");
   const instructions = [...transaction.instructions];
   const free = balance?.free ?? new BN(0);
-  const deposit = needed.gt(free) ? needed.sub(free) : new BN(0);
-  if (deposit.gt(token))
-    return { instructions, walletShort: deposit.sub(token), deposit };
+  const { deposit, walletShort } = fundingGap(needed, free, token);
+  if (walletShort.gtn(0)) return { instructions, walletShort, deposit };
   if (deposit.gtn(0))
     instructions.push(
       await program.methods

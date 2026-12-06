@@ -19,8 +19,12 @@ import {
   FUNDING_ERRORS,
   maxBuyCost,
 } from "../lib/order-funding";
-import { programErrorName } from "../lib/transactions/errors";
-import { failEarly } from "../lib/transactions/status";
+import {
+  explainError,
+  FriendlyError,
+  programErrorName,
+} from "../lib/transactions/errors";
+import { failEarly, showFailure } from "../lib/transactions/status";
 import { simulationFailure } from "../lib/transactions/provider";
 import {
   readSharedBook,
@@ -282,23 +286,30 @@ function Market(props: Props) {
               FUNDING_ERRORS.has(programErrorName(failure) ?? "")
             ) {
               // A sell locks contracts you hold; collateral can't cover it.
+              // `undefined` when the read fails: then the count is unknown,
+              // not zero.
               const held = await getOutcomiaAccounts(p)
                 .predictionPosition.fetchNullable(
                   derivePredictionPositionPda(props.market, wallet.publicKey),
                 )
-                .catch(() => null);
+                .catch(() => undefined);
               throw failEarly({
-                message: t(
-                  "You hold {value0} {value1} contracts. Sell fewer, or buy {value2} to bet against {value1}.",
-                  {
-                    value0: (outcome === "yes"
-                      ? (held?.yesFree ?? 0)
-                      : (held?.noFree ?? 0)
-                    ).toString(),
-                    value1: outcome.toUpperCase(),
-                    value2: outcome === "yes" ? "NO" : "YES",
-                  },
-                ),
+                message:
+                  held === undefined
+                    ? t(
+                        "You don't hold enough contracts of this outcome to sell that many.",
+                      )
+                    : t(
+                        "You hold {value0} {value1} contracts. Sell fewer, or buy {value2} to bet against {value1}.",
+                        {
+                          value0: (outcome === "yes"
+                            ? (held?.yesFree ?? 0)
+                            : (held?.noFree ?? 0)
+                          ).toString(),
+                          value1: outcome.toUpperCase(),
+                          value2: outcome === "yes" ? "NO" : "YES",
+                        },
+                      ),
                 code: programErrorName(failure) ?? undefined,
                 detail: failure.logs.join("\n"),
               });
@@ -323,16 +334,27 @@ function Market(props: Props) {
               );
               if (!top.instruction)
                 throw failEarly({
-                  message: t(
-                    "Not enough {value0}: add {value1} more to your wallet for this order.",
-                    {
-                      value0: props.quoteSymbol,
-                      value1: readableAmount(
-                        top.walletShort,
-                        props.quoteDecimals,
+                  // A zero gap means the free balance covers this order, so
+                  // the wallet is not the problem.
+                  message: top.walletShort.isZero()
+                    ? t(
+                        "Your free balance of {value0} {value1} covers this order, but the program rejected it ({value2}). Refresh and try again.",
+                        {
+                          value0: readableAmount(top.free, props.quoteDecimals),
+                          value1: props.quoteSymbol,
+                          value2: programErrorName(failure) ?? "",
+                        },
+                      )
+                    : t(
+                        "Not enough {value0}: add {value1} more to your wallet for this order.",
+                        {
+                          value0: props.quoteSymbol,
+                          value1: readableAmount(
+                            top.walletShort,
+                            props.quoteDecimals,
+                          ),
+                        },
                       ),
-                    },
-                  ),
                   code: programErrorName(failure) ?? undefined,
                   detail: failure.logs.join("\n"),
                 });
@@ -381,6 +403,8 @@ function Market(props: Props) {
         setQuantity("");
       }
     } catch (e) {
+      // Failures before the wallet opens are not in the transaction panel.
+      if (!(e instanceof FriendlyError)) showFailure(explainError(e));
       setIssue(e instanceof Error ? e.message : String(e));
       setNotice("");
     } finally {

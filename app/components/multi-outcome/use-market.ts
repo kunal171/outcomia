@@ -6,6 +6,8 @@ import { AnchorProvider } from "@anchor-lang/core";
 import { PublicKey, Transaction, VersionedTransaction } from "@solana/web3.js";
 import { unpackMint, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { accountInfos } from "../../lib/indexed-accounts";
+import { explainError, FriendlyError } from "../../lib/transactions/errors";
+import { showFailure } from "../../lib/transactions/status";
 import {
   getOutcomiaAccounts,
   getOutcomiaProgram,
@@ -216,6 +218,9 @@ export function useMultiMarket(address: string) {
       }
       return false;
     } catch (e) {
+      // Failures before the wallet opens (reading accounts, simulating) are
+      // not in the transaction panel yet; show them where the user looks.
+      if (!(e instanceof FriendlyError)) showFailure(explainError(e));
       if (mounted.current && live.current === expected)
         setError(e instanceof Error ? e.message : String(e));
       return false;
