@@ -49,6 +49,7 @@ const OPEN_ROUTES = new Set([
   "/gameday/challenges",
   "/esports",
   "/trending",
+  "/stats",
   "/terms",
   "/contact",
 ]);

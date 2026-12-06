@@ -81,6 +81,7 @@ const ROUTE_WORDS = new Set([
   "resolution",
   "settings",
   "spot",
+  "stats",
   "terms",
   "test-funds",
   "track-record",
