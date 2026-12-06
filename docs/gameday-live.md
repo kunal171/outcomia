@@ -95,7 +95,12 @@ environment or `app/.env`; the bot key is `~/.config/solana/outcomia-live-bot.js
 (`BOT_KEY` to change it). With `LIVE_FEED=espn` it follows the match on ESPN's
 public scoreboard instead and needs no key; fixture ids are then ESPN match
 ids (`find` lists them; leagues are slugs such as `eng.1` or `esp.1`). That
-feed is for devnet demos only. `run` polls the fixture every
+feed is for devnet demos only. `SOLANA_RPC_URL` picks the RPC endpoint (public
+devnet by default). The public endpoint rate-limits a bot during a match, so
+`SOLANA_RPC_BACKUP_URL` can name a second one (e.g. a Helius URL with its API
+key): requests fall back to it on a 429, a server error or no answer, and
+websocket subscriptions use it. Keep the key out of the repo; pass it from the
+environment. `run` polls the fixture every
 `LIVE_POLL_SECONDS` (30):
 
 1. A goal, a red card, a VAR event or a suspension pauses every trading
