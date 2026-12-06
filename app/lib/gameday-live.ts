@@ -91,6 +91,22 @@ export function liveState(m: MarketView, now: number): LiveState {
   return open && !m.proposal ? "paused" : "closed";
 }
 
+/** The order a match page lists live markets in: trading first, then the
+ * other undecided ones, then settled ones (result in, then paid out). */
+const LIVE_ORDER: readonly LiveState[] = [
+  "trading",
+  "paused",
+  "draft",
+  "closed",
+  "result",
+  "paid",
+];
+export const liveOrder = (a: LiveState, b: LiveState) =>
+  LIVE_ORDER.indexOf(a) - LIVE_ORDER.indexOf(b);
+/** Whether a live market's result is known. */
+export const isSettled = (state: LiveState) =>
+  state === "result" || state === "paid";
+
 /** When a proposed result pays out: after the review delay and the market's
  * dispute window, whichever ends later (Unix seconds). */
 export function payoutAt(

@@ -1,24 +1,33 @@
 # GameDay live
 
-In-play markets on one real match: who scores the next goal, an equaliser, a
-2-0, another goal. Trading stops the moment something happens on the pitch,
+In-play markets on one real match: who scores first, then who scores next
+from each score. Trading stops the moment something happens on the pitch,
 each market settles as soon as its result is known, and the payout follows 15
 minutes later. Admins and a bot they name run the markets; nobody else can.
 
 ## Markets
 
-Each match gets eight public binary markets, registered on chain under the
-match's id in the live feed (API-Football, or ESPN on devnet):
+Markets open as the match goes. At kickoff the bot opens one pair, and after
+each goal it opens the next pair for the new score. Each pair is two public
+binary markets, one per team, registered on chain under the match's id in the
+live feed (API-Football, or ESPN on devnet):
 
-| Market | YES | NO |
-| --- | --- | --- |
-| `<team> score the 1st / 2nd / 3rd goal` (one per team) | that goal counts for the team | it counts for the other team, or regulation time ends with fewer goals |
-| `2 or more goals`, `3 or more goals` | the match reaches that many goals | regulation time ends with fewer |
+| Score | Pair |
+| --- | --- |
+| 0-0 at kickoff | `Spurs score first`, `Arsenal score first` |
+| level, e.g. 1-1 | `Spurs take the lead from 1-1`, `Arsenal take the lead from 1-1` |
+| one goal apart, e.g. 1-0 | `Arsenal equalise from 1-0`, `Spurs make it 2-0` |
+| two or more apart, e.g. 2-0 | `Arsenal pull one back from 2-0`, `Spurs make it 3-0` |
 
-So at 1-0 the trailing team's 2nd-goal market is "will they equalise", the
-leading team's is "2-0", and `2 or more goals` is "another goal". Only
-regulation time counts. An abandoned match settles Invalid. The rules document
-of each market says all of this and is on Arweave.
+A market is YES if the team scores the next goal from its score, and NO if the
+other team does or regulation time ends first. So one pair is decided by each
+goal, and the next pair opens once the quiet period after that goal has
+passed. Pairs stop after the 6th goal.
+
+Only regulation time counts. A market settles Invalid if the match is
+abandoned, or if the score it starts from is taken back (a goal before it is
+overturned). The rules document of each market says all of this and is on
+Arweave.
 
 ## Program
 
@@ -55,7 +64,8 @@ Invalid while the delay runs, as the rules say; trading had already stopped.
   It is disabled until kickoff.
 - `/gameday/match/<fixture id>` lists the fixture's live markets, read from
   chain, with their price and state: trading, paused, result in (with the
-  payout time) or paid out.
+  payout time) or paid out. Markets still to be decided come first; settled
+  ones are folded away below them.
 - Admins and live operators also see the controls on that page: pause all,
   pause one, send back open orders, reopen, settle or correct with evidence.
   They are the manual fallback for the bot.
@@ -67,9 +77,17 @@ Invalid while the delay runs, as the rules say; trading had already stopped.
 ```sh
 node scripts/gameday-live.mjs find 2026-12-07 39        # fixtures that day (league optional)
 node scripts/gameday-live.mjs operator --send           # bot key, operator role, 0.5 SOL
-node scripts/gameday-live.mjs markets <fixture> --send  # create, open, register, seed bids
+node scripts/gameday-live.mjs markets <fixture> --send  # open the pair for the score now
 node scripts/gameday-live.mjs run <fixture> --send      # follow the match
+node scripts/gameday-live.mjs withdraw <fixture> <slug>… --send  # remove markets with no contracts
 ```
+
+Opening a market uploads its rules to Arweave, creates and opens it with a
+shared book, registers it as a live market of the fixture, and has two demo
+makers rest a YES and a NO bid. `run` opens the pairs by itself; `markets` is
+for opening the first pair before kickoff. `withdraw` stops trading on markets
+that have issued no contracts, sends back their resting orders and settles
+them Invalid, with a note as evidence.
 
 Without `--send` it only simulates. It reads `API_FOOTBALL_KEY` from the
 environment or `app/.env`; the bot key is `~/.config/solana/outcomia-live-bot.json`
@@ -84,7 +102,8 @@ feed is for devnet demos only. `run` polls the fixture every
 2. Markets a goal decides are settled with the API response as Arweave
    evidence (lineups and statistics left out).
 3. `LIVE_REOPEN_SECONDS` (60) after the last event, the markets it paused get
-   their open orders sent back and reopen.
+   their open orders sent back and reopen, and the pair for the new score
+   opens.
 4. At the end of regulation time what is left settles NO.
 5. After each payout time it finalizes the market and sweeps its fees, and
    stops when every market is final.

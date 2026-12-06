@@ -32,7 +32,9 @@ import type { PredictionMarketAccount } from "../../lib/prediction";
 import {
   cancelAllLive,
   isLiveOperator,
+  isSettled,
   liveMarketsOf,
+  liveOrder,
   liveState,
   packTransactions,
   pauseLive,
@@ -177,6 +179,12 @@ function LiveMatchContent({ fixtureId }: { fixtureId: number }) {
     no: t("NO"),
     invalid: t("Invalid"),
   };
+  // Markets still to be decided come first; settled ones fold away below.
+  const listed = (rows ?? [])
+    .map((r) => ({ r, state: liveState(r.market, now) }))
+    .sort((x, y) => liveOrder(x.state, y.state));
+  const current = listed.filter((x) => !isSettled(x.state));
+  const settled = listed.filter((x) => isSettled(x.state));
 
   return (
     <section
@@ -223,73 +231,86 @@ function LiveMatchContent({ fixtureId }: { fixtureId: number }) {
       ) : rows.length === 0 ? (
         <p className="gd-note">{t("No live markets for this match yet.")}</p>
       ) : (
-        <div className="gd-live-grid">
-          {rows.map((r) => {
-            const state = liveState(r.market, now);
-            const [badge, text] = label[state];
-            const c = chance(r.book);
-            const outcome = outcomeOf(r.market);
-            const proposedAt = r.market.proposal?.proposedAt.toNumber();
-            return (
-              <article
-                key={r.address.toBase58()}
-                className="ui-card gd-fixture"
-                data-live={state}
-              >
-                <div className="gd-fixture-head">
-                  <p className="ui-eyebrow">{t("GameDay live")}</p>
-                  <span className={`ui-badge ${badge}`}>{text}</span>
-                </div>
-                <h3>{r.name}</h3>
-                {state === "trading" && c !== null && (
-                  <p className="gd-live-price">
-                    {t("YES {value0}%", { value0: Math.round(c * 100) })}
-                  </p>
-                )}
-                {state === "paused" && (
-                  <p className="gd-note">
-                    {t(
-                      "Paused while the play is checked. Open orders go back to their owners before it reopens.",
-                    )}
-                  </p>
-                )}
-                {state === "result" && outcome && proposedAt !== undefined && (
-                  <p className="gd-note">
-                    {t("{value0}. Pays out at {value1}.", {
-                      value0: outcomeName[outcome],
-                      value1: time(
-                        payoutAt(
-                          proposedAt,
-                          r.market.resolutionDelaySeconds.toNumber(),
-                          r.window,
-                        ),
-                      ),
-                    })}
-                  </p>
-                )}
-                {state === "paid" && outcome && (
-                  <p className="gd-note">
-                    {t("Settled {value0}.", { value0: outcomeName[outcome] })}
-                  </p>
-                )}
-                <div className="ui-actions">
-                  <Link
-                    className={`ui-btn${state === "trading" ? " ui-btn-primary" : ""}`}
-                    href={`/predictions/${r.address.toBase58()}`}
-                  >
-                    {state === "trading" ? t("Trade") : t("View market")}
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+        <>
+          {current.length > 0 ? (
+            <div className="gd-live-grid">{current.map(card)}</div>
+          ) : (
+            <p className="gd-note">{t("No markets are trading right now.")}</p>
+          )}
+          {settled.length > 0 && (
+            <details className="gd-live-settled">
+              <summary>
+                {t("Settled markets ({value0})", { value0: settled.length })}
+              </summary>
+              <div className="gd-live-grid">{settled.map(card)}</div>
+            </details>
+          )}
+        </>
       )}
       {chain === "solana" && rows && rows.length > 0 && (
         <LiveConsole rows={rows} now={now} onDone={refresh} />
       )}
     </section>
   );
+
+  function card({ r, state }: { r: Row; state: LiveState }) {
+    const [badge, text] = label[state];
+    const c = chance(r.book);
+    const outcome = outcomeOf(r.market);
+    const proposedAt = r.market.proposal?.proposedAt.toNumber();
+    return (
+      <article
+        key={r.address.toBase58()}
+        className="ui-card gd-fixture"
+        data-live={state}
+      >
+        <div className="gd-fixture-head">
+          <p className="ui-eyebrow">{t("GameDay live")}</p>
+          <span className={`ui-badge ${badge}`}>{text}</span>
+        </div>
+        <h3>{r.name}</h3>
+        {state === "trading" && c !== null && (
+          <p className="gd-live-price">
+            {t("YES {value0}%", { value0: Math.round(c * 100) })}
+          </p>
+        )}
+        {state === "paused" && (
+          <p className="gd-note">
+            {t(
+              "Paused while the play is checked. Open orders go back to their owners before it reopens.",
+            )}
+          </p>
+        )}
+        {state === "result" && outcome && proposedAt !== undefined && (
+          <p className="gd-note">
+            {t("{value0}. Pays out at {value1}.", {
+              value0: outcomeName[outcome],
+              value1: time(
+                payoutAt(
+                  proposedAt,
+                  r.market.resolutionDelaySeconds.toNumber(),
+                  r.window,
+                ),
+              ),
+            })}
+          </p>
+        )}
+        {state === "paid" && outcome && (
+          <p className="gd-note">
+            {t("Settled {value0}.", { value0: outcomeName[outcome] })}
+          </p>
+        )}
+        <div className="ui-actions">
+          <Link
+            className={`ui-btn${state === "trading" ? " ui-btn-primary" : ""}`}
+            href={`/predictions/${r.address.toBase58()}`}
+          >
+            {state === "trading" ? t("Trade") : t("View market")}
+          </Link>
+        </div>
+      </article>
+    );
+  }
 }
 
 /** Controls for admins and live operators. The bot does the same through

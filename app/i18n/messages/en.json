@@ -2516,6 +2516,8 @@
   "Markets on what happens next in this match. Trading stops the moment something happens on the pitch, and each market settles as soon as its result is known. Payouts follow 15 minutes later.": "Markets on what happens next in this match. Trading stops the moment something happens on the pitch, and each market settles as soon as its result is known. Payouts follow 15 minutes later.",
   "Match {value0}": "Match {value0}",
   "No live markets for this match yet.": "No live markets for this match yet.",
+  "No markets are trading right now.": "No markets are trading right now.",
+  "Settled markets ({value0})": "Settled markets ({value0})",
   "Opens at kickoff": "Opens at kickoff",
   "Paid out": "Paid out",
   "Pause all trading": "Pause all trading",

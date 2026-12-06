@@ -6,21 +6,30 @@
  *   node scripts/gameday-live.mjs operator [--send]
  *   node scripts/gameday-live.mjs markets <fixture-id> [--send]
  *   node scripts/gameday-live.mjs run <fixture-id> [--send]
+ *   node scripts/gameday-live.mjs withdraw <fixture-id> <slug>… [--send]
  *
  * find: lists that day's fixtures (optionally one league) with their ids.
  * operator: creates the bot key (BOT_KEY, default
  *   ~/.config/solana/outcomia-live-bot.json, mode 600) if it is missing, has
  *   the CLI admin add it as a live operator and funds it with 0.5 SOL.
- * markets: reads the fixture, writes each market's rules (kept under
- *   devnet/rules/live/<fixture>/) and uploads them to Arweave, creates and
- *   opens the markets with shared books, registers them as live markets of
- *   the fixture and rests a few bids from the demo maker wallets.
+ * markets: opens the next-goal pair for the feed's score now (before
+ *   kickoff: who scores first); run does this by itself. Each market's rules
+ *   are kept under devnet/rules/live/<fixture>/ and uploaded to Arweave; the
+ *   market is created, opened with a shared book, registered as a live
+ *   market of the fixture, and two demo makers rest a YES and a NO bid.
+ * withdraw: stops trading, sends back resting orders and settles Invalid
+ *   (with a note as evidence) markets that have issued no contracts.
  * run: polls the fixture every LIVE_POLL_SECONDS (default 30).
+ *   - In regulation time it keeps one pair of next-goal markets open: who
+ *     scores first, then after each goal "<team> equalise from 0-1",
+ *     "<team> make it 0-2", "<team> take the lead from 1-1"… up to the 6th
+ *     goal. A pair whose starting score is taken back settles Invalid.
  *   - A goal pauses every trading market at once, uploads the API response
  *     as evidence and settles the markets that goal decides.
  *   - A red card, a VAR review or a suspension pauses trading too.
  *   - LIVE_REOPEN_SECONDS (default 60) after the last such event, the bot
- *     sends back the open orders of the markets it paused and reopens them.
+ *     sends back the open orders of the markets it paused and reopens them,
+ *     and opens the pair for the new score.
  *   - At the end of regulation time, what is left settles NO; an abandoned
  *     match settles Invalid.
  *   - A goal taken back after it settled a market corrects that market to
@@ -53,9 +62,9 @@ import {
   desiredOutcome,
   evidenceView,
   fromEspn,
+  nextGoal,
   reconcileGoals,
   regulationScore,
-  slate,
 } from "./support/live-feed.mjs";
 
 const require = createRequire(import.meta.url);
@@ -319,7 +328,7 @@ function rulesDocument(spec, fx, kickoff, competition) {
       yesCriteria: spec.yes,
       noCriteria: spec.no,
       invalidCriteria:
-        "Resolve Invalid if the match is abandoned or not completed on its scheduled day, or if a goal that decided this market is overturned after trading stopped and the market can no longer be settled on the corrected score.",
+        "Resolve Invalid if the match is abandoned or not completed on its scheduled day, if the score this market starts from is taken back (a goal before it is overturned), or if a goal that decided this market is overturned after trading stopped and the market can no longer be settled on the corrected score.",
       evidenceRequirements: `Provide the ${FEED.name} data for the match at the time of the decision (score and events) and the observation time in UTC.`,
       conflictingEvidencePolicy:
         "The official match report prevails over the data feed. A result proposed from the feed may be corrected during the review delay.",
@@ -340,33 +349,8 @@ function rulesDocument(spec, fx, kickoff, competition) {
   };
 }
 
-async function markets(fixtureId) {
-  const id = Number(fixtureId);
-  assert.ok(Number.isSafeInteger(id) && id > 0, "usage: markets <fixture-id>");
-  const { fx } = await fixtureOf(id);
-  const kickoff = Math.floor(Date.parse(fx.fixture.date) / 1000);
-  const home = fx.teams.home.name,
-    away = fx.teams.away.name;
-  const competition = fx.league.name;
-  log(
-    `${home} v ${away}, ${competition}, kickoff ${fx.fixture.date}, status ${fx.fixture.status.short}`,
-  );
-  const rec = loadReport(id) ?? {
-    fixtureId: id,
-    home,
-    away,
-    competition,
-    kickoff,
-    markets: {},
-  };
-  saveReport(rec);
-  const uploader = arweaveUploader(admin, {
-    cacheFile: path.join(root, "target/devnet/arweave-uploads.json"),
-    dryRun: !send,
-  });
-  const rulesDir = path.join(root, `devnet/rules/live/${id}`);
-  fs.mkdirSync(rulesDir, { recursive: true });
-  const wallets = JSON.parse(
+const makers = () =>
+  JSON.parse(
     fs.readFileSync(
       env.DEMO_WALLETS ??
         path.join(
@@ -375,94 +359,112 @@ async function markets(fixtureId) {
         ),
       "utf8",
     ),
-  ).map((s) => Keypair.fromSecretKey(Uint8Array.from(s)));
-  const makers = wallets.slice(0, 4);
-  const score = regulationScore(fx);
+  )
+    .slice(0, 2)
+    .map((s) => Keypair.fromSecretKey(Uint8Array.from(s)));
 
-  for (const spec of slate(home, away)) {
-    if (spec.n <= score.home + score.away) {
-      log(`${spec.slug}: already decided by the score, skipped`);
-      continue;
-    }
-    const m = (rec.markets[spec.slug] ??= {
-      ...spec,
-      id: crypto.randomBytes(32).toString("hex"),
+function newReport(id, fx) {
+  return {
+    fixtureId: id,
+    home: fx.teams.home.name,
+    away: fx.teams.away.name,
+    competition: fx.league.name,
+    kickoff: Math.floor(Date.parse(fx.fixture.date) / 1000),
+    markets: {},
+  };
+}
+
+/** Creates, opens and registers one live market (signed by the CLI admin,
+ * its resolver), then rests a YES and a NO bid from two demo makers. */
+async function createMarket(rec, spec, fx) {
+  const id = rec.fixtureId;
+  const m = (rec.markets[spec.slug] ??= {
+    ...spec,
+    id: crypto.randomBytes(32).toString("hex"),
+  });
+  const market = pr.derivePredictionMarketPda(Buffer.from(m.id, "hex"));
+  m.address = market.toBase58();
+  saveReport(rec);
+  if (!(await conn.getAccountInfo(market))) {
+    const uploader = arweaveUploader(admin, {
+      cacheFile: path.join(root, "target/devnet/arweave-uploads.json"),
+      dryRun: !send,
     });
-    const market = pr.derivePredictionMarketPda(Buffer.from(m.id, "hex"));
-    m.address = market.toBase58();
+    const rulesDir = path.join(root, `devnet/rules/live/${id}`);
+    fs.mkdirSync(rulesDir, { recursive: true });
+    const doc = rulesDocument(spec, fx, rec.kickoff, rec.competition);
+    const bytes = Buffer.from(`${JSON.stringify(doc, null, 2)}\n`);
+    fs.writeFileSync(path.join(rulesDir, `${spec.slug}.json`), bytes);
+    const parsed = await pr.parsePredictionRules(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
+    );
+    const rules = m.rulesUri
+      ? { uri: m.rulesUri }
+      : await uploader(bytes, { documentType: "Prediction-Market-Rules" });
+    if (send) m.rulesUri = rules.uri;
     saveReport(rec);
-    if (!(await conn.getAccountInfo(market))) {
-      const doc = rulesDocument(spec, fx, kickoff, competition);
-      const bytes = Buffer.from(`${JSON.stringify(doc, null, 2)}\n`);
-      fs.writeFileSync(path.join(rulesDir, `${spec.slug}.json`), bytes);
-      const parsed = await pr.parsePredictionRules(
-        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
-      );
-      const rules = m.rulesUri
-        ? { uri: m.rulesUri }
-        : await uploader(bytes, { documentType: "Prediction-Market-Rules" });
-      if (send) m.rulesUri = rules.uri;
-      saveReport(rec);
-      const manage = {
-        authority: admin.publicKey,
-        market,
-        adminRecord: o.deriveAdminRecordPda(admin.publicKey),
-      };
-      const ok = await sendTx(
-        `${spec.slug}: create, open, book, register`,
-        [
-          await P.methods
-            .initializePredictionMarket(
-              [...Buffer.from(m.id, "hex")],
-              {
-                resolver: parsed.resolver,
-                fallback: parsed.fallback,
-                closeTs: parsed.closeTs,
-                earliestResolutionTs: parsed.earliestResolutionTs,
-                resolutionDelaySeconds: parsed.resolutionDelaySeconds,
-                payoutPerContract: new BN(UNIT),
-                priceTick: new BN(TICK),
-                rulesUri: rules.uri,
-                questionHash: parsed.questionHash,
-                rulesHash: parsed.rulesHash,
-              },
-              spec.name,
-              "outcomia-tUSDC",
-            )
-            .accountsPartial({
-              ...manage,
-              collateralMint: TUSDC,
-              vaultAuthority: o.deriveVaultAuthorityPda(market),
-              collateralVault: o.deriveVaultPda(market, TUSDC),
-              marketMetadata: o.deriveMarketMetadataPda(market),
-              marketFees: o.deriveMarketFeesPda(market),
-              orderBook: pr.derivePredictionBookPda(market),
-              tokenProgram: o.TOKEN_PROGRAM_ID,
-              systemProgram: SystemProgram.programId,
-            })
-            .instruction(),
-          await P.methods
-            .openPredictionMarket()
-            .accountsStrict(manage)
-            .instruction(),
-          await P.methods
-            .initializeSharedBook({ prediction: {} })
-            .accountsStrict({
-              ...manage,
-              book: sh.sharedBookPda(market),
-              systemProgram: SystemProgram.programId,
-            })
-            .instruction(),
-          await live.registerLive(P, admin.publicKey, market, id),
-        ],
-        [admin],
-      );
-      if (!ok || !send) continue;
-    }
-    if (!send || m.seeded) continue;
-    for (const kp of makers) {
-      const position = pr.derivePredictionPositionPda(market, kp.publicKey);
-      if (await conn.getAccountInfo(position)) continue;
+    const manage = {
+      authority: admin.publicKey,
+      market,
+      adminRecord: o.deriveAdminRecordPda(admin.publicKey),
+    };
+    const ok = await sendTx(
+      `${spec.slug}: create, open, book, register`,
+      [
+        await P.methods
+          .initializePredictionMarket(
+            [...Buffer.from(m.id, "hex")],
+            {
+              resolver: parsed.resolver,
+              fallback: parsed.fallback,
+              closeTs: parsed.closeTs,
+              earliestResolutionTs: parsed.earliestResolutionTs,
+              resolutionDelaySeconds: parsed.resolutionDelaySeconds,
+              payoutPerContract: new BN(UNIT),
+              priceTick: new BN(TICK),
+              rulesUri: rules.uri,
+              questionHash: parsed.questionHash,
+              rulesHash: parsed.rulesHash,
+            },
+            spec.name,
+            "outcomia-tUSDC",
+          )
+          .accountsPartial({
+            ...manage,
+            collateralMint: TUSDC,
+            vaultAuthority: o.deriveVaultAuthorityPda(market),
+            collateralVault: o.deriveVaultPda(market, TUSDC),
+            marketMetadata: o.deriveMarketMetadataPda(market),
+            marketFees: o.deriveMarketFeesPda(market),
+            orderBook: pr.derivePredictionBookPda(market),
+            tokenProgram: o.TOKEN_PROGRAM_ID,
+            systemProgram: SystemProgram.programId,
+          })
+          .instruction(),
+        await P.methods
+          .openPredictionMarket()
+          .accountsStrict(manage)
+          .instruction(),
+        await P.methods
+          .initializeSharedBook({ prediction: {} })
+          .accountsStrict({
+            ...manage,
+            book: sh.sharedBookPda(market),
+            systemProgram: SystemProgram.programId,
+          })
+          .instruction(),
+        await live.registerLive(P, admin.publicKey, market, id),
+      ],
+      [admin],
+    );
+    if (!ok || !send) return;
+  }
+  if (!send || m.seeded) return;
+  const price = (x) => new BN(Math.round(x * 100) * TICK);
+  const bid = async (kp, outcome, px, qty) => {
+    if (px < 0.01) return;
+    const position = pr.derivePredictionPositionPda(market, kp.publicKey);
+    if (!(await conn.getAccountInfo(position)))
       await sendTx(
         `${spec.slug}: position`,
         [
@@ -478,37 +480,131 @@ async function markets(fixtureId) {
         ],
         [kp],
       );
-    }
-    const price = (x) => new BN(Math.round(x * 100) * TICK);
-    const bid = async (kp, outcome, px, qty) => {
-      if (px < 0.01) return;
-      const snap = await sh.readSharedBook(P, market);
-      const plan = await sh.buildSharedTrade(
-        programFor(kp),
-        snap,
-        kp.publicKey,
-        outcome,
-        "bid",
-        price(px),
-        new BN(qty),
-        [],
-        false,
-      );
-      await sendTx(
-        `${spec.slug}: bid ${outcome} ${px.toFixed(2)} x${qty}`,
-        plan.instructions,
-        [kp],
-      );
-    };
-    const [m1, m2, m3, m4] = makers;
-    await bid(m1, "yes", spec.p - 0.02, 50);
-    await bid(m2, "yes", spec.p - 0.05, 100);
-    await bid(m3, "no", 1 - spec.p - 0.02, 50);
-    await bid(m4, "no", 1 - spec.p - 0.05, 100);
-    m.seeded = true;
+    const snap = await sh.readSharedBook(P, market);
+    const plan = await sh.buildSharedTrade(
+      programFor(kp),
+      snap,
+      kp.publicKey,
+      outcome,
+      "bid",
+      price(px),
+      new BN(qty),
+      [],
+      false,
+    );
+    await sendTx(
+      `${spec.slug}: bid ${outcome} ${px.toFixed(2)} x${qty}`,
+      plan.instructions,
+      [kp],
+    );
+  };
+  const [m1, m2] = makers();
+  await bid(m1, "yes", spec.p - 0.03, 50);
+  await bid(m2, "no", 1 - spec.p - 0.03, 50);
+  m.seeded = true;
+  saveReport(rec);
+}
+
+/** The next-goal pair at the feed's score (before kickoff: who scores
+ * first). The bot's run opens these itself; this opens them ahead. */
+async function markets(fixtureId) {
+  const id = Number(fixtureId);
+  assert.ok(Number.isSafeInteger(id) && id > 0, "usage: markets <fixture-id>");
+  const { fx } = await fixtureOf(id);
+  log(
+    `${fx.teams.home.name} v ${fx.teams.away.name}, ${fx.league.name}, kickoff ${fx.fixture.date}, status ${fx.fixture.status.short}`,
+  );
+  const rec = loadReport(id) ?? newReport(id, fx);
+  saveReport(rec);
+  for (const spec of nextGoal(
+    rec.home,
+    rec.away,
+    regulationScore(fx),
+    fx.fixture.status.elapsed ?? 0,
+  ))
+    await createMarket(rec, spec, fx);
+  log(`report: ${reportFile(id)}`);
+}
+
+/** Withdraws live markets before anyone holds a contract: stops trading,
+ * sends resting orders back and settles them Invalid with a note as
+ * evidence. Refuses a market that has issued contracts. */
+async function withdraw(fixtureId, slugs) {
+  const id = Number(fixtureId);
+  const rec = loadReport(id);
+  assert.ok(rec, `no report for fixture ${fixtureId}`);
+  assert.ok(slugs.length, "usage: withdraw <fixture-id> <slug>… [--send]");
+  const bot = keyFrom(botFile);
+  const B = programFor(bot);
+  const me = bot.publicKey;
+  const targets = slugs.map((s) => {
+    const m = rec.markets[s];
+    assert.ok(m?.address, `no market ${s} in the report`);
+    return m;
+  });
+  const keys = targets.map((m) => new PublicKey(m.address));
+  const accounts = await B.account.predictionMarket.fetchMultiple(keys);
+  for (const [i, a] of accounts.entries()) {
+    assert.ok(a, `${targets[i].slug} is not on chain`);
+    assert.ok(
+      a.yesSupply.isZero() && a.noSupply.isZero(),
+      `${targets[i].slug} has issued contracts; it cannot be withdrawn`,
+    );
+    assert.ok(
+      !a.proposal && !a.finalOutcome,
+      `${targets[i].slug} already has a result`,
+    );
+  }
+  const open = targets.filter((_, i) => "open" in accounts[i].status);
+  await sendTx(
+    `pause ${open.length}`,
+    await Promise.all(
+      open.map((m) => live.pauseLive(B, me, false, new PublicKey(m.address))),
+    ),
+    [bot],
+  );
+  for (const m of targets) {
+    await sleep(2); // public RPC limits on reading books
+    const snap = await sh.readSharedBook(B, new PublicKey(m.address));
+    const cancels = snap ? await live.cancelAllLive(B, snap, me, false) : [];
+    if (cancels.length)
+      await sendTx(`${m.slug}: send back ${cancels.length} orders`, cancels, [
+        bot,
+      ]);
+  }
+  const evidence = Buffer.from(
+    JSON.stringify(
+      {
+        fixture: id,
+        observedAt: new Date().toISOString(),
+        note: "Withdrawn with no contracts issued: GameDay live opens the next-goal markets at kickoff and after each goal instead.",
+        markets: targets.map((m) => ({ market: m.address, slug: m.slug })),
+      },
+      null,
+      2,
+    ),
+  );
+  const uploader = arweaveUploader(bot, {
+    cacheFile: path.join(root, "target/devnet/arweave-uploads.json"),
+    dryRun: !send,
+  });
+  const { uri } = await uploader(evidence, {
+    documentType: "Prediction-Market-Evidence",
+  });
+  const hash = [...crypto.createHash("sha256").update(evidence).digest()];
+  const ok = await sendTx(
+    `withdraw ${targets.length} (Invalid)`,
+    await Promise.all(
+      keys.map((k) =>
+        live.settleLive(B, me, false, k, "invalid", { uri, hash }),
+      ),
+    ),
+    [bot],
+  );
+  if (ok && send) {
+    for (const m of targets) m.withdrawn = true;
     saveReport(rec);
   }
-  log(`report: ${reportFile(id)}`);
 }
 
 /** Finalizes every proposed market whose payout time has passed (anyone
@@ -568,10 +664,26 @@ async function finalizeDue(B, bot, specs, markets, now) {
 }
 
 // ---- run ------------------------------------------------------------------------------
+/** Regulation-time statuses in which the next-goal pair is opened. */
+const IN_REGULATION = new Set(["1H", "HT", "2H", "LIVE"]);
+/** Next-goal pairs are opened up to this goal. */
+const MAX_GOAL = 6;
+
+/** A next-goal market's starting score no longer holds (a goal before it
+ * was taken back, or went to the other team): it settles Invalid. */
+function premiseLost(spec, goals) {
+  if (spec.kind !== "goal" || !spec.from) return false;
+  const before = goals.slice(0, spec.n - 1);
+  const count = (side) => before.filter((g) => g.side === side).length;
+  return (
+    before.length < spec.n - 1 ||
+    count("home") !== spec.from.home ||
+    count("away") !== spec.from.away
+  );
+}
+
 async function run(fixtureId) {
   const id = Number(fixtureId);
-  const rec = loadReport(id);
-  assert.ok(rec, `no report for fixture ${fixtureId}; run "markets" first`);
   const bot = keyFrom(botFile);
   const B = programFor(bot);
   const me = bot.publicKey;
@@ -579,11 +691,15 @@ async function run(fixtureId) {
     await live.isLiveOperator(B, me),
     "the bot key is not a live operator; run operator --send",
   );
+  let rec = loadReport(id);
+  if (!rec) {
+    rec = newReport(id, (await fixtureOf(id)).fx);
+    saveReport(rec);
+  }
   const uploader = arweaveUploader(bot, {
     cacheFile: path.join(root, "target/devnet/arweave-uploads.json"),
     dryRun: !send,
   });
-  const specs = Object.values(rec.markets).filter((m) => m.address);
   const state = (rec.bot ??= {
     goals: [],
     alerts: 0,
@@ -592,35 +708,26 @@ async function run(fixtureId) {
   });
   const poll = Number(env.LIVE_POLL_SECONDS ?? 30);
   const reopen = Number(env.LIVE_REOPEN_SECONDS ?? 60);
-  log(
-    `running ${rec.home} v ${rec.away}: ${specs.length} markets, poll ${poll}s, bot ${me.toBase58()}`,
-  );
+  log(`running ${rec.home} v ${rec.away}: poll ${poll}s, bot ${me.toBase58()}`);
 
   for (;;) {
-    const now0 = Math.floor(Date.now() / 1000);
-    const known = await B.account.predictionMarket.fetchMultiple(
-      specs.map((s) => new PublicKey(s.address)),
-    );
-    if (
-      known.every(
-        (m) => m && ["result", "paid"].includes(live.liveState(m, now0)),
-      )
-    ) {
-      if (await finalizeDue(B, bot, specs, known, now0)) {
-        log("every market is final");
-        return;
-      }
-      if (!send) return log("simulation: waiting for payouts");
-      await sleep(60);
-      continue;
+    try {
+      if (await pass()) return;
+    } catch (e) {
+      log(`pass failed: ${String(e.message ?? e).split("\n")[0]}`);
     }
+    if (!send) return;
+    await sleep(poll);
+  }
+
+  /** One poll: true when the bot is done. */
+  async function pass() {
     let r;
     try {
       r = await fixtureOf(id);
     } catch (e) {
       log(`feed: ${String(e.message ?? e).split("\n")[0]}`);
-      await sleep(poll);
-      continue;
+      return false;
     }
     const { fx, bytes, remaining } = r;
     const status = fx.fixture.status.short;
@@ -653,14 +760,18 @@ async function run(fixtureId) {
         `${status} ${fx.fixture.status.elapsed ?? "-"}' ${rec.home} ${score.home}-${score.away} ${rec.away}${goalsChanged ? " GOAL CHANGE" : ""}${alerts !== state.alerts ? " ALERT" : ""} (feed requests left ${remaining ?? "?"})`,
       );
 
-    const addresses = specs.map((s) => new PublicKey(s.address));
+    // Every market of the match; withdrawn ones are only finalized.
+    const all = Object.values(rec.markets).filter((m) => m.address);
+    const addresses = all.map((s) => new PublicKey(s.address));
     const markets = await B.account.predictionMarket.fetchMultiple(addresses);
-    const rows = specs.map((spec, i) => ({
-      spec,
-      address: addresses[i],
-      m: markets[i],
-      state: markets[i] ? live.liveState(markets[i], now) : "draft",
-    }));
+    const rows = all
+      .map((spec, i) => ({
+        spec,
+        address: addresses[i],
+        m: markets[i],
+        state: markets[i] ? live.liveState(markets[i], now) : "draft",
+      }))
+      .filter((r) => !r.spec.withdrawn);
 
     // 1. Stop trading the moment something happens.
     const trigger =
@@ -688,7 +799,9 @@ async function run(fixtureId) {
     // 2. Settle what is decided; correct a result a taken-back goal changed.
     const decisions = [];
     for (const r of rows) {
-      const want = desiredOutcome(r.spec, goals, over, abandoned);
+      const want = premiseLost(r.spec, goals)
+        ? "invalid"
+        : desiredOutcome(r.spec, goals, over, abandoned);
       if (["trading", "paused", "closed"].includes(r.state) && want)
         decisions.push({ r, want, correction: false });
       if (r.state === "result") {
@@ -750,7 +863,41 @@ async function run(fixtureId) {
         for (const d of decisions) d.r.state = "result";
     }
 
-    // 3. Once it is quiet, send back stale orders and reopen what the bot paused.
+    // 3. In regulation time, open the next-goal pair for this score, once
+    // it is quiet: a goal still under review could take the score back and
+    // void the pair, so nobody trades it until the quiet period has passed.
+    if (
+      send &&
+      IN_REGULATION.has(status) &&
+      !trigger &&
+      now >= state.quietAfter &&
+      !abandoned &&
+      !stopped &&
+      goals.length < MAX_GOAL
+    ) {
+      const at = {
+        home: goals.filter((g) => g.side === "home").length,
+        away: goals.filter((g) => g.side === "away").length,
+      };
+      for (const spec of nextGoal(
+        rec.home,
+        rec.away,
+        at,
+        fx.fixture.status.elapsed ?? 0,
+      ))
+        if (!rec.markets[spec.slug]?.seeded) {
+          log(`opening ${spec.slug}: ${spec.name}`);
+          try {
+            await createMarket(rec, { ...spec, from: at }, fx);
+          } catch (e) {
+            log(
+              `open ${spec.slug} failed: ${String(e.message ?? e).split("\n")[0]}`,
+            );
+          }
+        }
+    }
+
+    // 4. Once it is quiet, send back stale orders and reopen what the bot paused.
     if (
       !trigger &&
       !over &&
@@ -786,19 +933,21 @@ async function run(fixtureId) {
       }
     }
 
-    // 4. Finalize results whose payout time passed, sweeping fees.
-    await finalizeDue(B, bot, specs, markets, now);
+    // 5. Finalize results whose payout time passed (withdrawn ones too),
+    // sweeping fees; stop when the match is over and every market is final.
+    const final = await finalizeDue(B, bot, all, markets, now);
 
     if (send) {
       state.goals = goals;
       state.alerts = alerts;
       saveReport(rec);
     }
-    if (!send) {
-      log("simulation: one pass done");
-      return;
+    if (!send) log("simulation: one pass done");
+    if ((over || abandoned) && final) {
+      log("every market is final");
+      return true;
     }
-    await sleep(poll);
+    return false;
   }
 }
 
@@ -811,8 +960,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else if (mode === "operator") await operator();
   else if (mode === "markets") await markets(arg);
   else if (mode === "run") await run(arg);
+  else if (mode === "withdraw")
+    await withdraw(
+      arg,
+      rest.filter((a) => !a.startsWith("--")),
+    );
   else {
-    console.error("usage: gameday-live.mjs find|operator|markets|run …");
+    console.error(
+      "usage: gameday-live.mjs find|operator|markets|run|withdraw …",
+    );
     process.exit(2);
   }
   process.exit(0);

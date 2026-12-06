@@ -913,6 +913,17 @@ textarea.ui-input {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: var(--space-4);
 }
+.gd-live-settled {
+  margin-top: var(--space-5);
+}
+.gd-live-settled > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: var(--text-small);
+}
+.gd-live-settled[open] > summary {
+  margin-bottom: var(--space-4);
+}
 .gd-fixture h3,
 .gd-fixture p {
   margin: 0;

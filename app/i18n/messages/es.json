@@ -2516,6 +2516,8 @@
   "Markets on what happens next in this match. Trading stops the moment something happens on the pitch, and each market settles as soon as its result is known. Payouts follow 15 minutes later.": "Mercados sobre lo que pasa a continuación en este partido. El trading se detiene en cuanto algo ocurre en el campo, y cada mercado se liquida en cuanto se conoce su resultado. Los pagos llegan 15 minutos después.",
   "Match {value0}": "Partido {value0}",
   "No live markets for this match yet.": "Todavía no hay mercados en vivo para este partido.",
+  "No markets are trading right now.": "Ahora mismo no hay mercados abiertos.",
+  "Settled markets ({value0})": "Mercados liquidados ({value0})",
   "Opens at kickoff": "Se abre con el saque inicial",
   "Paid out": "Pagado",
   "Pause all trading": "Pausar todo el trading",
