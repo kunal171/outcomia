@@ -19,7 +19,7 @@
     "test:setup": "node scripts/trading-setup.test.mjs",
     "test:spot": "node scripts/spot-increments.test.mjs",
     "devnet:shared-smoke": "node scripts/devnet-shared-smoke.mjs",
-    "test:rpc-proxy": "node scripts/rpc-proxy.test.mjs && node scripts/rpc-transport.test.mjs",
+    "test:rpc-proxy": "node scripts/rpc-proxy.test.mjs && node scripts/rpc-transport.test.mjs && node scripts/rpc-fallback.test.mjs",
     "test:faucet": "node scripts/faucet-claim.test.mjs",
     "test:theme": "node scripts/theme.test.mjs",
     "test:headers": "node scripts/security-headers.test.mjs",

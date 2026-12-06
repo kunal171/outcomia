@@ -11,7 +11,7 @@ import {
   type EspnSummary,
   type Fixture,
 } from "./gameday-fixtures";
-import { serverRpcUrl } from "./rpc-config";
+import { serverConnectionConfig, serverRpcUrl } from "./rpc-config";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary";
 const TTL_MS = 30_000;
@@ -39,7 +39,7 @@ async function espn(id: number): Promise<EspnSummary | null> {
 
 async function load(): Promise<Fixture[]> {
   const program = new Program(outcomiaIdl as Idl, {
-    connection: new Connection(serverRpcUrl(), "confirmed"),
+    connection: new Connection(serverRpcUrl(), serverConnectionConfig()),
   });
   const accounts = program.account as unknown as {
     liveMarket: { all(): Promise<LiveMarketRow[]> };

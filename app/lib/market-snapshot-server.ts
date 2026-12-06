@@ -5,7 +5,7 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import { BorshAccountsCoder, type Idl } from "@anchor-lang/core";
 import outcomiaIdl from "../idl/outcomia.json";
 import { chunk, MAX_KEYS_PER_LOAD } from "./batched-accounts";
-import { resolveHeliusDevnetUrl } from "./rpc-config";
+import { resolveHeliusDevnetUrl, serverRpcBackupUrl } from "./rpc-config";
 import type { MarketSnapshot, RawMarketRow } from "./market-snapshot";
 
 /** A snapshot older than this is refreshed in the background. */
@@ -35,7 +35,11 @@ function endpoints(): string[] {
   } catch {
     helius = null;
   }
-  return helius ? [helius, PUBLIC_DEVNET] : [PUBLIC_DEVNET];
+  // The backup Helius key, if set, is tried before public devnet.
+  const backup = serverRpcBackupUrl();
+  return [helius, backup, PUBLIC_DEVNET].filter(
+    (url, i, all): url is string => !!url && all.indexOf(url) === i,
+  );
 }
 
 async function readFrom(url: string): Promise<MarketSnapshot> {

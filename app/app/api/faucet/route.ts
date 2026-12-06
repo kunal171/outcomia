@@ -16,7 +16,10 @@ import {
   Transaction,
 } from "@solana/web3.js";
 import { NextRequest, NextResponse } from "next/server";
-import { resolveHeliusDevnetUrl } from "../../../lib/rpc-config";
+import {
+  resolveHeliusDevnetUrl,
+  serverConnectionConfig,
+} from "../../../lib/rpc-config";
 import { TEST_USDC_MINT } from "../../../lib/collateral-display";
 import { verifyFaucetClaim } from "../../../lib/faucet-claim-server";
 
@@ -338,7 +341,7 @@ export async function POST(request: NextRequest) {
     }
     counted = { claimant, scope };
 
-    const connection = new Connection(config.rpcUrl, "confirmed");
+    const connection = new Connection(config.rpcUrl, serverConnectionConfig());
     if (testUsdc) {
       const mintKey = new PublicKey(TEST_USDC_MINT);
       const mint = await getMint(
