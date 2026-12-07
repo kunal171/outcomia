@@ -39,6 +39,7 @@ import {
 import { walletError } from "../../lib/console-wallet";
 import { ResolutionPolicy } from "../resolution-policy";
 import { MultiMarketDetail } from "./multi-market";
+import { ChallengeForm, ChallengeRows } from "./challenges";
 import { multiPositions } from "../../lib/canton/multi";
 
 export function TradingFrame({
@@ -407,6 +408,11 @@ export function OrdersList() {
           <p className="canton-empty">{t("No open orders.")}</p>
         ) : null}
       </div>
+      <h2>{t("My challenges")}</h2>
+      <ChallengeRows
+        challenges={s.owned.filter((c) => c.kind === "Challenge")}
+        showMarket
+      />
     </TradingFrame>
   );
 }
@@ -718,6 +724,11 @@ export function MarketDetail({ marketId }: { marketId: string }) {
     (c) =>
       c.kind === "PositionLot" && c.data.owner === party && sameMarket(c, key),
   );
+  // Direct challenges: public protocol-root markets only.
+  const challengeable = !scoped && data.access == null,
+    challenges = s.owned.filter(
+      (c) => c.kind === "Challenge" && sameMarket(c, key),
+    );
   // Resting orders whose owners left the club or invite list: they cannot
   // fill, so the operator clears them (backing returns to the owner).
   const departed = (() => {
@@ -783,18 +794,22 @@ export function MarketDetail({ marketId }: { marketId: string }) {
       />
       <StrandedVoid current={current} voider={voider} />
       <nav className="canton-tabs" aria-label={t("Market sections")}>
-        {["Trade", "Positions", "Rules", ...(manage ? ["Manage"] : [])].map(
-          (label) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={tab === label}
-              onClick={() => setTab(label)}
-            >
-              {t(label)}
-            </button>
-          ),
-        )}
+        {[
+          "Trade",
+          "Positions",
+          ...(challengeable ? ["Challenges"] : []),
+          "Rules",
+          ...(manage ? ["Manage"] : []),
+        ].map((label) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={tab === label}
+            onClick={() => setTab(label)}
+          >
+            {t(label)}
+          </button>
+        ))}
       </nav>
       {tab === "Trade" ? (
         <div className="canton-trade">
@@ -939,6 +954,22 @@ export function MarketDetail({ marketId }: { marketId: string }) {
           ) : null}
           <Link href="/canton/wallet">{t("Deposit / withdraw")}</Link>
         </section>
+      ) : null}
+      {tab === "Challenges" && challengeable ? (
+        <div className="canton-trade">
+          {reserve &&
+          current.kind === "BinaryMarket" &&
+          data.status === "Open" &&
+          Date.parse(text(terms.closeAt)) > Date.now() ? (
+            <ChallengeForm reserve={reserve} terms={terms} />
+          ) : (
+            <p className="canton-panel canton-closed">{t("Trading closed")}</p>
+          )}
+          <section className="canton-panel">
+            <h2>{t("My challenges")}</h2>
+            <ChallengeRows challenges={challenges} />
+          </section>
+        </div>
       ) : null}
       {tab === "Rules" ? (
         <section className="canton-panel">

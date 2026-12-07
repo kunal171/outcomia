@@ -2609,5 +2609,10 @@
   "Withdraw deposit": "जमा निकालें",
   "Deposit token": "जमा टोकन",
   "Private club deposit minimum": "प्राइवेट क्लब की न्यूनतम जमा",
-  "Public club deposit minimum": "पब्लिक क्लब की न्यूनतम जमा"
+  "Public club deposit minimum": "पब्लिक क्लब की न्यूनतम जमा",
+  "A stake on one side that only the invited wallet can take. No fee, and the order book is not used.": "एक पक्ष पर दांव, जिसे केवल आमंत्रित वॉलेट ले सकता है। कोई शुल्क नहीं, और ऑर्डर बुक का उपयोग नहीं होता।",
+  "Invited wallet": "आमंत्रित वॉलेट",
+  "Send challenge": "चैलेंज भेजें",
+  "Return stake": "दांव लौटाएँ",
+  "No open challenges.": "कोई खुला चैलेंज नहीं।"
 }

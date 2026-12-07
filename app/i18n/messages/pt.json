@@ -2609,5 +2609,10 @@
   "Withdraw deposit": "Sacar depósito",
   "Deposit token": "Token do depósito",
   "Private club deposit minimum": "Depósito mínimo de clube privado",
-  "Public club deposit minimum": "Depósito mínimo de clube público"
+  "Public club deposit minimum": "Depósito mínimo de clube público",
+  "A stake on one side that only the invited wallet can take. No fee, and the order book is not used.": "Uma aposta em um lado que só a carteira convidada pode aceitar. Sem taxa e sem usar o livro de ordens.",
+  "Invited wallet": "Carteira convidada",
+  "Send challenge": "Enviar desafio",
+  "Return stake": "Devolver a aposta",
+  "No open challenges.": "Nenhum desafio aberto."
 }

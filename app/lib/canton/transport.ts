@@ -88,15 +88,19 @@ export async function readContracts(session: CantonSession, d: Deployment) {
       "LimitOrder",
       "MultiOrder",
       "BondForfeit",
+      "Challenge",
     ].includes(c.kind),
   );
-  // A forfeited bond belongs to the party that may claim it.
+  // A forfeited bond belongs to the party that may claim it; a challenge to
+  // its challenger and its invitee.
   return session.partyId === d.operator
     ? privateContracts
-    : privateContracts.filter(
-        (c) =>
-          (c.kind === "BondForfeit" ? c.data.beneficiary : c.data.owner) ===
-          session.partyId,
+    : privateContracts.filter((c) =>
+        c.kind === "Challenge"
+          ? c.data.challenger === session.partyId ||
+            c.data.invitee === session.partyId
+          : (c.kind === "BondForfeit" ? c.data.beneficiary : c.data.owner) ===
+            session.partyId,
       );
 }
 
