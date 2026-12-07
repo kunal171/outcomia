@@ -1206,7 +1206,8 @@ body:has(.canton-shell) {
   border-radius: var(--radius-md);
   background: rgb(var(--warn-rgb) / 0.06);
 }
-.canton-departed h3 {
+.canton-departed h3,
+.canton-departed h4 {
   margin: 0 0 var(--space-2);
   font-size: var(--text-h3);
 }

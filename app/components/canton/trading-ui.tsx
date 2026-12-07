@@ -15,6 +15,9 @@ import {
   obj,
   impliedQuotes,
   isMulti,
+  liveFixture,
+  liveOperators,
+  liveSeconds,
   orderQuote,
   raw,
   resolverEligible,
@@ -679,9 +682,33 @@ export function MarketDetail({ marketId }: { marketId: string }) {
   const settings = s.catalog?.contracts.find(
     (c) => c.kind === "DisputeSettings",
   );
+  // GameDay live: admins and live operators run the match on this market.
+  const fixture = liveFixture(current),
+    runner =
+      !!fixture &&
+      !!party &&
+      (admin || liveOperators(s.catalog?.contracts ?? []).includes(party));
+  // Once trading stops, resting orders the wallet can see (the operator
+  // sees them all) are sent back to their owners before reopening.
+  const restingOrders = book
+    ? (Array.isArray(book.data.orders) ? book.data.orders : []).map((r) =>
+        text(obj(r).order),
+      )
+    : [];
+  const liveOrders =
+    runner && !(current.kind === "BinaryMarket" && data.status === "Open")
+      ? s.owned.filter(
+          (c) => c.kind === "LimitOrder" && restingOrders.includes(c.id),
+        )
+      : [];
+  // Live settling and corrections stop once the fallback resolver may act.
+  const primary =
+    !terms.fallback ||
+    Date.now() < Date.parse(text(obj(terms.fallback).availableAt));
   const manage =
     operator ||
     ruler ||
+    runner ||
     (scoped
       ? factoryAdmin
       : admin &&
@@ -736,6 +763,12 @@ export function MarketDetail({ marketId }: { marketId: string }) {
           )}
         </span>
         <span>{text(obj(terms.collateral).id)}</span>
+        {fixture ? (
+          <span>
+            {t("GameDay live")} ·{" "}
+            {t("Match {value0}", { value0: fixture.fixtureId })}
+          </span>
+        ) : null}
         {current.kind !== "BinaryMarket" ? (
           <strong>{t(resultOutcome(current))}</strong>
         ) : null}
@@ -828,7 +861,13 @@ export function MarketDetail({ marketId }: { marketId: string }) {
               rate={String(policy?.data.takerFeeBps)}
             />
           ) : (
-            <p className="canton-panel canton-closed">{t("Trading closed")}</p>
+            <p className="canton-panel canton-closed">
+              {t(
+                current.kind === "BinaryMarket" && data.status === "Paused"
+                  ? "Paused"
+                  : "Trading closed",
+              )}
+            </p>
           )}
         </div>
       ) : null}
@@ -999,6 +1038,20 @@ export function MarketDetail({ marketId }: { marketId: string }) {
                   ) : null}
                 </>
               )}
+              {!fixture &&
+              !data.access &&
+              (data.status === "Draft" || data.status === "Open") &&
+              Number(terms.resolutionDelaySeconds) <= liveSeconds ? (
+                <ActionForm
+                  label="Make it a GameDay live market"
+                  fields={[{ name: "fixtureId", label: "Match ID" }]}
+                  build={(v) => ({
+                    action: "liveRegister",
+                    target: current.id,
+                    values: v,
+                  })}
+                />
+              ) : null}
               {settings ? (
                 <ActionForm
                   label="Set dispute window"
@@ -1022,6 +1075,59 @@ export function MarketDetail({ marketId }: { marketId: string }) {
                     },
                   })}
                 />
+              ) : null}
+            </section>
+          ) : null}
+          {runner ? (
+            <section className="canton-panel">
+              <h3>{t("Run this match")}</h3>
+              {current.kind === "BinaryMarket" && data.status === "Open" ? (
+                <ActionButton
+                  label="Pause"
+                  intent={{ action: "livePause", target: current.id }}
+                />
+              ) : null}
+              {liveOrders.length ? (
+                <div className="canton-departed">
+                  <h4>
+                    {t("Send back {value0} open orders", {
+                      value0: String(liveOrders.length),
+                    })}
+                  </h4>
+                  <ul>
+                    {liveOrders.map((o) => (
+                      <li key={o.id}>
+                        <span className="ui-num">
+                          {t(text(o.data.side) === "Buy" ? "Buy" : "Sell")}{" "}
+                          {t(text(o.data.outcome))} {text(o.data.quantity)} @{" "}
+                          {text(o.data.price)}
+                        </span>
+                        <ActionButton
+                          label="Cancel order"
+                          intent={{ action: "liveCancel", target: o.id }}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {current.kind === "BinaryMarket" &&
+              data.status === "Paused" &&
+              book &&
+              !restingOrders.length &&
+              Date.parse(text(terms.closeAt)) > Date.now() ? (
+                <ActionButton
+                  label="Reopen"
+                  intent={{ action: "liveResume", target: book.id }}
+                />
+              ) : null}
+              {current.kind === "BinaryMarket" && data.openedAt && primary ? (
+                <ResolutionForm action="liveSettle" target={current.id} />
+              ) : null}
+              {current.kind === "ResolutionProposal" &&
+              primary &&
+              Date.now() < Date.parse(text(data.finalizableAt)) ? (
+                <ResolutionForm action="liveCorrect" target={current.id} />
               ) : null}
             </section>
           ) : null}
@@ -1535,12 +1641,26 @@ function ResolutionForm({
   action,
   target,
 }: {
-  action: "propose" | "fallbackPropose" | "factoryPropose" | "correct";
+  action:
+    | "propose"
+    | "fallbackPropose"
+    | "factoryPropose"
+    | "correct"
+    | "liveSettle"
+    | "liveCorrect";
   target: string;
 }) {
   return (
     <ActionForm
-      label={action === "correct" ? "Correct result" : "Propose result"}
+      label={
+        action === "correct"
+          ? "Correct result"
+          : action === "liveSettle"
+            ? "Stop trading and propose"
+            : action === "liveCorrect"
+              ? "Correct the result"
+              : "Propose result"
+      }
       fields={[
         {
           name: "outcome",
