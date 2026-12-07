@@ -14,6 +14,7 @@ import {
   marketKey,
   obj,
   impliedQuotes,
+  isMulti,
   orderQuote,
   raw,
   resolverEligible,
@@ -229,6 +230,7 @@ export function marketRecords(contracts: Contract[]) {
     "FinalResolution",
     "MultiMarket",
     "MultiProposal",
+    "DisputedMultiProposal",
     "MultiFinal",
   ])
     for (const c of contracts.filter((c) => c.kind === kind))
@@ -307,7 +309,8 @@ export function MarketList() {
                       ? ""
                       : c.kind === "ResolutionProposal" ||
                           c.kind === "MultiProposal" ||
-                          c.kind === "DisputedProposal"
+                          c.kind === "DisputedProposal" ||
+                          c.kind === "DisputedMultiProposal"
                         ? "ui-badge-warn"
                         : data.status === "Open"
                           ? "ui-badge-accent"
@@ -317,7 +320,8 @@ export function MarketList() {
                   {t(
                     c.kind === "FinalResolution" || c.kind === "MultiFinal"
                       ? "Finalized"
-                      : c.kind === "DisputedProposal"
+                      : c.kind === "DisputedProposal" ||
+                          c.kind === "DisputedMultiProposal"
                         ? "Disputed"
                         : c.kind === "ResolutionProposal" ||
                             c.kind === "MultiProposal"
@@ -623,8 +627,7 @@ export function MarketDetail({ marketId }: { marketId: string }) {
         <p>{t("Market unavailable. Refresh and try again.")}</p>
       </TradingFrame>
     );
-  if (current.kind.startsWith("Multi"))
-    return <MultiMarketDetail current={current} />;
+  if (isMulti(current)) return <MultiMarketDetail current={current} />;
   const data = marketRecord(current),
     terms = obj(data.terms),
     key = marketKey(data),
@@ -721,7 +724,9 @@ export function MarketDetail({ marketId }: { marketId: string }) {
       </div>
       <DisputeStatus
         current={current}
-        lots={lots}
+        holder={lots.some(
+          (c) => integer(c.data.yes) + integer(c.data.no) > BigInt(0),
+        )}
         party={party}
         collateral={text(obj(terms.collateral).id)}
       />
@@ -1287,14 +1292,16 @@ function OrderEntry({
 }
 /** Dispute state shown above every tab: the open window and the holder's
  * dispute button, an open dispute's deadlines, or how a dispute ended. */
-function DisputeStatus({
+/** Dispute window, open dispute or ruling of a binary or multi-outcome
+ * result. `holder` is whether the wallet holds this market's contracts. */
+export function DisputeStatus({
   current,
-  lots,
+  holder,
   party,
   collateral,
 }: {
   current: Contract;
-  lots: Contract[];
+  holder: boolean;
   party?: string;
   collateral: string;
 }) {
@@ -1306,7 +1313,11 @@ function DisputeStatus({
   const settings = s.catalog?.contracts.find(
     (c) => c.kind === "DisputeSettings",
   );
-  if (current.kind === "ResolutionProposal") {
+  const multi = current.kind.includes("Multi");
+  if (
+    current.kind === "ResolutionProposal" ||
+    current.kind === "MultiProposal"
+  ) {
     if (Date.now() >= Date.parse(text(current.data.disputeEndsAt)))
       return (
         <p className="canton-panel canton-dispute">
@@ -1315,9 +1326,6 @@ function DisputeStatus({
           })}
         </p>
       );
-    const holder = lots.some(
-      (c) => integer(c.data.yes) + integer(c.data.no) > BigInt(0),
-    );
     return (
       <section className="canton-panel canton-dispute">
         <p>
@@ -1336,7 +1344,10 @@ function DisputeStatus({
               </p>
               <ActionButton
                 label="Yes, dispute and pay the bond"
-                intent={{ action: "dispute", target: current.id }}
+                intent={{
+                  action: multi ? "multiDispute" : "dispute",
+                  target: current.id,
+                }}
               />
             </>
           ) : (
@@ -1355,7 +1366,10 @@ function DisputeStatus({
       </section>
     );
   }
-  if (current.kind === "DisputedProposal") {
+  if (
+    current.kind === "DisputedProposal" ||
+    current.kind === "DisputedMultiProposal"
+  ) {
     const proposal = obj(current.data.proposal),
       terms = obj(proposal.terms),
       stakeholder =
@@ -1382,15 +1396,23 @@ function DisputeStatus({
         Date.now() >= Date.parse(text(current.data.expiresAt)) ? (
           <ActionButton
             label="Expire dispute"
-            intent={{ action: "expireDispute", target: current.id }}
+            intent={{
+              action: multi ? "multiExpireDispute" : "expireDispute",
+              target: current.id,
+            }}
           />
         ) : null}
       </section>
     );
   }
-  if (current.kind === "FinalResolution" && current.data.dispute) {
+  if (
+    (current.kind === "FinalResolution" || current.kind === "MultiFinal") &&
+    current.data.dispute
+  ) {
     const record = obj(current.data.dispute),
-      ruling = record.ruling ? obj(record.ruling).tag : null;
+      ruling = record.ruling
+        ? String(obj(record.ruling).tag).replace(/^Multi/, "")
+        : null;
     return (
       <p className="canton-panel canton-dispute">
         {t(

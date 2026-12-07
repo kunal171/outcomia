@@ -27,7 +27,10 @@ export function CantonManage() {
       ) ?? [];
   // Open disputes, soonest ruling deadline first.
   const disputes = (
-      s.catalog?.contracts.filter((c) => c.kind === "DisputedProposal") ?? []
+      s.catalog?.contracts.filter(
+        (c) =>
+          c.kind === "DisputedProposal" || c.kind === "DisputedMultiProposal",
+      ) ?? []
     ).sort(
       (a, b) =>
         Date.parse(text(a.data.ruleBy)) - Date.parse(text(b.data.ruleBy)),
