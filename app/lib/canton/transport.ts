@@ -87,11 +87,17 @@ export async function readContracts(session: CantonSession, d: Deployment) {
       "MultiLot",
       "LimitOrder",
       "MultiOrder",
+      "BondForfeit",
     ].includes(c.kind),
   );
+  // A forfeited bond belongs to the party that may claim it.
   return session.partyId === d.operator
     ? privateContracts
-    : privateContracts.filter((c) => c.data.owner === session.partyId);
+    : privateContracts.filter(
+        (c) =>
+          (c.kind === "BondForfeit" ? c.data.beneficiary : c.data.owner) ===
+          session.partyId,
+      );
 }
 
 /** Submits through CIP-0103 `prepareExecute` and waits for the matching

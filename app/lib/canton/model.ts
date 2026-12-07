@@ -30,6 +30,10 @@ export const templates = {
   MultiOrder: "Outcomia.MultiOrders:MultiOrder",
   MultiTradeFill: "Outcomia.MultiOrders:MultiTradeFill",
   MultiFullSetFill: "Outcomia.MultiOrders:MultiFullSetFill",
+  DisputeSettings: "Outcomia.DisputeSettings:DisputeSettings",
+  DisputedProposal: "Outcomia.Resolution:DisputedProposal",
+  BondEscrow: "Outcomia.Custody:BondEscrow",
+  BondForfeit: "Outcomia.Custody:BondForfeit",
 } as const;
 /** Interfaces of the open market-factory standard (separate package). */
 export const interfaces = {
@@ -99,6 +103,9 @@ export const publicKinds: Kind[] = [
   "MultiProposal",
   "MultiFinal",
   "MultiBook",
+  "DisputeSettings",
+  "DisputedProposal",
+  "BondEscrow",
 ];
 /** Market-level records of a multi-outcome market (2–8 named outcomes). */
 export const multiKinds: Kind[] = [
@@ -114,11 +121,30 @@ export const multiKinds: Kind[] = [
 export function isMulti(c: Contract): boolean {
   return multiKinds.includes(c.kind);
 }
-/** Final records hold their proposal; every other record is its own. */
+/** Final and disputed records hold their proposal; every other record is
+ * its own. */
 export function finalRecord(c: Contract): RecordValue {
-  return c.kind === "FinalResolution" || c.kind === "MultiFinal"
+  return c.kind === "FinalResolution" ||
+    c.kind === "MultiFinal" ||
+    c.kind === "DisputedProposal"
     ? obj(c.data.proposal)
     : c.data;
+}
+/** The outcome a binary result pays: a dispute's ruling or expiry replaces
+ * the proposed outcome. Example: YES proposed, overturned to NO → "NoWins". */
+export function resultOutcome(c: Contract): string {
+  const dispute =
+    c.kind === "FinalResolution" && c.data.dispute ? obj(c.data.dispute) : null;
+  return String(dispute ? dispute.outcome : finalRecord(c).outcome);
+}
+/** A dispute ruling as the ledger encodes it: Uphold, RuleInvalid, or
+ * Overturn with the replacement outcome. */
+export function disputeRuling(value: unknown, outcome?: unknown) {
+  if (value === "Uphold" || value === "RuleInvalid")
+    return { tag: value, value: {} };
+  if (value === "Overturn" && (outcome === "YesWins" || outcome === "NoWins"))
+    return { tag: "Overturn", value: outcome };
+  throw new Error("Choose uphold, overturn to YES or NO, or invalid.");
 }
 /** A multi-outcome result: `Winner` with a zero-based index, or invalid. */
 export function multiResult(value: unknown): { winner: number | null } {
@@ -262,7 +288,9 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
     seen.add(id);
     const data = obj(e.createArgument);
     const identity =
-      kind === "FinalResolution" || kind === "MultiFinal"
+      kind === "FinalResolution" ||
+      kind === "MultiFinal" ||
+      kind === "DisputedProposal"
         ? obj(data.proposal)
         : kind === "InviteListPolicy" || kind === "Club"
           ? { operator: data.operator, protocolName: obj(data.ref).namespace }
@@ -275,6 +303,33 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
       continue;
     if (kind === "BinaryMarket" || kind === "ResolutionProposal")
       text(obj(data.terms).question);
+    if (kind === "ResolutionProposal") text(data.disputeEndsAt);
+    if (kind === "DisputedProposal") {
+      text(obj(obj(data.proposal).terms).question);
+      text(data.disputer);
+      raw(data.bondAmount);
+      text(data.ruleBy);
+      text(data.expiresAt);
+    }
+    if (kind === "FinalResolution" && data.dispute) {
+      const r = obj(data.dispute);
+      text(r.disputer);
+      if (!["YesWins", "NoWins", "Invalid"].includes(String(r.outcome)))
+        throw new Error("Invalid final outcome.");
+    }
+    if (kind === "DisputeSettings") {
+      integer(data.publicWindowSeconds);
+      integer(data.factoryWindowSeconds);
+      integer(data.bondUnits);
+      integer(data.rulingSeconds);
+      integer(data.extensionSeconds);
+      text(data.treasury);
+    }
+    if (kind === "BondEscrow" || kind === "BondForfeit") {
+      text(kind === "BondEscrow" ? data.owner : data.beneficiary);
+      raw(data.amount);
+      obj(data.instrument);
+    }
     if (kind === "MultiMarket" || kind === "MultiProposal") {
       const t = obj(data.terms);
       text(t.question);
