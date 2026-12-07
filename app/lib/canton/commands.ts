@@ -1,6 +1,7 @@
 import {
   amount,
   cid,
+  creatorGrant,
   disputeRuling,
   finalRecord,
   integer,
@@ -21,6 +22,7 @@ import {
   strandedAt,
   templateId,
   text,
+  trackLabel,
   type Catalog,
   type Contract,
   type Kind,
@@ -108,7 +110,9 @@ export type Action =
   | "multiRule"
   | "multiExpireDispute"
   | "voidStranded"
-  | "multiVoidStranded";
+  | "multiVoidStranded"
+  | "grantCreator"
+  | "revokeCreator";
 export type Intent = { action: Action; target: string; values?: RecordValue };
 export type Command = {
   ExerciseCommand: {
@@ -230,6 +234,8 @@ export function buildPlan(
     multiExpireDispute: "DisputedMultiProposal",
     voidStranded: "BinaryMarket",
     multiVoidStranded: "MultiMarket",
+    grantCreator: "ClubRegistry",
+    revokeCreator: "ClubRegistry",
   };
   if (target.kind !== expected[intent.action])
     throw new Error("Action does not match this contract type.");
@@ -1468,6 +1474,8 @@ export function buildPlan(
         throw new Error(
           "This wallet already owns the maximum number of clubs.",
         );
+      if (!creatorGrant(target, party))
+        throw new Error("This wallet needs a club creator grant.");
       choice = "ClubRegistry_CreateClub";
       args = {
         owner: party,
@@ -1592,8 +1600,11 @@ export function buildPlan(
         !list(target.data.admins).includes(party)
       )
         throw new Error("This club already has the maximum number of admins.");
-      // Ownership moves through the registry, which keeps owned-club counts.
+      // Ownership moves through the registry, which keeps owned-club counts
+      // and creator grants.
       root = single(catalog.contracts, "ClubRegistry");
+      if (!creatorGrant(root, party))
+        throw new Error("This wallet needs a club creator grant.");
       choice = "ClubRegistry_AcceptOwnership";
       args = {
         nominee: party,
@@ -1601,6 +1612,27 @@ export function buildPlan(
         factory: use(clubFactory(target)),
       };
       break;
+    case "grantCreator":
+    case "revokeCreator": {
+      // Any protocol admin grants or revokes. The ledger records the track;
+      // the admin checks its rule first.
+      admin();
+      const wallet = walletValue(),
+        granted = !!creatorGrant(target, wallet);
+      if (intent.action === "revokeCreator") {
+        if (!granted) throw new Error("This wallet has no club creator grant.");
+        choice = "ClubRegistry_RevokeCreator";
+        args = { admin: party, roles: policy.id, wallet };
+        break;
+      }
+      if (granted)
+        throw new Error("This wallet already has a club creator grant.");
+      const track = String(v.track);
+      trackLabel(track);
+      choice = "ClubRegistry_GrantCreator";
+      args = { admin: party, roles: policy.id, wallet, track };
+      break;
+    }
     case "setClubRules": {
       operator();
       const rules = clubRules(v);
