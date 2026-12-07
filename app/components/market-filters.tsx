@@ -12,12 +12,14 @@ import {
 import { TOPIC_LABELS } from "../lib/market-categories";
 import { useI18n } from "./preferences-provider";
 
-/** Status and type tabs, search, date range and sorting for a market list. */
+/** Status and type tabs, search, date range and sorting for a market list,
+ * and a switch for GameDay live markets, which are left out by default. */
 export function MarketFilters({
   filters: f,
   stages,
   kinds,
   topics,
+  gameday,
   tokens,
   onChange,
 }: {
@@ -25,6 +27,8 @@ export function MarketFilters({
   stages: (readonly [StageTab, number])[];
   kinds: (readonly [MarketKind, number])[];
   topics: (readonly [TopicTab, number])[];
+  /** GameDay live markets that match the other filters. */
+  gameday: number;
   /** Payment tokens: mint (or "all"), market count, display name. */
   tokens: [string, number, string][];
   onChange: (filters: Filters) => void;
@@ -179,6 +183,16 @@ export function MarketFilters({
           <p>{t("Trading has ended. These markets await a final result.")}</p>
         )}
         {f.sort === "popular" && <p>{t("Popular ranks by open contracts.")}</p>}
+        {(gameday > 0 || f.gameday) && (
+          <label className="market-filter-toggle">
+            <input
+              type="checkbox"
+              checked={f.gameday}
+              onChange={(e) => onChange({ ...f, gameday: e.target.checked })}
+            />
+            {t("Show GameDay live markets ({n})", { n: gameday })}
+          </label>
+        )}
         {dirty && (
           <button
             type="button"

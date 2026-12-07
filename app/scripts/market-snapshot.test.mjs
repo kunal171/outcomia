@@ -73,3 +73,10 @@ test("a missing or malformed snapshot is null", () => {
 test("an empty market list is a valid snapshot", () => {
   assert.equal(decode({ at: 1, rows: [] }).length, 0);
 });
+test("GameDay live markets come with the snapshot; anything else reads as none", () => {
+  assert.deepEqual([...m.snapshotLiveMarkets({ at: 1, rows: [], live: ["A", "B"] })], ["A", "B"]);
+  assert.deepEqual([...m.snapshotLiveMarkets({ at: 1, rows: [] })], []);
+  assert.deepEqual([...m.snapshotLiveMarkets({ at: 1, rows: [], live: "A" })], []);
+  assert.deepEqual([...m.snapshotLiveMarkets({ at: 1, rows: [], live: [1] })], []);
+  assert.deepEqual([...m.snapshotLiveMarkets(null)], []);
+});

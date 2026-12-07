@@ -17,6 +17,7 @@ export const SNAPSHOT_MAX_STALE_MS = 5 * 60_000;
 export const SNAPSHOT_TIMEOUT_MS = 2_500;
 const PUBLIC_DEVNET = "https://api.devnet.solana.com";
 const MARKET_ACCOUNT = "PredictionMarket";
+const LIVE_ACCOUNT = "LiveMarket";
 
 const idl = outcomiaIdl as Idl;
 const coder = new BorshAccountsCoder(idl);
@@ -45,10 +46,19 @@ function endpoints(): string[] {
 async function readFrom(url: string): Promise<MarketSnapshot> {
   const connection = new Connection(url, "confirmed");
   const filter = coder.memcmp(MARKET_ACCOUNT);
-  const accounts = await connection.getProgramAccounts(programId, {
-    commitment: "confirmed",
-    filters: [{ memcmp: { offset: 0, bytes: filter.bytes as string } }],
-  });
+  const liveFilter = coder.memcmp(LIVE_ACCOUNT);
+  const [accounts, live] = await Promise.all([
+    connection.getProgramAccounts(programId, {
+      commitment: "confirmed",
+      filters: [{ memcmp: { offset: 0, bytes: filter.bytes as string } }],
+    }),
+    // Only each LiveMarket's market key, right after the discriminator.
+    connection.getProgramAccounts(programId, {
+      commitment: "confirmed",
+      filters: [{ memcmp: { offset: 0, bytes: liveFilter.bytes as string } }],
+      dataSlice: { offset: 8, length: 32 },
+    }),
+  ]);
   const metadataKeys = accounts.map(({ account }) => {
     const market = coder.decode<{ metadata: PublicKey }>(
       MARKET_ACCOUNT,
@@ -74,7 +84,11 @@ async function readFrom(url: string): Promise<MarketSnapshot> {
           : null,
     };
   });
-  return { at: Date.now(), rows };
+  return {
+    at: Date.now(),
+    rows,
+    live: live.map(({ account }) => new PublicKey(account.data).toBase58()),
+  };
 }
 
 async function readAny(): Promise<MarketSnapshot | null> {

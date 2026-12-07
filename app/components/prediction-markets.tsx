@@ -32,7 +32,12 @@ import { PredictionDetailLayout } from "./prediction-detail-layout";
 import { fetchDecodedMany } from "../lib/batched-accounts";
 import { createOptionalQuery } from "../lib/optional-query";
 import { getMarketsWithMetadata } from "../lib/graphql/accounts";
-import { decodeSnapshot, type MarketSnapshot } from "../lib/market-snapshot";
+import {
+  decodeSnapshot,
+  snapshotLiveMarkets,
+  type MarketSnapshot,
+} from "../lib/market-snapshot";
+import { allLiveMarkets } from "../lib/gameday-live";
 import { forgetMarkets, recentMarket, rememberMarkets } from "../lib/market-cache";
 import {
   accountInfos,
@@ -183,6 +188,10 @@ export function PredictionMarkets({
   const [records, setRecords] = useState<Record[]>(
     () => seeded ?? cachedRow(address),
   );
+  // GameDay live markets: the list leaves them out unless asked for.
+  const [gamedayMarkets, setGamedayMarkets] = useState<ReadonlySet<string>>(
+    () => new Set(address ? [] : snapshotLiveMarkets(initialSnapshot)),
+  );
   const [loading, setLoading] = useState(!seeded);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -262,6 +271,8 @@ export function PredictionMarkets({
         }>;
         // Metadata already joined by the indexer, when it served the list.
         let joined: (MarketMetadataAccount | null)[] | null = null;
+        // Read next to the list; on failure the last known set stays.
+        let gamedayRead: Promise<string[] | null> = Promise.resolve(null);
         if (address) {
           const key = new PublicKey(address);
           const account = await accounts.predictionMarket.fetchNullable(key);
@@ -281,6 +292,7 @@ export function PredictionMarkets({
           }
           markets = [{ publicKey: key, account }];
         } else {
+          gamedayRead = allLiveMarkets(program).catch(() => null);
           // One joined indexed query when the indexer serves it; otherwise
           // the market scan here and one batched metadata read below.
           const listed = usesIndexer(program)
@@ -330,6 +342,14 @@ export function PredictionMarkets({
           a.address.toBase58().localeCompare(b.address.toBase58()),
         );
         if (!address) rememberMarkets(rows);
+        const gameday = await gamedayRead;
+        if (!canceled && gameday)
+          setGamedayMarkets((current) =>
+            gameday.length === current.size &&
+            gameday.every((key) => current.has(key))
+              ? current
+              : new Set(gameday),
+          );
         // BN and PublicKey serialize to stable strings, so equal JSON means
         // equal accounts: skip the state update and its re-render.
         const signature = JSON.stringify(rows);
@@ -372,6 +392,7 @@ export function PredictionMarkets({
         text: `${binary.metadata?.displayName ?? ""} ${binary.address.toBase58()}`,
         topic: topicOf(binary.metadata?.displayName ?? ""),
         token: binary.market.collateralMint.toBase58(),
+        gameday: gamedayMarkets.has(binary.address.toBase58()),
         // Yes and no are minted in pairs; after a payout one side remains.
         contracts: Math.max(
           Number(binary.market.yesSupply.toString()),
@@ -720,6 +741,7 @@ export function PredictionMarkets({
             stages={result.stages}
             kinds={result.kinds}
             topics={result.topics}
+            gameday={result.gameday}
             tokens={result.tokens.map(([token, count]) => [
               token,
               count,

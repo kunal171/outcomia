@@ -1,5 +1,6 @@
 /** Search, status tabs, category, type, payment token, date range and sorting
- * for the prediction market list. */
+ * for the prediction market list. GameDay live markets, the in-play
+ * sub-markets of a match, are left out unless asked for. */
 import { TOPICS, type Topic } from "./market-categories";
 
 export const STAGES = ["live", "expired", "resolved", "all"] as const;
@@ -29,6 +30,8 @@ export type Filters = {
   query: string;
   /** Collateral mint address, or "all". */
   token: string;
+  /** Also list GameDay live markets. */
+  gameday: boolean;
 };
 export const DEFAULT_FILTERS: Filters = {
   stage: "live",
@@ -38,6 +41,7 @@ export const DEFAULT_FILTERS: Filters = {
   sort: "closing",
   range: "any",
   query: "",
+  gameday: false,
 };
 
 export type Listed = {
@@ -55,6 +59,8 @@ export type Listed = {
   token?: string;
   /** What the market is about, read from its name. */
   topic?: Topic;
+  /** A GameDay live market: one of a match's in-play sub-markets. */
+  gameday?: boolean;
 };
 
 /** A market whose trading is over but has no final outcome is "expired", even
@@ -79,19 +85,20 @@ const matches = (item: Listed, query: string) => {
 };
 
 /** Inputs: markets, filters and the time in Unix seconds.
- * Returns: the sorted list to show, and what each tab would show if picked with
- * the other filters unchanged. */
+ * Returns: the sorted list to show, what each tab would show if picked with
+ * the other filters unchanged, and how many GameDay live markets match. */
 export function filterMarkets<T extends Listed>(
   items: T[],
   f: Filters,
   now: number,
 ) {
-  const base = items.filter(
+  const searched = items.filter(
     (item) =>
       matches(item, f.query.trim()) &&
       (f.range === "any" ||
         Math.abs(item.close - now) <= Number(f.range) * 86_400),
   );
+  const base = f.gameday ? searched : searched.filter((item) => !item.gameday);
   const inStage = (item: T, stage: StageTab) =>
     stage === "all" || stageOf(item, now) === stage;
   const inKind = (item: T, kind: MarketKind) =>
@@ -140,16 +147,16 @@ export function filterMarkets<T extends Listed>(
     name: byName,
     "name-desc": (a, b) => byName(b, a),
   };
+  const picked = (i: T) =>
+    inStage(i, f.stage) &&
+    inKind(i, f.kind) &&
+    inToken(i, f.token) &&
+    inTopic(i, f.topic);
   return {
     list: base
-      .filter(
-        (i) =>
-          inStage(i, f.stage) &&
-          inKind(i, f.kind) &&
-          inToken(i, f.token) &&
-          inTopic(i, f.topic),
-      )
+      .filter(picked)
       .sort((a, b) => order[f.sort](a, b) || byName(a, b)),
+    gameday: searched.filter((i) => i.gameday && picked(i)).length,
     stages: STAGES.map((s) => [s, count(s, f.kind)] as const),
     kinds: KINDS.map((k) => [k, count(f.stage, k)] as const),
     topics: TOPIC_TABS.map(
@@ -183,6 +190,7 @@ export function readFilters(search: string): Filters {
     token: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(p.get("token") ?? "")
       ? p.get("token")!
       : DEFAULT_FILTERS.token,
+    gameday: p.get("gameday") === "1",
   };
 }
 
@@ -200,6 +208,8 @@ export function writeFilters(search: string, f: Filters): string {
   ] as const)
     if (value === unset) p.delete(key);
     else p.set(key, value);
+  if (f.gameday) p.set("gameday", "1");
+  else p.delete("gameday");
   const text = p.toString();
   return text ? `?${text}` : "";
 }

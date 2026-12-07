@@ -13,6 +13,18 @@ export interface RawMarketRow {
 export interface MarketSnapshot {
   at: number;
   rows: RawMarketRow[];
+  /** GameDay live markets, which the list leaves out by default. */
+  live?: string[];
+}
+
+/** The snapshot's GameDay live markets; a missing or malformed list is empty. */
+export function snapshotLiveMarkets(
+  snapshot: MarketSnapshot | null | undefined,
+): string[] {
+  const live = snapshot?.live;
+  return Array.isArray(live) && live.every((a) => typeof a === "string")
+    ? live
+    : [];
 }
 
 interface KeyLike {

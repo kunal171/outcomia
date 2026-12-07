@@ -63,6 +63,13 @@ export async function liveMarketsOf(p: Program, fixtureId: number) {
   return rows.map((r) => r.account.market);
 }
 
+/** Every GameDay live market's address. LiveMarket accounts are never
+ * closed, so a market stays marked after it settles. */
+export async function allLiveMarkets(p: Program) {
+  const rows = await reader(p).liveMarket.all([]);
+  return rows.map((r) => r.account.market.toBase58());
+}
+
 /** Whether `key` holds the live-operator role. Admins act through their
  * admin record instead. */
 export async function isLiveOperator(p: Program, key: PublicKey) {
