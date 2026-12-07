@@ -1668,6 +1668,7 @@
   "{value0} markets": "{value0} मार्केट",
   "Close club": "क्लब बंद करें",
   "Close the club": "क्लब बंद करना",
+  "Closing removes the club and frees your club slot. Members keep their positions. A closed club cannot be reopened.": "बंद करने पर क्लब हट जाता है और आपका क्लब स्लॉट खाली हो जाता है। सदस्यों की पोज़िशन बनी रहती हैं। बंद क्लब दोबारा नहीं खोला जा सकता।",
   "Closing refunds the whole deposit to you, removes the listing and frees your club slot. Members keep their positions and can still leave. A closed club cannot be reopened.": "बंद करने पर पूरी जमा आपको लौटा दी जाती है, लिस्टिंग हटा दी जाती है और आपका क्लब स्लॉट खाली हो जाता है। सदस्यों की पोज़िशन बनी रहती हैं और वे अब भी क्लब छोड़ सकते हैं। बंद क्लब दोबारा नहीं खोला जा सकता।",
   "Club closed": "क्लब बंद",
   "Club type and closing": "क्लब का प्रकार और बंद करना",

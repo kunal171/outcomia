@@ -1668,6 +1668,7 @@
   "{value0} markets": "{value0} markets",
   "Close club": "Close club",
   "Close the club": "Close the club",
+  "Closing removes the club and frees your club slot. Members keep their positions. A closed club cannot be reopened.": "Closing removes the club and frees your club slot. Members keep their positions. A closed club cannot be reopened.",
   "Closing refunds the whole deposit to you, removes the listing and frees your club slot. Members keep their positions and can still leave. A closed club cannot be reopened.": "Closing refunds the whole deposit to you, removes the listing and frees your club slot. Members keep their positions and can still leave. A closed club cannot be reopened.",
   "Club closed": "Club closed",
   "Club type and closing": "Club type and closing",

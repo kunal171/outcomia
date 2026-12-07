@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { PartyName } from "../social/party-name";
 import Link from "next/link";
 import { useCantonWallet } from "../canton-wallet-provider";
@@ -14,11 +15,14 @@ import {
 import { FactoryMarketForm } from "./manage";
 import {
   clubCreatorTracks,
+  clubPenaltyDue,
   creatorGrant,
   factoryRefKey,
+  integer,
   isListedClub,
   isVerifiedListing,
   list,
+  liveMarkets,
   obj,
   text,
   trackLabel,
@@ -90,6 +94,107 @@ function clubBooks(contracts: Contract[], club: Contract) {
     const scope = obj(c.data.key).scope;
     return !!scope && factoryRefKey(scope) === wanted;
   });
+}
+
+/** Settle state of a club market, as on Solana: it stays live until it has
+ * a final result; then anyone settles it once the club's fees are withdrawn
+ * and no club penalty is due. */
+function ClubSettle({
+  market,
+  live,
+  books,
+}: {
+  market: Contract;
+  live: string[];
+  books: Contract[];
+}) {
+  const { t } = useI18n();
+  if (market.kind !== "FinalResolution" && market.kind !== "MultiFinal")
+    return null;
+  const multi = market.kind === "MultiFinal",
+    record = marketRecord(market),
+    number = integer(obj(record.key ?? record).marketId).toString(),
+    book = books.find(
+      (b) =>
+        b.kind === (multi ? "MultiBook" : "OrderBook") &&
+        integer(obj(b.data.key).marketId).toString() === number,
+    );
+  return (
+    <p className="canton-market-settle">
+      {!live.includes(number) ? (
+        <span className="ui-badge">{t("Settled")}</span>
+      ) : book && Number(text(book.data.clubFees ?? "0")) > 0 ? (
+        <span className="ui-badge ui-badge-warn">
+          {t("Withdraw club fees to settle")}
+        </span>
+      ) : clubPenaltyDue(market) ? (
+        <span className="ui-badge ui-badge-warn">
+          {t(
+            "A market of this club has an open dispute or a penalty that is not collected yet.",
+          )}
+        </span>
+      ) : (
+        <ActionButton
+          label="Settle"
+          intent={{
+            action: multi ? "clubSettleMultiMarket" : "clubSettleMarket",
+            target: market.id,
+          }}
+        />
+      )}
+    </p>
+  );
+}
+
+/** The owner closes the club once every club market is settled; the club is
+ * archived and the owner's club slot is freed. Asks once more first. */
+function CloseClub({ club, unsettled }: { club: Contract; unsettled: number }) {
+  const { t } = useI18n(),
+    [confirming, setConfirming] = useState(false);
+  return (
+    <>
+      <h3>{t("Close the club")}</h3>
+      <p>
+        {t(
+          "Closing removes the club and frees your club slot. Members keep their positions. A closed club cannot be reopened.",
+        )}
+      </p>
+      {unsettled > 0 ? (
+        <p>
+          {t("{value0} club markets are not settled yet.", {
+            value0: String(unsettled),
+          })}{" "}
+          {t(
+            "Settle every club market first: each must be resolved with its club fees withdrawn.",
+          )}
+        </p>
+      ) : null}
+      {confirming ? (
+        <>
+          <ActionButton
+            label="Yes, close the club"
+            intent={{ action: "clubClose", target: club.id }}
+          />{" "}
+          <button
+            className="canton-action"
+            type="button"
+            onClick={() => setConfirming(false)}
+          >
+            {t("Cancel")}
+          </button>
+        </>
+      ) : (
+        <button
+          className="canton-action"
+          type="button"
+          disabled={unsettled > 0}
+          onClick={() => setConfirming(true)}
+        >
+          {t("Close club")}
+        </button>
+      )}
+    </>
+  );
 }
 
 const ownedCount = (registry: Contract | undefined, party?: string) =>
@@ -532,7 +637,9 @@ export function CantonClub({ clubId }: { clubId: string }) {
     requests = list(club.data.requests).map(obj),
     adminsFull = admins.length >= Number(text(club.data.adminCap)),
     registry = s.catalog?.contracts.find((c) => c.kind === "ClubRegistry"),
-    clubRules = registry ? obj(registry.data.rules) : null;
+    clubRules = registry ? obj(registry.data.rules) : null,
+    live = factory ? liveMarkets(factory) : [],
+    books = clubBooks(s.catalog?.contracts ?? [], club);
   return (
     <TradingFrame
       title={text(club.data.name)}
@@ -551,17 +658,16 @@ export function CantonClub({ clubId }: { clubId: string }) {
             {markets.map((c) => {
               const data = marketRecord(c);
               return (
-                <Link
-                  className="canton-market-row"
-                  href={marketLink(c)}
-                  key={c.id}
-                >
-                  <h2>{text(obj(data.terms).question)}</h2>
-                  <span>
-                    {t(String(data.status ?? c.kind))} ·{" "}
-                    {t(data.access ? "Members only" : "Anyone")}
-                  </span>
-                </Link>
+                <div key={c.id}>
+                  <Link className="canton-market-row" href={marketLink(c)}>
+                    <h2>{text(obj(data.terms).question)}</h2>
+                    <span>
+                      {t(String(data.status ?? c.kind))} ·{" "}
+                      {t(data.access ? "Members only" : "Anyone")}
+                    </span>
+                  </Link>
+                  <ClubSettle market={c} live={live} books={books} />
+                </div>
               );
             })}
             {!markets.length ? <p>{t("No markets yet.")}</p> : null}
@@ -754,7 +860,7 @@ export function CantonClub({ clubId }: { clubId: string }) {
         ) : null}
         {isOwner && clubRules ? (
           <section className="canton-panel">
-            <h2>{t("Club type")}</h2>
+            <h2>{t("Club type and closing")}</h2>
             <p>
               {club.data.kind === "PublicClub"
                 ? t(
@@ -783,6 +889,7 @@ export function CantonClub({ clubId }: { clubId: string }) {
                 },
               }}
             />
+            <CloseClub club={club} unsettled={live.length} />
           </section>
         ) : null}
         {isOwner ? (
@@ -793,7 +900,7 @@ export function CantonClub({ clubId }: { clubId: string }) {
                 "The club earns a share of the taker fees in its markets. Withdraw it to your wallet.",
               )}
             </p>
-            {clubBooks(s.catalog?.contracts ?? [], club).map((b) => {
+            {books.map((b) => {
               const owed = text(b.data.clubFees ?? "0");
               return (
                 <div key={b.id}>
@@ -823,9 +930,7 @@ export function CantonClub({ clubId }: { clubId: string }) {
                 </div>
               );
             })}
-            {!clubBooks(s.catalog?.contracts ?? [], club).length ? (
-              <p>{t("No club markets yet.")}</p>
-            ) : null}
+            {!books.length ? <p>{t("No club markets yet.")}</p> : null}
           </section>
         ) : null}
         {isOwner ? (
