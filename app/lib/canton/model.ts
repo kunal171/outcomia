@@ -37,6 +37,7 @@ export const templates = {
   BondEscrow: "Outcomia.Custody:BondEscrow",
   BondForfeit: "Outcomia.Custody:BondForfeit",
   LiveOperators: "Outcomia.Live:LiveOperators",
+  Challenge: "Outcomia.Positions:Challenge",
 } as const;
 /** Interfaces of the open market-factory standard (separate package). */
 export const interfaces = {
@@ -493,6 +494,18 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
       integer(data.yes);
       integer(data.no);
     }
+    if (kind === "Challenge") {
+      // A direct challenge: private to its two parties, the operator and
+      // the vault. The stake is always price × quantity.
+      text(data.invitee);
+      text(data.closeAt);
+      if (
+        text(data.challenger) === data.invitee ||
+        !["Yes", "No"].includes(String(data.outcome)) ||
+        raw(data.price) * integer(data.quantity) !== raw(data.stake)
+      )
+        throw new Error("Invalid challenge.");
+    }
     if (kind === "LimitOrder") {
       text(data.owner);
       raw(data.price);
@@ -649,6 +662,41 @@ export function orderQuote(
   return { gross: amount(gross), fee: amount(fee), debit: amount(gross + fee) };
 }
 
+/** Both sides of a direct challenge for `party`, in collateral units. The
+ * challenger staked price × quantity; the invitee pays the rest of one unit
+ * per contract. No fee. Example: YES at 0.6 × 3 → challenger 1.8, invitee
+ * 1.2, winner takes 3. */
+export function challengeSides(c: Contract, party: string | undefined) {
+  const stake = raw(c.data.stake),
+    total = integer(c.data.quantity) * scale,
+    sent = c.data.challenger === party,
+    side = text(c.data.outcome);
+  return {
+    sent,
+    other: text(sent ? c.data.invitee : c.data.challenger),
+    outcome: sent ? side : side === "Yes" ? "No" : "Yes",
+    mine: amount(sent ? stake : total - stake),
+    theirs: amount(sent ? total - stake : stake),
+    payout: amount(total),
+  };
+}
+/** Preflight of a new challenge: the challenger's stake (price × quantity),
+ * the invitee's part and what the winner takes. Errors as `orderQuote`. */
+export function challengeQuote(
+  price: string,
+  quantity: string,
+  tick: string,
+  lot: string,
+  decimals: string,
+) {
+  const { gross } = orderQuote(price, quantity, tick, lot, "0", decimals),
+    total = integer(quantity) * scale;
+  return {
+    mine: gross,
+    theirs: amount(total - raw(gross)),
+    payout: amount(total),
+  };
+}
 export function sameInstrument(a: unknown, b: unknown): boolean {
   const left = obj(a),
     right = obj(b);

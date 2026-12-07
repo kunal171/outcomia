@@ -135,7 +135,11 @@ export type Action =
   | "liveSettle"
   | "liveCorrect"
   | "liveOperatorAdd"
-  | "liveOperatorRemove";
+  | "liveOperatorRemove"
+  | "challenge"
+  | "acceptChallenge"
+  | "cancelChallenge"
+  | "expireChallenge";
 export type Intent = { action: Action; target: string; values?: RecordValue };
 export type Command = {
   ExerciseCommand: {
@@ -274,6 +278,10 @@ export function buildPlan(
     liveCorrect: "ResolutionProposal",
     liveOperatorAdd: "LiveOperators",
     liveOperatorRemove: "LiveOperators",
+    challenge: "MarketReserve",
+    acceptChallenge: "Challenge",
+    cancelChallenge: "Challenge",
+    expireChallenge: "Challenge",
   };
   if (target.kind !== expected[intent.action])
     throw new Error("Action does not match this contract type.");
@@ -1896,6 +1904,105 @@ export function buildPlan(
         replacementOutcome: resolutionOutcome(v.outcome),
         replacementEvidence: evidence(v.evidence),
       };
+      break;
+    }
+    case "challenge": {
+      // A stake on one side of a public protocol-root market that only the
+      // invited party can take, outside the order book and with no fee.
+      if (!terms) throw new Error("An unsettled reserve is required.");
+      const market = find("BinaryMarket");
+      if (market.data.factory || market.data.access != null)
+        throw new Error("Challenges are only for public markets.");
+      const invitee = String(v.invitee ?? "").trim();
+      if (!/^[A-Za-z0-9:_-]+::[A-Za-z0-9:_-]+$/.test(invitee))
+        throw new Error("Enter a valid Canton party.");
+      if (invitee === party || invitee === d.vault)
+        throw new Error("Invite another wallet.");
+      const q = quantity(),
+        { gross } = orderQuote(
+          text(v.price),
+          q,
+          text(terms.priceTick),
+          text(terms.quantityLot),
+          "0",
+          text(target.data.assetDecimals),
+        ),
+        balance = account();
+      if (raw(gross) > raw(balance.data.available))
+        throw new Error("Deposit enough collateral for the stake.");
+      choice = "MarketReserve_CreateChallenge";
+      args = {
+        challenger: party,
+        invitee,
+        market: currentMarket(),
+        balance: use(balance),
+        outcome: v.outcome === "No" ? "No" : "Yes",
+        price: text(v.price),
+        quantity: q,
+      };
+      context = true;
+      break;
+    }
+    case "acceptChallenge": {
+      // The invitee pays the rest of one unit per contract; the stake and
+      // that payment mint the pair in the market's reserve.
+      if (target.data.invitee !== party)
+        throw new Error("Only the invited wallet can accept this challenge.");
+      const balance = account(),
+        owed = integer(target.data.quantity) * scale - raw(target.data.stake);
+      if (owed > raw(balance.data.available))
+        throw new Error("Deposit enough collateral for your side.");
+      choice = "Challenge_Accept";
+      args = {
+        market: currentMarket(),
+        reserve: use(find("MarketReserve")),
+        balance: use(balance),
+      };
+      context = true;
+      break;
+    }
+    case "cancelChallenge":
+      if (target.data.challenger !== party)
+        throw new Error("Only the challenger can take this challenge back.");
+      choice = "Challenge_Cancel";
+      args = { balance: use(account()) };
+      context = true;
+      break;
+    case "expireChallenge": {
+      // Once trading stops, the operator returns the stake. Before the
+      // close time it shows the market's current record as proof.
+      operator();
+      let stopped: RecordValue | null = null;
+      if (Date.now() < Date.parse(text(target.data.closeAt))) {
+        const records = all.filter(
+          (c) =>
+            (c.kind === "BinaryMarket" ||
+              c.kind === "ResolutionProposal" ||
+              c.kind === "DisputedProposal" ||
+              c.kind === "FinalResolution") &&
+            sameMarket(c, key),
+        );
+        if (records.length !== 1)
+          throw new Error("Market record is stale. Refresh and try again.");
+        const record = records[0];
+        if (record.kind === "BinaryMarket" && record.data.status === "Open")
+          throw new Error("The market trades until its close time.");
+        stopped = {
+          tag: {
+            BinaryMarket: "StopMarket",
+            ResolutionProposal: "StopProposal",
+            DisputedProposal: "StopDispute",
+            FinalResolution: "StopFinal",
+          }[record.kind as string],
+          value: use(record),
+        };
+      }
+      choice = "Challenge_Expire";
+      args = {
+        balance: use(account(text(target.data.challenger))),
+        stopped,
+      };
+      context = true;
       break;
     }
     case "liveOperatorAdd":
