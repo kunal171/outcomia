@@ -1,6 +1,6 @@
 "use client";
-/** GameDay preview: what is coming, with no live data. Open without a wallet;
- * a connected wallet sees it inside the app. */
+/** GameDay: real devnet matches, how their markets lock, and what each match
+ * offers. Open without a wallet; a connected wallet sees it inside the app. */
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AppHeader } from "../app-header";
@@ -28,7 +28,7 @@ function Content() {
     {
       title: t("Match pages"),
       body: t(
-        "One page per match: every market, your positions and a timeline.",
+        "One page per match with every market, from kickoff to the payout.",
       ),
       art: <MatchPageArt />,
     },
@@ -39,7 +39,7 @@ function Content() {
     },
     {
       title: t("Club GameDay"),
-      body: t("Clubs will run their own match markets for their members."),
+      body: t("Clubs run their own match markets for their members."),
       art: <ClubMatchArt />,
     },
     {
@@ -55,12 +55,12 @@ function Content() {
         <div className="gd-hero-copy">
           <p className="ui-eyebrow">
             {t("GameDay")}{" "}
-            <span className="ui-badge ui-badge-accent">{t("Coming soon")}</span>
+            <span className="ui-badge ui-badge-yes">{t("Live on devnet")}</span>
           </p>
           <h1 className="gd-title">{t("Match day, on the order book.")}</h1>
           <p className="ui-lead">
             {t(
-              "Sports markets are coming to Outcomia. Trade before the whistle, follow the match, and collect once the result is confirmed.",
+              "Real football matches on Outcomia. Trade before the whistle, trade the next goal during the match, and collect once the result is confirmed.",
             )}
           </p>
           <div className="ui-actions gd-actions">
@@ -77,11 +77,7 @@ function Content() {
         </div>
         <div className="gd-hero-art">
           <StadiumArt />
-          <p className="gd-note">
-            {t(
-              "Demo with invented clubs. Questions that open during a match are planned for a later stage.",
-            )}
-          </p>
+          <p className="gd-note">{t("Illustration with invented clubs.")}</p>
         </div>
       </header>
 
@@ -111,7 +107,7 @@ function Content() {
       <section className="gd-section" aria-labelledby="gd-build-title">
         <div className="gd-section-head" data-reveal>
           <h2 id="gd-build-title" className="ui-h2">
-            {t("What we are building")}
+            {t("Built for match day")}
           </h2>
         </div>
         <div className="gd-grid">
@@ -139,7 +135,6 @@ function Content() {
       <section className="gd-section gd-final" data-reveal>
         <SportIcons />
         <h2 className="ui-h2">{t("Football first. More sports later.")}</h2>
-        <p className="gd-note">{t("Planned features. Details may change.")}</p>
       </section>
     </div>
   );

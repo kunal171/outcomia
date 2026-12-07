@@ -1,5 +1,5 @@
 "use client";
-/** Moving question strip and a playable penalty: GameDay preview only. */
+/** Moving example questions and a penalty game to play while you wait. */
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../preferences-provider";
 import { DEMO_CLUBS, DEMO_SCENES } from "../../lib/gameday";

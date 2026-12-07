@@ -499,10 +499,7 @@ export function Landing() {
         >
           <div className="lp-split-copy" data-reveal>
             <Kicker index="03">
-              {t("Creator Clubs")}{" "}
-              <span className="ui-badge ui-badge-accent">
-                {t("Coming soon")}
-              </span>
+              {t("Creator Clubs")}
             </Kicker>
             <h2 id="creator-title" className="lp-h2">
               {t("Build a community. Earn from its markets.")}
@@ -537,10 +534,7 @@ export function Landing() {
             style={{ "--reveal-index": 1 } as CSSProperties}
           >
             <Kicker index="04">
-              {t("GameDay")}{" "}
-              <span className="ui-badge ui-badge-accent">
-                {t("Coming soon")}
-              </span>
+              {t("GameDay")}
             </Kicker>
             <h2 id="gameday-title" className="lp-h2">
               {t("Match day, on the order book.")}
@@ -548,6 +542,7 @@ export function Landing() {
             <ul className="lp-checks">
               <li>{t("Markets lock before the action")}</li>
               <li>{t("Home, draw and away in one book")}</li>
+              <li>{t("Next-goal markets during the match")}</li>
               <li>{t("Football first. More sports later.")}</li>
             </ul>
             <div className="ui-actions gd-actions">
