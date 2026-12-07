@@ -10,6 +10,7 @@ import {
   SHARED_BALANCES_ENABLED,
 } from "../lib/shared";
 import { SharedFundsPanel } from "./shared-funds-panel";
+import { WalletClaims } from "./wallet-claims";
 import { TradingSetup } from "./trading-setup";
 import { walletSetupAssets } from "../lib/trading-setup";
 
@@ -586,7 +587,7 @@ export function WalletWorkspace() {
                   {
                     value0: PREDICTION_RESOLUTION_ENABLED
                       ? t(
-                          "After final resolution, redeem free contracts on the market page.",
+                          "After final resolution, claim payouts here or on the market page.",
                         )
                       : t(
                           "Resolution and claims require the next program upgrade.",
@@ -594,6 +595,13 @@ export function WalletWorkspace() {
                   },
                 )}
               </p>
+              {data?.predictions.data && (
+                <WalletClaims
+                  holdings={data.predictions.data}
+                  // Reload in the background so the result stays on screen.
+                  onClaimed={() => setRevision((v) => (quiet.current = v + 1))}
+                />
+              )}
               {!data || data.predictions.error ? (
                 <p className="wallet-empty">
                   {pending
