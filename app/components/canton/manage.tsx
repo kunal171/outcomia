@@ -3,11 +3,18 @@ import Link from "next/link";
 import { useState } from "react";
 import { useCantonWallet } from "../canton-wallet-provider";
 import { useCantonTrading } from "./trading-provider";
-import { ActionForm, TradingFrame, marketLink, type Field } from "./trading-ui";
+import {
+  ActionButton,
+  ActionForm,
+  TradingFrame,
+  marketLink,
+  type Field,
+} from "./trading-ui";
 import { list, obj, text, type Contract } from "../../lib/canton/model";
 import { mayCreate } from "../../lib/canton/commands";
 import { parseOutcomes } from "../../lib/canton/multi";
 import { useI18n } from "../preferences-provider";
+import { PartyName } from "../social/party-name";
 export function CantonManage() {
   const s = useCantonTrading(),
     { state: wallet } = useCantonWallet(),
@@ -38,6 +45,8 @@ export function CantonManage() {
     disputeSettings = s.catalog?.contracts.find(
       (c) => c.kind === "DisputeSettings",
     ),
+    // GameDay live: one operator list per deployment, created by the operator.
+    liveDesk = s.catalog?.contracts.find((c) => c.kind === "LiveOperators"),
     days = (seconds: unknown) => String(Number(text(seconds)) / 86400);
   const fields: Field[] = [
     { name: "question", label: "Question", type: "textarea" },
@@ -160,6 +169,44 @@ export function CantonManage() {
               <p>{t("No disputes are waiting for a ruling.")}</p>
             )}
           </section>
+          {liveDesk ? (
+            <section className="canton-panel">
+              <h2>{t("Live operators")}</h2>
+              <p>
+                {t(
+                  "Live operators run GameDay live markets with admins: they pause trading, send back open orders, reopen, and settle or correct results. They never receive funds.",
+                )}
+              </p>
+              {list(liveDesk.data.liveOperators).length ? (
+                <ul>
+                  {list(liveDesk.data.liveOperators).map((p) => (
+                    <li key={text(p)}>
+                      <PartyName party={text(p)} />{" "}
+                      <ActionButton
+                        label="Remove"
+                        intent={{
+                          action: "liveOperatorRemove",
+                          target: liveDesk.id,
+                          values: { wallet: text(p) },
+                        }}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{t("No live operators yet.")}</p>
+              )}
+              <ActionForm
+                label="Add live operator"
+                fields={[{ name: "wallet", label: "Wallet" }]}
+                build={(v) => ({
+                  action: "liveOperatorAdd",
+                  target: liveDesk.id,
+                  values: { wallet: v.wallet },
+                })}
+              />
+            </section>
+          ) : null}
           {party === s.catalog?.deployment.operator ? (
             <div className="canton-grid">
               {disputeSettings ? (

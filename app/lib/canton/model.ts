@@ -35,6 +35,7 @@ export const templates = {
   DisputedProposal: "Outcomia.Resolution:DisputedProposal",
   BondEscrow: "Outcomia.Custody:BondEscrow",
   BondForfeit: "Outcomia.Custody:BondForfeit",
+  LiveOperators: "Outcomia.Live:LiveOperators",
 } as const;
 /** Interfaces of the open market-factory standard (separate package). */
 export const interfaces = {
@@ -108,6 +109,7 @@ export const publicKinds: Kind[] = [
   "DisputeSettings",
   "DisputedProposal",
   "BondEscrow",
+  "LiveOperators",
 ];
 /** Market-level records of a multi-outcome market (2–8 named outcomes). */
 export const multiKinds: Kind[] = [
@@ -183,6 +185,31 @@ export function voided(c: Contract): boolean {
  * factories keep the list empty. Example: ["1", "3"]. */
 export function liveMarkets(factory: Contract): string[] {
   return list(factory.data.live).map((n) => integer(n).toString());
+}
+/** Longest review delay and dispute window of a GameDay live market: 15
+ * minutes, so its result pays out 15 minutes after it is proposed. */
+export const liveSeconds = 900;
+/** A GameDay live market's fixture (its match ID in the live feed and the
+ * admin who registered it), or null for other markets. Proposals, disputes
+ * and final results keep it. Example: { fixtureId: "1035023", registeredBy:
+ * "alice" }. */
+export function liveFixture(
+  c: Contract,
+): { fixtureId: string; registeredBy: string } | null {
+  return fixtureOf(finalRecord(c));
+}
+function fixtureOf(record: RecordValue) {
+  if (record.live == null) return null;
+  const f = obj(record.live),
+    id = integer(f.fixtureId);
+  if (id <= BigInt(0)) throw new Error("Invalid live fixture.");
+  return { fixtureId: id.toString(), registeredBy: text(f.registeredBy) };
+}
+/** The parties protocol admins named to run GameDay live markets, usually
+ * a match-feed bot. Empty before the operator creates the list. */
+export function liveOperators(contracts: Contract[]): string[] {
+  const desk = contracts.filter((c) => c.kind === "LiveOperators");
+  return desk.length === 1 ? list(desk[0].data.liveOperators).map(text) : [];
 }
 /** True when a final result still owes the club a penalty (from a dispute
  * of a club market). Such a market cannot be settled. */
@@ -360,6 +387,18 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
     if (kind === "BinaryMarket" || kind === "ResolutionProposal")
       text(obj(data.terms).question);
     if (kind === "ResolutionProposal") text(data.disputeEndsAt);
+    if (
+      kind === "BinaryMarket" ||
+      kind === "ResolutionProposal" ||
+      kind === "DisputedProposal" ||
+      kind === "FinalResolution"
+    )
+      fixtureOf(identity);
+    if (kind === "LiveOperators") {
+      const parties = list(data.liveOperators).map(text);
+      if (parties.length > 64 || new Set(parties).size !== parties.length)
+        throw new Error("Invalid live operators.");
+    }
     if (kind === "DisputedProposal") {
       text(obj(obj(data.proposal).terms).question);
       text(data.disputer);
