@@ -1191,6 +1191,47 @@ section > .evidence-meta {
   width: 48px;
   height: 48px;
 }
+/* Past matches: each market's result in one row. */
+.gd-past-grid {
+  align-items: start;
+}
+.gd-past-label {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.gd-past-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gd-past-market {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.gd-past-name {
+  flex: 1;
+  min-width: 0;
+}
+.gd-past-result {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.gd-past-link {
+  font-size: var(--text-small);
+}
+.gd-past-live > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: var(--text-small);
+}
+.gd-past-live[open] > summary {
+  margin-bottom: var(--space-3);
+}
 .gd-fixture[data-live="paused"] {
   border-color: rgb(var(--warn-rgb) / 0.4);
 }

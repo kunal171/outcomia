@@ -182,7 +182,11 @@ export function AppHeader() {
       href: "/gameday/live",
       label: "GameDay",
       icon: "gameday",
-      active: pathname === "/gameday" || pathname === "/gameday/live",
+      active:
+        pathname === "/gameday" ||
+        pathname === "/gameday/live" ||
+        pathname === "/gameday/past" ||
+        pathname.startsWith("/gameday/match/"),
     },
     {
       href: "/esports",
