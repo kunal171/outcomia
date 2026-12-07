@@ -3,12 +3,14 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../preferences-provider";
 import { checkEvidence, type EvidenceCheck } from "../../lib/evidence-check";
 import { rulesDocumentUrl } from "../../lib/prediction-display";
+import { EvidenceDialog } from "./evidence-dialog";
 
 const hex = (bytes: ArrayLike<number>) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
-/** A proposal's evidence: a link, whether the file matches the on-chain
- * SHA-256, and the hash itself. Only ar:// and HTTPS references are linked. */
+/** A proposal's evidence: whether the file matches the on-chain SHA-256, a
+ * dialog that lays it out, and the hash itself. Only ar:// and HTTPS
+ * references can be opened. */
 export function EvidenceStatus({
   uri,
   hash,
@@ -58,9 +60,12 @@ export function EvidenceStatus({
     <div className="evidence-status">
       <p>
         {url ? (
-          <a href={url} target="_blank" rel="noreferrer">
-            {t("Read evidence ↗")}
-          </a>
+          <EvidenceDialog
+            uri={uri}
+            url={url}
+            fingerprint={fingerprint}
+            result={result}
+          />
         ) : (
           <code className="shared-address">{uri}</code>
         )}{" "}
@@ -69,12 +74,6 @@ export function EvidenceStatus({
         </span>
       </p>
       {note && <p className="rules-help">{note}</p>}
-      {result?.state === "verified" && result.json && (
-        <details>
-          <summary>{t("Show evidence")}</summary>
-          <pre className="evidence-preview">{result.json}</pre>
-        </details>
-      )}
       <details>
         <summary>{t("Evidence fingerprint")}</summary>
         <code className="shared-address">{fingerprint}</code>
