@@ -47,7 +47,8 @@ Canton has the same club model; see
     sign-in. Approving signs the on-chain grant first, and the application closes
     only once that grant is indexed for the same track.
 - **Tracks and thresholds:** see the [roadmap](roadmap.md).
-- **Canton:** not built there yet; anyone can still open a Canton club.
+- **Canton:** the same grants live in `ClubRegistry.creators`; protocol admins
+  grant and revoke them on the Canton clubs page.
 
 ## Roles and membership
 
