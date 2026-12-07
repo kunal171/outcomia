@@ -2,12 +2,12 @@
 import Link from "next/link";
 import { useI18n } from "../preferences-provider";
 
-/** The GameDay pages: real matches, callouts on any market, and your
- * challenges. */
+/** The GameDay pages: real matches, finished ones, callouts on any market,
+ * and your challenges. */
 export function GameDayTabs({
   active,
 }: {
-  active: "live" | "team" | "callouts" | "challenges";
+  active: "live" | "past" | "team" | "callouts" | "challenges";
 }) {
   const { t } = useI18n();
   return (
@@ -15,6 +15,7 @@ export function GameDayTabs({
       {(
         [
           ["live", "/gameday/live", "GameDay live"],
+          ["past", "/gameday/past", "Past matches"],
           ["team", "/gameday/team", "Team picks"],
           ["callouts", "/gameday/callouts", "Callouts"],
           ["challenges", "/gameday/challenges", "My challenges"],

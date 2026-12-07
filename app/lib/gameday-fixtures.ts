@@ -165,8 +165,22 @@ export function espnMatch(
 
 /** Ninety minutes, half time and stoppage time. */
 export const MATCH_SECONDS = 115 * 60;
-/** How long a finished match stays on GameDay. */
+/** How long a finished match stays on GameDay's match list. */
 export const SHOWN_AFTER_KICKOFF = 3 * 3600;
+
+/** Whether a match has moved from the match list to past matches. */
+export const isPastFixture = (f: Pick<Fixture, "kickoff">, now: number) =>
+  f.kickoff <= now - SHOWN_AFTER_KICKOFF;
+
+/** Past matches at `now` (Unix seconds), the latest first. */
+export function pastFixtures<T extends Pick<Fixture, "kickoff">>(
+  fixtures: readonly T[],
+  now: number,
+): T[] {
+  return fixtures
+    .filter((f) => isPastFixture(f, now))
+    .sort((a, b) => b.kickoff - a.kickoff);
+}
 
 export type FixtureStage = "open" | "closed" | "in-play" | "full-time";
 

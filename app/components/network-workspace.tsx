@@ -44,6 +44,7 @@ const PUBLIC_ROUTES = new Set(["/", "/design"]);
 const OPEN_ROUTES = new Set([
   "/gameday",
   "/gameday/live",
+  "/gameday/past",
   "/gameday/team",
   "/gameday/callouts",
   "/gameday/challenges",

@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
-  SHOWN_AFTER_KICKOFF,
   fixtureStage,
+  isPastFixture,
   type FixtureStage,
 } from "../../lib/gameday-fixtures";
 import { useI18n } from "../preferences-provider";
@@ -26,10 +26,17 @@ export function LiveFixtures() {
   const { t, locale } = useI18n();
   const now = useNow();
   const fixtures = useGameDayFixtures();
-  const upcoming = (fixtures ?? []).filter(
-    (f) => f.kickoff > now - SHOWN_AFTER_KICKOFF,
-  );
-  if (!upcoming.length) return null;
+  const upcoming = (fixtures ?? []).filter((f) => !isPastFixture(f, now));
+  if (!fixtures) return null;
+  if (!upcoming.length)
+    return fixtures.length ? (
+      <section id="gd-live" className="gd-section gd-live">
+        <p className="gd-note">
+          {t("No matches on the list right now.")}{" "}
+          <Link href="/gameday/past">{t("See past matches")}</Link>
+        </p>
+      </section>
+    ) : null;
   const badge: Record<FixtureStage, [string, string] | null> = {
     open: null,
     closed: ["ui-badge-warn", t("Trading closed")],

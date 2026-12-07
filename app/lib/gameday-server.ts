@@ -1,12 +1,12 @@
 /** Server side of GameDay's match list: which matches to show (pre-match
  * markets linked in MATCH_MARKETS, and matches with GameDay live markets on
- * chain), with their details from ESPN. Cached briefly per server instance. */
+ * chain), with their details from ESPN. Cached briefly per server instance;
+ * a finished match's details are kept, since they no longer change. */
 import { Program, type Idl } from "@anchor-lang/core";
 import { Connection, PublicKey } from "@solana/web3.js";
 import outcomiaIdl from "../idl/outcomia.json";
 import {
   MATCH_MARKETS,
-  SHOWN_AFTER_KICKOFF,
   espnMatch,
   type EspnSummary,
   type Fixture,
@@ -15,23 +15,30 @@ import { serverConnectionConfig, serverRpcUrl } from "./rpc-config";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary";
 const TTL_MS = 30_000;
-/** Live markets close 2h15m after kickoff; older ones are not looked up. */
-const LIVE_LOOKBACK = SHOWN_AFTER_KICKOFF + 135 * 60;
 
 interface LiveMarketRow {
-  account: { market: PublicKey; fixtureId: { toNumber(): number } };
+  account: { fixtureId: { toNumber(): number } };
 }
 interface MarketRow {
   closeTs: { toNumber(): number };
 }
 
+/** Summaries of finished matches, by ESPN match id. */
+const finished = new Map<number, EspnSummary>();
+
 async function espn(id: number): Promise<EspnSummary | null> {
+  const known = finished.get(id);
+  if (known) return known;
   try {
     const r = await fetch(`${ESPN}?event=${id}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
     });
-    return r.ok ? ((await r.json()) as EspnSummary) : null;
+    if (!r.ok) return null;
+    const summary = (await r.json()) as EspnSummary;
+    if (summary.header?.competitions?.[0]?.status?.type?.state === "post")
+      finished.set(id, summary);
+    return summary;
   } catch {
     return null;
   }
@@ -48,10 +55,9 @@ async function load(): Promise<Fixture[]> {
     };
   };
   const live = await accounts.liveMarket.all();
-  const addresses = [
-    ...MATCH_MARKETS.flatMap((l) => l.markets.map((m) => m.address)),
-    ...live.map((l) => l.account.market.toBase58()),
-  ];
+  const addresses = MATCH_MARKETS.flatMap((l) =>
+    l.markets.map((m) => m.address),
+  );
   const markets = await accounts.predictionMarket.fetchMultiple(
     addresses.map((a) => new PublicKey(a)),
   );
@@ -59,19 +65,10 @@ async function load(): Promise<Fixture[]> {
     addresses.map((a, i) => [a, markets[i]?.closeTs.toNumber() ?? null]),
   );
 
-  // Matches with live markets that close from LIVE_LOOKBACK ago on.
-  const now = Date.now() / 1000;
-  const liveMatches = new Set<number>();
-  for (const l of live) {
-    const close = closeOf.get(l.account.market.toBase58());
-    if (close !== null && close !== undefined && close >= now - LIVE_LOOKBACK)
-      liveMatches.add(l.account.fixtureId.toNumber());
-  }
+  // Every match with live markets, past ones too: the past matches list
+  // shows them.
   const allLive = new Set(live.map((l) => l.account.fixtureId.toNumber()));
-  const ids = new Set([
-    ...MATCH_MARKETS.map((l) => l.fixtureId),
-    ...liveMatches,
-  ]);
+  const ids = new Set([...MATCH_MARKETS.map((l) => l.fixtureId), ...allLive]);
 
   const fixtures = await Promise.all(
     [...ids].map(async (id): Promise<Fixture | null> => {

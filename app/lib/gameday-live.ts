@@ -70,6 +70,17 @@ export async function allLiveMarkets(p: Program) {
   return rows.map((r) => r.account.market.toBase58());
 }
 
+/** Every GameDay live market's address, grouped by match id. */
+export async function liveMarketsByFixture(p: Program) {
+  const rows = await reader(p).liveMarket.all([]);
+  const byFixture = new Map<number, PublicKey[]>();
+  for (const { account } of rows) {
+    const id = account.fixtureId.toNumber();
+    byFixture.set(id, [...(byFixture.get(id) ?? []), account.market]);
+  }
+  return byFixture;
+}
+
 /** Whether `key` holds the live-operator role. Admins act through their
  * admin record instead. */
 export async function isLiveOperator(p: Program, key: PublicKey) {
