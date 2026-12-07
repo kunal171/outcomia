@@ -2585,5 +2585,7 @@
   "Show GameDay live markets ({n})": "Show GameDay live markets ({n})",
   "Voided": "Voided",
   "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.": "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.",
-  "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.": "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid."
+  "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.": "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.",
+  "Making the club private removes its listing and pending join requests. Private clubs allow up to {value0} members.": "Making the club private removes its listing and pending join requests. Private clubs allow up to {value0} members.",
+  "Public clubs can be listed and allow up to {value0} members.": "Public clubs can be listed and allow up to {value0} members."
 }

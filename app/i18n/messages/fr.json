@@ -2585,5 +2585,7 @@
   "Show GameDay live markets ({n})": "Afficher les marchés GameDay en direct ({n})",
   "Voided": "Annulé",
   "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.": "Personne n'a proposé de résultat. À partir du {value0}, un administrateur sans rôle dans ce marché peut l'annuler, et les détenteurs reçoivent le paiement « invalide ».",
-  "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.": "Annulé : personne n'a proposé de résultat en 60 jours, le marché a donc été résolu comme invalide."
+  "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.": "Annulé : personne n'a proposé de résultat en 60 jours, le marché a donc été résolu comme invalide.",
+  "Making the club private removes its listing and pending join requests. Private clubs allow up to {value0} members.": "Rendre le club privé supprime son annonce et les demandes d'adhésion en attente. Les clubs privés acceptent jusqu'à {value0} membres.",
+  "Public clubs can be listed and allow up to {value0} members.": "Les clubs publics peuvent être annoncés et acceptent jusqu'à {value0} membres."
 }
