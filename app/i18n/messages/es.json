@@ -2559,5 +2559,6 @@
   "Clubs run their own match markets for their members.": "Los clubes tienen sus propios mercados de partidos para sus miembros.",
   "Real football matches on Outcomia. Trade before the whistle, trade the next goal during the match, and collect once the result is confirmed.": "Partidos de fútbol reales en Outcomia. Opera antes del pitido, opera el próximo gol durante el partido y cobra cuando se confirme el resultado.",
   "Illustration with invented clubs.": "Ilustración con clubes inventados.",
-  "Built for match day": "Hecho para el día del partido"
+  "Built for match day": "Hecho para el día del partido",
+  "Show GameDay live markets ({n})": "Mostrar mercados de GameDay en vivo ({n})"
 }

@@ -1414,6 +1414,18 @@ summary:focus-visible {
 .market-filter-notes p {
   margin: 0;
 }
+.market-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.market-filter-toggle input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
 .market-card-result {
   display: flex;
   flex-wrap: wrap;
