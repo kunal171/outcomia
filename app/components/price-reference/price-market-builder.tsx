@@ -14,7 +14,7 @@ import {
   defaultStrike,
   observationFrom,
 } from "../../lib/coingecko/builder";
-import { formatUsd, percentFrom } from "../../lib/coingecko/decimal";
+import { formatUsd, strikeFromPrice } from "../../lib/coingecko/decimal";
 import {
   priceMarketName,
   type Comparator,
@@ -103,8 +103,11 @@ export function PriceMarketBuilder({ disabled, onApply }: PriceMarketBuilderProp
         : null,
     [picked, comparator, strike, date, hour],
   );
+  // How far the strike is from the price now: +5% means 5% above it.
   const distance =
-    quote && built?.ok ? percentFrom(built.reference.strikeUsd, quote.priceUsd) : null;
+    quote && built?.ok
+      ? strikeFromPrice(built.reference.strikeUsd, quote.priceUsd)
+      : null;
 
   const pick = (hit: AssetHit) => {
     setPicked(hit);

@@ -43,6 +43,15 @@ export function percentFrom(strike: string, price: string): number | null {
   return ((p - s) / s) * 100;
 }
 
+/** Signed percentage distance from the current `price` to `strike`: positive
+ * when the strike is above the price. For display only. */
+export function strikeFromPrice(strike: string, price: string): number | null {
+  const s = Number(strike);
+  const p = Number(price);
+  if (!Number.isFinite(s) || !Number.isFinite(p) || p === 0) return null;
+  return ((s - p) / p) * 100;
+}
+
 /** A USD amount for people: thousands separators above $1, and enough
  * significant digits below it that a $0.0000021 token does not read as $0. */
 export function formatUsd(value: string, locale = "en-US"): string {

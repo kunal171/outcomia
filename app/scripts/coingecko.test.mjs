@@ -37,6 +37,16 @@ test("JSON numbers become exact decimals, exponents included", () => {
   assert.throws(() => decimal.decimalFromNumber(Number.NaN));
 });
 
+test("strike distances: cards measure the price, the builder measures the strike", () => {
+  // Cards: "-7.7% from the $52,200 strike" means the price is 7.7% under it.
+  assert.equal(decimal.percentFrom("200", "150"), -25);
+  // Builder: "+33.33% from the current price" means the strike is above it.
+  assert.equal(decimal.strikeFromPrice("200", "150").toFixed(2), "33.33");
+  assert.equal(decimal.strikeFromPrice("62.5", "62.54").toFixed(2), "-0.06");
+  assert.equal(decimal.strikeFromPrice("1", "0"), null);
+  assert.equal(decimal.strikeFromPrice("x", "1"), null);
+});
+
 test("decimal comparison is exact at any scale", () => {
   assert.equal(decimal.compareDecimal("0.0000025", "0.00000249999999"), 1);
   assert.equal(decimal.compareDecimal("150", "150.000"), 0);
