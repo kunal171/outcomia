@@ -2582,5 +2582,8 @@
   "Real football matches on Outcomia. Trade before the whistle, trade the next goal during the match, and collect once the result is confirmed.": "Outcomia पर असली फ़ुटबॉल मैच। सीटी बजने से पहले ट्रेड करें, मैच के दौरान अगले गोल पर ट्रेड करें और परिणाम की पुष्टि होने पर भुगतान पाएँ।",
   "Illustration with invented clubs.": "काल्पनिक क्लबों के साथ चित्रण।",
   "Built for match day": "मैच के दिन के लिए बना",
-  "Show GameDay live markets ({n})": "GameDay लाइव बाज़ार दिखाएँ ({n})"
+  "Show GameDay live markets ({n})": "GameDay लाइव बाज़ार दिखाएँ ({n})",
+  "Voided": "रद्द",
+  "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.": "किसी ने परिणाम प्रस्तावित नहीं किया। {value0} से, इस बाज़ार में कोई भूमिका न रखने वाला व्यवस्थापक इसे रद्द कर सकता है, और धारकों को अमान्य भुगतान मिलता है।",
+  "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.": "रद्द: 60 दिनों के भीतर किसी ने परिणाम प्रस्तावित नहीं किया, इसलिए बाज़ार अमान्य के रूप में हल हुआ।"
 }

@@ -2582,5 +2582,8 @@
   "Real football matches on Outcomia. Trade before the whistle, trade the next goal during the match, and collect once the result is confirmed.": "Jogos de futebol reais na Outcomia. Negocie antes do apito, negocie o próximo gol durante o jogo e receba quando o resultado for confirmado.",
   "Illustration with invented clubs.": "Ilustração com clubes inventados.",
   "Built for match day": "Feito para o dia de jogo",
-  "Show GameDay live markets ({n})": "Mostrar mercados do GameDay ao vivo ({n})"
+  "Show GameDay live markets ({n})": "Mostrar mercados do GameDay ao vivo ({n})",
+  "Voided": "Anulado",
+  "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.": "Ninguém propôs um resultado. A partir de {value0}, um administrador sem função neste mercado pode anulá-lo, e os detentores recebem o pagamento de inválido.",
+  "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.": "Anulado: ninguém propôs um resultado em 60 dias, então o mercado foi resolvido como inválido."
 }

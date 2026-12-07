@@ -20,7 +20,9 @@ import {
   resolverEligible,
   resultOutcome,
   sameMarket,
+  strandedAt,
   text,
+  voided,
   type Contract,
   type RecordValue,
 } from "../../lib/canton/model";
@@ -318,15 +320,17 @@ export function MarketList() {
                   }`}
                 >
                   {t(
-                    c.kind === "FinalResolution" || c.kind === "MultiFinal"
-                      ? "Finalized"
-                      : c.kind === "DisputedProposal" ||
-                          c.kind === "DisputedMultiProposal"
-                        ? "Disputed"
-                        : c.kind === "ResolutionProposal" ||
-                            c.kind === "MultiProposal"
-                          ? "Review period"
-                          : String(data.status),
+                    voided(c)
+                      ? "Voided"
+                      : c.kind === "FinalResolution" || c.kind === "MultiFinal"
+                        ? "Finalized"
+                        : c.kind === "DisputedProposal" ||
+                            c.kind === "DisputedMultiProposal"
+                          ? "Disputed"
+                          : c.kind === "ResolutionProposal" ||
+                              c.kind === "MultiProposal"
+                            ? "Review period"
+                            : String(data.status),
                   )}
                 </span>
                 {Array.isArray(terms.outcomes) ? (
@@ -660,6 +664,18 @@ export function MarketDetail({ marketId }: { marketId: string }) {
       terms.fallback ? obj(terms.fallback).resolver : null,
     ].includes(party) &&
     !(scoped && factoryAdmin);
+  // A market nobody resolved is voided 60 days after its resolution time by
+  // a protocol admin with no role in it: not its creator, its fallback
+  // resolver or an admin of its factory.
+  const voider =
+    current.kind === "BinaryMarket" &&
+    admin &&
+    !!party &&
+    ![
+      data.creator,
+      terms.fallback ? obj(terms.fallback).resolver : null,
+    ].includes(party) &&
+    !(scoped && factoryAdmin);
   const settings = s.catalog?.contracts.find(
     (c) => c.kind === "DisputeSettings",
   );
@@ -708,13 +724,15 @@ export function MarketDetail({ marketId }: { marketId: string }) {
       <div className="canton-market-meta">
         <span>
           {t(
-            current.kind === "FinalResolution"
-              ? "Finalized"
-              : current.kind === "DisputedProposal"
-                ? "Disputed"
-                : current.kind === "ResolutionProposal"
-                  ? "Review period"
-                  : String(data.status),
+            voided(current)
+              ? "Voided"
+              : current.kind === "FinalResolution"
+                ? "Finalized"
+                : current.kind === "DisputedProposal"
+                  ? "Disputed"
+                  : current.kind === "ResolutionProposal"
+                    ? "Review period"
+                    : String(data.status),
           )}
         </span>
         <span>{text(obj(terms.collateral).id)}</span>
@@ -730,6 +748,7 @@ export function MarketDetail({ marketId }: { marketId: string }) {
         party={party}
         collateral={text(obj(terms.collateral).id)}
       />
+      <StrandedVoid current={current} voider={voider} />
       <nav className="canton-tabs" aria-label={t("Market sections")}>
         {["Trade", "Positions", "Rules", ...(manage ? ["Manage"] : [])].map(
           (label) => (
@@ -1405,6 +1424,14 @@ export function DisputeStatus({
       </section>
     );
   }
+  if (voided(current))
+    return (
+      <p className="canton-panel canton-dispute">
+        {t(
+          "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.",
+        )}
+      </p>
+    );
   if (
     (current.kind === "FinalResolution" || current.kind === "MultiFinal") &&
     current.data.dispute
@@ -1428,6 +1455,81 @@ export function DisputeStatus({
     );
   }
   return null;
+}
+/** A market past its resolution time with no proposal: when it can be voided
+ * and, for an admin with no role in it, the button. The ledger enforces every
+ * rule (outcomia-canton docs/resolution.md, Stranded markets). */
+export function StrandedVoid({
+  current,
+  voider,
+}: {
+  current: Contract;
+  voider: boolean;
+}) {
+  const s = useCantonTrading(),
+    { t, locale } = useI18n(),
+    [confirm, setConfirm] = useState(false);
+  if (
+    (current.kind !== "BinaryMarket" && current.kind !== "MultiMarket") ||
+    current.data.openedAt == null
+  )
+    return null;
+  const terms = obj(current.data.terms),
+    now = Date.now();
+  if (
+    now < Date.parse(text(terms.closeAt)) ||
+    now < Date.parse(text(terms.earliestResolutionAt ?? terms.closeAt))
+  )
+    return null;
+  const at = strandedAt(terms);
+  return (
+    <section
+      className="canton-panel canton-dispute"
+      aria-label={t("Unresolved market")}
+    >
+      <p>
+        {t(
+          "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.",
+          {
+            value0:
+              new Date(at).toLocaleString(locale, { timeZone: "UTC" }) + " UTC",
+          },
+        )}
+      </p>
+      {voider && now >= at ? (
+        confirm ? (
+          <>
+            <ActionButton
+              label="Yes, resolve it as Invalid"
+              intent={{
+                action:
+                  current.kind === "MultiMarket"
+                    ? "multiVoidStranded"
+                    : "voidStranded",
+                target: current.id,
+              }}
+            />
+            <button
+              className="canton-action"
+              type="button"
+              onClick={() => setConfirm(false)}
+            >
+              {t("Cancel")}
+            </button>
+          </>
+        ) : (
+          <button
+            className="canton-action"
+            type="button"
+            disabled={!s.catalog?.deployment.trading}
+            onClick={() => setConfirm(true)}
+          >
+            {t("Void this market")}
+          </button>
+        )
+      ) : null}
+    </section>
+  );
 }
 function ResolutionForm({
   action,
