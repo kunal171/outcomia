@@ -209,6 +209,54 @@
 .wallet-market-card {
   min-width: 0;
 }
+.wallet-claims {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+}
+.wallet-claims:empty {
+  display: none;
+}
+.wallet-claims-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.wallet-claims-head h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.wallet-claims-head p {
+  margin: 2px 0 0;
+}
+.wallet-claims-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.wallet-claims-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.wallet-claims-list a {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.wallet-claims-list strong {
+  flex: none;
+  color: var(--buy);
+  font-family: var(--font-mono, monospace);
+  font-weight: 600;
+}
 .wallet-market-card h3 {
   font-size: 21px;
   line-height: 1.4;
