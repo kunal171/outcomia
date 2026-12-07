@@ -2585,5 +2585,7 @@
   "Show GameDay live markets ({n})": "GameDay लाइव बाज़ार दिखाएँ ({n})",
   "Voided": "रद्द",
   "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.": "किसी ने परिणाम प्रस्तावित नहीं किया। {value0} से, इस बाज़ार में कोई भूमिका न रखने वाला व्यवस्थापक इसे रद्द कर सकता है, और धारकों को अमान्य भुगतान मिलता है।",
-  "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.": "रद्द: 60 दिनों के भीतर किसी ने परिणाम प्रस्तावित नहीं किया, इसलिए बाज़ार अमान्य के रूप में हल हुआ।"
+  "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.": "रद्द: 60 दिनों के भीतर किसी ने परिणाम प्रस्तावित नहीं किया, इसलिए बाज़ार अमान्य के रूप में हल हुआ।",
+  "Making the club private removes its listing and pending join requests. Private clubs allow up to {value0} members.": "क्लब को निजी बनाने से उसकी लिस्टिंग और लंबित जुड़ने के अनुरोध हट जाते हैं। निजी क्लब में अधिकतम {value0} सदस्य हो सकते हैं।",
+  "Public clubs can be listed and allow up to {value0} members.": "सार्वजनिक क्लब लिस्ट किए जा सकते हैं और उनमें अधिकतम {value0} सदस्य हो सकते हैं।"
 }

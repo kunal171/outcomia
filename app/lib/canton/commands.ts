@@ -112,7 +112,8 @@ export type Action =
   | "voidStranded"
   | "multiVoidStranded"
   | "grantCreator"
-  | "revokeCreator";
+  | "revokeCreator"
+  | "clubSetKind";
 export type Intent = { action: Action; target: string; values?: RecordValue };
 export type Command = {
   ExerciseCommand: {
@@ -236,6 +237,7 @@ export function buildPlan(
     multiVoidStranded: "MultiMarket",
     grantCreator: "ClubRegistry",
     revokeCreator: "ClubRegistry",
+    clubSetKind: "Club",
   };
   if (target.kind !== expected[intent.action])
     throw new Error("Action does not match this contract type.");
@@ -1523,6 +1525,27 @@ export function buildPlan(
       choice = "Club_ClearExpired";
       args = { closer: party };
       break;
+    case "clubSetKind": {
+      // The owner switches type; the member cap follows the registry rules.
+      // Becoming private needs at most the private cap and drops the listing.
+      if (target.data.owner !== party)
+        throw new Error("Only the club owner can change its type.");
+      const kind = v.kind === "PublicClub" ? "PublicClub" : "PrivateClub";
+      if (kind === target.data.kind)
+        throw new Error("The club already has this type.");
+      const registry = single(catalog.contracts, "ClubRegistry");
+      if (
+        kind === "PrivateClub" &&
+        list(target.data.members).length >
+          Number(text(obj(registry.data.rules).privateMemberCap))
+      )
+        throw new Error(
+          "The club has more members than a private club allows.",
+        );
+      choice = "Club_SetKind";
+      args = { registry: use(registry), replacementKind: kind };
+      break;
+    }
     case "clubPolicy":
       clubAdmin(target);
       choice = "Club_SetMarketPolicy";

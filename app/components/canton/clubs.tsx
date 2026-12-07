@@ -530,7 +530,9 @@ export function CantonClub({ clubId }: { clubId: string }) {
     markets = clubMarkets(s.catalog?.contracts ?? [], club),
     listing = club.data.listing ? obj(club.data.listing) : null,
     requests = list(club.data.requests).map(obj),
-    adminsFull = admins.length >= Number(text(club.data.adminCap));
+    adminsFull = admins.length >= Number(text(club.data.adminCap)),
+    registry = s.catalog?.contracts.find((c) => c.kind === "ClubRegistry"),
+    clubRules = registry ? obj(registry.data.rules) : null;
   return (
     <TradingFrame
       title={text(club.data.name)}
@@ -626,10 +628,7 @@ export function CantonClub({ clubId }: { clubId: string }) {
             })}
           </dl>
           {club.data.pendingOwner === party ? (
-            creatorGrant(
-              s.catalog?.contracts.find((c) => c.kind === "ClubRegistry"),
-              party,
-            ) ? (
+            creatorGrant(registry, party) ? (
               <ActionButton
                 label="Accept ownership"
                 intent={{ action: "clubAcceptOwnership", target: club.id }}
@@ -751,6 +750,39 @@ export function CantonClub({ clubId }: { clubId: string }) {
                 </div>
               ))}
             </dl>
+          </section>
+        ) : null}
+        {isOwner && clubRules ? (
+          <section className="canton-panel">
+            <h2>{t("Club type")}</h2>
+            <p>
+              {club.data.kind === "PublicClub"
+                ? t(
+                    "Making the club private removes its listing and pending join requests. Private clubs allow up to {value0} members.",
+                    { value0: text(clubRules.privateMemberCap) },
+                  )
+                : t(
+                    "Public clubs can be listed and allow up to {value0} members.",
+                    { value0: text(clubRules.publicMemberCap) },
+                  )}
+            </p>
+            <ActionButton
+              label={
+                club.data.kind === "PublicClub"
+                  ? "Make the club private"
+                  : "Make the club public"
+              }
+              intent={{
+                action: "clubSetKind",
+                target: club.id,
+                values: {
+                  kind:
+                    club.data.kind === "PublicClub"
+                      ? "PrivateClub"
+                      : "PublicClub",
+                },
+              }}
+            />
           </section>
         ) : null}
         {isOwner ? (
