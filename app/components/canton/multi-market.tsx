@@ -10,6 +10,7 @@ import {
   ActionButton,
   ActionForm,
   DisputeStatus,
+  StrandedVoid,
   TradingFrame,
   issuingFactory,
 } from "./trading-ui";
@@ -22,6 +23,7 @@ import {
   obj,
   sameMarket,
   text,
+  voided,
   type Contract,
 } from "../../lib/canton/model";
 import { lotTotals, multiClaim, outcomeQuotes } from "../../lib/canton/multi";
@@ -59,6 +61,15 @@ export function MultiMarketDetail({ current }: { current: Contract }) {
       Array.isArray(policy?.data.admins) &&
       policy.data.admins.includes(party) &&
       ![data.creator, data.proposedBy, current.data.disputer].includes(party) &&
+      !factoryAdmin,
+    // A market nobody resolved is voided 60 days after its resolution time
+    // by a protocol admin who neither created it nor administers its factory.
+    voider =
+      current.kind === "MultiMarket" &&
+      !!party &&
+      Array.isArray(policy?.data.admins) &&
+      policy.data.admins.includes(party) &&
+      data.creator !== party &&
       !factoryAdmin;
   const proposed =
     current.kind === "DisputedMultiProposal"
@@ -110,8 +121,9 @@ export function MultiMarketDetail({ current }: { current: Contract }) {
   const resolvable =
     current.kind === "MultiMarket" &&
     Date.now() >= Date.parse(text(terms.earliestResolutionAt ?? terms.closeAt));
-  const status =
-    current.kind === "MultiFinal"
+  const status = voided(current)
+    ? "Voided"
+    : current.kind === "MultiFinal"
       ? "Finalized"
       : current.kind === "DisputedMultiProposal"
         ? "Disputed"
@@ -141,6 +153,7 @@ export function MultiMarketDetail({ current }: { current: Contract }) {
         party={party}
         collateral={text(obj(terms.collateral).id)}
       />
+      <StrandedVoid current={current} voider={voider} />
 
       <section className="canton-panel">
         <h2>{t("Outcomes")}</h2>

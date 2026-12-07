@@ -2582,5 +2582,8 @@
   "Real football matches on Outcomia. Trade before the whistle, trade the next goal during the match, and collect once the result is confirmed.": "Real football matches on Outcomia. Trade before the whistle, trade the next goal during the match, and collect once the result is confirmed.",
   "Illustration with invented clubs.": "Illustration with invented clubs.",
   "Built for match day": "Built for match day",
-  "Show GameDay live markets ({n})": "Show GameDay live markets ({n})"
+  "Show GameDay live markets ({n})": "Show GameDay live markets ({n})",
+  "Voided": "Voided",
+  "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.": "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.",
+  "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.": "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid."
 }
