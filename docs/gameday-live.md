@@ -115,6 +115,12 @@ set. Keep keys out of the repo. `run` polls the fixture every
 5. After each payout time it finalizes the market and sweeps its fees, and
    stops when every market is final.
 
+If the evidence upload or the settle transaction fails (Turbo can refuse
+uploads with 402 Payment Required), the bot pauses the decided markets that
+still trade, logs `settle deferred` and tries again on the next poll. A
+decided market is never reopened in the meantime, and the rest of the poll
+still runs, so results already proposed are finalized on time.
+
 `LIVE_FIXTURE_FILE` replaces the feed with a saved fixtures response, to
 rehearse a match on devnet by editing the score and events by hand. Stop the
 bot before settling by hand, or it will put the feed's result back.
