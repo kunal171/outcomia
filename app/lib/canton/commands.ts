@@ -8,6 +8,8 @@ import {
   marketKey,
   factoryRefKey,
   interfaceId,
+  multiDisputeRuling,
+  multiResult,
   obj,
   orderQuote,
   raw,
@@ -100,7 +102,10 @@ export type Action =
   | "rule"
   | "expireDispute"
   | "claimBond"
-  | "updateDisputes";
+  | "updateDisputes"
+  | "multiDispute"
+  | "multiRule"
+  | "multiExpireDispute";
 export type Intent = { action: Action; target: string; values?: RecordValue };
 export type Command = {
   ExerciseCommand: {
@@ -217,6 +222,9 @@ export function buildPlan(
     expireDispute: "DisputedProposal",
     claimBond: "BondForfeit",
     updateDisputes: "DisputeSettings",
+    multiDispute: "MultiProposal",
+    multiRule: "DisputedMultiProposal",
+    multiExpireDispute: "DisputedMultiProposal",
   };
   if (target.kind !== expected[intent.action])
     throw new Error("Action does not match this contract type.");
@@ -236,6 +244,7 @@ export function buildPlan(
   const key =
     target.kind === "BinaryMarket" ||
     target.kind === "DisputedProposal" ||
+    target.kind === "DisputedMultiProposal" ||
     target.data.key
       ? marketKey(finalRecord(target))
       : "";
@@ -246,7 +255,8 @@ export function buildPlan(
     );
   const terms = target.data.terms
     ? obj(target.data.terms)
-    : target.kind === "DisputedProposal"
+    : target.kind === "DisputedProposal" ||
+        target.kind === "DisputedMultiProposal"
       ? obj(obj(target.data.proposal).terms)
       : undefined;
   const instrument = terms
@@ -1021,6 +1031,7 @@ export function buildPlan(
         args = {
           actor: party,
           roles: use(factory),
+          disputes: use(disputeSettings()),
           result: multiResultArg(v.result, outcomeCount()),
           evidence: evidence(v.evidence),
         };
@@ -1045,8 +1056,100 @@ export function buildPlan(
       operator();
       if (Date.now() < Date.parse(text(target.data.finalizableAt)))
         throw new Error("Review delay has not elapsed.");
+      if (Date.now() < Date.parse(text(target.data.disputeEndsAt)))
+        throw new Error("The dispute window is still open.");
       choice = "MultiProposal_Finalize";
       break;
+    case "multiDispute": {
+      const now = Date.now(),
+        settings = disputeSettings();
+      if (
+        now < Date.parse(text(target.data.proposedAt)) ||
+        now >= Date.parse(text(target.data.disputeEndsAt))
+      )
+        throw new Error("The dispute window is closed.");
+      const lot = owned.find(
+        (c) =>
+          c.kind === "MultiLot" &&
+          c.data.owner === party &&
+          sameMarket(c, key) &&
+          list(c.data.counts).some((n) => integer(n) > BigInt(0)),
+      );
+      if (!lot)
+        throw new Error("Only holders of this market's contracts can dispute.");
+      const balance = account();
+      if (
+        raw(balance.data.available) <
+        integer(settings.data.bondUnits) * scale
+      )
+        throw new Error("This balance cannot cover the dispute bond.");
+      choice = "MultiProposal_Dispute";
+      args = {
+        disputer: party,
+        settings: use(settings),
+        holding: use(lot),
+        balance: use(balance),
+      };
+      context = true;
+      break;
+    }
+    case "multiRule":
+    case "multiExpireDispute": {
+      // Multi-outcome markets are always factory markets with no fallback.
+      const proposal = obj(target.data.proposal),
+        expiresAt = Date.parse(text(target.data.expiresAt));
+      const bond = catalog.contracts.find(
+        (c) => c.kind === "BondEscrow" && c.id === target.data.bond,
+      );
+      if (!bond) throw new Error("The dispute bond is not visible. Refresh.");
+      use(bond);
+      context = true;
+      if (intent.action === "multiExpireDispute") {
+        if (
+          ![
+            d.operator,
+            proposal.creator,
+            proposal.proposedBy,
+            target.data.disputer,
+          ].includes(party)
+        )
+          throw new Error("Only a party to this dispute can expire it.");
+        if (Date.now() < expiresAt)
+          throw new Error("The ruling period has not ended.");
+        choice = "DisputedMultiProposal_Expire";
+        args = { actor: party };
+        disclosureOnly = true;
+        break;
+      }
+      admin();
+      if (
+        [proposal.creator, proposal.proposedBy, target.data.disputer].includes(
+          party,
+        )
+      )
+        throw new Error("This admin cannot rule on this market.");
+      if (Date.now() >= expiresAt)
+        throw new Error("The ruling period has ended.");
+      const factory = factoryFor(obj(proposal.key).scope);
+      if (list(factory.data.admins).includes(party))
+        throw new Error(
+          "An admin of the issuing factory cannot rule on its markets.",
+        );
+      const ruling = multiDisputeRuling(v.ruling, outcomeCount());
+      if (
+        ruling.tag === "MultiOverturn" &&
+        multiResult(proposal.result).winner === Number(ruling.value)
+      )
+        throw new Error("Overturn must name another outcome.");
+      choice = "DisputedMultiProposal_Rule";
+      args = {
+        admin: party,
+        roles: policy.id,
+        scopeRoles: use(factory),
+        ruling,
+      };
+      break;
+    }
     case "multiBind":
       operator();
       choice = "MultiReserve_BindResolution";

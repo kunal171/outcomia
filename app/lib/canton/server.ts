@@ -323,6 +323,9 @@ export async function registryContext(
       "rule",
       "expireDispute",
       "claimBond",
+      "multiDispute",
+      "multiRule",
+      "multiExpireDispute",
     ].includes(action) ||
     party === d.vault
   )

@@ -220,6 +220,8 @@ test("factory admins propose and correct; the operator finalizes and binds", () 
     proposedAt: "2099-01-02T00:00:00Z",
     finalizableAt: "2999-01-01T00:00:00Z",
     revision: "0",
+    disputeWindowSeconds: "432000",
+    disputeEndsAt: "2099-01-07T00:00:00Z",
   });
   const withProposal = snapshot(proposal);
   const correct = exercise(

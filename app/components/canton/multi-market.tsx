@@ -9,10 +9,12 @@ import { useCantonTrading } from "./trading-provider";
 import {
   ActionButton,
   ActionForm,
+  DisputeStatus,
   TradingFrame,
   issuingFactory,
 } from "./trading-ui";
 import {
+  finalMultiResult,
   finalRecord,
   list,
   marketKey,
@@ -47,7 +49,21 @@ export function MultiMarketDetail({ current }: { current: Contract }) {
       Array.isArray(factory.data.admins) &&
       factory.data.admins.includes(party);
   const result =
-    current.kind === "MultiMarket" ? null : multiResult(data.result);
+    current.kind === "MultiMarket" ? null : finalMultiResult(current);
+  // A dispute is ruled by a protocol admin with no part in the market: not
+  // its creator, the proposer, the disputer or an admin of its factory.
+  const policy = s.catalog?.contracts.find((c) => c.kind === "Protocol"),
+    ruler =
+      current.kind === "DisputedMultiProposal" &&
+      !!party &&
+      Array.isArray(policy?.data.admins) &&
+      policy.data.admins.includes(party) &&
+      ![data.creator, data.proposedBy, current.data.disputer].includes(party) &&
+      !factoryAdmin;
+  const proposed =
+    current.kind === "DisputedMultiProposal"
+      ? multiResult(data.result).winner
+      : null;
   const quotes = (s.catalog?.quotes ?? []).filter((q) => q.market === key);
   const fills = (s.catalog?.fills ?? []).filter((f) => f.market === key);
   const prices = outcomeQuotes(outcomes.length, quotes, fills);
@@ -97,9 +113,11 @@ export function MultiMarketDetail({ current }: { current: Contract }) {
   const status =
     current.kind === "MultiFinal"
       ? "Finalized"
-      : current.kind === "MultiProposal"
-        ? "Review period"
-        : String(data.status);
+      : current.kind === "DisputedMultiProposal"
+        ? "Disputed"
+        : current.kind === "MultiProposal"
+          ? "Review period"
+          : String(data.status);
   return (
     <TradingFrame
       title={text(terms.question)}
@@ -117,6 +135,12 @@ export function MultiMarketDetail({ current }: { current: Contract }) {
           </strong>
         ) : null}
       </div>
+      <DisputeStatus
+        current={current}
+        holder={held}
+        party={party}
+        collateral={text(obj(terms.collateral).id)}
+      />
 
       <section className="canton-panel">
         <h2>{t("Outcomes")}</h2>
@@ -423,12 +447,50 @@ export function MultiMarketDetail({ current }: { current: Contract }) {
               outcomes={outcomes}
             />
           ) : null}
-          {operator && Date.now() >= Date.parse(text(data.finalizableAt)) ? (
+          {operator &&
+          Date.now() >= Date.parse(text(data.finalizableAt)) &&
+          Date.now() >= Date.parse(text(data.disputeEndsAt)) ? (
             <ActionButton
               label="Finalize result"
               intent={{ action: "multiFinalize", target: current.id }}
             />
           ) : null}
+        </section>
+      ) : null}
+      {ruler && Date.now() < Date.parse(text(current.data.expiresAt)) ? (
+        <section className="canton-panel">
+          <ActionForm
+            label="Rule on dispute"
+            fields={[
+              {
+                name: "ruling",
+                label: "Ruling",
+                options: [
+                  {
+                    value: "MultiUphold",
+                    label: t("Uphold: {value0}", {
+                      value0:
+                        proposed === null ? t("Invalid") : outcomes[proposed],
+                    }),
+                  },
+                  ...outcomeOptions
+                    .filter((o) => Number(o.value) !== proposed)
+                    .map((o) => ({
+                      value: o.value,
+                      label: t("Overturn to {value0}", { value0: o.label }),
+                    })),
+                  ...(proposed !== null
+                    ? [{ value: "MultiRuleInvalid", label: "Invalid" }]
+                    : []),
+                ],
+              },
+            ]}
+            build={(v) => ({
+              action: "multiRule",
+              target: current.id,
+              values: { ruling: v.ruling },
+            })}
+          />
         </section>
       ) : null}
       {operator && current.kind === "MultiFinal" && reserve ? (
