@@ -2609,5 +2609,10 @@
   "Withdraw deposit": "Withdraw deposit",
   "Deposit token": "Deposit token",
   "Private club deposit minimum": "Private club deposit minimum",
-  "Public club deposit minimum": "Public club deposit minimum"
+  "Public club deposit minimum": "Public club deposit minimum",
+  "A stake on one side that only the invited wallet can take. No fee, and the order book is not used.": "A stake on one side that only the invited wallet can take. No fee, and the order book is not used.",
+  "Invited wallet": "Invited wallet",
+  "Send challenge": "Send challenge",
+  "Return stake": "Return stake",
+  "No open challenges.": "No open challenges."
 }
