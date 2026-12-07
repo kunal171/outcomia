@@ -91,6 +91,18 @@ const roots = ["VaultAuthority", "PositionRegistry", "OrderRegistry"].map((k) =>
     marketIds: [],
   }),
 );
+const disputes = c("DisputeSettings", "disputes", {
+  operator: d.operator,
+  protocolName: d.namespace,
+  vault: d.vault,
+  publicWindowSeconds: "259200",
+  factoryWindowSeconds: "432000",
+  bondUnits: "1",
+  rulingSeconds: "604800",
+  extensionSeconds: "604800",
+  treasury: "treasury",
+  readers: [],
+});
 const snapshot = {
   deployment: d,
   contracts: [policy, market, book, admission, ...roots],
@@ -123,6 +135,7 @@ export {
   position,
   admission,
   roots,
+  disputes,
   snapshot,
   owned,
   event,

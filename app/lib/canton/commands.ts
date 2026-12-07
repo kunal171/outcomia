@@ -1,6 +1,8 @@
 import {
   amount,
   cid,
+  disputeRuling,
+  finalRecord,
   integer,
   list,
   marketKey,
@@ -92,7 +94,13 @@ export type Action =
   | "multiWithdrawFees"
   | "multiSetShare"
   | "clubWithdrawMultiFees"
-  | "multiMatchFullSet";
+  | "multiMatchFullSet"
+  | "setDisputeWindow"
+  | "dispute"
+  | "rule"
+  | "expireDispute"
+  | "claimBond"
+  | "updateDisputes";
 export type Intent = { action: Action; target: string; values?: RecordValue };
 export type Command = {
   ExerciseCommand: {
@@ -105,6 +113,8 @@ export type Command = {
 export type Plan = {
   command: Command;
   context: boolean;
+  /** Registry context only discloses contracts; the choice takes no extraArgs. */
+  disclosureOnly?: boolean;
   instrument?: RecordValue;
   dependencies: string[];
 };
@@ -201,6 +211,12 @@ export function buildPlan(
     multiSetShare: "MultiBook",
     clubWithdrawMultiFees: "MultiBook",
     multiMatchFullSet: "MultiBook",
+    setDisputeWindow: "BinaryMarket",
+    dispute: "ResolutionProposal",
+    rule: "DisputedProposal",
+    expireDispute: "DisputedProposal",
+    claimBond: "BondForfeit",
+    updateDisputes: "DisputeSettings",
   };
   if (target.kind !== expected[intent.action])
     throw new Error("Action does not match this contract type.");
@@ -218,17 +234,21 @@ export function buildPlan(
       throw new Error("This account or position belongs to another wallet.");
   };
   const key =
-    target.kind === "BinaryMarket"
-      ? marketKey(target.data)
-      : target.data.key
-        ? marketKey(target.data)
-        : "";
+    target.kind === "BinaryMarket" ||
+    target.kind === "DisputedProposal" ||
+    target.data.key
+      ? marketKey(finalRecord(target))
+      : "";
   const find = (kind: Kind) =>
     single(
       all.filter((c) => c.kind === kind && sameMarket(c, key)),
       kind,
     );
-  const terms = target.data.terms ? obj(target.data.terms) : undefined;
+  const terms = target.data.terms
+    ? obj(target.data.terms)
+    : target.kind === "DisputedProposal"
+      ? obj(obj(target.data.proposal).terms)
+      : undefined;
   const instrument = terms
     ? obj(terms.collateral)
     : target.data.instrument
@@ -279,7 +299,8 @@ export function buildPlan(
   let root = target,
     choice = "",
     args: RecordValue = {},
-    context = false;
+    context = false,
+    disclosureOnly = false;
   const dependencies = new Set<string>([target.id, policy.id]);
   const use = (c: Contract) => {
     dependencies.add(c.id);
@@ -314,6 +335,8 @@ export function buildPlan(
       assetDecimals: text(target.data.assetDecimals),
     },
   });
+  /** The operator's dispute settings, disclosed with the command. */
+  const disputeSettings = () => single(catalog.contracts, "DisputeSettings");
   /** The factory instance that issued a scoped market or proposal. */
   const factoryFor = (scope: unknown) => {
     const wanted = factoryRefKey(scope);
@@ -622,6 +645,7 @@ export function buildPlan(
       choice = "Binary_ProposeResolution";
       args = {
         protocol: policy.id,
+        disputes: use(disputeSettings()),
         outcome: resolutionOutcome(v.outcome),
         evidence: evidence(v.evidence),
       };
@@ -638,6 +662,7 @@ export function buildPlan(
       args = {
         resolver: party,
         protocol: policy.id,
+        disputes: use(disputeSettings()),
         outcome: resolutionOutcome(v.outcome),
         evidence: evidence(v.evidence),
       };
@@ -672,7 +697,158 @@ export function buildPlan(
       operator();
       if (Date.now() < Date.parse(text(target.data.finalizableAt)))
         throw new Error("Review delay has not elapsed.");
+      if (Date.now() < Date.parse(text(target.data.disputeEndsAt)))
+        throw new Error("The dispute window is still open.");
       choice = "ResolutionProposal_Finalize";
+      break;
+    case "setDisputeWindow": {
+      // Before a result is proposed, a protocol-root market may shorten its
+      // own window: 15 minutes up to the regular window.
+      notFactoryMarket();
+      creator();
+      const settings = disputeSettings(),
+        seconds = Number(text(v.windowSeconds));
+      if (
+        !Number.isInteger(seconds) ||
+        seconds < 900 ||
+        seconds > Number(integer(settings.data.publicWindowSeconds))
+      )
+        throw new Error(
+          "The dispute window must be 15 minutes up to the regular window.",
+        );
+      choice = "Binary_SetDisputeWindow";
+      args = {
+        protocol: policy.id,
+        disputes: use(settings),
+        windowSeconds: String(seconds),
+      };
+      break;
+    }
+    case "dispute": {
+      const now = Date.now(),
+        settings = disputeSettings();
+      if (
+        now < Date.parse(text(target.data.proposedAt)) ||
+        now >= Date.parse(text(target.data.disputeEndsAt))
+      )
+        throw new Error("The dispute window is closed.");
+      const lot = owned.find(
+        (c) =>
+          c.kind === "PositionLot" &&
+          c.data.owner === party &&
+          sameMarket(c, key) &&
+          integer(c.data.yes) + integer(c.data.no) > BigInt(0),
+      );
+      if (!lot)
+        throw new Error("Only holders of this market's contracts can dispute.");
+      const balance = account();
+      if (
+        raw(balance.data.available) <
+        integer(settings.data.bondUnits) * scale
+      )
+        throw new Error("This balance cannot cover the dispute bond.");
+      choice = "ResolutionProposal_Dispute";
+      args = {
+        disputer: party,
+        settings: use(settings),
+        holding: use(lot),
+        balance: use(balance),
+      };
+      context = true;
+      break;
+    }
+    case "rule":
+    case "expireDispute": {
+      const proposal = obj(target.data.proposal),
+        t = obj(proposal.terms),
+        fallback = t.fallback ? obj(t.fallback).resolver : null,
+        expiresAt = Date.parse(text(target.data.expiresAt));
+      const bond = catalog.contracts.find(
+        (c) => c.kind === "BondEscrow" && c.id === target.data.bond,
+      );
+      if (!bond) throw new Error("The dispute bond is not visible. Refresh.");
+      use(bond);
+      context = true;
+      if (intent.action === "expireDispute") {
+        if (
+          ![
+            d.operator,
+            proposal.creator,
+            proposal.proposedBy,
+            target.data.disputer,
+            fallback,
+          ].includes(party)
+        )
+          throw new Error("Only a party to this dispute can expire it.");
+        if (Date.now() < expiresAt)
+          throw new Error("The ruling period has not ended.");
+        choice = "DisputedProposal_Expire";
+        args = { actor: party };
+        disclosureOnly = true;
+        break;
+      }
+      admin();
+      if (
+        [proposal.creator, proposal.proposedBy, target.data.disputer, fallback]
+          .filter(Boolean)
+          .includes(party)
+      )
+        throw new Error("This admin cannot rule on this market.");
+      if (Date.now() >= expiresAt)
+        throw new Error("The ruling period has ended.");
+      const scope = obj(proposal.key).scope;
+      let scopeRoles: string | null = null;
+      if (scope) {
+        const factory = factoryFor(scope);
+        if (list(factory.data.admins).includes(party))
+          throw new Error(
+            "An admin of the issuing factory cannot rule on its markets.",
+          );
+        scopeRoles = use(factory);
+      }
+      const ruling = disputeRuling(v.ruling, v.outcome);
+      if (ruling.tag === "Overturn" && ruling.value === proposal.outcome)
+        throw new Error("Overturn must name another outcome.");
+      choice = "DisputedProposal_Rule";
+      args = { admin: party, roles: policy.id, scopeRoles, ruling };
+      break;
+    }
+    case "updateDisputes": {
+      // Windows in days and a whole-token bond, as on Solana; the ruling
+      // period, extension and readers keep their values.
+      operator();
+      const days = (name: string) => {
+        const seconds = Math.round(Number(text(v[name])) * 86400);
+        if (!Number.isFinite(seconds) || seconds < 900 || seconds > 2592000)
+          throw new Error("Dispute windows must be 15 minutes to 30 days.");
+        return String(seconds);
+      };
+      const bond = Number(text(v.bondUnits)),
+        treasury = text(v.treasury).trim();
+      if (!Number.isInteger(bond) || bond < 1 || bond > 1000000)
+        throw new Error("The bond must be 1 to 1,000,000 whole tokens.");
+      if (
+        !/^[A-Za-z0-9:_-]+::[A-Za-z0-9:_-]+$/.test(treasury) ||
+        treasury === target.data.vault
+      )
+        throw new Error("Enter a valid treasury party other than the vault.");
+      choice = "DisputeSettings_Update";
+      args = {
+        replacement: {
+          ...target.data,
+          publicWindowSeconds: days("publicWindowDays"),
+          factoryWindowSeconds: days("factoryWindowDays"),
+          bondUnits: String(bond),
+          treasury,
+        },
+      };
+      break;
+    }
+    case "claimBond":
+      if (target.data.beneficiary !== party)
+        throw new Error("This bond belongs to another wallet.");
+      choice = "BondForfeit_Claim";
+      context = true;
       break;
     case "bind":
       operator();
@@ -1118,6 +1294,7 @@ export function buildPlan(
         args = {
           actor: party,
           roles: use(factory),
+          disputes: use(disputeSettings()),
           outcome: resolutionOutcome(v.outcome),
           evidence: evidence(v.evidence),
         };
@@ -1406,6 +1583,7 @@ export function buildPlan(
       },
     },
     context,
+    ...(disclosureOnly ? { disclosureOnly } : {}),
     instrument,
     dependencies: [...dependencies],
   };

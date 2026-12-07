@@ -32,6 +32,7 @@ import {
   position,
   admission,
   roots,
+  disputes,
   snapshot,
   owned,
   event,
@@ -396,14 +397,16 @@ test("resolution commands preserve evidence, roles, deadlines and final binding"
     key,
     creator: "alice",
     terms: past,
+    proposedAt: "2098-12-31T23:00:00Z",
     finalizableAt: "2099-01-01T00:00:00Z",
+    disputeEndsAt: "2099-01-01T00:00:00Z",
   });
   const evidence = {
     summary: "Official result",
     documentUri: "https://example.com/evidence",
     documentSha256: "b".repeat(64),
   };
-  const view = { ...snapshot, contracts: [policy, closed, pending] };
+  const view = { ...snapshot, contracts: [policy, closed, pending, disputes] };
   for (const [action, target] of [
     ["propose", "market"],
     ["correct", "proposal"],
@@ -429,6 +432,7 @@ test("resolution commands preserve evidence, roles, deadlines and final binding"
     /delay/,
   );
   pending.data.finalizableAt = "2020-01-01T01:00:00Z";
+  pending.data.disputeEndsAt = "2020-01-01T02:00:00Z";
   assert.equal(
     buildPlan("operator", view, [], { action: "finalize", target: "proposal" })
       .command.ExerciseCommand.choice,
