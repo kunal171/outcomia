@@ -118,3 +118,21 @@ test("a market finds its match", () => {
   assert.equal(g.fixtureFor(fixtures, "A").fixture.fixtureId, 1);
   assert.equal(g.fixtureFor(fixtures, "B"), null);
 });
+
+test("a match moves to past matches 3 hours after kickoff, latest first", () => {
+  const now = 1_000_000;
+  const at = (hoursAgo, fixtureId) => ({
+    fixtureId,
+    kickoff: now - hoursAgo * 3600,
+  });
+  const list = [at(30, 1), at(3, 2), at(2.9, 3), at(4, 4), at(-1, 5)];
+  assert.equal(g.isPastFixture(at(3, 0), now), true);
+  assert.equal(g.isPastFixture(at(2.9, 0), now), false);
+  assert.deepEqual(
+    g.pastFixtures(list, now).map((f) => f.fixtureId),
+    [2, 4, 1],
+  );
+  // Every match is on exactly one of the two lists.
+  const upcoming = list.filter((f) => !g.isPastFixture(f, now));
+  assert.equal(upcoming.length + g.pastFixtures(list, now).length, 5);
+});
