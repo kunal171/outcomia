@@ -20,6 +20,7 @@ export const templates = {
   InviteListPolicy: "Outcomia.Factory:InviteListPolicy",
   ClubRegistry: "Outcomia.Clubs:ClubRegistry",
   Club: "Outcomia.Clubs:Club",
+  ClubDeposit: "Outcomia.ClubDeposits:ClubDeposit",
   MultiMarket: "Outcomia.MultiOutcome:MultiMarket",
   MultiReserve: "Outcomia.MultiOutcome:MultiReserve",
   MultiSettledReserve: "Outcomia.MultiOutcome:MultiSettledReserve",
@@ -99,6 +100,7 @@ export const publicKinds: Kind[] = [
   "FinalResolution",
   "OutcomiaMarketFactory",
   "ClubRegistry",
+  "ClubDeposit",
   "MultiMarket",
   "MultiReserve",
   "MultiSettledReserve",
@@ -531,6 +533,14 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
       integer(data.memberCap);
       integer(data.adminCap);
       trackLabel(data.creatorTrack);
+      depositRule(data.depositRule);
+      depositState(data.deposit);
+    }
+    if (kind === "ClubDeposit") {
+      factoryRefKey(data.club);
+      text(obj(data.instrument).admin);
+      text(obj(data.instrument).id);
+      raw(data.amount);
     }
     if (kind === "ClubRegistry") {
       const r = obj(data.rules);
@@ -538,6 +548,7 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
       integer(r.privateMemberCap);
       integer(r.maxOwnedClubs);
       integer(r.maxClubAdmins);
+      depositRule(r.deposit);
       list(data.owned);
       list(data.creators).forEach((entry) => {
         const [wallet, grant] = list(entry);
@@ -703,4 +714,60 @@ export function isListedClub(c: Contract) {
 /** A listed club a protocol admin has verified: shown in discovery. */
 export function isVerifiedListing(c: Contract) {
   return isListedClub(c) && !!obj(c.data.listing).verifiedBy;
+}
+
+/** A club security deposit rule (`ClubDepositRule`): one token and a
+ * minimum per club type, as exact decimal text. Null when none is set.
+ * Example: { instrument: { admin, id: "USDC" }, privateMinimum: "100",
+ * publicMinimum: "200" }. */
+export function depositRule(value: unknown): {
+  instrument: RecordValue;
+  privateMinimum: string;
+  publicMinimum: string;
+} | null {
+  if (value == null) return null;
+  const r = obj(value),
+    instrument = obj(r.instrument);
+  text(instrument.admin);
+  text(instrument.id);
+  if (
+    raw(r.privateMinimum) <= BigInt(0) ||
+    raw(r.privateMinimum) > raw(r.publicMinimum)
+  )
+    throw new Error("Invalid club deposit rule.");
+  return {
+    instrument,
+    privateMinimum: text(r.privateMinimum),
+    publicMinimum: text(r.publicMinimum),
+  };
+}
+/** A club's deposit escrow and the amount it holds, or null before the
+ * owner opens one (`Club.deposit`). */
+export function clubDeposit(
+  club: Contract,
+): { escrow: string; amount: string } | null {
+  return depositState(club.data.deposit);
+}
+function depositState(value: unknown) {
+  if (value == null) return null;
+  const state = obj(value);
+  raw(state.amount);
+  return { escrow: cid(state.escrow), amount: text(state.amount) };
+}
+/** The deposit a club of its current type needs to create markets, from
+ * the club's copy of the rule; null when no rule applies to the club. */
+export function depositMinimum(club: Contract): string | null {
+  const rule = depositRule(club.data.depositRule);
+  if (!rule) return null;
+  return club.data.kind === "PublicClub"
+    ? rule.publicMinimum
+    : rule.privateMinimum;
+}
+/** True when a deposit rule applies to the club and its deposit is below
+ * the minimum for its type: the club creates no markets until topped up.
+ * Example: a private club holding 60 with a minimum of 100. */
+export function depositShort(club: Contract): boolean {
+  const minimum = depositMinimum(club);
+  if (minimum === null) return false;
+  return raw(clubDeposit(club)?.amount ?? "0") < raw(minimum);
 }

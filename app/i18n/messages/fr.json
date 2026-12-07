@@ -2594,5 +2594,20 @@
   "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.": "Personne n'a proposé de résultat. À partir du {value0}, un administrateur sans rôle dans ce marché peut l'annuler, et les détenteurs reçoivent le paiement « invalide ».",
   "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.": "Annulé : personne n'a proposé de résultat en 60 jours, le marché a donc été résolu comme invalide.",
   "Making the club private removes its listing and pending join requests. Private clubs allow up to {value0} members.": "Rendre le club privé supprime son annonce et les demandes d'adhésion en attente. Les clubs privés acceptent jusqu'à {value0} membres.",
-  "Public clubs can be listed and allow up to {value0} members.": "Les clubs publics peuvent être annoncés et acceptent jusqu'à {value0} membres."
+  "Public clubs can be listed and allow up to {value0} members.": "Les clubs publics peuvent être annoncés et acceptent jusqu'à {value0} membres.",
+  "Deposit: {value0}": "Dépôt : {value0}",
+  "Minimum for this club type: {value0}": "Minimum pour ce type de club : {value0}",
+  "This club has no deposit yet. Open it, then top it up.": "Ce club n'a pas encore de dépôt. Ouvrez-le, puis complétez-le.",
+  "You can withdraw the deposit above the minimum once every club market is settled.": "Vous pourrez retirer le dépôt au-dessus du minimum une fois tous les marchés du club réglés.",
+  "Closing refunds the whole deposit of {value0} to you, removes the club and frees your club slot. Members keep their positions. A closed club cannot be reopened.": "La fermeture vous rembourse tout le dépôt de {value0}, supprime le club et libère votre emplacement de club. Les membres gardent leurs positions. Un club fermé ne peut pas être rouvert.",
+  "Club deposits are in {value0}. The token can't change and the deposit rule can't be removed; the minimums can.": "Les dépôts des clubs sont en {value0}. Le jeton ne peut pas changer et la règle de dépôt ne peut pas être supprimée ; les minimums, si.",
+  "Leave both deposit minimums empty for no deposit. Once set, the token can't change and the deposit rule can't be removed.": "Laissez les deux minimums vides pour ne pas exiger de dépôt. Une fois la règle définie, le jeton ne peut plus changer et la règle ne peut pas être supprimée.",
+  "Nothing is refunded. Withdraw the deposit above the private minimum once every club market is settled.": "Rien n'est remboursé. Retirez le dépôt au-dessus du minimum privé une fois tous les marchés du club réglés.",
+  "Making the club public needs a deposit of at least {value0}. Top it up first.": "Rendre le club public exige un dépôt d'au moins {value0}. Complétez-le d'abord.",
+  "The club's deposit is below its minimum, so new markets fail until the owner tops it up.": "Le dépôt du club est sous son minimum : les nouveaux marchés échouent tant que le propriétaire ne l'a pas complété.",
+  "Open deposit": "Ouvrir le dépôt",
+  "Withdraw deposit": "Retirer du dépôt",
+  "Deposit token": "Jeton du dépôt",
+  "Private club deposit minimum": "Dépôt minimum d'un club privé",
+  "Public club deposit minimum": "Dépôt minimum d'un club public"
 }

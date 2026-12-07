@@ -544,7 +544,7 @@ test("admins are capped and only the operator sets club rules", () => {
   const p = plan(d.operator, "setClubRules", rules, "registry", []);
   assert.equal(choice(p), "ClubRegistry_SetRules");
   assert.deepEqual(args(p), {
-    replacementRules: { ...rules, clubShareBps: "0" },
+    replacementRules: { ...rules, clubShareBps: "0", deposit: null },
   });
   assert.equal(
     args(
@@ -949,11 +949,14 @@ test("the owner closes a club once every club market is settled", () => {
   const p = close(owner);
   assert.equal(choice(p), "ClubRegistry_CloseClub");
   assert.equal(p.command.ExerciseCommand.contractId, "registry");
+  // A club without a deposit moves no tokens: empty extra arguments.
   assert.deepEqual(args(p), {
     owner,
     club: "club",
     factory: "club-factory",
+    extraArgs: { context: { values: {} }, meta: { values: {} } },
   });
+  assert.equal(p.context, false);
   assert.ok(p.dependencies.includes("club-factory"));
   assert.throws(() => close(bob), /club owner/);
   assert.throws(() => close(owner, snapshot), /Settle every club market/);

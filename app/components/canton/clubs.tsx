@@ -14,9 +14,14 @@ import {
 } from "./trading-ui";
 import { FactoryMarketForm } from "./manage";
 import {
+  amount,
   clubCreatorTracks,
+  clubDeposit,
   clubPenaltyDue,
   creatorGrant,
+  depositMinimum,
+  depositRule,
+  depositShort,
   factoryRefKey,
   integer,
   isListedClub,
@@ -24,6 +29,7 @@ import {
   list,
   liveMarkets,
   obj,
+  raw,
   text,
   trackLabel,
   type Contract,
@@ -146,18 +152,117 @@ function ClubSettle({
   );
 }
 
+/** The club's security deposit: the amount and the minimum for its type.
+ * The owner opens it (clubs from before the rule), tops it up, and withdraws
+ * the part above the minimum once no club market is live. */
+function ClubDepositPanel({
+  club,
+  ruleSet,
+  unsettled,
+  isOwner,
+}: {
+  club: Contract;
+  ruleSet: boolean;
+  unsettled: number;
+  isOwner: boolean;
+}) {
+  const { t } = useI18n(),
+    state = clubDeposit(club),
+    minimum = depositMinimum(club);
+  if (!state && !ruleSet) return null;
+  const held = raw(state?.amount ?? "0"),
+    needed = raw(minimum ?? "0"),
+    shortfall = needed > held ? amount(needed - held) : "",
+    excess = held > needed ? amount(held - needed) : "";
+  return (
+    <section className="canton-panel">
+      <h2>{t("Security deposit")}</h2>
+      {state ? (
+        <p>
+          {t("Deposit: {value0}", { value0: state.amount })}
+          {minimum ? (
+            <>
+              {" "}
+              · {t("Minimum for this club type: {value0}", { value0: minimum })}
+            </>
+          ) : null}
+        </p>
+      ) : (
+        <p>{t("This club has no deposit yet. Open it, then top it up.")}</p>
+      )}
+      {depositShort(club) ? (
+        <p>
+          <span className="ui-badge ui-badge-warn">
+            {t(
+              "While the deposit is below the minimum, this club cannot create or open markets. Its existing markets keep trading and resolving.",
+            )}
+          </span>
+        </p>
+      ) : null}
+      {isOwner && !state ? (
+        <ActionButton
+          label="Open deposit"
+          intent={{ action: "clubOpenDeposit", target: club.id }}
+        />
+      ) : null}
+      {isOwner && state ? (
+        <>
+          <p>
+            {t(
+              "Top-ups are added to the deposit. The deposit is refunded to the owner when the club closes.",
+            )}
+          </p>
+          <ActionForm
+            label="Top up deposit"
+            fields={[{ name: "amount", label: "Amount", value: shortfall }]}
+            build={(v) => ({
+              action: "clubTopUpDeposit",
+              target: club.id,
+              values: { amount: v.amount },
+            })}
+          />
+          {unsettled > 0 ? (
+            <p>
+              {t(
+                "You can withdraw the deposit above the minimum once every club market is settled.",
+              )}
+            </p>
+          ) : excess ? (
+            <ActionForm
+              label="Withdraw deposit"
+              fields={[{ name: "amount", label: "Amount", value: excess }]}
+              build={(v) => ({
+                action: "clubWithdrawDeposit",
+                target: club.id,
+                values: { amount: v.amount },
+              })}
+            />
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 /** The owner closes the club once every club market is settled; the club is
- * archived and the owner's club slot is freed. Asks once more first. */
+ * archived, its deposit refunded and the owner's club slot freed. Asks once
+ * more first. */
 function CloseClub({ club, unsettled }: { club: Contract; unsettled: number }) {
   const { t } = useI18n(),
-    [confirming, setConfirming] = useState(false);
+    [confirming, setConfirming] = useState(false),
+    held = clubDeposit(club)?.amount ?? "0";
   return (
     <>
       <h3>{t("Close the club")}</h3>
       <p>
-        {t(
-          "Closing removes the club and frees your club slot. Members keep their positions. A closed club cannot be reopened.",
-        )}
+        {raw(held) > BigInt(0)
+          ? t(
+              "Closing refunds the whole deposit of {value0} to you, removes the club and frees your club slot. Members keep their positions. A closed club cannot be reopened.",
+              { value0: held },
+            )
+          : t(
+              "Closing removes the club and frees your club slot. Members keep their positions. A closed club cannot be reopened.",
+            )}
       </p>
       {unsettled > 0 ? (
         <p>
@@ -545,6 +650,31 @@ export function CantonClubs() {
                   label: "Club share of taker fees (bps, max 5,000)",
                   value: text(rules.clubShareBps ?? "0"),
                 },
+                ...(depositRule(rules.deposit)
+                  ? []
+                  : [
+                      {
+                        name: "depositAsset",
+                        label: "Deposit token",
+                        value: "0",
+                        options: list(registry.data.assets).map((a, i) => ({
+                          value: String(i),
+                          label: text(obj(obj(a).instrument).id),
+                        })),
+                      },
+                    ]),
+                {
+                  name: "depositPrivateMinimum",
+                  label: "Private club deposit minimum",
+                  value: depositRule(rules.deposit)?.privateMinimum ?? "",
+                  optional: true,
+                },
+                {
+                  name: "depositPublicMinimum",
+                  label: "Public club deposit minimum",
+                  value: depositRule(rules.deposit)?.publicMinimum ?? "",
+                  optional: true,
+                },
               ]}
               build={(v) => ({
                 action: "setClubRules",
@@ -552,6 +682,20 @@ export function CantonClubs() {
                 values: v,
               })}
             />
+            <p>
+              {depositRule(rules.deposit)
+                ? t(
+                    "Club deposits are in {value0}. The token can't change and the deposit rule can't be removed; the minimums can.",
+                    {
+                      value0: text(
+                        obj(depositRule(rules.deposit)?.instrument).id,
+                      ),
+                    },
+                  )
+                : t(
+                    "Leave both deposit minimums empty for no deposit. Once set, the token can't change and the deposit rule can't be removed.",
+                  )}
+            </p>
             <h3>{t("Club markets with a different fee share")}</h3>
             {clubs
               .flatMap((c) => clubBooks(s.catalog?.contracts ?? [], c))
@@ -587,7 +731,9 @@ export function CantonClubs() {
                       c.data.kind === "PublicClub"
                         ? rules.publicMemberCap
                         : rules.privateMemberCap,
-                    ),
+                    ) ||
+                  JSON.stringify(depositRule(c.data.depositRule)) !==
+                    JSON.stringify(depositRule(rules.deposit)),
               )
               .map((c) => (
                 <p key={c.id}>
@@ -639,7 +785,12 @@ export function CantonClub({ clubId }: { clubId: string }) {
     registry = s.catalog?.contracts.find((c) => c.kind === "ClubRegistry"),
     clubRules = registry ? obj(registry.data.rules) : null,
     live = factory ? liveMarkets(factory) : [],
-    books = clubBooks(s.catalog?.contracts ?? [], club);
+    books = clubBooks(s.catalog?.contracts ?? [], club),
+    publicMinimum = depositRule(club.data.depositRule)?.publicMinimum ?? null,
+    publicShort =
+      club.data.kind !== "PublicClub" &&
+      publicMinimum !== null &&
+      raw(clubDeposit(club)?.amount ?? "0") < raw(publicMinimum);
   return (
     <TradingFrame
       title={text(club.data.name)}
@@ -872,7 +1023,23 @@ export function CantonClub({ clubId }: { clubId: string }) {
                     { value0: text(clubRules.publicMemberCap) },
                   )}
             </p>
+            {club.data.kind === "PublicClub" && clubDeposit(club) ? (
+              <p>
+                {t(
+                  "Nothing is refunded. Withdraw the deposit above the private minimum once every club market is settled.",
+                )}
+              </p>
+            ) : null}
+            {publicShort ? (
+              <p>
+                {t(
+                  "Making the club public needs a deposit of at least {value0}. Top it up first.",
+                  { value0: publicMinimum },
+                )}
+              </p>
+            ) : null}
             <ActionButton
+              disabled={publicShort}
               label={
                 club.data.kind === "PublicClub"
                   ? "Make the club private"
@@ -892,6 +1059,12 @@ export function CantonClub({ clubId }: { clubId: string }) {
             <CloseClub club={club} unsettled={live.length} />
           </section>
         ) : null}
+        <ClubDepositPanel
+          club={club}
+          ruleSet={!!depositRule(clubRules?.deposit)}
+          unsettled={live.length}
+          isOwner={isOwner}
+        />
         {isOwner ? (
           <section className="canton-panel">
             <h2>{t("Club fees")}</h2>
@@ -995,6 +1168,15 @@ export function CantonClub({ clubId }: { clubId: string }) {
         {factory && mayCreate ? (
           <section className="canton-panel">
             <h2>{t("Create a club market")}</h2>
+            {depositShort(club) ? (
+              <p>
+                <span className="ui-badge ui-badge-warn">
+                  {t(
+                    "The club's deposit is below its minimum, so new markets fail until the owner tops it up.",
+                  )}
+                </span>
+              </p>
+            ) : null}
             <FactoryMarketForm
               factory={factory}
               access={[

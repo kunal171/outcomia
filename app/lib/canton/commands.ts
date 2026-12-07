@@ -13,6 +13,10 @@ import {
   liveFixture,
   liveSeconds,
   clubPenaltyDue,
+  clubDeposit,
+  depositMinimum,
+  depositRule,
+  depositShort,
   multiDisputeRuling,
   multiResult,
   obj,
@@ -121,6 +125,9 @@ export type Action =
   | "clubSettleMarket"
   | "clubSettleMultiMarket"
   | "clubClose"
+  | "clubTopUpDeposit"
+  | "clubWithdrawDeposit"
+  | "clubOpenDeposit"
   | "liveRegister"
   | "livePause"
   | "liveResume"
@@ -256,6 +263,9 @@ export function buildPlan(
     clubSettleMarket: "FinalResolution",
     clubSettleMultiMarket: "MultiFinal",
     clubClose: "Club",
+    clubTopUpDeposit: "Club",
+    clubWithdrawDeposit: "Club",
+    clubOpenDeposit: "Club",
     liveRegister: "BinaryMarket",
     livePause: "BinaryMarket",
     liveResume: "OrderBook",
@@ -298,7 +308,8 @@ export function buildPlan(
         target.kind === "DisputedMultiProposal"
       ? obj(obj(target.data.proposal).terms)
       : undefined;
-  const instrument = terms
+  // Club deposit plans set the deposit token here.
+  let instrument = terms
     ? obj(terms.collateral)
     : target.data.instrument
       ? obj(target.data.instrument)
@@ -424,6 +435,22 @@ export function buildPlan(
   const clubMember = (club: Contract, who: string) => {
     if (!list(club.data.members).includes(who))
       throw new Error("That wallet is not a member of this club.");
+  };
+  /** The club's deposit escrow, disclosed from the catalog; it also sets
+   * the deposit token for registry context. */
+  const depositEscrow = (club: Contract) => {
+    const state = clubDeposit(club);
+    if (!state) throw new Error("Open the club's deposit first.");
+    const escrow = catalog.contracts.find(
+      (c) => c.kind === "ClubDeposit" && c.id === state.escrow,
+    );
+    if (!escrow) throw new Error("Contract is stale. Refresh and try again.");
+    use(escrow);
+    instrument = obj(escrow.data.instrument);
+    return { state, escrow };
+  };
+  const clubOwner = (club: Contract, message: string) => {
+    if (club.data.owner !== party) throw new Error(message);
   };
   const walletValue = () => {
     const w = text(v.wallet).trim();
@@ -1431,6 +1458,10 @@ export function buildPlan(
           !list(club.data.admins).includes(party)
         )
           throw new Error("Only club admins can create markets in this club.");
+        if (depositShort(club))
+          throw new Error(
+            "The club's security deposit is below its minimum; the owner must top it up to create markets.",
+          );
         proof = { policy: use(club), evidence: [] };
       } else if (!mayCreate(creation, party))
         throw new Error(
@@ -1584,6 +1615,17 @@ export function buildPlan(
         throw new Error(
           "The club has more members than a private club allows.",
         );
+      // Under a deposit rule a public club needs the public minimum; the
+      // owner tops up first. Nothing is refunded on becoming private.
+      const rule = depositRule(target.data.depositRule);
+      if (
+        kind === "PublicClub" &&
+        rule &&
+        raw(clubDeposit(target)?.amount ?? "0") < raw(rule.publicMinimum)
+      )
+        throw new Error(
+          `Top up the deposit to the public minimum of ${rule.publicMinimum} first.`,
+        );
       choice = "Club_SetKind";
       args = { registry: use(registry), replacementKind: kind };
       break;
@@ -1641,6 +1683,76 @@ export function buildPlan(
       root = single(catalog.contracts, "ClubRegistry");
       choice = "ClubRegistry_CloseClub";
       args = { owner: party, club: target.id, factory: use(factory) };
+      // The whole deposit goes back to the owner. Only a funded deposit
+      // moves tokens and needs registry context; otherwise the choice gets
+      // empty extra arguments.
+      const funded =
+        !!clubDeposit(target) &&
+        raw(depositEscrow(target).state.amount) > BigInt(0);
+      if (funded) context = true;
+      else args.extraArgs = emptyExtraArgs;
+      break;
+    }
+    case "clubTopUpDeposit": {
+      // The owner pays from their account in the deposit token, from the
+      // registry factory the deposit already uses.
+      clubOwner(target, "Only the club owner can top up the deposit.");
+      const { state, escrow } = depositEscrow(target);
+      const value = positive(),
+        minimum = depositMinimum(target);
+      if (minimum && raw(state.amount) + raw(value) < raw(minimum))
+        throw new Error(
+          `The deposit must reach this club type's minimum of ${minimum}.`,
+        );
+      const balance = single(
+        owned.filter(
+          (c) =>
+            c.kind === "AssetBalance" &&
+            c.data.owner === party &&
+            sameInstrument(c.data.instrument, escrow.data.instrument) &&
+            (escrow.data.factory == null ||
+              c.data.factory === escrow.data.factory),
+        ),
+        "AssetBalance",
+      );
+      if (raw(value) > raw(balance.data.available))
+        throw new Error("Amount exceeds available balance.");
+      choice = "Club_TopUpDeposit";
+      args = { balance: use(balance), amount: value };
+      context = true;
+      break;
+    }
+    case "clubWithdrawDeposit": {
+      // The owner takes out the deposit above the current type's minimum,
+      // once no club market is live.
+      clubOwner(target, "Only the club owner can withdraw the deposit.");
+      const { state } = depositEscrow(target);
+      const factory = clubFactory(target);
+      if (liveMarkets(factory).length)
+        throw new Error("Settle every club market before withdrawing deposit.");
+      const value = positive(),
+        excess = raw(state.amount) - raw(depositMinimum(target) ?? "0");
+      if (raw(value) > excess)
+        throw new Error(
+          `You can withdraw at most ${amount(excess > BigInt(0) ? excess : BigInt(0))}.`,
+        );
+      choice = "Club_WithdrawDeposit";
+      args = { factory: use(factory), amount: value };
+      context = true;
+      break;
+    }
+    case "clubOpenDeposit": {
+      // Clubs created before the deposit rule open an empty escrow through
+      // the registry, which also applies the rule to the club.
+      clubOwner(target, "Only the club owner can open its deposit.");
+      if (clubDeposit(target))
+        throw new Error("This club already has a deposit.");
+      const registry = single(catalog.contracts, "ClubRegistry");
+      if (!depositRule(obj(registry.data.rules).deposit))
+        throw new Error("Club deposits are not set up yet.");
+      root = registry;
+      choice = "ClubRegistry_OpenDeposit";
+      args = { owner: party, club: target.id };
       break;
     }
     case "liveRegister": {
@@ -1914,7 +2026,7 @@ export function buildPlan(
     }
     case "setClubRules": {
       operator();
-      const rules = clubRules(v);
+      const rules = clubRules(v, target);
       choice = "ClubRegistry_SetRules";
       args = { replacementRules: rules };
       break;
@@ -2181,7 +2293,7 @@ export function excludedBy(policy: Contract, who: string) {
 
 /** Club rules from a form: every limit a whole number within the contract
  * bounds (member caps up to 256, admins up to 64). */
-export function clubRules(values: RecordValue) {
+export function clubRules(values: RecordValue, registry?: Contract) {
   const read = (name: string, max: number) => {
     const n = Number(text(values[name]));
     if (!Number.isInteger(n) || n < 1 || n > max)
@@ -2199,5 +2311,52 @@ export function clubRules(values: RecordValue) {
         throw new Error("Club rules: clubShareBps must be between 0 and 5000.");
       return String(n);
     })(),
+    deposit: clubDepositRule(values, registry),
   };
 }
+
+/** The deposit rule from a rules form: empty minimums mean no rule. The
+ * token is one of the registry's admitted assets (`depositAsset`, its
+ * position) until a rule is set; after that the token stays and the rule
+ * can't be removed, as on the ledger. Example: minimums 100 and 200. */
+function clubDepositRule(values: RecordValue, registry?: Contract) {
+  const current = registry
+    ? depositRule(obj(registry.data.rules).deposit)
+    : null;
+  const entered = (name: string) =>
+    typeof values[name] === "string" ? String(values[name]).trim() : "";
+  const privateMinimum = entered("depositPrivateMinimum"),
+    publicMinimum = entered("depositPublicMinimum");
+  if (!privateMinimum && !publicMinimum) {
+    if (current)
+      throw new Error(
+        "Club rules: the deposit rule can't be removed once set.",
+      );
+    return null;
+  }
+  const valid = (value: string) => /^\d{1,28}(?:\.\d{1,10})?$/.test(value);
+  if (
+    !valid(privateMinimum) ||
+    !valid(publicMinimum) ||
+    raw(privateMinimum) <= BigInt(0) ||
+    raw(privateMinimum) > raw(publicMinimum)
+  )
+    throw new Error(
+      "Club rules: deposit minimums must be positive, the public one at least the private one.",
+    );
+  let instrument = current?.instrument;
+  if (!instrument) {
+    const assets = registry ? list(registry.data.assets).map(obj) : [];
+    const chosen = assets[Number(entered("depositAsset") || "0")];
+    if (!chosen)
+      throw new Error("Club rules: choose an admitted deposit token.");
+    instrument = obj(chosen.instrument);
+  }
+  return { instrument, privateMinimum, publicMinimum };
+}
+
+/** Extra arguments for a choice that moves no tokens: no registry context. */
+export const emptyExtraArgs = {
+  context: { values: {} },
+  meta: { values: {} },
+};

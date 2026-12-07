@@ -2594,5 +2594,20 @@
   "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.": "Nobody proposed an outcome. From {value0} an admin with no role in this market can void it, and holders get the Invalid payout.",
   "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.": "Voided: nobody proposed an outcome within 60 days, so the market resolved as Invalid.",
   "Making the club private removes its listing and pending join requests. Private clubs allow up to {value0} members.": "Making the club private removes its listing and pending join requests. Private clubs allow up to {value0} members.",
-  "Public clubs can be listed and allow up to {value0} members.": "Public clubs can be listed and allow up to {value0} members."
+  "Public clubs can be listed and allow up to {value0} members.": "Public clubs can be listed and allow up to {value0} members.",
+  "Deposit: {value0}": "Deposit: {value0}",
+  "Minimum for this club type: {value0}": "Minimum for this club type: {value0}",
+  "This club has no deposit yet. Open it, then top it up.": "This club has no deposit yet. Open it, then top it up.",
+  "You can withdraw the deposit above the minimum once every club market is settled.": "You can withdraw the deposit above the minimum once every club market is settled.",
+  "Closing refunds the whole deposit of {value0} to you, removes the club and frees your club slot. Members keep their positions. A closed club cannot be reopened.": "Closing refunds the whole deposit of {value0} to you, removes the club and frees your club slot. Members keep their positions. A closed club cannot be reopened.",
+  "Club deposits are in {value0}. The token can't change and the deposit rule can't be removed; the minimums can.": "Club deposits are in {value0}. The token can't change and the deposit rule can't be removed; the minimums can.",
+  "Leave both deposit minimums empty for no deposit. Once set, the token can't change and the deposit rule can't be removed.": "Leave both deposit minimums empty for no deposit. Once set, the token can't change and the deposit rule can't be removed.",
+  "Nothing is refunded. Withdraw the deposit above the private minimum once every club market is settled.": "Nothing is refunded. Withdraw the deposit above the private minimum once every club market is settled.",
+  "Making the club public needs a deposit of at least {value0}. Top it up first.": "Making the club public needs a deposit of at least {value0}. Top it up first.",
+  "The club's deposit is below its minimum, so new markets fail until the owner tops it up.": "The club's deposit is below its minimum, so new markets fail until the owner tops it up.",
+  "Open deposit": "Open deposit",
+  "Withdraw deposit": "Withdraw deposit",
+  "Deposit token": "Deposit token",
+  "Private club deposit minimum": "Private club deposit minimum",
+  "Public club deposit minimum": "Public club deposit minimum"
 }
