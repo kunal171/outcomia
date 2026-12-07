@@ -137,6 +137,7 @@ test("filters survive the address; bad values fall back", () => {
     range: "7",
     query: "btc & eth",
     token: USDC,
+    gameday: true,
   };
   const search = m.writeFilters("?market=1", f);
   assert.ok(search.includes("market=1"));
@@ -147,6 +148,37 @@ test("filters survive the address; bad values fall back", () => {
     { ...m.DEFAULT_FILTERS },
   );
   assert.equal(m.writeFilters("", m.DEFAULT_FILTERS), "");
+});
+test("GameDay live markets are left out unless asked for", () => {
+  const live = (name, days, status = "open") => ({
+    ...item(name, days, status),
+    gameday: true,
+  });
+  const listed = [
+    ...all,
+    live("Home score next", 0.1),
+    live("Away score next", 0.1),
+    live("Home score first", -1, "resolved"),
+  ];
+  const pick = (over = {}) =>
+    m.filterMarkets(listed, { ...m.DEFAULT_FILTERS, ...over }, NOW);
+  const shown = (over) => pick(over).list.map((i) => i.name);
+  // Hidden by default: from the list and from every tab count.
+  assert.deepEqual(shown(), names());
+  assert.deepEqual(pick().stages, m.filterMarkets(all, m.DEFAULT_FILTERS, NOW).stages);
+  // The switch says how many match the current tab and search.
+  assert.equal(pick().gameday, 2);
+  assert.equal(pick({ stage: "resolved" }).gameday, 1);
+  assert.equal(pick({ query: "away" }).gameday, 1);
+  // Switched on, they list and count like any market.
+  assert.ok(shown({ gameday: true }).includes("Home score next"));
+  assert.equal(
+    pick({ gameday: true }).stages.find(([s]) => s === "live")[1],
+    pick().stages.find(([s]) => s === "live")[1] + 2,
+  );
+  assert.equal(m.readFilters("?gameday=1").gameday, true);
+  assert.equal(m.readFilters("?gameday=yes").gameday, false);
+  assert.equal(m.writeFilters("", { ...m.DEFAULT_FILTERS, gameday: true }), "?gameday=1");
 });
 test("closeCountdown: compact time to close, closed once trading is over", () => {
   const { closeCountdown } = loadTypeScript(
