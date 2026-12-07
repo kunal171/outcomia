@@ -65,6 +65,18 @@ export function desiredOutcome(spec, goals, over, abandoned) {
   return over ? "no" : null;
 }
 
+/** The markets the bot reopens once it is quiet: ones it paused itself and
+ * that no result is due for. A decided market whose result could not be sent
+ * yet (say, the evidence upload failed) stays paused until it settles. */
+export function reopenable(rows, pausedByBot, decided) {
+  return rows.filter(
+    (r) =>
+      r.state === "paused" &&
+      pausedByBot.includes(r.spec.slug) &&
+      !decided.has(r.spec.slug),
+  );
+}
+
 /** The pair of markets on the next goal at `score` (one per team), with a
  * rough fair YES price for the seed bids: the chance of another goal in the
  * minutes left (about 2.6 goals a match), split between the teams. GameDay

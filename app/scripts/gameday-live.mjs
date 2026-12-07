@@ -68,6 +68,7 @@ import {
   fromEspn,
   nextGoal,
   reconcileGoals,
+  reopenable,
   regulationScore,
 } from "./support/live-feed.mjs";
 
@@ -847,7 +848,34 @@ async function run(fixtureId) {
           decisions.push({ r, want: target, correction: true });
       }
     }
+    // A decided market never trades again, even before its result is sent.
+    const decided = new Set(decisions.map((d) => d.r.spec.slug));
     if (decisions.length) {
+      try {
+        await settle(decisions);
+      } catch (e) {
+        // Most often the evidence upload failed. Stop trading what is
+        // decided and settle it on a later pass; the rest of this pass still
+        // runs, so results already proposed are finalized on time.
+        log(`settle deferred: ${String(e.message ?? e).split("\n")[0]}`);
+        const trading = decisions.filter((d) => d.r.state === "trading");
+        try {
+          if (
+            await sendTx(
+              `pause ${trading.length} (result deferred)`,
+              await Promise.all(
+                trading.map((d) => live.pauseLive(B, me, false, d.r.address)),
+              ),
+              [bot],
+            )
+          )
+            for (const d of trading) d.r.state = "paused";
+        } catch (e) {
+          log(`pause failed: ${String(e.message ?? e).split("\n")[0]}`);
+        }
+      }
+    }
+    async function settle(decisions) {
       const evidence = Buffer.from(
         JSON.stringify(
           {
@@ -937,9 +965,7 @@ async function run(fixtureId) {
       !stopped &&
       now >= state.quietAfter
     ) {
-      for (const r of rows.filter(
-        (r) => r.state === "paused" && state.pausedByBot.includes(r.spec.slug),
-      )) {
+      for (const r of reopenable(rows, state.pausedByBot, decided)) {
         const snap = await sh.readSharedBook(B, r.address);
         const cancels = snap
           ? await live.cancelAllLive(B, snap, me, false)

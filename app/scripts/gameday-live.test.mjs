@@ -216,6 +216,25 @@ test("each market's outcome follows the goals, full time and abandonment", () =>
   assert.equal(out(goalSpec(1, "away"), false, true), "yes");
 });
 
+test("a decided market stays paused until its result is sent", () => {
+  const row = (slug, state) => ({ spec: { slug }, state });
+  const rows = [
+    row("goal-1-home", "paused"),
+    row("goal-1-away", "paused"),
+    row("goal-2-home-1-0", "paused"),
+    row("goal-2-away-1-0", "trading"),
+    row("goal-3-home-1-1", "paused"),
+  ];
+  const pausedByBot = ["goal-1-home", "goal-1-away", "goal-2-home-1-0"];
+  // The first goal decided goal-1-*, but its evidence upload failed.
+  const decided = new Set(["goal-1-home", "goal-1-away"]);
+  assert.deepEqual(
+    feed.reopenable(rows, pausedByBot, decided).map((r) => r.spec.slug),
+    ["goal-2-home-1-0"],
+  );
+  assert.deepEqual(feed.reopenable(rows, pausedByBot, new Set()).length, 3);
+});
+
 test("the next-goal pair is named from the score", () => {
   const names = (h, a, minute) =>
     feed
