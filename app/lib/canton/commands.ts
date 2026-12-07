@@ -10,6 +10,8 @@ import {
   factoryRefKey,
   interfaceId,
   liveMarkets,
+  liveFixture,
+  liveSeconds,
   clubPenaltyDue,
   multiDisputeRuling,
   multiResult,
@@ -118,7 +120,15 @@ export type Action =
   | "clubSetKind"
   | "clubSettleMarket"
   | "clubSettleMultiMarket"
-  | "clubClose";
+  | "clubClose"
+  | "liveRegister"
+  | "livePause"
+  | "liveResume"
+  | "liveCancel"
+  | "liveSettle"
+  | "liveCorrect"
+  | "liveOperatorAdd"
+  | "liveOperatorRemove";
 export type Intent = { action: Action; target: string; values?: RecordValue };
 export type Command = {
   ExerciseCommand: {
@@ -246,6 +256,14 @@ export function buildPlan(
     clubSettleMarket: "FinalResolution",
     clubSettleMultiMarket: "MultiFinal",
     clubClose: "Club",
+    liveRegister: "BinaryMarket",
+    livePause: "BinaryMarket",
+    liveResume: "OrderBook",
+    liveCancel: "LimitOrder",
+    liveSettle: "BinaryMarket",
+    liveCorrect: "ResolutionProposal",
+    liveOperatorAdd: "LiveOperators",
+    liveOperatorRemove: "LiveOperators",
   };
   if (target.kind !== expected[intent.action])
     throw new Error("Action does not match this contract type.");
@@ -454,6 +472,22 @@ export function buildPlan(
         use(o);
         return o;
       });
+  /** How this wallet may run GameDay live markets: an active protocol admin
+   * presents the protocol, a live operator the deployment's operator list. */
+  const liveAuthority = () => {
+    if (admins.includes(party)) return { tag: "AsAdmin", value: policy.id };
+    const desk = single(catalog.contracts, "LiveOperators");
+    if (!list(desk.data.liveOperators).includes(party))
+      throw new Error("Only an admin or a live operator can run live markets.");
+    return { tag: "AsLiveOperator", value: use(desk) };
+  };
+  const liveOnly = (c: Contract) => {
+    if (!liveFixture(c)) throw new Error("This market is not a live market.");
+  };
+  /** True before a market's fallback resolver may act; live settling and
+   * corrections stop then. */
+  const primary = (t: RecordValue) =>
+    !t.fallback || Date.now() < Date.parse(text(obj(t.fallback).availableAt));
   const indexedIn = (book: Contract) => {
     if (!list(book.data.orders).some((r) => obj(r).order === target.id))
       throw new Error("Order is no longer open.");
@@ -1607,6 +1641,165 @@ export function buildPlan(
       root = single(catalog.contracts, "ClubRegistry");
       choice = "ClubRegistry_CloseClub";
       args = { owner: party, club: target.id, factory: use(factory) };
+      break;
+    }
+    case "liveRegister": {
+      // The creator, while an admin, makes a public protocol-root market the
+      // live market of one fixture: its match ID in the live feed.
+      notFactoryMarket();
+      creator();
+      if (target.data.access != null)
+        throw new Error("Only public markets can be live.");
+      if (liveFixture(target)) throw new Error("This market is already live.");
+      if (target.data.status !== "Draft" && target.data.status !== "Open")
+        throw new Error("Only a draft or open market can be live.");
+      if (integer(terms!.resolutionDelaySeconds) > BigInt(liveSeconds))
+        throw new Error("A live market's review delay is at most 15 minutes.");
+      if (!primary(terms!))
+        throw new Error("The fallback resolver has taken over this market.");
+      const settings = disputeSettings(),
+        regular = integer(settings.data.publicWindowSeconds),
+        window =
+          target.data.disputeWindowSeconds != null
+            ? integer(target.data.disputeWindowSeconds)
+            : regular < BigInt(liveSeconds)
+              ? regular
+              : BigInt(liveSeconds);
+      if (window > BigInt(liveSeconds))
+        throw new Error(
+          "A live market's dispute window is at most 15 minutes.",
+        );
+      const fixture = String(v.fixtureId ?? "").trim();
+      if (!/^[1-9][0-9]{0,17}$/.test(fixture))
+        throw new Error("Enter the match ID from the live feed.");
+      choice = "Binary_RegisterLive";
+      args = {
+        protocol: policy.id,
+        disputes: use(settings),
+        fixtureId: fixture,
+      };
+      break;
+    }
+    case "livePause": {
+      liveOnly(target);
+      const authority = liveAuthority();
+      if (target.data.status !== "Open")
+        throw new Error("Only an open market can be paused.");
+      choice = "Binary_LivePause";
+      args = { actor: party, authority };
+      break;
+    }
+    case "liveResume": {
+      // A paused live market reopens through its book, once no order rests
+      // on it, so nobody trades against prices from before the pause.
+      const market = find("BinaryMarket");
+      liveOnly(market);
+      const authority = liveAuthority();
+      if (market.data.status !== "Paused")
+        throw new Error("Only a paused market can reopen.");
+      if (Date.parse(text(obj(market.data.terms).closeAt)) <= Date.now())
+        throw new Error("Trading cutoff has passed.");
+      if (list(target.data.orders).length)
+        throw new Error("Cancel every resting order first.");
+      choice = "OrderBook_ResumeLive";
+      args = { actor: party, authority, market: use(market) };
+      break;
+    }
+    case "liveCancel": {
+      // Once a live market stops trading, an admin or live operator sends a
+      // resting order back to its owner. The wallet must see the order and,
+      // for a buy, the owner's account, as the operator does.
+      root = find("OrderBook");
+      if (!list(root.data.orders).some((r) => obj(r).order === target.id))
+        throw new Error("Order is no longer open.");
+      // The market's one current record: the market itself, or its proposal,
+      // dispute or final result.
+      const records = all.filter(
+        (c) =>
+          (c.kind === "BinaryMarket" ||
+            c.kind === "ResolutionProposal" ||
+            c.kind === "DisputedProposal" ||
+            c.kind === "FinalResolution") &&
+          sameMarket(c, key),
+      );
+      if (records.length !== 1)
+        throw new Error("Market record is stale. Refresh and try again.");
+      const stopped = records[0];
+      liveOnly(stopped);
+      if (stopped.kind === "BinaryMarket" && stopped.data.status === "Open")
+        throw new Error("Trading is open: pause the market first.");
+      const tag = {
+        BinaryMarket: "StoppedMarket",
+        ResolutionProposal: "StoppedProposal",
+        DisputedProposal: "StoppedDispute",
+        FinalResolution: "StoppedFinal",
+      }[stopped.kind as string];
+      choice = "OrderBook_CancelLive";
+      args = {
+        actor: party,
+        authority: liveAuthority(),
+        stopped: { tag, value: use(stopped) },
+        order: target.id,
+        balance:
+          target.data.side === "Buy"
+            ? use(account(text(target.data.owner)))
+            : null,
+      };
+      context = true;
+      break;
+    }
+    case "liveSettle": {
+      // Stop trading and propose the result in one step, before or after the
+      // close time. The operator finalizes it after at most 15 minutes.
+      liveOnly(target);
+      const authority = liveAuthority();
+      if (!target.data.openedAt)
+        throw new Error(
+          "Only a previously opened market can propose resolution.",
+        );
+      if (!primary(terms!))
+        throw new Error("The fallback resolver has taken over this market.");
+      choice = "Binary_SettleLive";
+      args = {
+        actor: party,
+        authority,
+        disputes: use(disputeSettings()),
+        outcome: resolutionOutcome(v.outcome),
+        evidence: evidence(v.evidence),
+      };
+      break;
+    }
+    case "liveCorrect": {
+      liveOnly(target);
+      const authority = liveAuthority();
+      if (
+        Date.now() >= Date.parse(text(target.data.finalizableAt)) ||
+        !primary(terms!)
+      )
+        throw new Error("Correction window is closed.");
+      choice = "ResolutionProposal_LiveCorrect";
+      args = {
+        actor: party,
+        authority,
+        replacementOutcome: resolutionOutcome(v.outcome),
+        replacementEvidence: evidence(v.evidence),
+      };
+      break;
+    }
+    case "liveOperatorAdd":
+    case "liveOperatorRemove": {
+      admin();
+      const wallet = walletValue(),
+        named = list(target.data.liveOperators),
+        adding = intent.action === "liveOperatorAdd";
+      if (adding && named.includes(wallet))
+        throw new Error("That party is already a live operator.");
+      if (!adding && !named.includes(wallet))
+        throw new Error("That party is not a live operator.");
+      if (adding && named.length >= 64)
+        throw new Error("A deployment has at most 64 live operators.");
+      choice = adding ? "LiveOperators_Add" : "LiveOperators_Remove";
+      args = { admin: party, roles: policy.id, party: wallet };
       break;
     }
     case "clubPolicy":
