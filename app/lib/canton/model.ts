@@ -26,6 +26,7 @@ export const templates = {
   MultiLot: "Outcomia.MultiOutcome:MultiLot",
   MultiProposal: "Outcomia.MultiOutcome:MultiProposal",
   MultiFinal: "Outcomia.MultiOutcome:MultiFinal",
+  DisputedMultiProposal: "Outcomia.MultiOutcome:DisputedMultiProposal",
   MultiBook: "Outcomia.MultiOrders:MultiBook",
   MultiOrder: "Outcomia.MultiOrders:MultiOrder",
   MultiTradeFill: "Outcomia.MultiOrders:MultiTradeFill",
@@ -101,6 +102,7 @@ export const publicKinds: Kind[] = [
   "MultiReserve",
   "MultiSettledReserve",
   "MultiProposal",
+  "DisputedMultiProposal",
   "MultiFinal",
   "MultiBook",
   "DisputeSettings",
@@ -114,6 +116,7 @@ export const multiKinds: Kind[] = [
   "MultiSettledReserve",
   "MultiLot",
   "MultiProposal",
+  "DisputedMultiProposal",
   "MultiFinal",
   "MultiBook",
   "MultiOrder",
@@ -126,7 +129,8 @@ export function isMulti(c: Contract): boolean {
 export function finalRecord(c: Contract): RecordValue {
   return c.kind === "FinalResolution" ||
     c.kind === "MultiFinal" ||
-    c.kind === "DisputedProposal"
+    c.kind === "DisputedProposal" ||
+    c.kind === "DisputedMultiProposal"
     ? obj(c.data.proposal)
     : c.data;
 }
@@ -152,6 +156,23 @@ export function multiResult(value: unknown): { winner: number | null } {
   if (r.tag === "InvalidResult") return { winner: null };
   if (r.tag !== "Winner") throw new Error("Invalid multi-outcome result.");
   return { winner: Number(integer(r.value)) };
+}
+/** The result a multi-outcome record pays: a dispute's ruling or expiry
+ * replaces the proposed result. Example: Blue proposed, overturned to Red. */
+export function finalMultiResult(c: Contract): { winner: number | null } {
+  const dispute =
+    c.kind === "MultiFinal" && c.data.dispute ? obj(c.data.dispute) : null;
+  return multiResult(dispute ? dispute.result : finalRecord(c).result);
+}
+/** A multi-outcome ruling as the ledger encodes it: MultiUphold,
+ * MultiRuleInvalid, or MultiOverturn with a zero-based outcome index. */
+export function multiDisputeRuling(value: unknown, outcomes: number) {
+  if (value === "MultiUphold" || value === "MultiRuleInvalid")
+    return { tag: value, value: {} };
+  const index = Number(value);
+  if (Number.isInteger(index) && index >= 0 && index < outcomes)
+    return { tag: "MultiOverturn", value: String(index) };
+  throw new Error("Choose uphold, another outcome, or invalid.");
 }
 export function obj(value: unknown): RecordValue {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -290,7 +311,8 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
     const identity =
       kind === "FinalResolution" ||
       kind === "MultiFinal" ||
-      kind === "DisputedProposal"
+      kind === "DisputedProposal" ||
+      kind === "DisputedMultiProposal"
         ? obj(data.proposal)
         : kind === "InviteListPolicy" || kind === "Club"
           ? { operator: data.operator, protocolName: obj(data.ref).namespace }
@@ -337,7 +359,24 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
       if (n < 2 || n > 8 || list(t.outcomeCriteria).length !== n)
         throw new Error("Invalid multi-outcome terms.");
     }
-    if (kind === "MultiProposal") multiResult(data.result);
+    if (kind === "MultiProposal") {
+      multiResult(data.result);
+      text(data.disputeEndsAt);
+    }
+    if (kind === "DisputedMultiProposal") {
+      const proposal = obj(data.proposal);
+      text(obj(proposal.terms).question);
+      multiResult(proposal.result);
+      text(data.disputer);
+      raw(data.bondAmount);
+      text(data.ruleBy);
+      text(data.expiresAt);
+    }
+    if (kind === "MultiFinal" && data.dispute) {
+      const r = obj(data.dispute);
+      text(r.disputer);
+      multiResult(r.result);
+    }
     if (kind === "MultiSettledReserve") {
       multiResult(data.result);
       list(data.outstanding).forEach(integer);

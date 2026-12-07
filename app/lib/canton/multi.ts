@@ -115,7 +115,8 @@ export type MultiPosition = {
 
 /** A holder's multi-outcome lots grouped by market, labelled from the market's
  * terms, with the claim value once its settled reserve exists. The latest
- * market record (final over proposal over market) supplies the labels. */
+ * market record (final over dispute over proposal over market) supplies the
+ * labels. */
 export function multiPositions(
   contracts: Contract[],
   owned: Contract[],
@@ -135,7 +136,12 @@ export function multiPositions(
       return undefined;
     }
   };
-  const rank = { MultiMarket: 1, MultiProposal: 2, MultiFinal: 3 } as const;
+  const rank = {
+    MultiMarket: 1,
+    MultiProposal: 2,
+    DisputedMultiProposal: 3,
+    MultiFinal: 4,
+  } as const;
   return [...groups].map(([key, lots]) => {
     const record = contracts
       .filter((c) => c.kind in rank && keyOf(c) === key)
