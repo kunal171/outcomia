@@ -18,6 +18,7 @@ import {
   sameInstrument,
   resolverEligible,
   single,
+  strandedAt,
   templateId,
   text,
   type Catalog,
@@ -105,7 +106,9 @@ export type Action =
   | "updateDisputes"
   | "multiDispute"
   | "multiRule"
-  | "multiExpireDispute";
+  | "multiExpireDispute"
+  | "voidStranded"
+  | "multiVoidStranded";
 export type Intent = { action: Action; target: string; values?: RecordValue };
 export type Command = {
   ExerciseCommand: {
@@ -225,6 +228,8 @@ export function buildPlan(
     multiDispute: "MultiProposal",
     multiRule: "DisputedMultiProposal",
     multiExpireDispute: "DisputedMultiProposal",
+    voidStranded: "BinaryMarket",
+    multiVoidStranded: "MultiMarket",
   };
   if (target.kind !== expected[intent.action])
     throw new Error("Action does not match this contract type.");
@@ -1148,6 +1153,35 @@ export function buildPlan(
         scopeRoles: use(factory),
         ruling,
       };
+      break;
+    }
+    case "voidStranded":
+    case "multiVoidStranded": {
+      // Sixty days after the resolution time with no proposal, a protocol
+      // admin with no role in the market voids it as Invalid. Factory
+      // markets need an admin outside the issuing factory.
+      admin();
+      const t = obj(target.data.terms),
+        fallback = t.fallback ? obj(t.fallback).resolver : null;
+      if (target.data.openedAt == null)
+        throw new Error("Only a previously opened market can be voided.");
+      if (Date.now() < strandedAt(t))
+        throw new Error("This market cannot be voided yet.");
+      if ([target.data.creator, fallback].includes(party))
+        throw new Error("This admin cannot void this market.");
+      const multi = target.kind === "MultiMarket",
+        scope = multi ? obj(target.data.key).scope : target.data.factory;
+      let scopeRoles: string | null = null;
+      if (scope) {
+        const factory = factoryFor(scope);
+        if (list(factory.data.admins).includes(party))
+          throw new Error(
+            "An admin of the issuing factory cannot void its markets.",
+          );
+        scopeRoles = use(factory);
+      }
+      choice = multi ? "Multi_VoidStranded" : "Binary_VoidStranded";
+      args = { admin: party, roles: policy.id, scopeRoles };
       break;
     }
     case "multiBind":
