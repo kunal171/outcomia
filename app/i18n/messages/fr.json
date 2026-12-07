@@ -1668,6 +1668,7 @@
   "{value0} markets": "{value0} marchés",
   "Close club": "Fermer le club",
   "Close the club": "Fermer le club",
+  "Closing removes the club and frees your club slot. Members keep their positions. A closed club cannot be reopened.": "La fermeture supprime le club et libère votre emplacement de club. Les membres gardent leurs positions. Un club fermé ne peut pas être rouvert.",
   "Closing refunds the whole deposit to you, removes the listing and frees your club slot. Members keep their positions and can still leave. A closed club cannot be reopened.": "La fermeture vous rembourse tout le dépôt, retire l'annonce et libère votre emplacement de club. Les membres gardent leurs positions et peuvent toujours partir. Un club fermé ne peut pas être rouvert.",
   "Club closed": "Club fermé",
   "Club type and closing": "Type de club et fermeture",

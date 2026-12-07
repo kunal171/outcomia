@@ -9,6 +9,8 @@ import {
   marketKey,
   factoryRefKey,
   interfaceId,
+  liveMarkets,
+  clubPenaltyDue,
   multiDisputeRuling,
   multiResult,
   obj,
@@ -113,7 +115,10 @@ export type Action =
   | "multiVoidStranded"
   | "grantCreator"
   | "revokeCreator"
-  | "clubSetKind";
+  | "clubSetKind"
+  | "clubSettleMarket"
+  | "clubSettleMultiMarket"
+  | "clubClose";
 export type Intent = { action: Action; target: string; values?: RecordValue };
 export type Command = {
   ExerciseCommand: {
@@ -238,6 +243,9 @@ export function buildPlan(
     grantCreator: "ClubRegistry",
     revokeCreator: "ClubRegistry",
     clubSetKind: "Club",
+    clubSettleMarket: "FinalResolution",
+    clubSettleMultiMarket: "MultiFinal",
+    clubClose: "Club",
   };
   if (target.kind !== expected[intent.action])
     throw new Error("Action does not match this contract type.");
@@ -1544,6 +1552,61 @@ export function buildPlan(
         );
       choice = "Club_SetKind";
       args = { registry: use(registry), replacementKind: kind };
+      break;
+    }
+    case "clubSettleMarket":
+    case "clubSettleMultiMarket": {
+      // Anyone settles a finished club market: the club factory drops it from
+      // its live markets once the club's fees are withdrawn and no club
+      // penalty is due. The ledger rechecks the book and the scope.
+      const record = finalRecord(target),
+        marketScope = obj(record.key).scope;
+      if (!marketScope) throw new Error("Only club markets are settled.");
+      const factory = factoryFor(marketScope);
+      if (obj(factory.data.policy).tag !== "ByPolicy")
+        throw new Error("Only club markets are settled.");
+      if (
+        !liveMarkets(factory).includes(
+          integer(obj(record.key).marketId).toString(),
+        )
+      )
+        throw new Error("This club market is already settled.");
+      const wanted = marketKey(record),
+        book = single(
+          catalog.contracts.filter(
+            (c) =>
+              c.kind ===
+                (intent.action === "clubSettleMarket"
+                  ? "OrderBook"
+                  : "MultiBook") && sameMarket(c, wanted),
+          ),
+          intent.action === "clubSettleMarket" ? "OrderBook" : "MultiBook",
+        );
+      if (raw(book.data.clubFees ?? "0") > BigInt(0))
+        throw new Error("Withdraw the club's fees from this market first.");
+      if (clubPenaltyDue(target))
+        throw new Error("A club penalty is due on this market.");
+      root = factory;
+      choice =
+        intent.action === "clubSettleMarket"
+          ? "OutcomiaFactory_SettleMarket"
+          : "OutcomiaFactory_SettleMultiMarket";
+      args = { actor: party, final: target.id, book: use(book) };
+      break;
+    }
+    case "clubClose": {
+      // The owner closes a club once every club market is settled; the club
+      // is archived and the owner's club slot is freed.
+      if (target.data.owner !== party)
+        throw new Error("Only the club owner can close it.");
+      const factory = clubFactory(target);
+      if (liveMarkets(factory).length)
+        throw new Error(
+          "Settle every club market first: each must be resolved with its club fees withdrawn.",
+        );
+      root = single(catalog.contracts, "ClubRegistry");
+      choice = "ClubRegistry_CloseClub";
+      args = { owner: party, club: target.id, factory: use(factory) };
       break;
     }
     case "clubPolicy":

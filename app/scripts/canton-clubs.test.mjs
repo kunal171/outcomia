@@ -6,6 +6,7 @@ import { buildPlan } from "../lib/canton/commands.ts";
 import {
   creatorGrant,
   decodeContracts,
+  liveMarkets,
   trackLabel,
 } from "../lib/canton/model.ts";
 import {
@@ -88,8 +89,10 @@ const factory = c("OutcomiaMarketFactory", "club-factory", {
   admins: [owner],
   policy: { tag: "ByPolicy", value: clubRef },
   assets: [{ instrument, admission: "admission" }],
-  nextNumber: "1",
+  nextNumber: "2",
   nextPolicyNumber: "1",
+  // Club market 1 is not settled yet.
+  live: ["1"],
 });
 const scopedKey = {
   operator: d.operator,
@@ -794,5 +797,175 @@ test("owners switch the club type within the registry's caps", () => {
       }),
     ),
     { registry: "registry", replacementKind: "PublicClub" },
+  );
+});
+
+/** The club market's final result: voided, so no dispute. */
+const clubFinal = c("FinalResolution", "club-final", {
+  proposal: { key: scopedKey, terms, outcome: "Invalid" },
+  finalizedAt: "2026-03-01T00:00:00Z",
+  dispute: null,
+  voidedBy: admin,
+});
+const paidBook = { ...clubBook, data: { ...clubBook.data, clubFees: "0" } };
+/** The snapshot with these contracts replacing (by ID) or joining it. */
+const withContracts = (...extra) => ({
+  ...snapshot,
+  contracts: [
+    ...snapshot.contracts.filter((x) => !extra.some((e) => e.id === x.id)),
+    ...extra,
+  ],
+});
+const settle = (contracts, party = bob, action = "clubSettleMarket") =>
+  buildPlan(party, contracts, [], {
+    action,
+    target: action === "clubSettleMarket" ? "club-final" : "club-multi-final",
+  });
+
+test("anyone settles a finished club market once the club's fees are withdrawn", () => {
+  const p = settle(withContracts(clubFinal, paidBook));
+  assert.equal(choice(p), "OutcomiaFactory_SettleMarket");
+  assert.equal(p.command.ExerciseCommand.contractId, "club-factory");
+  assert.deepEqual(args(p), {
+    actor: bob,
+    final: "club-final",
+    book: "club-book",
+  });
+  assert.ok(p.dependencies.includes("club-book"));
+  assert.ok(p.dependencies.includes("club-factory"));
+  assert.throws(
+    () => settle(withContracts(clubFinal, clubBook)),
+    /club's fees/,
+  );
+  const penalized = {
+    ...clubFinal,
+    data: {
+      ...clubFinal.data,
+      voidedBy: null,
+      dispute: { disputer: carol, outcome: "NoWins", clubPenaltyDue: true },
+    },
+  };
+  assert.throws(
+    () => settle(withContracts(penalized, paidBook)),
+    /penalty is due/,
+  );
+  const cleared = {
+    ...penalized,
+    data: {
+      ...penalized.data,
+      dispute: { ...penalized.data.dispute, clubPenaltyDue: false },
+    },
+  };
+  assert.equal(
+    choice(settle(withContracts(cleared, paidBook))),
+    "OutcomiaFactory_SettleMarket",
+  );
+  const settled = { ...factory, data: { ...factory.data, live: [] } };
+  assert.throws(
+    () => settle(withContracts(clubFinal, paidBook, settled)),
+    /already settled/,
+  );
+  // Protocol-root and non-club factory markets have no club to settle.
+  const rootFinal = {
+    ...clubFinal,
+    data: {
+      ...clubFinal.data,
+      proposal: {
+        ...clubFinal.data.proposal,
+        key: { ...scopedKey, scope: null },
+      },
+    },
+  };
+  assert.throws(
+    () => settle(withContracts(rootFinal, paidBook)),
+    /Only club markets/,
+  );
+  const open = {
+    ...factory,
+    data: { ...factory.data, policy: { tag: "Open", value: {} } },
+  };
+  assert.throws(
+    () => settle(withContracts(clubFinal, paidBook, open)),
+    /Only club markets/,
+  );
+  // Another market's book never stands in.
+  const otherBook = {
+    ...paidBook,
+    data: { ...paidBook.data, key: { ...scopedKey, marketId: "2" } },
+  };
+  assert.throws(() => settle(withContracts(clubFinal, otherBook)), /OrderBook/);
+  assert.throws(
+    () =>
+      buildPlan(bob, withContracts(clubFinal, paidBook), [], {
+        action: "clubSettleMultiMarket",
+        target: "club-final",
+      }),
+    /does not match/,
+  );
+});
+
+test("multi-outcome club markets settle with their own book", () => {
+  const multiFinal = c("MultiFinal", "club-multi-final", {
+    proposal: {
+      key: scopedKey,
+      terms: { question: "Who wins?" },
+      result: { tag: "InvalidResult", value: {} },
+    },
+    finalizedAt: "2026-03-01T00:00:00Z",
+    dispute: null,
+    voidedBy: admin,
+  });
+  const multiBook = c("MultiBook", "club-multi-book", {
+    key: scopedKey,
+    clubFees: "0",
+  });
+  // The binary book of the same number is not this market's.
+  const p = settle(
+    withContracts(multiFinal, multiBook, paidBook),
+    owner,
+    "clubSettleMultiMarket",
+  );
+  assert.equal(choice(p), "OutcomiaFactory_SettleMultiMarket");
+  assert.deepEqual(args(p), {
+    actor: owner,
+    final: "club-multi-final",
+    book: "club-multi-book",
+  });
+  const owed = { ...multiBook, data: { ...multiBook.data, clubFees: "0.5" } };
+  assert.throws(
+    () =>
+      settle(withContracts(multiFinal, owed), owner, "clubSettleMultiMarket"),
+    /club's fees/,
+  );
+});
+
+test("the owner closes a club once every club market is settled", () => {
+  const settled = { ...factory, data: { ...factory.data, live: [] } };
+  const close = (party, contracts = withContracts(settled)) =>
+    buildPlan(party, contracts, [club], {
+      action: "clubClose",
+      target: "club",
+    });
+  const p = close(owner);
+  assert.equal(choice(p), "ClubRegistry_CloseClub");
+  assert.equal(p.command.ExerciseCommand.contractId, "registry");
+  assert.deepEqual(args(p), {
+    owner,
+    club: "club",
+    factory: "club-factory",
+  });
+  assert.ok(p.dependencies.includes("club-factory"));
+  assert.throws(() => close(bob), /club owner/);
+  assert.throws(() => close(owner, snapshot), /Settle every club market/);
+});
+
+test("factories decode their live club markets", () => {
+  const [decoded] = decodeContracts([event(factory)], d);
+  assert.deepEqual(liveMarkets(decoded), ["1"]);
+  assert.throws(() =>
+    decodeContracts(
+      [event({ ...factory, data: { ...factory.data, live: ["x"] } })],
+      d,
+    ),
   );
 });
