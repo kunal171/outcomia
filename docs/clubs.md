@@ -19,7 +19,7 @@ Canton has the same club model; see
 | Security deposits (M2a), switching type, settling, closing (M2b) | Live |
 | Outcome disputes on every prediction market (M3) | Live |
 | Penalties for wrong club outcomes (M4) | Next |
-| Multi-outcome club markets | Not built ([#68](https://github.com/kunal171/outcomia/issues/68)) |
+| Multi-outcome club markets | Live ([#200](https://github.com/kunal171/outcomia/pull/200)) |
 
 ## Who can open a club
 

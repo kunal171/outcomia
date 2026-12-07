@@ -6,10 +6,10 @@ settle its permissions, backing, lifecycle and recovery rules.
 
 ## GameDay
 
-Sports markets on the existing contracts. Built: the preview at `/gameday`
-(with a penalty game you can play as shooter or goalkeeper), the list of real
-devnet matches on it, and
-[callouts](prediction-markets.md#callouts). Match pages are not built.
+Sports markets on the existing contracts. Built: `/gameday/live` with the real
+devnet matches, a match page per fixture for [GameDay live](gameday-live.md), a
+penalty game you can play as shooter or goalkeeper, and
+[callouts](prediction-markets.md#callouts).
 
 - **Lock before the action:** each market closes before the part of the match it
   predicts (match result at kickoff, second-half goals at half-time), so a data
@@ -31,8 +31,8 @@ devnet matches on it, and
   operator role, pause and resume, operator cancellation, settling before the
   close time, a match bot). Still to do: an order delay, order expiry,
   first-goalscorer markets and multi-outcome live markets.
-- **Later, needing contract changes:** club GameDay
-  ([#68](https://github.com/kunal171/outcomia/issues/68)).
+- **Club GameDay:** clubs run match markets for their members with binary and
+  multi-outcome club markets ([#200](https://github.com/kunal171/outcomia/pull/200)).
 
 ## Clubs
 
@@ -42,8 +42,6 @@ devnet matches on it, and
   - **M6:** Canton parity.
 
   See [clubs](clubs.md#next-penalties-m4).
-- **Multi-outcome club markets:** the same membership checks on multi-outcome
-  books ([#68](https://github.com/kunal171/outcomia/issues/68)).
 - **Club creation tracks:** only proven users and verified organizations should
   open clubs. The grant, admin approval page and badge are
   [live on Solana](clubs.md#who-can-open-a-club). Everything else here is
