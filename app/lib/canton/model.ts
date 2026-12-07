@@ -178,6 +178,19 @@ export function voided(c: Contract): boolean {
     c.data.voidedBy != null
   );
 }
+/** Unsettled market numbers of a club factory (`OutcomiaMarketFactory.live`):
+ * a club market stays live from creation until it is settled. Other
+ * factories keep the list empty. Example: ["1", "3"]. */
+export function liveMarkets(factory: Contract): string[] {
+  return list(factory.data.live).map((n) => integer(n).toString());
+}
+/** True when a final result still owes the club a penalty (from a dispute
+ * of a club market). Such a market cannot be settled. */
+export function clubPenaltyDue(final: Contract): boolean {
+  return (
+    !!final.data.dispute && obj(final.data.dispute).clubPenaltyDue === true
+  );
+}
 /** The result a multi-outcome record pays: a dispute's ruling or expiry
  * replaces the proposed result. Example: Blue proposed, overturned to Red. */
 export function finalMultiResult(c: Contract): { winner: number | null } {
@@ -458,6 +471,7 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
       list(data.admins).forEach(text);
       integer(data.nextNumber);
       factoryRefKey(data.ref);
+      list(data.live).forEach(integer);
     }
     if (kind === "InviteListPolicy") {
       text(data.manager);
