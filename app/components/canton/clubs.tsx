@@ -13,12 +13,15 @@ import {
 } from "./trading-ui";
 import { FactoryMarketForm } from "./manage";
 import {
+  clubCreatorTracks,
+  creatorGrant,
   factoryRefKey,
   isListedClub,
   isVerifiedListing,
   list,
   obj,
   text,
+  trackLabel,
   type Contract,
   type RecordValue,
 } from "../../lib/canton/model";
@@ -96,6 +99,67 @@ const ownedCount = (registry: Contract | undefined, party?: string) =>
       .find((e) => e[0] === party) ?? [])[1] ?? 0,
   );
 
+/** Protocol admins approve wallets to open clubs and revoke approvals
+ * (`ClubRegistry.creators`). The ledger records the track; the admin checks
+ * its rule first. */
+function ClubCreators({ registry }: { registry: Contract }) {
+  const { t, locale } = useI18n();
+  const granted = list(registry.data.creators)
+    .map(list)
+    .map(([wallet, grant]) => ({ wallet: text(wallet), grant: obj(grant) }));
+  return (
+    <section className="canton-panel">
+      <h2>{t("Club creators")}</h2>
+      <p>
+        {t(
+          "Only approved wallets can open clubs or accept club ownership. Check the track's rule before approving. Revoking stops new clubs; existing clubs keep running.",
+        )}
+      </p>
+      <h3>{t("Approve a wallet")}</h3>
+      <ActionForm
+        label="Approve"
+        fields={[
+          { name: "wallet", label: "Wallet" },
+          {
+            name: "track",
+            label: "Track",
+            value: clubCreatorTracks[0][0],
+            options: clubCreatorTracks.map(([value, label]) => ({
+              value,
+              label,
+            })),
+          },
+        ]}
+        build={(v) => ({
+          action: "grantCreator",
+          target: registry.id,
+          values: { wallet: v.wallet, track: v.track },
+        })}
+      />
+      <h3>{t("Approved wallets")}</h3>
+      {granted.map(({ wallet, grant }) => (
+        <p key={wallet}>
+          <Party id={wallet} /> ·{" "}
+          {t("{value0} · approved by {value1} on {value2}", {
+            value0: t(trackLabel(grant.track)),
+            value1: text(grant.grantedBy),
+            value2: new Date(text(grant.grantedAt)).toLocaleDateString(locale),
+          })}{" "}
+          <ActionButton
+            label="Revoke"
+            intent={{
+              action: "revokeCreator",
+              target: registry.id,
+              values: { wallet },
+            }}
+          />
+        </p>
+      ))}
+      {!granted.length ? <p>{t("No wallets are approved yet.")}</p> : null}
+    </section>
+  );
+}
+
 /** Clubs this wallet belongs to or is invited to, and club creation. */
 export function CantonClubs() {
   const s = useCantonTrading(),
@@ -115,7 +179,8 @@ export function CantonClubs() {
     protocolAdmin = !!party && list(protocol?.data.admins).includes(party),
     operator = !!party && party === s.catalog?.deployment.operator,
     rules = registry ? obj(registry.data.rules) : null,
-    owned = ownedCount(registry, party);
+    owned = ownedCount(registry, party),
+    grant = creatorGrant(registry, party);
   return (
     <TradingFrame title="Clubs">
       <div className="canton-grid">
@@ -244,8 +309,20 @@ export function CantonClubs() {
         ) : null}
         <section className="canton-panel">
           <h2>{t("Create a club")}</h2>
-          {registry ? (
+          {registry && !grant ? (
+            <p>
+              {t(
+                "Opening a club needs approval. There are nine ways to qualify.",
+              )}{" "}
+              <Link href="/clubs/open">{t("How to open a club")}</Link>
+            </p>
+          ) : registry && grant ? (
             <>
+              <p>
+                {t("Approved to open clubs: {value0} track.", {
+                  value0: t(trackLabel(grant.track)),
+                })}
+              </p>
               <ActionForm
                 label="Create club"
                 fields={[
@@ -328,6 +405,9 @@ export function CantonClubs() {
             ))}
             {!catalogClubs.length ? <p>{t("No listings to review.")}</p> : null}
           </section>
+        ) : null}
+        {protocolAdmin && registry ? (
+          <ClubCreators registry={registry} />
         ) : null}
         {operator && registry && rules ? (
           <section className="canton-panel">
@@ -457,7 +537,10 @@ export function CantonClub({ clubId }: { clubId: string }) {
       tools={<Link href="/canton/clubs">{t("Clubs")}</Link>}
     >
       <p>
-        <ClubFacts club={club} />
+        <ClubFacts club={club} />{" "}
+        <span className="ui-badge">
+          {t(trackLabel(club.data.creatorTrack))}
+        </span>
       </p>
       <div className="canton-grid">
         <section className="canton-panel">
@@ -543,10 +626,21 @@ export function CantonClub({ clubId }: { clubId: string }) {
             })}
           </dl>
           {club.data.pendingOwner === party ? (
-            <ActionButton
-              label="Accept ownership"
-              intent={{ action: "clubAcceptOwnership", target: club.id }}
-            />
+            creatorGrant(
+              s.catalog?.contracts.find((c) => c.kind === "ClubRegistry"),
+              party,
+            ) ? (
+              <ActionButton
+                label="Accept ownership"
+                intent={{ action: "clubAcceptOwnership", target: club.id }}
+              />
+            ) : (
+              <p>
+                {t(
+                  "Accepting ownership needs approval to open clubs. Ask an Outcomia admin to approve your wallet.",
+                )}
+              </p>
+            )
           ) : null}
           {isOwner && club.data.pendingOwner ? (
             <ActionButton

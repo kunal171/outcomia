@@ -477,6 +477,7 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
         throw new Error("Invalid club type.");
       integer(data.memberCap);
       integer(data.adminCap);
+      trackLabel(data.creatorTrack);
     }
     if (kind === "ClubRegistry") {
       const r = obj(data.rules);
@@ -485,6 +486,13 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
       integer(r.maxOwnedClubs);
       integer(r.maxClubAdmins);
       list(data.owned);
+      list(data.creators).forEach((entry) => {
+        const [wallet, grant] = list(entry);
+        text(wallet);
+        trackLabel(obj(grant).track);
+        text(obj(grant).grantedBy);
+        text(obj(grant).grantedAt);
+      });
     }
     if (kind === "Protocol") {
       list(data.admins).forEach(text);
@@ -602,6 +610,37 @@ export function resolverEligible(
   );
 }
 
+/** How a wallet qualified to open clubs (`ClubCreatorTrack`), with the
+ * labels the Solana club pages use. */
+export const clubCreatorTracks = [
+  ["Leaderboard", "Leaderboard"],
+  ["Official", "Official"],
+  ["ActiveMember", "Active member"],
+  ["Forecaster", "Forecaster"],
+  ["GraduatedMember", "Graduated member"],
+  ["Vouched", "Vouched"],
+  ["Creator", "Creator"],
+  ["Stake", "Stake"],
+  ["Event", "Event"],
+] as const;
+/** The label of a ledger track. Example: "ActiveMember" → "Active member". */
+export function trackLabel(value: unknown): string {
+  const row = clubCreatorTracks.find(([track]) => track === value);
+  if (!row) throw new Error("Invalid club creator track.");
+  return row[1];
+}
+/** A wallet's club creator grant in the registry (`ClubRegistry.creators`,
+ * a Daml map encoded as [wallet, grant] pairs), or null without one. */
+export function creatorGrant(
+  registry: Contract | undefined,
+  party?: string,
+): RecordValue | null {
+  if (!registry || !party) return null;
+  const entry = list(registry.data.creators)
+    .map(list)
+    .find((e) => e[0] === party);
+  return entry ? obj(entry[1]) : null;
+}
 /** A public club with a listing. The app's catalog discloses these (and
  * never private clubs) so wallets can discover them and protocol admins can
  * review pending listings. */

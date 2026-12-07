@@ -4,6 +4,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildPlan } from "../lib/canton/commands.ts";
 import {
+  creatorGrant,
+  decodeContracts,
+  trackLabel,
+} from "../lib/canton/model.ts";
+import {
   d as base,
   instrument,
   terms,
@@ -12,6 +17,7 @@ import {
   balance,
   admission,
   roots,
+  event,
 } from "./fixtures/canton.mjs";
 
 const d = { ...base, factoryPackageId: "f".repeat(64) };
@@ -44,6 +50,14 @@ const registry = c("ClubRegistry", "registry", {
   },
   // DA.Map encodes as [key, value] pairs.
   owned: [[owner, "2"]],
+  creators: [owner, bob, carol].map((wallet) => [
+    wallet,
+    {
+      track: "Official",
+      grantedBy: admin,
+      grantedAt: "2026-01-01T00:00:00Z",
+    },
+  ]),
 });
 const club = c("Club", "club", {
   operator: d.operator,
@@ -64,6 +78,7 @@ const club = c("Club", "club", {
   adminCap: "5",
   listing: null,
   requests: [],
+  creatorTrack: "Official",
 });
 const factory = c("OutcomiaMarketFactory", "club-factory", {
   operator: d.operator,
@@ -129,7 +144,7 @@ const standard = {
   quantityLot: "1",
 };
 
-test("any wallet creates a club through the registry", () => {
+test("a wallet with a creator grant creates a club through the registry", () => {
   const p = plan(carol, "createClub", { name: "Book club" }, "registry", []);
   assert.equal(choice(p), "ClubRegistry_CreateClub");
   assert.deepEqual(args(p), {
@@ -625,5 +640,106 @@ test("only the operator sets a bounded club share on club books", () => {
   assert.throws(
     () => bookPlan(d.operator, "clubSetShare", { bps: "5001" }),
     /0 to 5,000/,
+  );
+});
+
+/** The snapshot with the registry's grants replaced. */
+const withCreators = (creators) => ({
+  ...snapshot,
+  contracts: snapshot.contracts.map((x) =>
+    x.id === "registry" ? { ...x, data: { ...x.data, creators } } : x,
+  ),
+});
+const grants = (wallets) =>
+  list(registry.data.creators).filter(([w]) => wallets.includes(w));
+function list(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+test("creating a club or accepting ownership needs a creator grant", () => {
+  const noCarol = withCreators(grants([owner, bob]));
+  assert.throws(
+    () =>
+      buildPlan(carol, noCarol, [], {
+        action: "createClub",
+        target: "registry",
+        values: { name: "Book club" },
+      }),
+    /club creator grant/,
+  );
+  const nominated = { ...club, data: { ...club.data, pendingOwner: bob } };
+  assert.throws(
+    () =>
+      buildPlan(bob, withCreators(grants([owner, carol])), [nominated], {
+        action: "clubAcceptOwnership",
+        target: "club",
+      }),
+    /club creator grant/,
+  );
+});
+
+test("protocol admins grant and revoke club creators", () => {
+  const dave = "dave::4";
+  const p = plan(
+    admin,
+    "grantCreator",
+    { wallet: dave, track: "Forecaster" },
+    "registry",
+    [],
+  );
+  assert.equal(choice(p), "ClubRegistry_GrantCreator");
+  assert.equal(p.command.ExerciseCommand.contractId, "registry");
+  assert.deepEqual(args(p), {
+    admin,
+    roles: "policy",
+    wallet: dave,
+    track: "Forecaster",
+  });
+  assert.deepEqual(p.dependencies.sort(), ["policy", "registry"]);
+  const grantFails = (party, values, pattern) =>
+    assert.throws(
+      () => plan(party, "grantCreator", values, "registry", []),
+      pattern,
+    );
+  grantFails(owner, { wallet: dave, track: "Official" }, /administrator/);
+  grantFails(admin, { wallet: carol, track: "Event" }, /already has/);
+  grantFails(admin, { wallet: dave, track: "Wizard" }, /track/);
+  grantFails(admin, { wallet: "dave", track: "Official" }, /Canton party/);
+  const r = plan(admin, "revokeCreator", { wallet: carol }, "registry", []);
+  assert.equal(choice(r), "ClubRegistry_RevokeCreator");
+  assert.deepEqual(args(r), { admin, roles: "policy", wallet: carol });
+  assert.throws(
+    () => plan(admin, "revokeCreator", { wallet: dave }, "registry", []),
+    /no club creator grant/,
+  );
+  assert.throws(
+    () => plan(owner, "revokeCreator", { wallet: carol }, "registry", []),
+    /administrator/,
+  );
+});
+
+test("registries and clubs decode their grants and creator track", () => {
+  const decoded = decodeContracts([event(registry), event(club)], d);
+  assert.deepEqual(
+    decoded.map((x) => x.kind),
+    ["ClubRegistry", "Club"],
+  );
+  assert.equal(creatorGrant(decoded[0], carol)?.track, "Official");
+  assert.equal(creatorGrant(decoded[0], "dave::4"), null);
+  assert.equal(creatorGrant(undefined, carol), null);
+  assert.equal(trackLabel("ActiveMember"), "Active member");
+  const badGrant = {
+    ...registry,
+    data: {
+      ...registry.data,
+      creators: [[carol, { track: "Wizard", grantedBy: admin, grantedAt: "" }]],
+    },
+  };
+  assert.throws(() => decodeContracts([event(badGrant)], d), /track/);
+  assert.throws(() =>
+    decodeContracts(
+      [event({ ...club, data: { ...club.data, creatorTrack: null } })],
+      d,
+    ),
   );
 });
