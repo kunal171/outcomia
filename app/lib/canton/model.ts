@@ -157,6 +157,27 @@ export function multiResult(value: unknown): { winner: number | null } {
   if (r.tag !== "Winner") throw new Error("Invalid multi-outcome result.");
   return { winner: Number(integer(r.value)) };
 }
+/** How long after its resolution time a market with no proposal waits before
+ * an admin may void it: 60 days, as on Solana. */
+export const strandedSeconds = 5184000;
+/** When a market with no proposal can be voided, in milliseconds: 60 days
+ * after the latest of its close, earliest resolution and fallback start.
+ * Example: closes 1 Jan 2027, fallback from 2 Jan → voidable from 3 Mar. */
+export function strandedAt(terms: RecordValue): number {
+  const close = Date.parse(text(terms.closeAt)),
+    earliest = Date.parse(text(terms.earliestResolutionAt ?? terms.closeAt)),
+    fallback = terms.fallback
+      ? Date.parse(text(obj(terms.fallback).availableAt))
+      : close;
+  return Math.max(close, earliest, fallback) + strandedSeconds * 1000;
+}
+/** True for a final record an admin created by voiding a stranded market. */
+export function voided(c: Contract): boolean {
+  return (
+    (c.kind === "FinalResolution" || c.kind === "MultiFinal") &&
+    c.data.voidedBy != null
+  );
+}
 /** The result a multi-outcome record pays: a dispute's ruling or expiry
  * replaces the proposed result. Example: Blue proposed, overturned to Red. */
 export function finalMultiResult(c: Contract): { winner: number | null } {
@@ -376,6 +397,20 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
       const r = obj(data.dispute);
       text(r.disputer);
       multiResult(r.result);
+    }
+    if (
+      (kind === "FinalResolution" || kind === "MultiFinal") &&
+      data.voidedBy != null
+    ) {
+      text(data.voidedBy);
+      const p = obj(data.proposal);
+      if (
+        data.dispute ||
+        (kind === "MultiFinal"
+          ? multiResult(p.result).winner !== null
+          : p.outcome !== "Invalid")
+      )
+        throw new Error("Invalid voided market.");
     }
     if (kind === "MultiSettledReserve") {
       multiResult(data.result);
