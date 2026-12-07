@@ -182,9 +182,11 @@ export function CantonTradingProvider({ children }: { children: ReactNode }) {
             context.network !== session.networkId
           )
             throw new Error("Registry context identity mismatch.");
-          plan.command.ExerciseCommand.choiceArgument.extraArgs = obj(
-            context.extraArgs,
-          );
+          // Disclosure-only plans take no extraArgs; their choice has none.
+          if (!plan.disclosureOnly)
+            plan.command.ExerciseCommand.choiceArgument.extraArgs = obj(
+              context.extraArgs,
+            );
 
           disclosed.push(
             ...list(context.disclosedContracts).map((value) => {

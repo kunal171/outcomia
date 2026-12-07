@@ -17,6 +17,7 @@ import {
   orderQuote,
   raw,
   resolverEligible,
+  resultOutcome,
   sameMarket,
   text,
   type Contract,
@@ -224,6 +225,7 @@ export function marketRecords(contracts: Contract[]) {
   for (const kind of [
     "BinaryMarket",
     "ResolutionProposal",
+    "DisputedProposal",
     "FinalResolution",
     "MultiMarket",
     "MultiProposal",
@@ -304,7 +306,8 @@ export function MarketList() {
                     c.kind === "FinalResolution" || c.kind === "MultiFinal"
                       ? ""
                       : c.kind === "ResolutionProposal" ||
-                          c.kind === "MultiProposal"
+                          c.kind === "MultiProposal" ||
+                          c.kind === "DisputedProposal"
                         ? "ui-badge-warn"
                         : data.status === "Open"
                           ? "ui-badge-accent"
@@ -314,10 +317,12 @@ export function MarketList() {
                   {t(
                     c.kind === "FinalResolution" || c.kind === "MultiFinal"
                       ? "Finalized"
-                      : c.kind === "ResolutionProposal" ||
-                          c.kind === "MultiProposal"
-                        ? "Review period"
-                        : String(data.status),
+                      : c.kind === "DisputedProposal"
+                        ? "Disputed"
+                        : c.kind === "ResolutionProposal" ||
+                            c.kind === "MultiProposal"
+                          ? "Review period"
+                          : String(data.status),
                   )}
                 </span>
                 {Array.isArray(terms.outcomes) ? (
@@ -529,8 +534,32 @@ export function Balances() {
     s.owned,
     wallet.session?.partyId ?? "",
   );
+  // Forfeited dispute bonds this wallet (the treasury) may claim.
+  const forfeits = s.owned.filter(
+    (c) =>
+      c.kind === "BondForfeit" &&
+      c.data.beneficiary === wallet.session?.partyId,
+  );
   return (
     <TradingFrame title="Trading balances" level={2}>
+      {forfeits.length ? (
+        <section className="canton-panel">
+          <h3>{t("Forfeited dispute bonds")}</h3>
+          <ul>
+            {forfeits.map((f) => (
+              <li key={f.id}>
+                <span className="ui-num">
+                  {text(f.data.amount)} {text(obj(f.data.instrument).id)}
+                </span>{" "}
+                <ActionButton
+                  label="Claim"
+                  intent={{ action: "claimBond", target: f.id }}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <div className="canton-balances">
         {rows.map(({ key, instrument, admission, balance }) => {
           return (
@@ -615,8 +644,25 @@ export function MarketDetail({ marketId }: { marketId: string }) {
       !!factory &&
       Array.isArray(factory.data.admins) &&
       factory.data.admins.includes(party);
+  // Disputes are ruled by a protocol admin with no part in the market: not
+  // its creator, a resolver, the disputer or an admin of its factory.
+  const ruler =
+    current.kind === "DisputedProposal" &&
+    admin &&
+    !!party &&
+    ![
+      data.creator,
+      data.proposedBy,
+      current.data.disputer,
+      terms.fallback ? obj(terms.fallback).resolver : null,
+    ].includes(party) &&
+    !(scoped && factoryAdmin);
+  const settings = s.catalog?.contracts.find(
+    (c) => c.kind === "DisputeSettings",
+  );
   const manage =
     operator ||
+    ruler ||
     (scoped
       ? factoryAdmin
       : admin &&
@@ -661,16 +707,24 @@ export function MarketDetail({ marketId }: { marketId: string }) {
           {t(
             current.kind === "FinalResolution"
               ? "Finalized"
-              : current.kind === "ResolutionProposal"
-                ? "Review period"
-                : String(data.status),
+              : current.kind === "DisputedProposal"
+                ? "Disputed"
+                : current.kind === "ResolutionProposal"
+                  ? "Review period"
+                  : String(data.status),
           )}
         </span>
         <span>{text(obj(terms.collateral).id)}</span>
         {current.kind !== "BinaryMarket" ? (
-          <strong>{t(String(data.outcome))}</strong>
+          <strong>{t(resultOutcome(current))}</strong>
         ) : null}
       </div>
+      <DisputeStatus
+        current={current}
+        lots={lots}
+        party={party}
+        collateral={text(obj(terms.collateral).id)}
+      />
       <nav className="canton-tabs" aria-label={t("Market sections")}>
         {["Trade", "Positions", "Rules", ...(manage ? ["Manage"] : [])].map(
           (label) => (
@@ -921,12 +975,39 @@ export function MarketDetail({ marketId }: { marketId: string }) {
                   ) : null}
                 </>
               )}
+              {settings ? (
+                <ActionForm
+                  label="Set dispute window"
+                  fields={[
+                    {
+                      name: "minutes",
+                      label: "Dispute window (minutes)",
+                      value: String(
+                        Number(
+                          data.disputeWindowSeconds ??
+                            settings.data.publicWindowSeconds,
+                        ) / 60,
+                      ),
+                    },
+                  ]}
+                  build={(v) => ({
+                    action: "setDisputeWindow",
+                    target: current.id,
+                    values: {
+                      windowSeconds: String(Math.round(Number(v.minutes) * 60)),
+                    },
+                  })}
+                />
+              ) : null}
             </section>
           ) : null}
           {current.kind === "ResolutionProposal" ? (
             <section className="canton-panel">
               <p>
                 {t("Review ends")}: {text(data.finalizableAt)}
+              </p>
+              <p>
+                {t("Dispute window ends")}: {text(data.disputeEndsAt)}
               </p>
               {(scoped
                 ? factoryAdmin
@@ -935,7 +1016,8 @@ export function MarketDetail({ marketId }: { marketId: string }) {
                 <ResolutionForm action="correct" target={current.id} />
               ) : null}
               {operator &&
-              Date.now() >= Date.parse(text(data.finalizableAt)) ? (
+              Date.now() >= Date.parse(text(data.finalizableAt)) &&
+              Date.now() >= Date.parse(text(data.disputeEndsAt)) ? (
                 <ActionButton
                   label="Finalize result"
                   intent={{ action: "finalize", target: current.id }}
@@ -951,6 +1033,46 @@ export function MarketDetail({ marketId }: { marketId: string }) {
           resolverEligible(data, party) ? (
             <section className="canton-panel">
               <ResolutionForm action="fallbackPropose" target={current.id} />
+            </section>
+          ) : null}
+          {ruler && Date.now() < Date.parse(text(current.data.expiresAt)) ? (
+            <section className="canton-panel">
+              <ActionForm
+                label="Rule on dispute"
+                fields={[
+                  {
+                    name: "ruling",
+                    label: "Ruling",
+                    options: [
+                      {
+                        value: "Uphold",
+                        label: t("Uphold: {value0}", {
+                          value0: t(String(data.outcome)),
+                        }),
+                      },
+                      ...(["YesWins", "NoWins"] as const)
+                        .filter((o) => o !== data.outcome)
+                        .map((o) => ({
+                          value: o,
+                          label: t("Overturn to {value0}", {
+                            value0: o === "YesWins" ? "YES" : "NO",
+                          }),
+                        })),
+                      ...(data.outcome !== "Invalid"
+                        ? [{ value: "RuleInvalid", label: "Invalid" }]
+                        : []),
+                    ],
+                  },
+                ]}
+                build={(v) => ({
+                  action: "rule",
+                  target: current.id,
+                  values:
+                    v.ruling === "Uphold" || v.ruling === "RuleInvalid"
+                      ? { ruling: v.ruling }
+                      : { ruling: "Overturn", outcome: v.ruling },
+                })}
+              />
             </section>
           ) : null}
           {operator && current.kind === "FinalResolution" && reserve ? (
@@ -1162,6 +1284,128 @@ function OrderEntry({
       </fieldset>
     </form>
   );
+}
+/** Dispute state shown above every tab: the open window and the holder's
+ * dispute button, an open dispute's deadlines, or how a dispute ended. */
+function DisputeStatus({
+  current,
+  lots,
+  party,
+  collateral,
+}: {
+  current: Contract;
+  lots: Contract[];
+  party?: string;
+  collateral: string;
+}) {
+  const s = useCantonTrading(),
+    { t, locale } = useI18n(),
+    [confirm, setConfirm] = useState(false);
+  const when = (value: unknown) =>
+    new Date(text(value)).toLocaleString(locale, { timeZone: "UTC" }) + " UTC";
+  const settings = s.catalog?.contracts.find(
+    (c) => c.kind === "DisputeSettings",
+  );
+  if (current.kind === "ResolutionProposal") {
+    if (Date.now() >= Date.parse(text(current.data.disputeEndsAt)))
+      return (
+        <p className="canton-panel canton-dispute">
+          {t("The dispute window ended on {value0} with no dispute.", {
+            value0: when(current.data.disputeEndsAt),
+          })}
+        </p>
+      );
+    const holder = lots.some(
+      (c) => integer(c.data.yes) + integer(c.data.no) > BigInt(0),
+    );
+    return (
+      <section className="canton-panel canton-dispute">
+        <p>
+          {t(
+            "Holders can dispute the proposed outcome until {value0}. Payouts wait until then.",
+            { value0: when(current.data.disputeEndsAt) },
+          )}
+        </p>
+        {holder && settings ? (
+          confirm ? (
+            <>
+              <p>
+                {t(
+                  "The bond is refunded if an admin overturns the outcome or rules the market invalid. It goes to the treasury if the outcome is upheld or nobody rules. A market can be disputed once.",
+                )}
+              </p>
+              <ActionButton
+                label="Yes, dispute and pay the bond"
+                intent={{ action: "dispute", target: current.id }}
+              />
+            </>
+          ) : (
+            <button
+              className="canton-action"
+              type="button"
+              disabled={!s.catalog?.deployment.trading}
+              onClick={() => setConfirm(true)}
+            >
+              {t("Dispute this outcome (bond {value0})", {
+                value0: `${text(settings.data.bondUnits)} ${collateral}`,
+              })}
+            </button>
+          )
+        ) : null}
+      </section>
+    );
+  }
+  if (current.kind === "DisputedProposal") {
+    const proposal = obj(current.data.proposal),
+      terms = obj(proposal.terms),
+      stakeholder =
+        !!party &&
+        [
+          s.catalog?.deployment.operator,
+          proposal.creator,
+          proposal.proposedBy,
+          current.data.disputer,
+          terms.fallback ? obj(terms.fallback).resolver : null,
+        ].includes(party);
+    return (
+      <section className="canton-panel canton-dispute">
+        <p>
+          {t(
+            "Admins rule by {value0}. If nobody rules by {value1}, the market becomes invalid and the bond goes to the treasury.",
+            {
+              value0: when(current.data.ruleBy),
+              value1: when(current.data.expiresAt),
+            },
+          )}
+        </p>
+        {stakeholder &&
+        Date.now() >= Date.parse(text(current.data.expiresAt)) ? (
+          <ActionButton
+            label="Expire dispute"
+            intent={{ action: "expireDispute", target: current.id }}
+          />
+        ) : null}
+      </section>
+    );
+  }
+  if (current.kind === "FinalResolution" && current.data.dispute) {
+    const record = obj(current.data.dispute),
+      ruling = record.ruling ? obj(record.ruling).tag : null;
+    return (
+      <p className="canton-panel canton-dispute">
+        {t(
+          ruling === "Uphold"
+            ? "Dispute upheld: the proposed outcome stands"
+            : ruling === "Overturn"
+              ? "Dispute won: an admin chose another outcome"
+              : ruling === "RuleInvalid"
+                ? "Dispute won: an admin ruled the market invalid"
+                : "No admin ruled in time, so the market is invalid and the bond went to the treasury.",
+        )}
+      </p>
+    );
+  }
+  return null;
 }
 function ResolutionForm({
   action,

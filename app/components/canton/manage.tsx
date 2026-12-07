@@ -1,8 +1,9 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useCantonWallet } from "../canton-wallet-provider";
 import { useCantonTrading } from "./trading-provider";
-import { ActionForm, TradingFrame, type Field } from "./trading-ui";
+import { ActionForm, TradingFrame, marketLink, type Field } from "./trading-ui";
 import { list, obj, text, type Contract } from "../../lib/canton/model";
 import { mayCreate } from "../../lib/canton/commands";
 import { parseOutcomes } from "../../lib/canton/multi";
@@ -24,6 +25,17 @@ export function CantonManage() {
           c.kind === "OutcomiaMarketFactory" &&
           obj(c.data.policy).tag !== "ByPolicy",
       ) ?? [];
+  // Open disputes, soonest ruling deadline first.
+  const disputes = (
+      s.catalog?.contracts.filter((c) => c.kind === "DisputedProposal") ?? []
+    ).sort(
+      (a, b) =>
+        Date.parse(text(a.data.ruleBy)) - Date.parse(text(b.data.ruleBy)),
+    ),
+    disputeSettings = s.catalog?.contracts.find(
+      (c) => c.kind === "DisputeSettings",
+    ),
+    days = (seconds: unknown) => String(Number(text(seconds)) / 86400);
   const fields: Field[] = [
     { name: "question", label: "Question", type: "textarea" },
     {
@@ -121,8 +133,72 @@ export function CantonManage() {
               }}
             />
           </section>
+          <section className="canton-panel">
+            <h2>{t("Disputes")}</h2>
+            <p>
+              {t(
+                "Disputes waiting for a ruling, soonest deadline first. Open a market to rule; its creator, resolvers and club admins cannot.",
+              )}
+            </p>
+            {disputes.length ? (
+              <ul>
+                {disputes.map((c) => (
+                  <li key={c.id}>
+                    <Link href={marketLink(c)}>
+                      {text(obj(obj(c.data.proposal).terms).question)}
+                    </Link>{" "}
+                    <span className="ui-num">
+                      {new Date(text(c.data.ruleBy)).toISOString()}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>{t("No disputes are waiting for a ruling.")}</p>
+            )}
+          </section>
           {party === s.catalog?.deployment.operator ? (
             <div className="canton-grid">
+              {disputeSettings ? (
+                <section className="canton-panel">
+                  <h2>{t("Outcome disputes")}</h2>
+                  <p>
+                    {t(
+                      "Applies to new proposals and disputes. Windows and deadlines already running keep their length.",
+                    )}
+                  </p>
+                  <ActionForm
+                    label="Save dispute settings"
+                    fields={[
+                      {
+                        name: "publicWindowDays",
+                        label: "Other markets' dispute window (days)",
+                        value: days(disputeSettings.data.publicWindowSeconds),
+                      },
+                      {
+                        name: "factoryWindowDays",
+                        label: "Club market dispute window (days)",
+                        value: days(disputeSettings.data.factoryWindowSeconds),
+                      },
+                      {
+                        name: "bondUnits",
+                        label: "Dispute bond (whole collateral tokens)",
+                        value: text(disputeSettings.data.bondUnits),
+                      },
+                      {
+                        name: "treasury",
+                        label: "Treasury wallet",
+                        value: text(disputeSettings.data.treasury),
+                      },
+                    ]}
+                    build={(v) => ({
+                      action: "updateDisputes",
+                      target: disputeSettings.id,
+                      values: v,
+                    })}
+                  />
+                </section>
+              ) : null}
               <section className="canton-panel">
                 <h2>{t("Taker fee")}</h2>
                 <ActionForm

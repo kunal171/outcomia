@@ -319,6 +319,10 @@ export async function registryContext(
       "multiMatchFullSet",
       "multiWithdrawFees",
       "clubWithdrawMultiFees",
+      "dispute",
+      "rule",
+      "expireDispute",
+      "claimBond",
     ].includes(action) ||
     party === d.vault
   )
