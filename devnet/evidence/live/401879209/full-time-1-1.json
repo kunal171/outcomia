@@ -1,0 +1,91 @@
+{
+  "fixture": 401879209,
+  "observedAt": "2026-12-07T09:28:44.560Z",
+  "source": "https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=401879209",
+  "regulationScore": {
+    "home": 1,
+    "away": 1
+  },
+  "goalOrder": [
+    "home",
+    "away"
+  ],
+  "decisions": [
+    {
+      "market": "2SbrJFdLusPL3NknXifU5w12EAxkVtJRyd3Jrs1rhNsf",
+      "slug": "goal-3-home-1-1",
+      "outcome": "no",
+      "correction": false
+    },
+    {
+      "market": "B1dQUPNLBCr7xHRZH9EQQnBEzS2WuhyoiWPkrBtKHXtT",
+      "slug": "goal-3-away-1-1",
+      "outcome": "no",
+      "correction": false
+    }
+  ],
+  "response": {
+    "response": [
+      {
+        "fixture": {
+          "id": 401879209,
+          "date": "2026-12-06T16:30Z",
+          "status": {
+            "short": "FT",
+            "long": "Full Time",
+            "elapsed": null
+          }
+        },
+        "league": {
+          "name": "English Premier League"
+        },
+        "teams": {
+          "home": {
+            "id": 367,
+            "name": "Tottenham Hotspur"
+          },
+          "away": {
+            "id": 359,
+            "name": "Arsenal"
+          }
+        },
+        "goals": {
+          "home": 1,
+          "away": 1
+        },
+        "score": {
+          "fulltime": {
+            "home": null,
+            "away": null
+          }
+        },
+        "events": [
+          {
+            "team": {
+              "id": 367
+            },
+            "time": {
+              "elapsed": 37,
+              "extra": null
+            },
+            "period": 1,
+            "type": "Goal",
+            "detail": "Normal Goal"
+          },
+          {
+            "team": {
+              "id": 359
+            },
+            "time": {
+              "elapsed": 74,
+              "extra": null
+            },
+            "period": 2,
+            "type": "Goal",
+            "detail": "Normal Goal"
+          }
+        ]
+      }
+    ]
+  }
+}
