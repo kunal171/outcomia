@@ -743,3 +743,56 @@ test("registries and clubs decode their grants and creator track", () => {
     ),
   );
 });
+
+test("owners switch the club type within the registry's caps", () => {
+  const p = plan(owner, "clubSetKind", { kind: "PrivateClub" });
+  assert.equal(choice(p), "Club_SetKind");
+  assert.deepEqual(args(p), {
+    registry: "registry",
+    replacementKind: "PrivateClub",
+  });
+  assert.ok(p.dependencies.includes("registry"));
+  assert.throws(
+    () => plan(bob, "clubSetKind", { kind: "PrivateClub" }),
+    /club owner/,
+  );
+  assert.throws(
+    () => plan(owner, "clubSetKind", { kind: "PublicClub" }),
+    /already has this type/,
+  );
+  // Two members do not fit a private cap of one.
+  const tight = {
+    ...snapshot,
+    contracts: snapshot.contracts.map((x) =>
+      x.id === "registry"
+        ? {
+            ...x,
+            data: {
+              ...x.data,
+              rules: { ...x.data.rules, privateMemberCap: "1" },
+            },
+          }
+        : x,
+    ),
+  };
+  assert.throws(
+    () =>
+      buildPlan(owner, tight, [club], {
+        action: "clubSetKind",
+        target: "club",
+        values: { kind: "PrivateClub" },
+      }),
+    /more members than a private club allows/,
+  );
+  const privateClub = { ...club, data: { ...club.data, kind: "PrivateClub" } };
+  assert.deepEqual(
+    args(
+      buildPlan(owner, tight, [privateClub], {
+        action: "clubSetKind",
+        target: "club",
+        values: { kind: "PublicClub" },
+      }),
+    ),
+    { registry: "registry", replacementKind: "PublicClub" },
+  );
+});
