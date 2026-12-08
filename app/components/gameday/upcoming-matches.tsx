@@ -83,6 +83,19 @@ export function UpcomingMatches({
                       minute: "2-digit",
                     })}
                   </time>
+                  {detail?.sourceUrl && (
+                    <>
+                      {" "}
+                      ·{" "}
+                      <a
+                        href={detail.sourceUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        ESPN
+                      </a>
+                    </>
+                  )}
                 </p>
               </div>
               {ready ? (

@@ -8,52 +8,74 @@ import {
 } from "../../../../lib/gameday-fixtures";
 
 type Scoreboard = {
-  events?: EspnSummary["header"][];
+  events?: {
+    id: string;
+    date: string;
+    status?: { type?: { state?: string } };
+  }[];
 };
 
-const SCOREBOARD =
-  "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard";
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/all";
 const DAY_MS = 86_400_000;
+const LIMIT = 12;
 
-async function readDay(date: string, after: number): Promise<Fixture[]> {
-  const result = await fetch(`${SCOREBOARD}?dates=${date}`, {
+async function readDay(date: string, after: number) {
+  const result = await fetch(`${ESPN}/scoreboard?dates=${date}`, {
     next: { revalidate: 300 },
     signal: AbortSignal.timeout(5000),
   });
   if (!result.ok) throw new Error("Football schedule unavailable");
   const body = (await result.json()) as Scoreboard;
   return (body.events ?? []).flatMap((event) => {
-    try {
-      const competition = event.competitions[0];
-      if (competition.status.type.state !== "pre") return [];
-      const match = espnMatch({
-        header: {
-          ...event,
-          competitions: [
-            {
-              ...competition,
-              competitors: competition.competitors.map((side) => ({
-                ...side,
-                team: {
-                  ...side.team,
-                  logos:
-                    side.team.logos ??
-                    (side.team.logo
-                      ? [{ href: side.team.logo, rel: ["default"] }]
-                      : []),
-                },
-              })),
-            },
-          ],
-        },
-      });
-      return Number.isSafeInteger(match.fixtureId) && match.kickoff > after
-        ? [{ ...match, close: match.kickoff, live: false, markets: [] }]
-        : [];
-    } catch {
-      return [];
-    }
+    const kickoff = Date.parse(event.date) / 1000;
+    const id = Number(event.id);
+    return typeof event.id === "string" &&
+      /^\d+$/.test(event.id) &&
+      Number.isSafeInteger(id) &&
+      id > 0 &&
+      event.status?.type?.state === "pre" &&
+      kickoff > after
+      ? [{ id, kickoff }]
+      : [];
   });
+}
+
+/** The mixed scoreboard lacks competition metadata. Recheck the ID, kickoff,
+ * status and league against the specific fixture before presenting it. */
+async function readMatch(id: number, after: number): Promise<Fixture | null> {
+  try {
+    const result = await fetch(`${ESPN}/summary?event=${id}`, {
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!result.ok) throw new Error("Match details unavailable");
+    const body = (await result.json()) as EspnSummary;
+    const competition = body.header?.competitions?.[0];
+    if (
+      !competition ||
+      Number(body.header.id) !== id ||
+      !body.header.league?.name
+    )
+      throw new Error("Match identity or competition unavailable");
+    if (
+      competition.status.type.state !== "pre" ||
+      /POSTPONED|CANCELLED|CANCELED|ABANDONED|SUSPENDED|DELAYED/.test(
+        competition.status.type.name ?? "",
+      )
+    )
+      return null;
+    const match = espnMatch(body);
+    if (!match.home || !match.away || !(match.kickoff > after)) return null;
+    return {
+      ...match,
+      close: match.kickoff,
+      live: false,
+      markets: [],
+      sourceUrl: `https://www.espn.com/soccer/match/_/gameId/${id}`,
+    };
+  } catch {
+    throw new Error("Match details unavailable");
+  }
 }
 
 export async function GET() {
@@ -78,9 +100,21 @@ export async function GET() {
   const ordered = successful
     .flatMap((result) => result.value)
     .sort((a, b) => a.kickoff - b.kickoff);
-  const fixtures = Array.from(
-    new Map(ordered.map((match) => [match.fixtureId, match])).values(),
-  ).slice(0, 12);
+  const ids = [...new Set(ordered.map((event) => event.id))].slice(0, LIMIT);
+  const matches = await Promise.allSettled(
+    ids.map((id) => readMatch(id, now / 1000)),
+  );
+  if (matches.length && matches.every((match) => match.status === "rejected")) {
+    return Response.json(
+      { error: "Upcoming match details are unavailable" },
+      { status: 503 },
+    );
+  }
+  const fixtures = matches
+    .flatMap((match) =>
+      match.status === "fulfilled" && match.value ? [match.value] : [],
+    )
+    .sort((a, b) => a.kickoff - b.kickoff);
   return Response.json(
     { fixtures },
     {

@@ -68,6 +68,7 @@ export interface Fixture {
   home: string;
   away: string;
   competition: string;
+  sourceUrl?: string;
   /** Kickoff, in Unix seconds. */
   kickoff: number;
   /** When its pre-match markets stop trading (the earliest close on chain),
@@ -84,6 +85,7 @@ export interface Fixture {
 const COMPETITIONS: Record<string, string> = {
   "eng.1": "Premier League",
   "esp.1": "LaLiga",
+  "esp.w.1": "Liga F (Women)",
   "ita.1": "Serie A",
   "ger.1": "Bundesliga",
   "fra.1": "Ligue 1",
@@ -99,14 +101,13 @@ export interface EspnSummary {
       date: string;
       status: {
         displayClock?: string;
-        type: { state: string; shortDetail?: string };
+        type: { state: string; shortDetail?: string; name?: string };
       };
       competitors: {
         homeAway: string;
         score?: string;
         team: {
           displayName: string;
-          logo?: string;
           logos?: { href?: string; rel?: string[] }[];
         };
       }[];
