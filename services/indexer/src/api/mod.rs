@@ -1,4 +1,5 @@
 //! HTTP transport and service wiring; query logic is grouped in graphql/.
+mod gameday;
 mod graphql;
 mod limits;
 use crate::auth;
@@ -40,9 +41,8 @@ struct HttpState {
     queries: limits::Gate,
     streams: limits::Gate,
 }
-/// Caps a caller's open sign-in requests. Separate from its query budget, so a
-/// busy page cannot keep someone from signing in.
-async fn limit_sign_in(
+/// Cap a caller's outstanding requests for each account service.
+async fn limit_account_requests(
     State((gate, auth)): State<(limits::Gate, auth::AuthState)>,
     request: axum::extract::Request,
     next: axum::middleware::Next,
@@ -51,7 +51,7 @@ async fn limit_sign_in(
     let Some(_place) = gate.enter(&auth, request.headers()).await else {
         return auth::AuthError(
             StatusCode::TOO_MANY_REQUESTS,
-            "Too many sign-in requests; retry shortly",
+            "Too many requests; retry shortly",
         )
         .into_response();
     };
@@ -183,6 +183,7 @@ pub fn router(pool: PgPool, reads: PgPool, heavy: PgPool, auth: auth::AuthState)
         .limit_complexity(2500)
         .disable_introspection()
         .finish();
+    tokio::spawn(gameday::run(auth.pool.clone()));
     tokio::spawn(async move {
         loop {
             let result = async {
@@ -212,8 +213,14 @@ pub fn router(pool: PgPool, reads: PgPool, heavy: PgPool, auth: auth::AuthState)
         })
         .merge(
             auth::router(auth.clone()).layer(axum::middleware::from_fn_with_state(
+                (limits::Gate::queries(), auth.clone()),
+                limit_account_requests,
+            )),
+        )
+        .merge(
+            gameday::router(auth.clone()).layer(axum::middleware::from_fn_with_state(
                 (limits::Gate::queries(), auth),
-                limit_sign_in,
+                limit_account_requests,
             )),
         )
         .layer(DefaultBodyLimit::max(32768))
