@@ -10,6 +10,11 @@ import {
 } from "../../lib/team-pick";
 import { lineupScore, type MatchScore } from "../../lib/gameday-scoring";
 import { useWalletSession } from "../wallet-session-provider";
+import { useI18n } from "../preferences-provider";
+import {
+  UpcomingMatches,
+  type TeamPickFixture as Fixture,
+} from "./upcoming-matches";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import { getOutcomiaProgram } from "../../lib/outcomia";
@@ -29,7 +34,6 @@ import {
   type ChainEntry,
 } from "../../lib/gameday-chain";
 
-type Fixture = { id: string; title: string; kickoff: number };
 type Team = {
   id: string;
   name: string;
@@ -110,6 +114,8 @@ async function publishPaidEntry(body: object) {
 
 /** Load the live contest separately from the existing fictional replay. */
 export function TeamContests() {
+  const { t } = useI18n();
+  const [showUpcoming, setShowUpcoming] = useState(false);
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
   const [fixture, setFixture] = useState("");
   const [invite, setInvite] = useState<string | null>(null);
@@ -141,18 +147,50 @@ export function TeamContests() {
   }, []);
 
   return (
-    <section className="gd-section" aria-labelledby="gd-contests-title">
-      <h1 className="gd-title" id="gd-contests-title">
-        Pick your matchday XI
-      </h1>
-      <p>
-        Choose 11 confirmed starters and a captain. Join the pool, share an open
-        link, or invite a friend by username.
-      </p>
+    <section
+      className="gd-section gd-team-lobby"
+      aria-labelledby="gd-contests-title"
+    >
+      <header className="gd-team-lobby-header">
+        <div>
+          <h1 className="gd-title" id="gd-contests-title">
+            {t("Pick your matchday XI")}
+          </h1>
+          <p className="ui-lead">
+            {t(
+              "Choose 11 confirmed starters and a captain. Then join the pool or challenge a friend.",
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          className={`ui-btn${showUpcoming ? "" : " ui-btn-primary"}`}
+          aria-expanded={showUpcoming}
+          aria-controls="gd-upcoming-panel"
+          onClick={() => setShowUpcoming((open) => !open)}
+        >
+          {t("Upcoming matches")}
+        </button>
+      </header>
+      <div id="gd-upcoming-panel" hidden={!showUpcoming}>
+        {showUpcoming && (
+          <UpcomingMatches
+            contests={fixtures}
+            onPick={(id) => {
+              setFixture(id);
+              setInvite(null);
+              setShowUpcoming(false);
+              document.getElementById("gd-contest-fixture")?.focus();
+            }}
+          />
+        )}
+      </div>
       {fixtures.length > 0 && (
-        <label>
-          Fixture{" "}
+        <label className="ui-field gd-contest-fixture">
+          <span>{t("Fixture")}</span>
           <select
+            id="gd-contest-fixture"
+            className="ui-select"
             value={fixture}
             onChange={(event) => {
               setFixture(event.target.value);
@@ -172,8 +210,15 @@ export function TeamContests() {
       )}
       {error && <p role="alert">{error}</p>}
       {!ready && <p role="status">Loading fixtures…</p>}
-      {ready && !fixture && !error && (
-        <p>No fixtures with confirmed lineups are available yet.</p>
+      {ready && !fixture && !error && !showUpcoming && (
+        <div className="gd-team-empty">
+          <h2>{t("Waiting for confirmed lineups")}</h2>
+          <p className="gd-note">
+            {t(
+              "You can build your team once both starting lineups are confirmed.",
+            )}
+          </p>
+        </div>
       )}
       {fixture && <FixtureContest key={fixture} id={fixture} invite={invite} />}
     </section>

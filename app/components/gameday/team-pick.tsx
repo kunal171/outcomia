@@ -800,18 +800,14 @@ function Content() {
     } catch {}
   }, []);
   return (
-    <div className="gd" ref={root}>
+    <div className="gd gd-team-page" ref={root}>
       <GameDayTabs active="team" />
       <TeamContests />
-      <details>
-        <summary>Try the team-picking demo</summary>
+      <details className="gd-contest-demo">
+        <summary>{t("Try the team-picking demo")}</summary>
         <div>
           <header className="gd-hero gd-tp-hero">
             <div className="gd-hero-copy">
-              <p className="ui-eyebrow">
-                {t("Team picks")}{" "}
-                <span className="ui-badge ui-badge-accent">{t("Coming soon")}</span>
-              </p>
               <h1 className="gd-title">
                 {t("Pick your XI. Back it against anyone.")}
               </h1>

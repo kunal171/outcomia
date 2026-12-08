@@ -27,7 +27,6 @@ export function GameDayTabs({
           aria-current={active === id ? "page" : undefined}
         >
           {t(label)}
-          {id === "team" && <span className="gd-tab-soon">{t("Soon")}</span>}
         </Link>
       ))}
     </nav>

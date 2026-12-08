@@ -1191,46 +1191,69 @@ section > .evidence-meta {
   width: 48px;
   height: 48px;
 }
-/* Past matches: each market's result in one row. */
+/* Keep market titles on their own line, even on narrow fixture cards. */
 .gd-past-grid {
   align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+}
+.gd-past-card {
+  gap: var(--space-3);
+  min-width: 0;
+}
+.gd-past-card .gd-teams {
+  margin: var(--space-2) 0 0;
+  font-size: clamp(1.125rem, 2vw, 1.4rem);
+}
+.gd-past-card .gd-team-score {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 .gd-past-label {
   color: var(--muted);
   font-size: var(--text-small);
+  font-weight: 600;
 }
 .gd-past-list {
   display: grid;
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .gd-past-market {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-block: var(--space-3);
+}
+.gd-past-market + .gd-past-market {
+  border-top: 1px solid var(--line);
+}
+.gd-past-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gd-past-meta,
+.gd-past-result {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
-.gd-past-name {
-  flex: 1;
-  min-width: 0;
-}
-.gd-past-result {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+.gd-past-meta {
+  justify-content: space-between;
 }
 .gd-past-link {
+  color: var(--accent);
   font-size: var(--text-small);
 }
 .gd-past-live > summary {
   cursor: pointer;
-  color: var(--accent);
   font-size: var(--text-small);
+  font-weight: 600;
 }
 .gd-past-live[open] > summary {
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-2);
 }
 .gd-fixture[data-live="paused"] {
   border-color: rgb(var(--warn-rgb) / 0.4);
