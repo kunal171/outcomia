@@ -56,6 +56,7 @@ function main() {
     `
     UPDATE gameday_fixtures SET match_score=:'score'::jsonb, score_revision=:'revision'::integer
     WHERE id=:'fixture' AND kickoff <= statement_timestamp()
+      AND NOT score_archived
       AND score_revision < :'revision'::integer
       AND (:'state' <> 'live' OR (match_score->>'state' IS DISTINCT FROM 'final'
            AND match_score->>'state' IS DISTINCT FROM 'void'))

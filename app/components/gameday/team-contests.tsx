@@ -8,12 +8,14 @@ import {
   teamIssues,
   type Player,
 } from "../../lib/team-pick";
+import { ARWEAVE_ID } from "../../lib/arweave-read";
 import { lineupScore, type MatchScore } from "../../lib/gameday-scoring";
 import { useWalletSession } from "../wallet-session-provider";
 import { useI18n } from "../preferences-provider";
 import {
   UpcomingMatches,
   type TeamPickFixture as Fixture,
+  type TeamPickSchedule,
 } from "./upcoming-matches";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
@@ -61,6 +63,9 @@ type Board = {
     score: MatchScore | null;
     paidAddress: string | null;
     paidRulesUri: string | null;
+    archives?: Partial<
+      Record<"kickoff" | "result", { id: string; sha256: string }>
+    >;
   };
   teams: Team[];
   signedIn: boolean;
@@ -117,6 +122,7 @@ export function TeamContests() {
   const { t } = useI18n();
   const [showUpcoming, setShowUpcoming] = useState(false);
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
+  const [schedule, setSchedule] = useState<TeamPickSchedule[]>([]);
   const [fixture, setFixture] = useState("");
   const [invite, setInvite] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -126,24 +132,43 @@ export function TeamContests() {
     const params = new URLSearchParams(window.location.search);
     setFixture(params.get("fixture") ?? "");
     setInvite(new URLSearchParams(window.location.hash.slice(1)).get("invite"));
-    request<{ fixtures: Fixture[] }>({ action: "fixtures" }, controller.signal)
-      .then(({ fixtures }) => {
-        setFixtures(fixtures);
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const response = await request<{
+          fixtures: Fixture[];
+          schedule?: TeamPickSchedule[];
+        }>({ action: "fixtures" }, controller.signal);
+        if (controller.signal.aborted) return;
+        setFixtures(response.fixtures);
+        setSchedule(response.schedule ?? []);
+        setError("");
         setFixture(
           (current) =>
             current ||
-            fixtures.find((item) => item.kickoff > Date.now())?.id ||
-            fixtures[0]?.id ||
+            response.fixtures.find((item) => item.kickoff > Date.now())?.id ||
+            response.fixtures[0]?.id ||
             "",
         );
-      })
-      .catch((error: Error) => {
-        if (!controller.signal.aborted) setError(error.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setReady(true);
-      });
-    return () => controller.abort();
+      } catch (error) {
+        if (!controller.signal.aborted)
+          setError(
+            error instanceof Error
+              ? error.message
+              : "GameDay teams are unavailable.",
+          );
+      } finally {
+        if (!controller.signal.aborted) {
+          setReady(true);
+          timer = setTimeout(refresh, 15000);
+        }
+      }
+    }
+    void refresh();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, []);
 
   return (
@@ -176,6 +201,7 @@ export function TeamContests() {
         {showUpcoming && (
           <UpcomingMatches
             contests={fixtures}
+            schedule={schedule}
             onPick={(id) => {
               setFixture(id);
               setInvite(null);
@@ -565,6 +591,7 @@ function FixtureBoard({
             )}
           </p>
         )}
+        <FixtureArchives archives={board.fixture.archives} />
         {paidAddress && !walletMatches && (
           <p>Connect and sign in with a Solana wallet to enter a paid tier.</p>
         )}
@@ -891,6 +918,35 @@ function FixtureBoard({
       </article>
     </div>
   );
+}
+
+function FixtureArchives({
+  archives,
+}: {
+  archives: Board["fixture"]["archives"];
+}) {
+  const { t } = useI18n();
+  const labels = {
+    kickoff: "Kickoff team snapshot",
+    result: "Final result archive",
+  } as const;
+  const links = (["kickoff", "result"] as const).flatMap((kind) => {
+    const archive = archives?.[kind];
+    if (!archive || !ARWEAVE_ID.test(archive.id)) return [];
+    return [
+      <a
+        key={kind}
+        href={`https://turbo-gateway.com/raw/${archive.id}`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t(labels[kind])}
+      </a>,
+    ];
+  });
+  return links.length > 0 ? (
+    <div className="ui-actions gd-note">{links}</div>
+  ) : null;
 }
 
 function MatchResult({

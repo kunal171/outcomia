@@ -28,7 +28,7 @@
     "test:trending": "node scripts/trending.test.mjs",
     "test:guide": "node scripts/guide.test.mjs",
     "test:stats": "node scripts/platform-stats.test.mjs",
-    "test:gameday": "node scripts/gameday.test.mjs && node scripts/gameday-fixtures.test.mjs && node scripts/gameday-live.test.mjs",
+    "test:gameday": "node scripts/gameday.test.mjs && node scripts/gameday-fixtures.test.mjs && node scripts/gameday-live.test.mjs && node scripts/gameday-worker.test.mjs",
     "test:esports": "node scripts/esports.test.mjs",
     "test:transactions": "node scripts/transaction-errors.test.mjs && node scripts/order-funding.test.mjs && node scripts/transaction-status.test.mjs && node scripts/transaction-presence.test.mjs",
     "test:i18n": "node scripts/i18n.test.mjs",

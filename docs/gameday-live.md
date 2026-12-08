@@ -227,3 +227,54 @@ quoted fee. Draws and voids return both stakes in full, including if nobody
 proposes within seven days. Fees are swept to the existing protocol
 treasury. The watcher also retries draws, refunds, and mature settlement
 after a restart.
+
+### Automatic Team Picks worker
+
+Apply the indexer migrations and run the worker on a persistent operator host
+with Node 24, the app's npm dependencies and `psql`. Reuse the indexer's
+PostgreSQL database through libpq. The app polls the indexer every 15 seconds.
+
+```sh
+export PGSERVICE=outcomia
+export GAMEDAY_LEAGUE_IDS=39,140
+export GAMEDAY_ENTRY_MODE=free
+export GAMEDAY_ARCHIVE_KEY=/run/secrets/gameday-arweave.json
+# Load API_FOOTBALL_KEY from the host's secret store first.
+cd app
+node scripts/gameday-worker.mjs
+```
+
+Choose API-Football league IDs with pre-match lineup coverage. The worker
+refreshes today's and tomorrow's UTC schedules every five minutes. It checks
+nearby fixtures every 30 seconds, starting one hour before kickoff. It verifies
+both clubs, the fixture's kickoff and scheduled status, and 11 starters per
+club before opening picks. Team Picks shows this schedule when it has managed
+fixtures. Other GameDay tabs still use their previous feeds. Allow enough
+API-Football requests for schedule and lineup polling.
+
+For paid entry, set `GAMEDAY_ENTRY_MODE=paid`, `GAMEDAY_FEE_BPS`,
+`GAMEDAY_RULES_URL`, `GAMEDAY_RULES_FILE`, `SOLANA_RPC_URL` and
+`GAMEDAY_OPERATOR_KEY`. The URL and file contain the same published paid rules.
+Use the correct chain and operator for that database. Entry opens after the
+roster registration finalizes. A fixture's registered kickoff and roster are
+pinned. If kickoff moves or starters change after paid entry opens, follow
+the published contest rules and use the existing reviewed void workflow as
+needed. Run one funded worker per database. The existing manual commands can
+still operate fixtures that were registered manually.
+
+The kickoff job freezes one document per fixture. It includes public-pool XIs
+and commitments for private XIs, with no account names, recipient IDs or
+invitation tokens. The free draw runs in the indexer. The paid worker draws
+from Solana opt-ins by tier and retries refunds and settlement. Both proceed
+while Arweave publication retries. Uploads use the existing Turbo signing path.
+Fund the archive wallet's Turbo balance for documents above the free limit.
+
+Continue publishing reviewed final stats and, for paid matchups, proposing
+the result using the commands above. Once the free draw and final stats are
+ready, or once all paid entries have finalized as matched or refunded and
+all paid matchups have finalized, the worker publishes a second document.
+It links to the kickoff upload and includes the reviewed score revision and
+match outcomes. Paid results include Solana matchup addresses and the proposal
+evidence references. Queuing the result locks the archived score revision, so
+apply any required corrections before finalizing. The match board displays
+both archive links after Turbo serves the exact uploaded bytes.

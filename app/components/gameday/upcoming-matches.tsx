@@ -6,14 +6,46 @@ import { useGameDayFixtureFeed } from "./use-fixtures";
 
 export type TeamPickFixture = { id: string; title: string; kickoff: number };
 
+export type TeamPickSchedule = TeamPickFixture & { competition: string };
+
 export function UpcomingMatches({
+  contests,
+  schedule,
+  onPick,
+}: {
+  contests: readonly TeamPickFixture[];
+  schedule: readonly TeamPickSchedule[];
+  onPick: (id: string) => void;
+}) {
+  // The worker's fixture IDs are provider-specific. Keep one source for
+  // upcoming rows when managed fixtures are present.
+  if (schedule.length) {
+    const ready = new Set(contests.map(({ id }) => id));
+    return (
+      <MatchList
+        matches={schedule
+          .filter(({ kickoff }) => kickoff > Date.now())
+          .map((match) => ({
+            match,
+            competition: match.competition,
+            detail: null,
+            ready: ready.has(match.id),
+            managed: true,
+          }))}
+        onPick={onPick}
+      />
+    );
+  }
+  return <EspnMatches contests={contests} onPick={onPick} />;
+}
+
+function EspnMatches({
   contests,
   onPick,
 }: {
   contests: readonly TeamPickFixture[];
   onPick: (id: string) => void;
 }) {
-  const { t, locale } = useI18n();
   const { fixtures, failed } = useGameDayFixtureFeed("/api/gameday/upcoming");
   const now = Date.now();
   const matches = new Map(
@@ -48,6 +80,42 @@ export function UpcomingMatches({
     (a, b) => a.match.kickoff - b.match.kickoff,
   );
   return (
+    <MatchList
+      matches={upcoming.map((row) => ({
+        ...row,
+        competition: row.detail?.competition,
+        managed: false,
+      }))}
+      onPick={onPick}
+      failed={failed}
+      loading={!fixtures}
+    />
+  );
+}
+
+type MatchRow = {
+  match: TeamPickFixture;
+  detail:
+    | NonNullable<ReturnType<typeof useGameDayFixtureFeed>["fixtures"]>[number]
+    | null;
+  competition?: string;
+  managed: boolean;
+  ready: boolean;
+};
+
+function MatchList({
+  matches,
+  onPick,
+  failed = false,
+  loading = false,
+}: {
+  matches: MatchRow[];
+  onPick: (id: string) => void;
+  failed?: boolean;
+  loading?: boolean;
+}) {
+  const { t, locale } = useI18n();
+  return (
     <section
       id="gd-upcoming-matches"
       className="gd-upcoming"
@@ -56,9 +124,9 @@ export function UpcomingMatches({
       <h2 id="gd-upcoming-title" className="ui-h2">
         {t("Upcoming matches")}
       </h2>
-      {upcoming.length > 0 ? (
+      {matches.length > 0 ? (
         <ul className="gd-upcoming-list">
-          {upcoming.map(({ match, detail, ready }) => (
+          {matches.map(({ match, detail, competition, managed, ready }) => (
             <li key={match.id} className="gd-upcoming-row">
               <div>
                 <div className="gd-upcoming-name">
@@ -71,8 +139,8 @@ export function UpcomingMatches({
                   <strong>{match.title}</strong>
                 </div>
                 <p className="gd-note">
-                  {detail?.competition && detail.competition !== "Football" && (
-                    <>{detail.competition} · </>
+                  {competition && competition !== "Football" && (
+                    <>{competition} · </>
                   )}
                   <time dateTime={new Date(match.kickoff).toISOString()}>
                     {new Date(match.kickoff).toLocaleString(locale, {
@@ -99,15 +167,26 @@ export function UpcomingMatches({
                 </p>
               </div>
               {ready ? (
-                <button
-                  type="button"
-                  className="ui-btn ui-btn-primary"
-                  onClick={() => onPick(match.id)}
-                >
-                  {t("Pick your team")}
-                </button>
+                <div className="ui-actions">
+                  {managed && (
+                    <span className="gd-note">{t("Lineups confirmed")}</span>
+                  )}
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn-primary"
+                    onClick={() => onPick(match.id)}
+                  >
+                    {t("Pick your team")}
+                  </button>
+                </div>
               ) : (
-                <span className="gd-note">{t("Team picks not open")}</span>
+                <span className="gd-note">
+                  {t(
+                    managed
+                      ? "Waiting for confirmed lineups"
+                      : "Team picks not open",
+                  )}
+                </span>
               )}
             </li>
           ))}
@@ -116,9 +195,9 @@ export function UpcomingMatches({
         <p className="gd-note" role="status">
           {failed
             ? t("The match schedule is unavailable right now.")
-            : fixtures
-              ? t("No upcoming matches are listed yet.")
-              : t("Loading upcoming matches…")}
+            : loading
+              ? t("Loading upcoming matches…")
+              : t("No upcoming matches are listed yet.")}
         </p>
       )}
     </section>

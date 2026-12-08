@@ -175,3 +175,69 @@ async fn invites_acceptance_race_and_kickoff_draw(pool: PgPool) {
     let (_, guest) = call(&app, "", board(&Value::Null)).await;
     assert_eq!(guest["teams"], json!([]));
 }
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "requires isolated PostgreSQL"]
+async fn managed_schedule_hides_staged_entry_and_unverified_archives(pool: PgPool) {
+    sqlx::query(
+        "INSERT INTO gameday_schedule(id,title,competition,kickoff,home_id,away_id,scheduled)
+         VALUES('af-42','Home v Away','Test League',now()+interval '30 minutes',1,2,true)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO gameday_fixtures(id,title,kickoff,starters,entries_pending,automated,source_home_id,source_away_id)
+         SELECT id,title,kickoff,to_jsonb(array_fill('{}'::jsonb,ARRAY[22])),true,true,home_id,away_id
+         FROM gameday_schedule",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let app = router(auth::state(pool.clone(), "http://localhost:3000").unwrap());
+    let list = json!({"action":"fixtures"});
+    let board = json!({"action":"board","fixture":"af-42"});
+    let (status, staged) = call(&app, "", list.clone()).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(staged["schedule"][0]["id"], "af-42");
+    assert_eq!(staged["fixtures"], json!([]));
+    assert_eq!(call(&app, "", board.clone()).await.0, StatusCode::NOT_FOUND);
+    assert!(!draw(&pool).await.ok().unwrap());
+    sqlx::query("UPDATE gameday_fixtures SET entries_pending=false WHERE id='af-42'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, active) = call(&app, "", list.clone()).await;
+    assert_eq!(active["fixtures"][0]["id"], "af-42");
+    let (_, active_board) = call(&app, "", board.clone()).await;
+    assert_eq!(active_board["fixture"]["open"], true);
+
+    sqlx::query("UPDATE gameday_schedule SET scheduled=false WHERE id='af-42'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, closed) = call(&app, "", list).await;
+    assert_eq!(closed["fixtures"], json!([]));
+    assert_eq!(closed["schedule"], json!([]));
+    let (_, closed_board) = call(&app, "", board.clone()).await;
+    assert_eq!(closed_board["fixture"]["open"], false);
+
+    let receipt = format!("{}A", "a".repeat(42));
+    sqlx::query(
+        "INSERT INTO gameday_archives(fixture,kind,body,receipt) VALUES('af-42','kickoff','{}',$1)",
+    )
+    .bind(&receipt)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, pending) = call(&app, "", board.clone()).await;
+    assert_eq!(pending["fixture"]["archives"], json!({}));
+    sqlx::query(
+        "UPDATE gameday_archives SET published_at=now(),sha256=repeat('a',64) WHERE fixture='af-42'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, published) = call(&app, "", board).await;
+    assert_eq!(published["fixture"]["archives"]["kickoff"]["id"], receipt);
+}

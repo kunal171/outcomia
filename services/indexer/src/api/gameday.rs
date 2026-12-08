@@ -97,12 +97,28 @@ async fn handle(
         let fixtures: Vec<Value> = sqlx::query_scalar(
             "SELECT jsonb_build_object('id', id, 'title', title,
                 'kickoff', (extract(epoch FROM kickoff)*1000)::bigint)
-             FROM gameday_fixtures WHERE kickoff > now() - interval '7 days'
+             FROM gameday_fixtures f WHERE NOT entries_pending AND kickoff > now() - interval '7 days'
+               AND (kickoff <= now() OR NOT automated OR EXISTS (
+                 SELECT 1 FROM gameday_schedule s WHERE s.id=f.id AND s.scheduled AND s.kickoff=f.kickoff
+                   AND s.home_id=f.source_home_id AND s.away_id=f.source_away_id
+               ))
              ORDER BY (kickoff <= now()), kickoff LIMIT 100",
         )
         .fetch_all(&state.pool)
         .await?;
-        return Ok(Json(json!({ "fixtures": fixtures })));
+        let schedule: Vec<Value> = sqlx::query_scalar(
+            "SELECT jsonb_build_object('id', s.id, 'title', s.title, 'competition', s.competition,
+                'kickoff', (extract(epoch FROM s.kickoff)*1000)::bigint)
+             FROM gameday_schedule s
+             LEFT JOIN gameday_fixtures f ON f.id=s.id AND NOT f.entries_pending
+             WHERE s.scheduled AND s.kickoff > now()
+               AND (f.id IS NULL OR (f.kickoff=s.kickoff
+                 AND f.source_home_id=s.home_id AND f.source_away_id=s.away_id))
+             ORDER BY s.kickoff,s.id LIMIT 100",
+        )
+        .fetch_all(&state.pool)
+        .await?;
+        return Ok(Json(json!({ "fixtures": fixtures, "schedule": schedule })));
     }
     let user = auth::current(&state.pool, &headers).await?;
     match request {
@@ -148,7 +164,7 @@ async fn handle(
             let user = user.ok_or_else(auth::signed_out)?;
             let mut tx = state.pool.begin().await?;
             let (starters, paid, kickoff): (Value, Option<String>, i64) = sqlx::query_as(
-                "SELECT starters, paid_address, extract(epoch FROM kickoff)::bigint FROM gameday_fixtures WHERE id=$1 FOR UPDATE",
+                "SELECT starters, paid_address, extract(epoch FROM kickoff)::bigint FROM gameday_fixtures WHERE id=$1 AND NOT entries_pending FOR UPDATE",
             )
             .bind(&fixture)
             .fetch_optional(&mut *tx)
@@ -352,9 +368,16 @@ async fn board(
     let details: Value = sqlx::query_scalar(
         "SELECT jsonb_build_object('id', id, 'title', title, 'starters', starters,
             'kickoff', (extract(epoch FROM kickoff)*1000)::bigint,
-            'open', NOT paired AND clock_timestamp() < kickoff, 'score', match_score,
-            'paidAddress', paid_address, 'paidRulesUri', paid_rules_uri)
-         FROM gameday_fixtures WHERE id=$1",
+            'open', NOT paired AND clock_timestamp() < kickoff AND (NOT automated OR EXISTS (
+                SELECT 1 FROM gameday_schedule s WHERE s.id=f.id AND s.scheduled AND s.kickoff=f.kickoff
+                   AND s.home_id=f.source_home_id AND s.away_id=f.source_away_id
+            )), 'score', match_score,
+            'paidAddress', paid_address, 'paidRulesUri', paid_rules_uri,
+            'archives', COALESCE((
+                SELECT jsonb_object_agg(kind, jsonb_build_object('id', receipt, 'sha256', sha256))
+                FROM gameday_archives WHERE fixture=f.id AND published_at IS NOT NULL
+            ), '{}'::jsonb))
+         FROM gameday_fixtures f WHERE id=$1 AND NOT entries_pending",
     )
     .bind(fixture)
     .fetch_optional(pool)
@@ -414,19 +437,24 @@ async fn board(
 }
 
 async fn lock_fixture(tx: &mut Transaction<'_, Postgres>, fixture: &str) -> Result<Value> {
-    let starters =
-        sqlx::query_scalar("SELECT starters FROM gameday_fixtures WHERE id=$1 FOR UPDATE")
-            .bind(fixture)
-            .fetch_optional(&mut **tx)
-            .await?
-            .ok_or(CLOSED)?;
+    let starters = sqlx::query_scalar(
+        "SELECT starters FROM gameday_fixtures WHERE id=$1 AND NOT entries_pending FOR UPDATE",
+    )
+    .bind(fixture)
+    .fetch_optional(&mut **tx)
+    .await?
+    .ok_or(CLOSED)?;
     ensure_open(tx, fixture).await?;
     Ok(starters)
 }
 
 async fn ensure_open(tx: &mut Transaction<'_, Postgres>, fixture: &str) -> Result<()> {
     let open: bool = sqlx::query_scalar(
-        "SELECT NOT paired AND clock_timestamp() < kickoff FROM gameday_fixtures WHERE id=$1",
+        "SELECT NOT paired AND NOT entries_pending AND clock_timestamp() < kickoff
+          AND (NOT automated OR EXISTS (
+             SELECT 1 FROM gameday_schedule s WHERE s.id=f.id AND s.scheduled AND s.kickoff=f.kickoff
+               AND s.home_id=f.source_home_id AND s.away_id=f.source_away_id
+          )) FROM gameday_fixtures f WHERE id=$1",
     )
     .bind(fixture)
     .fetch_one(&mut **tx)
@@ -543,7 +571,7 @@ async fn pair(tx: &mut Transaction<'_, Postgres>, first: &str, second: &str) -> 
 async fn draw(pool: &PgPool) -> Result<bool> {
     let mut tx = pool.begin().await?;
     let fixture: Option<String> = sqlx::query_scalar(
-        "SELECT id FROM gameday_fixtures WHERE NOT paired AND paid_address IS NULL AND kickoff <= clock_timestamp()
+        "SELECT id FROM gameday_fixtures WHERE NOT paired AND NOT entries_pending AND paid_address IS NULL AND kickoff <= clock_timestamp()
          ORDER BY kickoff LIMIT 1 FOR UPDATE SKIP LOCKED",
     )
     .fetch_optional(&mut *tx)
