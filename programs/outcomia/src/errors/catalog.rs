@@ -644,4 +644,12 @@ pub enum OutcomiaError {
     LiveTradingOpen = 244,
     #[msg("A paused live market reopens only before its close time, with no proposal and an empty order book")]
     LiveResumeUnavailable = 245,
+    #[msg("GameDay requires the configured six-decimal USDC deposit mint")]
+    InvalidGameDayMint = 246,
+    #[msg("GameDay entries close at kickoff")]
+    GameDayEntryClosed = 247,
+    #[msg("GameDay requires nonzero fixture, roster, rules and lineup commitments")]
+    InvalidGameDayCommitment = 248,
+    #[msg("Only the owner may release a GameDay stake before kickoff")]
+    GameDayRefundRequiresOwner = 249,
 }

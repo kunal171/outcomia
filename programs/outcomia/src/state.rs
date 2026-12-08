@@ -11,6 +11,9 @@ pub use club::*;
 pub mod dispute;
 pub use dispute::*;
 
+mod gameday;
+pub use gameday::*;
+
 pub mod live;
 pub use live::*;
 

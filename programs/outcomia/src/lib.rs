@@ -44,6 +44,45 @@ declare_id!("AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL");
 pub mod outcomia {
     use super::*;
 
+    /// Registers a GameDay fixture with the protocol's configured collateral mint.
+    pub fn register_game_day_fixture(
+        ctx: Context<RegisterGameDayFixture>,
+        fixture_id: [u8; 32],
+        kickoff: i64,
+        roster_hash: [u8; 32],
+        rules_hash: [u8; 32],
+        winner_fee_bps: u16,
+    ) -> Result<()> {
+        instructions::gameday_entries::handle_register_game_day_fixture(
+            ctx,
+            fixture_id,
+            kickoff,
+            roster_hash,
+            rules_hash,
+            winner_fee_bps,
+        )
+    }
+
+    /// Locks the selected tier amount in the owner's existing asset balance.
+    pub fn enter_game_day(
+        ctx: Context<EnterGameDay>,
+        tier: GameDayTier,
+        lineup_hash: [u8; 32],
+        expected_winner_fee_bps: u16,
+    ) -> Result<()> {
+        instructions::gameday_entries::handle_enter_game_day(
+            ctx,
+            tier,
+            lineup_hash,
+            expected_winner_fee_bps,
+        )
+    }
+
+    /// Releases a pending GameDay stake and closes its entry.
+    pub fn refund_game_day_entry(ctx: Context<RefundGameDayEntry>) -> Result<()> {
+        instructions::gameday_entries::handle_refund_game_day_entry(ctx)
+    }
+
     /// Creates a club owned by the signer, who also becomes its first admin.
     pub fn create_club(
         ctx: Context<CreateClub>,

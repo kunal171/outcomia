@@ -175,3 +175,41 @@ the previous snapshot and appear automatically on the team page. Final scores
 include clean sheets and show a win, loss or draw. Use `state: "void"` for an
 abandoned fixture. Increase the revision to correct an earlier publication.
 Omit `--write` to preview the points.
+
+### Solana entry stakes
+
+The funded entry instructions use Outcomia's existing shared wallet. Deposit
+through `deposit_asset` for the protocol's configured USDC mint. Then
+`enter_game_day` moves the stake from that wallet's free balance to its locked
+balance. An entry does not require a new token vault.
+
+| Tier | USDC atoms locked per wallet |
+| --- | ---: |
+| $10 | 10,000,000 |
+| $50 | 50,000,000 |
+| $100 | 100,000,000 |
+
+An active admin registers each fixture with its kickoff, roster digest and
+rules digest. A wallet signs one entry per fixture and commits to its XI and
+captain. Entry closes at the fixture's on-chain kickoff. The current escrow
+slice supports refunds only. A player can release their pending entry before
+kickoff, and anyone can release it back to the owner after kickoff.
+
+The paid GameDay flow still needs on-chain pairing and result settlement. It
+will use the existing challenge pattern for invite authorization, match only
+entries in the same tier, and remove both entries from the refundable pool
+atomically. The indexer will display confirmed entry and match accounts
+alongside the registered roster and stats. It must check the lineup against
+the signed commitment before listing an entry. Final payout should use the
+protocol's existing resolution and review rules. Until these paths are
+connected and verified, the team page offers free entries.
+
+For a decisive result, the winner receives the two entry stakes minus the
+platform fee, which accrues to the protocol treasury. Draws and voids
+return each stake in full. The fee is specified in basis points when the
+fixture is registered, capped at 1,000 bps (10%) using the protocol's existing
+cap. The entry instruction checks the rate quoted to the wallet. For
+example, two $10 stakes at 100 bps yield $19.80 to the winner and $0.20 to the
+treasury. The example rate is illustrative. A standalone GameDay payout
+can share the existing resolution lifecycle and integer fee math while
+leaving existing YES/NO redemption unchanged.
