@@ -25790,6 +25790,1097 @@
           "type": "bool"
         }
       ]
+    },
+    {
+      "name": "enter_game_day",
+      "docs": [
+        "Locks the selected tier amount in the owner's existing asset balance."
+      ],
+      "discriminator": [
+        95,
+        71,
+        159,
+        94,
+        148,
+        114,
+        40,
+        139
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "asset_balance"
+          ]
+        },
+        {
+          "name": "fixture",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  102,
+                  105,
+                  120,
+                  116,
+                  117,
+                  114,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fixture.fixture_id",
+                "account": "GameDayFixture"
+              }
+            ]
+          }
+        },
+        {
+          "name": "asset_balance",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116,
+                  95,
+                  98,
+                  97,
+                  108,
+                  97,
+                  110,
+                  99,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "fixture.mint",
+                "account": "GameDayFixture"
+              }
+            ]
+          }
+        },
+        {
+          "name": "entry",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  101,
+                  110,
+                  116,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fixture"
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "tier",
+          "type": {
+            "defined": {
+              "name": "GameDayTier"
+            }
+          }
+        },
+        {
+          "name": "lineup_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "lineup",
+          "type": "u32"
+        },
+        {
+          "name": "captain",
+          "type": "u8"
+        },
+        {
+          "name": "expected_winner_fee_bps",
+          "type": "u16"
+        },
+        {
+          "name": "invitee",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "auto_match",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "refund_game_day_entry",
+      "docs": [
+        "Releases a pending GameDay stake and marks its entry refunded."
+      ],
+      "discriminator": [
+        68,
+        159,
+        201,
+        170,
+        49,
+        156,
+        130,
+        55
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "signer": true
+        },
+        {
+          "name": "owner",
+          "relations": [
+            "asset_balance"
+          ]
+        },
+        {
+          "name": "fixture",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  102,
+                  105,
+                  120,
+                  116,
+                  117,
+                  114,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fixture.fixture_id",
+                "account": "GameDayFixture"
+              }
+            ]
+          },
+          "relations": [
+            "entry"
+          ]
+        },
+        {
+          "name": "entry",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  101,
+                  110,
+                  116,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fixture"
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "asset_balance",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116,
+                  95,
+                  98,
+                  97,
+                  108,
+                  97,
+                  110,
+                  99,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "fixture.mint",
+                "account": "GameDayFixture"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "register_game_day_fixture",
+      "docs": [
+        "Registers a GameDay fixture with the protocol's configured collateral mint."
+      ],
+      "discriminator": [
+        212,
+        91,
+        48,
+        184,
+        17,
+        220,
+        158,
+        103
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "club_rules",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  98,
+                  95,
+                  114,
+                  117,
+                  108,
+                  101,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "fixture",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  102,
+                  105,
+                  120,
+                  116,
+                  117,
+                  114,
+                  101
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "fixture_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "fixture_id",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "kickoff",
+          "type": "i64"
+        },
+        {
+          "name": "roster_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "positions",
+          "type": {
+            "array": [
+              "u32",
+              4
+            ]
+          }
+        },
+        {
+          "name": "rules_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "winner_fee_bps",
+          "type": "u16"
+        }
+      ]
+    },
+    {
+      "name": "pair_game_day",
+      "docs": [
+        "Pairs two funded entries with the same tier."
+      ],
+      "discriminator": [
+        156,
+        15,
+        120,
+        129,
+        147,
+        216,
+        236,
+        69
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "fixture",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  102,
+                  105,
+                  120,
+                  116,
+                  117,
+                  114,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fixture.fixture_id",
+                "account": "GameDayFixture"
+              }
+            ]
+          },
+          "relations": [
+            "left",
+            "right"
+          ]
+        },
+        {
+          "name": "left",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  101,
+                  110,
+                  116,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fixture"
+              },
+              {
+                "kind": "account",
+                "path": "left.owner",
+                "account": "GameDayEntry"
+              }
+            ]
+          }
+        },
+        {
+          "name": "right",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  101,
+                  110,
+                  116,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fixture"
+              },
+              {
+                "kind": "account",
+                "path": "right.owner",
+                "account": "GameDayEntry"
+              }
+            ]
+          }
+        },
+        {
+          "name": "matchup",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "left"
+              },
+              {
+                "kind": "account",
+                "path": "right"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "propose_game_day",
+      "docs": [
+        "Proposes or corrects the result with evidence."
+      ],
+      "discriminator": [
+        72,
+        239,
+        57,
+        22,
+        220,
+        191,
+        136,
+        194
+      ],
+      "accounts": [
+        {
+          "name": "resolver",
+          "signer": true
+        },
+        {
+          "name": "admin_record",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "resolver"
+              }
+            ]
+          }
+        },
+        {
+          "name": "matchup",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "matchup.left",
+                "account": "GameDayMatch"
+              },
+              {
+                "kind": "account",
+                "path": "matchup.right",
+                "account": "GameDayMatch"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "outcome",
+          "type": {
+            "defined": {
+              "name": "PredictionResolution"
+            }
+          }
+        },
+        {
+          "name": "evidence_uri",
+          "type": "string"
+        },
+        {
+          "name": "evidence_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "settle_game_day",
+      "docs": [
+        "Redeems both match positions after review or a no-result timeout."
+      ],
+      "discriminator": [
+        254,
+        81,
+        245,
+        196,
+        231,
+        251,
+        78,
+        9
+      ],
+      "accounts": [
+        {
+          "name": "fixture",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  102,
+                  105,
+                  120,
+                  116,
+                  117,
+                  114,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fixture.fixture_id",
+                "account": "GameDayFixture"
+              }
+            ]
+          },
+          "relations": [
+            "matchup"
+          ]
+        },
+        {
+          "name": "matchup",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "left"
+              },
+              {
+                "kind": "account",
+                "path": "right"
+              }
+            ]
+          }
+        },
+        {
+          "name": "left",
+          "relations": [
+            "matchup"
+          ]
+        },
+        {
+          "name": "right",
+          "relations": [
+            "matchup"
+          ]
+        },
+        {
+          "name": "left_balance",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116,
+                  95,
+                  98,
+                  97,
+                  108,
+                  97,
+                  110,
+                  99,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "left.owner",
+                "account": "GameDayEntry"
+              },
+              {
+                "kind": "account",
+                "path": "fixture.mint",
+                "account": "GameDayFixture"
+              }
+            ]
+          }
+        },
+        {
+          "name": "right_balance",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116,
+                  95,
+                  98,
+                  97,
+                  108,
+                  97,
+                  110,
+                  99,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "right.owner",
+                "account": "GameDayEntry"
+              },
+              {
+                "kind": "account",
+                "path": "fixture.mint",
+                "account": "GameDayFixture"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "sweep_game_day_fees",
+      "docs": [
+        "Moves accrued GameDay fees to the established protocol treasury."
+      ],
+      "discriminator": [
+        43,
+        50,
+        65,
+        198,
+        133,
+        203,
+        146,
+        199
+      ],
+      "accounts": [
+        {
+          "name": "dispute_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "fixture",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  102,
+                  105,
+                  120,
+                  116,
+                  117,
+                  114,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fixture.fixture_id",
+                "account": "GameDayFixture"
+              }
+            ]
+          },
+          "relations": [
+            "matchup"
+          ]
+        },
+        {
+          "name": "matchup",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  100,
+                  97,
+                  121,
+                  95,
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "matchup.left",
+                "account": "GameDayMatch"
+              },
+              {
+                "kind": "account",
+                "path": "matchup.right",
+                "account": "GameDayMatch"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "destination",
+          "writable": true
+        },
+        {
+          "name": "vault_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "asset_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
     }
   ],
   "accounts": [
@@ -26337,6 +27428,45 @@
         244,
         102,
         99
+      ]
+    },
+    {
+      "name": "GameDayEntry",
+      "discriminator": [
+        137,
+        113,
+        220,
+        95,
+        191,
+        124,
+        117,
+        87
+      ]
+    },
+    {
+      "name": "GameDayFixture",
+      "discriminator": [
+        51,
+        255,
+        3,
+        233,
+        236,
+        187,
+        189,
+        240
+      ]
+    },
+    {
+      "name": "GameDayMatch",
+      "discriminator": [
+        80,
+        91,
+        198,
+        43,
+        0,
+        234,
+        239,
+        237
       ]
     }
   ],
@@ -28105,6 +29235,31 @@
       "code": 6245,
       "name": "LiveResumeUnavailable",
       "msg": "A paused live market reopens only before its close time, with no proposal and an empty order book"
+    },
+    {
+      "code": 6246,
+      "name": "InvalidGameDayMint",
+      "msg": "GameDay requires the configured six-decimal USDC deposit mint"
+    },
+    {
+      "code": 6247,
+      "name": "GameDayEntryClosed",
+      "msg": "GameDay entries close at kickoff"
+    },
+    {
+      "code": 6248,
+      "name": "InvalidGameDayCommitment",
+      "msg": "GameDay requires nonzero fixture, roster, rules and lineup commitments"
+    },
+    {
+      "code": 6249,
+      "name": "GameDayRefundRequiresOwner",
+      "msg": "This GameDay entry cannot be refunded yet"
+    },
+    {
+      "code": 6250,
+      "name": "GameDayPairUnavailable",
+      "msg": "These entries cannot be paired or refunded"
     }
   ],
   "types": [
@@ -33126,6 +34281,265 @@
                 "name": "PredictionStatus"
               }
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "GameDayEntry",
+      "docs": [
+        "One funded entry per wallet per fixture, regardless of tier."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fixture",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "tier",
+            "type": {
+              "defined": {
+                "name": "GameDayTier"
+              }
+            }
+          },
+          {
+            "name": "lineup_hash",
+            "docs": [
+              "Digest of the canonical XI and captain. The indexer checks the reveal."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "lineup",
+            "type": "u32"
+          },
+          {
+            "name": "captain",
+            "type": "u8"
+          },
+          {
+            "name": "invitee",
+            "docs": [
+              "A targeted invitation can only be accepted by this wallet."
+            ],
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "auto_match",
+            "docs": [
+              "Permission to enter the operator's kickoff draw."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "matchup",
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "refunded",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GameDayFixture",
+      "docs": [
+        "Pins the confirmed roster and the published rules to the fixture identifier."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fixture_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "kickoff",
+            "type": "i64"
+          },
+          {
+            "name": "operator",
+            "type": "pubkey"
+          },
+          {
+            "name": "roster_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "positions",
+            "docs": [
+              "The 22 roster slots, partitioned by GK, DEF, MID and FWD."
+            ],
+            "type": {
+              "array": [
+                "u32",
+                4
+              ]
+            }
+          },
+          {
+            "name": "rules_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "winner_fee_bps",
+            "docs": [
+              "Share of the combined stakes charged on a decisive result."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GameDayTier",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Ten"
+          },
+          {
+            "name": "Fifty"
+          },
+          {
+            "name": "Hundred"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GameDayMatch",
+      "docs": [
+        "Two locked prediction positions for one paired contest. YES denotes team A",
+        "and NO denotes team B. Invalid is the full-refund result."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fixture",
+            "type": "pubkey"
+          },
+          {
+            "name": "left",
+            "type": "pubkey"
+          },
+          {
+            "name": "right",
+            "type": "pubkey"
+          },
+          {
+            "name": "tier",
+            "type": {
+              "defined": {
+                "name": "GameDayTier"
+              }
+            }
+          },
+          {
+            "name": "kickoff",
+            "type": "i64"
+          },
+          {
+            "name": "resolver",
+            "type": "pubkey"
+          },
+          {
+            "name": "fallback",
+            "type": {
+              "defined": {
+                "name": "PredictionFallback"
+              }
+            }
+          },
+          {
+            "name": "phase",
+            "type": {
+              "defined": {
+                "name": "PredictionResolutionPhase"
+              }
+            }
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "PredictionStatus"
+              }
+            }
+          },
+          {
+            "name": "proposal",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "PredictionProposal"
+                }
+              }
+            }
+          },
+          {
+            "name": "final_outcome",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "PredictionResolution"
+                }
+              }
+            }
+          },
+          {
+            "name": "accrued_fee",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }

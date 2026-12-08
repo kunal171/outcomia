@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   canAdd,
   POSITIONS,
@@ -10,6 +10,24 @@ import {
 } from "../../lib/team-pick";
 import { lineupScore, type MatchScore } from "../../lib/gameday-scoring";
 import { useWalletSession } from "../wallet-session-provider";
+import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
+import { PublicKey } from "@solana/web3.js";
+import { getOutcomiaProgram } from "../../lib/outcomia";
+import { useNetworkWallet } from "../network-wallet-provider";
+import {
+  fundGameDay,
+  gameDayAccounts,
+  gameDayEntry,
+  GAME_DAY_STAKE,
+  lineupCommitment,
+  lineupSlots,
+  pairPaidGameDay,
+  refundPaidGameDay,
+  settlePaidGameDay,
+  verifyGameDayFixture,
+  type GameDayTier,
+  type ChainEntry,
+} from "../../lib/gameday-chain";
 
 type Fixture = { id: string; title: string; kickoff: number };
 type Team = {
@@ -20,6 +38,16 @@ type Team = {
   mode: "pool" | "link" | "friend" | "response";
   status: "waiting" | "matched" | "bye" | "expired";
   mine: boolean;
+  paid_entry: string | null;
+  paid_owner: string | null;
+  tier: GameDayTier | null;
+  settlement: {
+    address: string;
+    left: string;
+    right: string;
+    outcome: Record<string, object> | null;
+    proposal: { proposedAt: string } | null;
+  } | null;
   opponent: Pick<Team, "name" | "players" | "captain"> | null;
 };
 type Board = {
@@ -27,11 +55,22 @@ type Board = {
     open: boolean;
     starters: Player[];
     score: MatchScore | null;
+    paidAddress: string | null;
+    paidRulesUri: string | null;
   };
   teams: Team[];
   signedIn: boolean;
   next: string | null;
 };
+
+class GameDayRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
 
 async function request<T>(body: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch("/api/indexer/gameday/teams", {
@@ -42,9 +81,31 @@ async function request<T>(body: object, signal?: AbortSignal): Promise<T> {
   });
   if (!response.ok) {
     const error = await response.json().catch(() => null);
-    throw new Error(error?.error ?? "GameDay teams are unavailable.");
+    throw new GameDayRequestError(
+      error?.error ?? "GameDay teams are unavailable.",
+      response.status,
+    );
   }
   return response.json();
+}
+
+/** Funding can confirm before the finalized account snapshot sees it. An
+ * idempotent publication retry never resends the wallet transaction. */
+async function publishPaidEntry(body: object) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await request(body);
+    } catch (error) {
+      if (
+        attempt >= 11 ||
+        !(error instanceof GameDayRequestError) ||
+        error.status !== 409 ||
+        !error.message.includes("indexed")
+      )
+        throw error;
+      await new Promise<void>((resolve) => setTimeout(resolve, 4000));
+    }
+  }
 }
 
 /** Load the live contest separately from the existing fictional replay. */
@@ -119,7 +180,42 @@ export function TeamContests() {
   );
 }
 
-function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
+type ContestProps = { id: string; invite: string | null };
+type PaidWallet = {
+  program: ReturnType<typeof getOutcomiaProgram>;
+  key: PublicKey;
+};
+
+function FixtureContest(props: ContestProps) {
+  const { chain } = useNetworkWallet();
+  return chain === "solana" ? (
+    <WalletFixture {...props} />
+  ) : (
+    <FixtureBoard {...props} />
+  );
+}
+
+function WalletFixture(props: ContestProps) {
+  const wallet = useAnchorWallet();
+  const { connection } = useConnection();
+  const paidWallet = useMemo(
+    () =>
+      wallet
+        ? {
+            program: getOutcomiaProgram(connection, wallet),
+            key: wallet.publicKey,
+          }
+        : undefined,
+    [connection, wallet],
+  );
+  return <FixtureBoard {...props} paidWallet={paidWallet} />;
+}
+
+function FixtureBoard({
+  id,
+  invite,
+  paidWallet,
+}: ContestProps & { paidWallet?: PaidWallet }) {
   const session = useWalletSession();
   const viewer = session?.user?.id;
   const [snapshot, setSnapshot] = useState<{
@@ -127,6 +223,15 @@ function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
     after: string | null;
     board: Board;
   } | null>(null);
+  const [tier, setTier] = useState<GameDayTier>("ten");
+  const [terms, setTerms] = useState<{
+    key: string;
+    wallet: string;
+    mint: PublicKey;
+    fee: number;
+    entry: ChainEntry | null;
+  } | null>(null);
+  const [termsError, setTermsError] = useState("");
   const [players, setPlayers] = useState<string[]>([]);
   const [captain, setCaptain] = useState("");
   const [name, setName] = useState("");
@@ -178,7 +283,87 @@ function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
   const valid =
     teamIssues(players, captain, starters).length === 0 &&
     name.trim().length > 0;
-  const canAccept = Boolean(selected && (!mine || mine.status === "waiting"));
+  const paidAddress = board?.fixture.paidAddress;
+  const stakeTier = selected?.tier ?? mine?.tier ?? tier;
+  const walletMatches = Boolean(
+    paidWallet && session?.user?.wallet === paidWallet.key.toBase58(),
+  );
+  const canAccept = Boolean(
+    selected &&
+    (!mine || (mine.status === "waiting" && mine.tier === selected.tier)),
+  );
+  const paidTerms =
+    terms?.key === paidAddress && terms?.wallet === paidWallet?.key.toBase58()
+      ? terms
+      : null;
+
+  useEffect(() => {
+    if (!paidAddress || !paidWallet || !board) return;
+    let active = true;
+    const address = new PublicKey(paidAddress);
+    const { program, key } = paidWallet;
+    Promise.all([
+      verifyGameDayFixture(program, address, board.fixture),
+      gameDayAccounts(program).gameDayEntry.fetchNullable(
+        gameDayEntry(program, address, key),
+      ),
+    ])
+      .then(([fixture, entry]) => {
+        if (active) {
+          setTerms({
+            key: paidAddress,
+            wallet: key.toBase58(),
+            mint: fixture.mint,
+            fee: fixture.winnerFeeBps,
+            entry,
+          });
+          setTermsError("");
+        }
+      })
+      .catch((error: Error) => {
+        if (active) setTermsError(error.message);
+      });
+    return () => {
+      active = false;
+    };
+    // Fixture terms are pinned on chain. Reload only on wallet/action changes.
+  }, [paidAddress, paidWallet, revision]);
+
+  async function paidAction(action: "refund" | "settle") {
+    if (!paidWallet || !paidTerms || !paidAddress || busy) return;
+    const { program, key } = paidWallet;
+    const fixture = new PublicKey(paidAddress);
+    setBusy(true);
+    setActionError("");
+    try {
+      if (action === "refund") {
+        await refundPaidGameDay(
+          program,
+          key,
+          fixture,
+          paidTerms.mint,
+          gameDayEntry(program, fixture, key),
+          key,
+        );
+      } else if (mine?.settlement) {
+        const { address, left, right } = mine.settlement;
+        await settlePaidGameDay(
+          program,
+          key,
+          fixture,
+          paidTerms.mint,
+          new PublicKey(address),
+          new PublicKey(left),
+          new PublicKey(right),
+        );
+      }
+      setRevision((value) => value + 1);
+    } catch (error) {
+      setActionError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -198,11 +383,77 @@ function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
         captain: mine?.captain ?? captain,
         name: mine?.name ?? name,
       };
-      await request(
-        challenge
-          ? { action: "accept", ...entry, challenge }
-          : { action: "enter", ...entry, mode, friend, auto_match: autoMatch },
-      );
+      if (paidAddress) {
+        if (!paidTerms || !paidWallet || !walletMatches)
+          throw new Error("Sign in with the connected Solana wallet.");
+        const { program, key } = paidWallet;
+        const fixture = new PublicKey(paidAddress);
+        let funded = mine?.paid_entry ? new PublicKey(mine.paid_entry) : null;
+        if (!funded) {
+          const target =
+            selected?.paid_owner ??
+            (mode === "friend"
+              ? (
+                  await request<{ wallet: string }>({
+                    action: "friend_wallet",
+                    username: friend,
+                  })
+                ).wallet
+              : null);
+          const draw = selected ? false : mode === "pool" || autoMatch;
+          funded = await fundGameDay(program, {
+            fixture,
+            mint: paidTerms.mint,
+            owner: key,
+            tier: stakeTier,
+            hash: await lineupCommitment(
+              entry.name,
+              entry.players,
+              entry.captain,
+            ),
+            ...lineupSlots(starters, entry.players, entry.captain),
+            feeBps: paidTerms.fee,
+            invitee: target ? new PublicKey(target) : null,
+            autoMatch: draw,
+          });
+          setTerms({
+            ...paidTerms,
+            entry:
+              await gameDayAccounts(program).gameDayEntry.fetchNullable(funded),
+          });
+          await publishPaidEntry({
+            action: "enter",
+            ...entry,
+            mode,
+            friend,
+            auto_match: draw,
+            paid_entry: funded.toBase58(),
+            tier: stakeTier,
+            response_to: selected?.id,
+          });
+        }
+        if (selected?.paid_entry) {
+          await pairPaidGameDay(
+            program,
+            key,
+            fixture,
+            new PublicKey(selected.paid_entry),
+            funded,
+          );
+        }
+      } else {
+        await request(
+          challenge
+            ? { action: "accept", ...entry, challenge }
+            : {
+                action: "enter",
+                ...entry,
+                mode,
+                friend,
+                auto_match: autoMatch,
+              },
+        );
+      }
       setChallenge(null);
       setRevision((value) => value + 1);
     } catch (error) {
@@ -228,6 +479,20 @@ function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
       </p>
     );
   const open = board.fixture.open;
+  const expiry =
+    board.fixture.kickoff + (paidTerms?.entry?.autoMatch ? 15 * 60_000 : 0);
+  const canRefund =
+    paidTerms?.entry &&
+    !paidTerms.entry.matchup &&
+    !paidTerms.entry.refunded &&
+    (open || Date.now() >= expiry);
+  const result = mine?.settlement;
+  const canSettle =
+    result &&
+    !result.outcome &&
+    (result.proposal
+      ? Date.now() >= Number(result.proposal.proposedAt) * 1000 + 15 * 60_000
+      : Date.now() >= board.fixture.kickoff + 7 * 24 * 60 * 60_000);
   return (
     <div className="gd-live-grid gd-contests">
       <article className="ui-card gd-fixture" id="gd-team-entry">
@@ -236,6 +501,52 @@ function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
           {open ? "Entries lock at kickoff" : "Entries closed"} ·{" "}
           {new Date(board.fixture.kickoff).toLocaleString()}
         </p>
+        {paidAddress && (
+          <p>
+            Solana · USDC entry
+            {paidTerms && ` · ${paidTerms.fee / 100}% fee on the winning pot`}
+            {board.fixture.paidRulesUri && (
+              <>
+                {" "}
+                ·{" "}
+                <a
+                  href={board.fixture.paidRulesUri}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Contest rules
+                </a>
+              </>
+            )}
+          </p>
+        )}
+        {paidAddress && !walletMatches && (
+          <p>Connect and sign in with a Solana wallet to enter a paid tier.</p>
+        )}
+        {termsError && <p role="alert">{termsError}</p>}
+        {canRefund && (
+          <button
+            type="button"
+            className="ui-btn"
+            disabled={busy}
+            onClick={() => void paidAction("refund")}
+          >
+            Refund unmatched stake
+          </button>
+        )}
+        {canSettle && paidWallet && (
+          <button
+            type="button"
+            className="ui-btn"
+            disabled={busy}
+            onClick={() => void paidAction("settle")}
+          >
+            Finalize payout
+          </button>
+        )}
+        {result && (
+          <PaidResult result={result} entry={mine?.paid_entry ?? null} />
+        )}
         {readError && <p role="alert">{readError}</p>}
         {actionError && <p role="alert">{actionError}</p>}
         {mine && (
@@ -249,12 +560,14 @@ function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
                     : "Kickoff draw pending",
                   matched: "Matched",
                   bye: "Bye · no opponent was available",
-                  expired: "Invitation expired",
+                  expired: mine.paid_entry
+                    ? "Unmatched stake refunded"
+                    : "Invitation expired",
                 }[mine.status]
               }
               {mine.opponent && ` · vs ${mine.opponent.name}`}
             </p>
-            {mine.opponent && (
+            {mine.opponent && !paidAddress && (
               <MatchResult
                 team={mine}
                 opponent={mine.opponent}
@@ -276,153 +589,183 @@ function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
         {open && !board.signedIn && (
           <p>Sign in from your wallet menu to enter or accept a challenge.</p>
         )}
-        {open && board.signedIn && (!mine || canAccept) && (
-          <form className="gd-contest-form" onSubmit={submit}>
-            {!mine && (
-              <>
+        {open &&
+          board.signedIn &&
+          (!paidAddress || walletMatches) &&
+          (!mine || canAccept) && (
+            <form className="gd-contest-form" onSubmit={submit}>
+              {paidAddress && (
                 <label>
-                  Team name{" "}
-                  <input
-                    required
-                    value={name}
-                    maxLength={40}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </label>
-                <p>
-                  {players.length}/{TEAM_SIZE} selected · 1 GK, 4–5 DEF, 3–4
-                  MID, 2–3 FWD
-                </p>
-                <div className="gd-contest-lineup">
-                  {POSITIONS.map((position) => (
-                    <fieldset key={position}>
-                      <legend>{position}</legend>
-                      {starters
-                        .filter((player) => player.position === position)
-                        .map((player) => {
-                          const checked = players.includes(player.id);
-                          return (
-                            <div key={player.id}>
-                              <label>
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => toggle(player)}
-                                  disabled={
-                                    !checked &&
-                                    !canAdd(players, player, starters)
-                                  }
-                                />{" "}
-                                {player.name} · {player.club}
-                              </label>
-                            </div>
-                          );
-                        })}
-                    </fieldset>
-                  ))}
-                </div>
-                <label>
-                  Captain{" "}
+                  Entry stake{" "}
                   <select
-                    required
-                    value={captain}
-                    onChange={(event) => setCaptain(event.target.value)}
+                    value={stakeTier}
+                    disabled={Boolean(selected || mine)}
+                    onChange={(event) =>
+                      setTier(event.target.value as GameDayTier)
+                    }
                   >
-                    <option value="">Choose a captain</option>
-                    {starters
-                      .filter((player) => players.includes(player.id))
-                      .map((player) => (
-                        <option key={player.id} value={player.id}>
-                          {player.name}
-                        </option>
-                      ))}
+                    {Object.entries(GAME_DAY_STAKE).map(([key, stake]) => (
+                      <option key={key} value={key}>
+                        ${stake} USDC
+                      </option>
+                    ))}
                   </select>
                 </label>
-              </>
-            )}
-            {selected ? (
-              <p>
-                Challenge {selected.name}{" "}
-                <button
-                  type="button"
-                  className="ui-btn"
-                  onClick={() => setChallenge(null)}
-                >
-                  Clear
-                </button>
-              </p>
-            ) : (
-              <>
-                {challenge && (
-                  <p role="status">
-                    This challenge is unavailable.{" "}
-                    <button type="button" onClick={() => setChallenge(null)}>
-                      Enter without it
-                    </button>
-                  </p>
-                )}
-                <div>
+              )}
+              {!mine && (
+                <>
                   <label>
-                    Entry type{" "}
+                    Team name{" "}
+                    <input
+                      required
+                      value={name}
+                      maxLength={40}
+                      onChange={(event) => setName(event.target.value)}
+                    />
+                  </label>
+                  <p>
+                    {players.length}/{TEAM_SIZE} selected · 1 GK, 4–5 DEF, 3–4
+                    MID, 2–3 FWD
+                  </p>
+                  <div className="gd-contest-lineup">
+                    {POSITIONS.map((position) => (
+                      <fieldset key={position}>
+                        <legend>{position}</legend>
+                        {starters
+                          .filter((player) => player.position === position)
+                          .map((player) => {
+                            const checked = players.includes(player.id);
+                            return (
+                              <div key={player.id}>
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggle(player)}
+                                    disabled={
+                                      !checked &&
+                                      !canAdd(players, player, starters)
+                                    }
+                                  />{" "}
+                                  {player.name} · {player.club}
+                                </label>
+                              </div>
+                            );
+                          })}
+                      </fieldset>
+                    ))}
+                  </div>
+                  <label>
+                    Captain{" "}
                     <select
-                      value={mode}
-                      onChange={(event) =>
-                        setMode(event.target.value as Team["mode"])
-                      }
+                      required
+                      value={captain}
+                      onChange={(event) => setCaptain(event.target.value)}
                     >
-                      <option value="pool">Public pool</option>
-                      <option value="link">Share an open challenge link</option>
-                      <option value="friend">Challenge a friend</option>
+                      <option value="">Choose a captain</option>
+                      {starters
+                        .filter((player) => players.includes(player.id))
+                        .map((player) => (
+                          <option key={player.id} value={player.id}>
+                            {player.name}
+                          </option>
+                        ))}
                     </select>
                   </label>
-                </div>
-                {mode === "friend" && (
+                </>
+              )}
+              {selected ? (
+                <p>
+                  Challenge {selected.name}{" "}
+                  <button
+                    type="button"
+                    className="ui-btn"
+                    onClick={() => setChallenge(null)}
+                  >
+                    Clear
+                  </button>
+                </p>
+              ) : (
+                <>
+                  {challenge && (
+                    <p role="status">
+                      This challenge is unavailable.{" "}
+                      <button type="button" onClick={() => setChallenge(null)}>
+                        Enter without it
+                      </button>
+                    </p>
+                  )}
                   <div>
                     <label>
-                      Friend’s Outcomia username{" "}
-                      <input
-                        required
-                        maxLength={21}
-                        value={friend}
-                        onChange={(event) => setFriend(event.target.value)}
-                      />
+                      Entry type{" "}
+                      <select
+                        value={mode}
+                        onChange={(event) =>
+                          setMode(event.target.value as Team["mode"])
+                        }
+                      >
+                        <option value="pool">Public pool</option>
+                        <option value="link">
+                          Share an open challenge link
+                        </option>
+                        <option value="friend">Challenge a friend</option>
+                      </select>
                     </label>
                   </div>
-                )}
-                {mode !== "pool" && (
-                  <div>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={autoMatch}
-                        onChange={(event) => setAutoMatch(event.target.checked)}
-                      />{" "}
-                      Enter the kickoff draw if unanswered
-                    </label>
-                  </div>
-                )}
-              </>
-            )}
-            <button
-              className="ui-btn ui-btn-primary"
-              disabled={
-                busy ||
-                (mine ? !canAccept : !valid) ||
-                Boolean(challenge && !selected)
-              }
-            >
-              {busy
-                ? "Saving…"
-                : selected
-                  ? "Accept challenge"
-                  : mode === "pool"
-                    ? "Join public pool"
-                    : mode === "friend"
-                      ? "Create friend challenge"
-                      : "Create open link"}
-            </button>
-          </form>
-        )}
+                  {mode === "friend" && (
+                    <div>
+                      <label>
+                        Friend’s Outcomia username{" "}
+                        <input
+                          required
+                          maxLength={21}
+                          value={friend}
+                          onChange={(event) => setFriend(event.target.value)}
+                        />
+                      </label>
+                    </div>
+                  )}
+                  {mode !== "pool" && (
+                    <div>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={autoMatch}
+                          onChange={(event) =>
+                            setAutoMatch(event.target.checked)
+                          }
+                        />{" "}
+                        Enter the kickoff draw if unanswered
+                      </label>
+                    </div>
+                  )}
+                </>
+              )}
+              <button
+                className="ui-btn ui-btn-primary"
+                disabled={
+                  busy ||
+                  Boolean(
+                    paidAddress && (!paidTerms || paidTerms.entry?.refunded),
+                  ) ||
+                  (mine ? !canAccept : !valid) ||
+                  Boolean(challenge && !selected)
+                }
+              >
+                {busy
+                  ? "Saving…"
+                  : paidAddress && !mine
+                    ? `Review ${GAME_DAY_STAKE[stakeTier]} USDC entry`
+                    : selected
+                      ? "Accept challenge"
+                      : mode === "pool"
+                        ? "Join public pool"
+                        : mode === "friend"
+                          ? "Create friend challenge"
+                          : "Create open link"}
+              </button>
+            </form>
+          )}
       </article>
       <article className="ui-card gd-fixture">
         <h2>Available teams</h2>
@@ -434,7 +777,10 @@ function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
         {available.map((team) => (
           <div key={team.id} className="gd-fixture-market">
             <div>
-              <strong>{team.name}</strong>
+              <strong>
+                {team.name}
+                {team.tier && ` · ${GAME_DAY_STAKE[team.tier]} USDC`}
+              </strong>
               {team.mode === "friend" && <p>Invited you directly</p>}
               <details>
                 <summary>View lineup</summary>
@@ -450,21 +796,24 @@ function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
                 </ul>
               </details>
             </div>
-            {board.signedIn && (!mine || mine.status === "waiting") && (
-              <button
-                type="button"
-                className="ui-btn"
-                aria-pressed={team.id === challenge}
-                onClick={() => {
-                  setChallenge(team.id);
-                  document
-                    .getElementById("gd-team-entry")
-                    ?.scrollIntoView({ block: "nearest" });
-                }}
-              >
-                Challenge
-              </button>
-            )}
+            {board.signedIn &&
+              (!paidAddress || walletMatches) &&
+              (!mine ||
+                (mine.status === "waiting" && mine.tier === team.tier)) && (
+                <button
+                  type="button"
+                  className="ui-btn"
+                  aria-pressed={team.id === challenge}
+                  onClick={() => {
+                    setChallenge(team.id);
+                    document
+                      .getElementById("gd-team-entry")
+                      ?.scrollIntoView({ block: "nearest" });
+                  }}
+                >
+                  Challenge
+                </button>
+              )}
           </div>
         ))}
         {(pages.length > 1 || board.next) && (
@@ -518,6 +867,32 @@ function MatchResult({
     <p aria-live="polite">
       {score.state === "final" ? result : "Provisional points"} · {yours}–
       {theirs}
+    </p>
+  );
+}
+
+function PaidResult({
+  result,
+  entry,
+}: {
+  result: NonNullable<Team["settlement"]>;
+  entry: string | null;
+}) {
+  if (!result.outcome)
+    return (
+      <p>
+        {result.proposal
+          ? "Result under on-chain review"
+          : "Awaiting on-chain result"}
+      </p>
+    );
+  if ("invalid" in result.outcome) return <p>Draw or void · stake refunded</p>;
+  const winner = "yes" in result.outcome ? result.left : result.right;
+  return (
+    <p>
+      {winner === entry
+        ? "You won · prize credited to your shared wallet"
+        : "You lost · payout settled"}
     </p>
   );
 }

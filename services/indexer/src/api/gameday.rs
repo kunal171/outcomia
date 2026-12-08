@@ -1,4 +1,5 @@
 //! Free fantasy contests. The fixture row serializes acceptance and the kickoff draw.
+use super::gameday_funded as funded;
 use crate::auth::{self, AuthError, AuthState, Result};
 use axum::{
     extract::State,
@@ -16,6 +17,9 @@ use std::{collections::HashSet, time::Duration};
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Request {
     Fixtures,
+    FriendWallet {
+        username: String,
+    },
     Board {
         fixture: String,
         invite: Option<String>,
@@ -29,6 +33,9 @@ enum Request {
         mode: Mode,
         friend: Option<String>,
         auto_match: bool,
+        paid_entry: Option<String>,
+        tier: Option<String>,
+        response_to: Option<String>,
     },
     Accept {
         fixture: String,
@@ -64,6 +71,10 @@ struct Team {
     status: String,
     mine: bool,
     opponent: Option<Value>,
+    paid_entry: Option<String>,
+    paid_owner: Option<String>,
+    tier: Option<String>,
+    settlement: Option<Value>,
 }
 
 const INVALID: AuthError = AuthError(StatusCode::BAD_REQUEST, "Invalid team or formation");
@@ -93,11 +104,22 @@ async fn handle(
         .await?;
         return Ok(Json(json!({ "fixtures": fixtures })));
     }
-    let user = auth::current(&state.pool, &headers)
-        .await?
-        .map(|user| user.id);
+    let user = auth::current(&state.pool, &headers).await?;
     match request {
         Request::Fixtures => unreachable!(),
+        Request::FriendWallet { username } => {
+            let user = user.ok_or_else(auth::signed_out)?;
+            let wallet: Option<String> = sqlx::query_scalar(
+                "SELECT u.wallet_address FROM profiles p JOIN users u ON u.id=p.user_id
+                 WHERE p.username=$1 AND u.id <> $2::uuid AND u.wallet_address IS NOT NULL
+                   AND u.verified_at IS NOT NULL",
+            )
+            .bind(username.trim().trim_start_matches('@').to_ascii_lowercase())
+            .bind(user.id)
+            .fetch_optional(&state.pool)
+            .await?;
+            Ok(Json(json!({ "wallet": wallet.ok_or(INVALID)? })))
+        }
         Request::Board {
             fixture,
             invite,
@@ -105,7 +127,7 @@ async fn handle(
         } => board(
             &state.pool,
             &fixture,
-            user.as_deref(),
+            user.as_ref().map(|u| u.id.as_str()),
             invite.as_deref(),
             after.as_deref(),
         )
@@ -119,39 +141,130 @@ async fn handle(
             mode,
             friend,
             auto_match,
+            paid_entry,
+            tier,
+            response_to,
         } => {
             let user = user.ok_or_else(auth::signed_out)?;
             let mut tx = state.pool.begin().await?;
-            let starters = lock_fixture(&mut tx, &fixture).await?;
+            let (starters, paid, kickoff): (Value, Option<String>, i64) = sqlx::query_as(
+                "SELECT starters, paid_address, extract(epoch FROM kickoff)::bigint FROM gameday_fixtures WHERE id=$1 FOR UPDATE",
+            )
+            .bind(&fixture)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or(CLOSED)?;
             validate(&starters, &name, &players, &captain)?;
-            let (mode, recipient, auto_match) = match mode {
-                Mode::Pool => ("pool", None, true),
-                Mode::Link => ("link", None, auto_match),
-                Mode::Friend => {
-                    let friend = friend
-                        .ok_or(INVALID)?
-                        .trim()
-                        .trim_start_matches('@')
-                        .to_ascii_lowercase();
-                    let recipient: String = sqlx::query_scalar(
-                        "SELECT user_id::text FROM profiles WHERE username=$1 AND user_id <> $2::uuid",
-                    ).bind(friend).bind(&user).fetch_optional(&mut *tx).await?
-                        .ok_or(AuthError(StatusCode::BAD_REQUEST, "Choose another player's Outcomia username"))?;
-                    ("friend", Some(recipient), auto_match)
+            if paid.is_none() {
+                ensure_open(&mut tx, &fixture).await?;
+            }
+            let mut response_wallet = None;
+            let (mode, recipient, auto_match) = if let Some(target) = response_to {
+                // Register the accepting team's confirmed stake without listing
+                // it publicly. Pairing is a separate wallet instruction.
+                if paid.is_none() {
+                    return Err(UNAVAILABLE);
+                }
+                response_wallet = sqlx::query_scalar::<_, String>(
+                    "SELECT a.data->>'owner' FROM gameday_teams t
+                     JOIN indexed_accounts a ON a.address=t.paid_entry AND a.commitment='finalized'
+                     WHERE t.fixture=$1 AND t.id::text=$2 AND t.status='waiting'
+                     AND t.owner <> $3::uuid AND t.tier=$4
+                     AND (t.mode IN ('pool','link') OR t.recipient=$3::uuid)
+                     AND NOT a.deleted AND a.data->>'refunded'='false'",
+                )
+                .bind(&fixture)
+                .bind(target)
+                .bind(&user.id)
+                .bind(tier.as_deref())
+                .fetch_optional(&mut *tx)
+                .await?;
+                if response_wallet.is_none() {
+                    return Err(UNAVAILABLE);
+                }
+                ("response", None, false)
+            } else {
+                match mode {
+                    Mode::Pool => ("pool", None, true),
+                    Mode::Link => ("link", None, auto_match),
+                    Mode::Friend => {
+                        let friend = friend
+                            .ok_or(INVALID)?
+                            .trim()
+                            .trim_start_matches('@')
+                            .to_ascii_lowercase();
+                        let recipient: String = sqlx::query_scalar(
+                            "SELECT user_id::text FROM profiles WHERE username=$1 AND user_id <> $2::uuid",
+                        ).bind(friend).bind(&user.id).fetch_optional(&mut *tx).await?
+                            .ok_or(AuthError(StatusCode::BAD_REQUEST, "Choose another player's Outcomia username"))?;
+                        ("friend", Some(recipient), auto_match)
+                    }
                 }
             };
-            let id = insert_team(
-                &mut tx,
-                &fixture,
-                &user,
-                name.trim(),
-                &players,
-                &captain,
-                mode,
-                recipient.as_deref(),
-                auto_match,
-            )
-            .await?;
+
+            let id = if let Some(paid) = paid {
+                let entry = paid_entry.as_deref().ok_or(INVALID)?;
+                let tier = tier.as_deref().ok_or(INVALID)?;
+                let wallet = if let Some(recipient) = recipient.as_ref() {
+                    let wallet: Option<String> =
+                        sqlx::query_scalar("SELECT wallet_address FROM users WHERE id=$1::uuid")
+                            .bind(recipient)
+                            .fetch_one(&mut *tx)
+                            .await?;
+                    Some(wallet.ok_or(INVALID)?)
+                } else {
+                    response_wallet
+                };
+                funded::verify_fixture(&mut tx, &paid, &fixture, &starters, kickoff).await?;
+                let mut lineup = 0u32;
+                let mut captain_index = None;
+                for (index, player) in starters.as_array().into_iter().flatten().enumerate() {
+                    let id = player["id"].as_str().ok_or(INVALID)?;
+                    if players.iter().any(|value| value == id) {
+                        lineup |= 1 << index;
+                    }
+                    if captain == id {
+                        captain_index = Some(index);
+                    }
+                }
+                funded::verify_entry(
+                    &mut tx,
+                    &user,
+                    &paid,
+                    entry,
+                    tier,
+                    funded::lineup_hash(name.trim(), &players, &captain),
+                    lineup,
+                    captain_index.ok_or(INVALID)?,
+                    wallet.as_deref(),
+                    auto_match,
+                )
+                .await?;
+                sqlx::query_scalar(
+                    "INSERT INTO gameday_teams(fixture,owner,name,players,captain,mode,recipient,auto_match,paid_entry,tier)
+                     VALUES($1,$2::uuid,$3,$4,$5,$6,$7::uuid,$8,$9,$10)
+                     ON CONFLICT (fixture,owner) DO UPDATE SET paid_entry=EXCLUDED.paid_entry
+                     WHERE gameday_teams.paid_entry=EXCLUDED.paid_entry RETURNING id::text",
+                ).bind(&fixture).bind(&user.id).bind(name.trim()).bind(&players).bind(&captain)
+                    .bind(mode).bind(recipient.as_deref()).bind(auto_match).bind(entry).bind(tier)
+                    .fetch_optional(&mut *tx).await?.ok_or(INVALID)?
+            } else {
+                if paid_entry.is_some() || tier.is_some() {
+                    return Err(INVALID);
+                }
+                insert_team(
+                    &mut tx,
+                    &fixture,
+                    &user.id,
+                    name.trim(),
+                    &players,
+                    &captain,
+                    mode,
+                    recipient.as_deref(),
+                    auto_match,
+                )
+                .await?
+            };
             tx.commit().await?;
             Ok(Json(json!({ "id": id })))
         }
@@ -162,10 +275,19 @@ async fn handle(
             captain,
             challenge,
         } => {
-            let user = user.ok_or_else(auth::signed_out)?;
+            let user = user.ok_or_else(auth::signed_out)?.id;
             let mut tx = state.pool.begin().await?;
             let starters = lock_fixture(&mut tx, &fixture).await?;
             validate(&starters, &name, &players, &captain)?;
+            let paid: bool = sqlx::query_scalar(
+                "SELECT paid_address IS NOT NULL FROM gameday_fixtures WHERE id=$1",
+            )
+            .bind(&fixture)
+            .fetch_one(&mut *tx)
+            .await?;
+            if paid {
+                return Err(UNAVAILABLE);
+            }
             let available: bool = sqlx::query_scalar(
                 "SELECT EXISTS(SELECT 1 FROM gameday_teams
                  WHERE fixture=$1 AND id::text=$2 AND status='waiting' AND owner <> $3::uuid
@@ -230,7 +352,8 @@ async fn board(
     let details: Value = sqlx::query_scalar(
         "SELECT jsonb_build_object('id', id, 'title', title, 'starters', starters,
             'kickoff', (extract(epoch FROM kickoff)*1000)::bigint,
-            'open', NOT paired AND clock_timestamp() < kickoff, 'score', match_score)
+            'open', NOT paired AND clock_timestamp() < kickoff, 'score', match_score,
+            'paidAddress', paid_address, 'paidRulesUri', paid_rules_uri)
          FROM gameday_fixtures WHERE id=$1",
     )
     .bind(fixture)
@@ -244,11 +367,20 @@ async fn board(
                   CASE WHEN t.owner=$2::uuid AND opponent.id IS NOT NULL THEN
                       jsonb_build_object('name', opponent.name, 'players', opponent.players,
                                          'captain', opponent.captain)
-                  END AS opponent
+                  END AS opponent, t.paid_entry, e.data->>'owner' AS paid_owner, t.tier,
+                  CASE WHEN t.owner=$2::uuid AND m.address IS NOT NULL THEN
+                      jsonb_build_object('address', m.address, 'outcome', m.data->'finalOutcome',
+                          'proposal', m.data->'proposal', 'left', m.data->>'left',
+                          'right', m.data->>'right')
+                  END AS settlement
            FROM gameday_teams t JOIN gameday_fixtures f ON f.id=t.fixture
            LEFT JOIN gameday_teams opponent ON t.opponent=opponent.id
+           LEFT JOIN indexed_accounts e ON e.address=t.paid_entry AND e.commitment='finalized' AND NOT e.deleted
+           LEFT JOIN indexed_accounts m ON m.address=e.data->>'matchup' AND m.commitment='finalized'
+                AND m.account_type='GameDayMatch' AND NOT m.deleted
            WHERE t.fixture=$1 AND (
-             t.owner=$2::uuid OR (t.status='waiting' AND statement_timestamp()<f.kickoff AND (
+             t.owner=$2::uuid OR (t.status='waiting' AND statement_timestamp()<f.kickoff
+             AND (t.paid_entry IS NULL OR (e.data->>'refunded'='false' AND e.data->>'matchup' IS NULL)) AND (
                  t.mode='pool' OR (t.mode='friend' AND t.recipient=$2::uuid)
                  OR (t.mode='link' AND t.id::text=$3))))
          ), pinned AS (
@@ -258,7 +390,7 @@ async fn board(
              AND ($4::text IS NULL OR id::text > $4)
            ORDER BY id LIMIT 11
          )
-         SELECT id::text, name, players, captain, mode, status, mine, opponent FROM (
+         SELECT id::text, name, players, captain, mode, status, mine, opponent, paid_entry, paid_owner, tier, settlement FROM (
            SELECT *, 0 AS section FROM pinned UNION ALL SELECT *, 1 FROM page
          ) entries ORDER BY section, id",
     )
@@ -411,7 +543,7 @@ async fn pair(tx: &mut Transaction<'_, Postgres>, first: &str, second: &str) -> 
 async fn draw(pool: &PgPool) -> Result<bool> {
     let mut tx = pool.begin().await?;
     let fixture: Option<String> = sqlx::query_scalar(
-        "SELECT id FROM gameday_fixtures WHERE NOT paired AND kickoff <= clock_timestamp()
+        "SELECT id FROM gameday_fixtures WHERE NOT paired AND paid_address IS NULL AND kickoff <= clock_timestamp()
          ORDER BY kickoff LIMIT 1 FOR UPDATE SKIP LOCKED",
     )
     .fetch_optional(&mut *tx)
@@ -450,6 +582,9 @@ async fn draw(pool: &PgPool) -> Result<bool> {
 
 pub(super) async fn run(pool: PgPool) {
     loop {
+        if funded::reconcile(&pool).await.is_err() {
+            eprintln!("GameDay funded projection failed; retrying");
+        }
         match draw(&pool).await {
             Ok(true) => continue,
             Ok(false) => {}
