@@ -8,6 +8,7 @@ import {
   teamIssues,
   type Player,
 } from "../../lib/team-pick";
+import { ARWEAVE_ID } from "../../lib/arweave-read";
 import { lineupScore, type MatchScore } from "../../lib/gameday-scoring";
 import { useWalletSession } from "../wallet-session-provider";
 import { useI18n } from "../preferences-provider";
@@ -62,6 +63,9 @@ type Board = {
     score: MatchScore | null;
     paidAddress: string | null;
     paidRulesUri: string | null;
+    archives?: Partial<
+      Record<"kickoff" | "result", { id: string; sha256: string }>
+    >;
   };
   teams: Team[];
   signedIn: boolean;
@@ -587,6 +591,7 @@ function FixtureBoard({
             )}
           </p>
         )}
+        <FixtureArchives archives={board.fixture.archives} />
         {paidAddress && !walletMatches && (
           <p>Connect and sign in with a Solana wallet to enter a paid tier.</p>
         )}
@@ -913,6 +918,35 @@ function FixtureBoard({
       </article>
     </div>
   );
+}
+
+function FixtureArchives({
+  archives,
+}: {
+  archives: Board["fixture"]["archives"];
+}) {
+  const { t } = useI18n();
+  const labels = {
+    kickoff: "Kickoff team snapshot",
+    result: "Final result archive",
+  } as const;
+  const links = (["kickoff", "result"] as const).flatMap((kind) => {
+    const archive = archives?.[kind];
+    if (!archive || !ARWEAVE_ID.test(archive.id)) return [];
+    return [
+      <a
+        key={kind}
+        href={`https://turbo-gateway.com/raw/${archive.id}`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t(labels[kind])}
+      </a>,
+    ];
+  });
+  return links.length > 0 ? (
+    <div className="ui-actions gd-note">{links}</div>
+  ) : null;
 }
 
 function MatchResult({

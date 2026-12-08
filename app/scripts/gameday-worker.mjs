@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { Keypair } from "@solana/web3.js";
+import { arweaveUploader } from "./support/arweave.mjs";
+import { publishArchive, queueArchives } from "./support/gameday/archives.mjs";
 import { jsonQuery } from "./support/gameday/database.mjs";
 import { footballFeed } from "./support/gameday/football.mjs";
 import { discoverFixtures, openLineups } from "./support/gameday/lineups.mjs";
@@ -40,6 +43,15 @@ if (funded) {
     );
   readFileSync(env.GAMEDAY_RULES_FILE);
 }
+if (!env.GAMEDAY_ARCHIVE_KEY)
+  throw new Error(
+    "Set GAMEDAY_ARCHIVE_KEY to a local Turbo Solana keypair file.",
+  );
+const upload = arweaveUploader(
+  Keypair.fromSecretKey(
+    Uint8Array.from(JSON.parse(readFileSync(env.GAMEDAY_ARCHIVE_KEY, "utf8"))),
+  ),
+);
 const feed = footballFeed(env);
 const command = promisify(execFile);
 const script = fileURLToPath(new URL("./gameday-funded.mjs", import.meta.url));
@@ -87,7 +99,10 @@ const finished = new Set();
 async function driveKickoffs() {
   const fixtures = jsonQuery(`
     SELECT to_json(id) FROM gameday_fixtures
-    WHERE paid_address IS NOT NULL AND NOT entries_pending AND kickoff <= now()
+    WHERE automated AND paid_address IS NOT NULL AND NOT entries_pending AND kickoff <= now()
+      AND NOT EXISTS (
+        SELECT 1 FROM gameday_archives WHERE fixture=gameday_fixtures.id AND kind='result'
+      )
     ORDER BY kickoff DESC;
   `);
   // Run a bounded group concurrently so one fixture cannot hold the next
@@ -123,5 +138,12 @@ await Promise.all([
         ),
     }),
   ),
+  every(15000, "archive queue", () =>
+    queueArchives(
+      async (id) => JSON.parse(await chain("archive-state", id)),
+      report,
+    ),
+  ),
+  every(5000, "archive publication", () => publishArchive(upload)),
   ...(funded ? [every(5000, "kickoff", driveKickoffs)] : []),
 ]);

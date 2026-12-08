@@ -372,7 +372,11 @@ async fn board(
                 SELECT 1 FROM gameday_schedule s WHERE s.id=f.id AND s.scheduled AND s.kickoff=f.kickoff
                    AND s.home_id=f.source_home_id AND s.away_id=f.source_away_id
             )), 'score', match_score,
-            'paidAddress', paid_address, 'paidRulesUri', paid_rules_uri)
+            'paidAddress', paid_address, 'paidRulesUri', paid_rules_uri,
+            'archives', COALESCE((
+                SELECT jsonb_object_agg(kind, jsonb_build_object('id', receipt, 'sha256', sha256))
+                FROM gameday_archives WHERE fixture=f.id AND published_at IS NOT NULL
+            ), '{}'::jsonb))
          FROM gameday_fixtures f WHERE id=$1 AND NOT entries_pending",
     )
     .bind(fixture)
