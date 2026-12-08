@@ -2614,5 +2614,19 @@
   "Invited wallet": "आमंत्रित वॉलेट",
   "Send challenge": "चैलेंज भेजें",
   "Return stake": "दांव लौटाएँ",
-  "No open challenges.": "कोई खुला चैलेंज नहीं।"
+  "No open challenges.": "कोई खुला चैलेंज नहीं।",
+  "Result unavailable": "परिणाम उपलब्ध नहीं है",
+  "No live market results available.": "लाइव बाज़ारों के परिणाम उपलब्ध नहीं हैं।",
+  "Pick your matchday XI": "मैच के लिए अपनी एकादश चुनें",
+  "Choose 11 confirmed starters and a captain. Then join the pool or challenge a friend.": "शुरुआती एकादश से 11 खिलाड़ी और एक कप्तान चुनें। फिर पूल में शामिल हों या किसी दोस्त को चुनौती दें।",
+  "Upcoming matches": "आगामी मैच",
+  "Fixture": "मैच",
+  "Waiting for confirmed lineups": "शुरुआती एकादश की पुष्टि का इंतज़ार है",
+  "You can build your team once both starting lineups are confirmed.": "दोनों शुरुआती एकादश की पुष्टि होने पर आप अपनी टीम बना सकते हैं।",
+  "Try the team-picking demo": "टीम चुनने का डेमो आज़माएँ",
+  "Pick your team": "अपनी टीम चुनें",
+  "Team picks not open": "टीम चयन अभी शुरू नहीं हुआ है",
+  "The match schedule is unavailable right now.": "मैचों का कार्यक्रम अभी उपलब्ध नहीं है।",
+  "No upcoming matches are listed yet.": "अभी कोई आगामी मैच सूची में नहीं है।",
+  "Loading upcoming matches…": "आगामी मैच लोड हो रहे हैं…"
 }

@@ -2614,5 +2614,19 @@
   "Invited wallet": "Portefeuille invité",
   "Send challenge": "Envoyer le défi",
   "Return stake": "Rendre la mise",
-  "No open challenges.": "Aucun défi ouvert."
+  "No open challenges.": "Aucun défi ouvert.",
+  "Result unavailable": "Résultat indisponible",
+  "No live market results available.": "Aucun résultat de marché en direct n’est disponible.",
+  "Pick your matchday XI": "Choisissez votre onze pour le match",
+  "Choose 11 confirmed starters and a captain. Then join the pool or challenge a friend.": "Choisissez 11 titulaires confirmés et un capitaine. Rejoignez ensuite le groupe ou défiez un ami.",
+  "Upcoming matches": "Prochains matchs",
+  "Fixture": "Match",
+  "Waiting for confirmed lineups": "En attente des compositions officielles",
+  "You can build your team once both starting lineups are confirmed.": "Vous pourrez composer votre équipe une fois les deux onze de départ confirmés.",
+  "Try the team-picking demo": "Essayez la démo de composition d’équipe",
+  "Pick your team": "Composez votre équipe",
+  "Team picks not open": "La composition d’équipe n’est pas encore ouverte",
+  "The match schedule is unavailable right now.": "Le calendrier des matchs est momentanément indisponible.",
+  "No upcoming matches are listed yet.": "Aucun prochain match n’est encore affiché.",
+  "Loading upcoming matches…": "Chargement des prochains matchs…"
 }

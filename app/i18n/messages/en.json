@@ -2614,5 +2614,19 @@
   "Invited wallet": "Invited wallet",
   "Send challenge": "Send challenge",
   "Return stake": "Return stake",
-  "No open challenges.": "No open challenges."
+  "No open challenges.": "No open challenges.",
+  "Result unavailable": "Result unavailable",
+  "No live market results available.": "No live market results available.",
+  "Pick your matchday XI": "Pick your matchday XI",
+  "Choose 11 confirmed starters and a captain. Then join the pool or challenge a friend.": "Choose 11 confirmed starters and a captain. Then join the pool or challenge a friend.",
+  "Upcoming matches": "Upcoming matches",
+  "Fixture": "Fixture",
+  "Waiting for confirmed lineups": "Waiting for confirmed lineups",
+  "You can build your team once both starting lineups are confirmed.": "You can build your team once both starting lineups are confirmed.",
+  "Try the team-picking demo": "Try the team-picking demo",
+  "Pick your team": "Pick your team",
+  "Team picks not open": "Team picks not open",
+  "The match schedule is unavailable right now.": "The match schedule is unavailable right now.",
+  "No upcoming matches are listed yet.": "No upcoming matches are listed yet.",
+  "Loading upcoming matches…": "Loading upcoming matches…"
 }
