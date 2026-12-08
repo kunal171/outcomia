@@ -15,6 +15,7 @@ import { useNetworkWallet } from "../network-wallet-provider";
 import { NetworkHeader } from "../network-workspace";
 import { useI18n } from "../preferences-provider";
 import { useReveal } from "../ui/use-reveal";
+import { TeamContests } from "./team-contests";
 import { GameDayTabs } from "./gameday-tabs";
 import { DEMO_CLUBS } from "../../lib/gameday";
 import {
@@ -801,50 +802,56 @@ function Content() {
   return (
     <div className="gd" ref={root}>
       <GameDayTabs active="team" />
-      <header className="gd-hero gd-tp-hero">
-        <div className="gd-hero-copy">
-          <p className="ui-eyebrow">
-            {t("Team picks")}{" "}
-            <span className="ui-badge ui-badge-accent">{t("Coming soon")}</span>
-          </p>
-          <h1 className="gd-title">
-            {t("Pick your XI. Back it against anyone.")}
-          </h1>
-          <p className="ui-lead">
-            {t(
-              "When the lineups drop, pick 11 of the 22 starters, name a captain and stake on your team. Anyone can answer it, or call out a friend directly.",
-            )}
-          </p>
-          <div className="ui-actions gd-actions">
-            <a className="ui-btn ui-btn-primary" href="#gd-tp-build">
-              {t("Try the builder")}
-            </a>
-          </div>
-        </div>
-        <div className="gd-hero-art">
-          <MiniPitch
-            ids={DEMO_POSTED[2].players}
-            captain={DEMO_POSTED[2].captain}
-            animate
+      <TeamContests />
+      <details>
+        <summary>Try the team-picking demo</summary>
+        <div>
+          <header className="gd-hero gd-tp-hero">
+            <div className="gd-hero-copy">
+              <p className="ui-eyebrow">
+                {t("Team picks")}{" "}
+                <span className="ui-badge ui-badge-accent">{t("Coming soon")}</span>
+              </p>
+              <h1 className="gd-title">
+                {t("Pick your XI. Back it against anyone.")}
+              </h1>
+              <p className="ui-lead">
+                {t(
+                  "When the lineups drop, pick 11 of the 22 starters, name a captain and stake on your team. Anyone can answer it, or call out a friend directly.",
+                )}
+              </p>
+              <div className="ui-actions gd-actions">
+                <a className="ui-btn ui-btn-primary" href="#gd-tp-build">
+                  {t("Try the builder")}
+                </a>
+              </div>
+            </div>
+            <div className="gd-hero-art">
+              <MiniPitch
+                ids={DEMO_POSTED[2].players}
+                captain={DEMO_POSTED[2].captain}
+                animate
+              />
+              <p className="gd-note">
+                {t(
+                  "Draft preview with an invented match. Nothing is staked or sent.",
+                )}
+              </p>
+            </div>
+          </header>
+          <HowItWorks />
+          <Builder
+            onPost={(team) => {
+              setMine(team);
+              try {
+                localStorage.setItem(STORE, JSON.stringify(team));
+              } catch {}
+            }}
           />
-          <p className="gd-note">
-            {t(
-              "Draft preview with an invented match. Nothing is staked or sent.",
-            )}
-          </p>
+          <Board mine={mine} />
+          <Rules />
         </div>
-      </header>
-      <HowItWorks />
-      <Builder
-        onPost={(team) => {
-          setMine(team);
-          try {
-            localStorage.setItem(STORE, JSON.stringify(team));
-          } catch {}
-        }}
-      />
-      <Board mine={mine} />
-      <Rules />
+      </details>
     </div>
   );
 }

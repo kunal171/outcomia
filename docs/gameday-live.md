@@ -130,3 +130,33 @@ bot polls every 30, so trading can stay open for up to a minute after a goal.
 The free API plan allows 100 requests a day, which is not enough for a match
 at this rate; ESPN has no quota but no guarantee either. Markets are binary for now; first-goalscorer markets need
 lineups and are not created yet.
+
+## Fantasy team picks
+
+The **Team picks** tab at `/gameday/team` uses the indexer's PostgreSQL database
+and the site's existing wallet sign-in. Each account can enter one free XI per
+fixture. A public entry can be challenged by any signed-in player. An open
+link is visible to anyone with the URL. A direct challenge shows up in the
+recipient's board after sign-in with their Outcomia profile.
+
+At the scheduled kickoff, entry and acceptance close. The indexer checks for
+due draws every five seconds and pairs the remaining public entries and
+private entries that opted in. An odd entry receives a bye. Other unanswered
+invitations expire. Live fantasy scoring is a separate step.
+
+Apply the indexer migrations. Set `NEXT_PUBLIC_INDEXER_ENABLED=true` on the
+site and point `INDEXER_API_URL` at that indexer. After both clubs confirm
+their starters, an operator can register a
+fixture from `app/`:
+
+```sh
+node scripts/gameday-register-fixture.mjs fixture.json
+PGSERVICE=outcomia node scripts/gameday-register-fixture.mjs fixture.json --write
+```
+
+The input has `id` (the GameDay fixture ID), `title`, `kickoff` (ISO 8601
+with timezone), and `starters` (22 entries). Each starter has `id`, `name`,
+`number`, `position` (`GK`, `DEF`, `MID`, or `FWD`), and `club` (`home`
+or `away`). Use the confirmed player IDs and the published kickoff.
+Registration rejects an existing fixture ID so an entered contest retains
+the roster players picked from.

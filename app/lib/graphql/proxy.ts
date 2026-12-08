@@ -1,6 +1,7 @@
 /** Same-origin boundary keeps HttpOnly sessions out of browser JavaScript. */
 const paths = new Set([
   "graphql",
+  "gameday/teams",
   "graphql/stream",
   "auth/challenge",
   "auth/verify",
