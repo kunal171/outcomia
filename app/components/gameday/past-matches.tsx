@@ -151,33 +151,40 @@ function PastMatchesContent() {
     result: t("Result in"),
   };
 
-  function resultLine(r: Result | undefined, name: string) {
+  function resultLine(r: Result | undefined, name: string, address: string) {
+    const settled = r?.outcome && (r.state === "paid" || r.state === "result");
     return (
-      <li key={r?.address ?? name} className="gd-past-market">
+      <li key={address} className="gd-past-market">
         <span className="gd-past-name">{name}</span>
-        {r?.outcome && (r.state === "paid" || r.state === "result") ? (
+        <div className="gd-past-meta">
           <span className="gd-past-result">
-            <span className={`ui-badge ${outcomeBadge[r.outcome]}`}>
-              {outcomeName[r.outcome]}
+            {settled && r.outcome && (
+              <span className={`ui-badge ${outcomeBadge[r.outcome]}`}>
+                {outcomeName[r.outcome]}
+              </span>
+            )}
+            <span className="gd-note">
+              {settled
+                ? stateNote[r.state]
+                : r
+                  ? t("Waiting for the result")
+                  : results
+                    ? t("Result unavailable")
+                    : t("Loading…")}
             </span>
-            <span className="gd-note">{stateNote[r.state]}</span>
           </span>
-        ) : (
-          <span className="gd-note">
-            {r ? t("Waiting for the result") : results ? "—" : t("Loading…")}
-          </span>
-        )}
-        {r && (
-          <Link className="gd-past-link" href={`/predictions/${r.address}`}>
+          <Link className="gd-past-link" href={`/predictions/${address}`}>
             {t("View market")}
+            <span className="sr-only"> · {name}</span>
+            <span aria-hidden="true"> ↗</span>
           </Link>
-        )}
+        </div>
       </li>
     );
   }
 
   return (
-    <div className="gd">
+    <div className="gd gd-past-page">
       <GameDayTabs active="past" />
       <section className="gd-section gd-live" aria-labelledby="gd-past-title">
         <div className="gd-section-head">
@@ -205,7 +212,10 @@ function PastMatchesContent() {
               {past.map((f) => {
                 const live = results?.live.get(f.fixtureId) ?? [];
                 return (
-                  <article key={f.fixtureId} className="ui-card gd-fixture">
+                  <article
+                    key={f.fixtureId}
+                    className="ui-card gd-fixture gd-past-card"
+                  >
                     <div className="gd-fixture-head">
                       <p className="ui-eyebrow">{f.competition}</p>
                       {f.status?.state === "post" && (
@@ -245,6 +255,7 @@ function PastMatchesContent() {
                             resultLine(
                               results?.markets.get(m.address),
                               t(m.label),
+                              m.address,
                             ),
                           )}
                         </ul>
@@ -260,11 +271,27 @@ function PastMatchesContent() {
                                 })
                               : t("GameDay live")}
                           </summary>
-                          <ul className="gd-past-list">
-                            {live.map((r) =>
-                              resultLine(r, r.name ?? r.address.slice(0, 8)),
-                            )}
-                          </ul>
+                          {live.length > 0 ? (
+                            <ul className="gd-past-list">
+                              {live.map((r) =>
+                                resultLine(
+                                  r,
+                                  r.name ?? r.address.slice(0, 8),
+                                  r.address,
+                                ),
+                              )}
+                            </ul>
+                          ) : (
+                            <p className="gd-note">
+                              {failed
+                                ? t(
+                                    "Market results could not be loaded. Try again shortly.",
+                                  )
+                                : results
+                                  ? t("No live market results available.")
+                                  : t("Loading…")}
+                            </p>
+                          )}
                         </details>
                         <div className="ui-actions">
                           <Link
