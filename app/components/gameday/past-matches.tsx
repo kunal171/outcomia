@@ -163,7 +163,7 @@ function PastMatchesContent() {
                 {outcomeName[r.outcome]}
               </span>
             )}
-            <span className="gd-note">
+            <span className="gd-note gd-past-status">
               {settled
                 ? stateNote[r.state]
                 : r
@@ -261,9 +261,9 @@ function PastMatchesContent() {
                         </ul>
                       </div>
                     )}
-                    {f.live && (
+                    {(f.live || live.length > 0) && (
                       <div className="gd-fixture-market">
-                        <details className="gd-past-live">
+                        <details className="gd-past-live" open>
                           <summary>
                             {results
                               ? t("GameDay live markets ({value0})", {
