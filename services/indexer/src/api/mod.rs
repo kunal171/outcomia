@@ -1,5 +1,6 @@
 //! HTTP transport and service wiring; query logic is grouped in graphql/.
 mod gameday;
+mod gameday_funded;
 mod graphql;
 mod limits;
 use crate::auth;
