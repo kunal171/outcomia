@@ -1191,12 +1191,13 @@ section > .evidence-meta {
   width: 48px;
   height: 48px;
 }
-/* Keep market titles on their own line, even on narrow fixture cards. */
+/* Reserve stable columns for each market result, with a second row on small cards. */
 .gd-past-grid {
   align-items: start;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
 }
 .gd-past-card {
+  container-type: inline-size;
   gap: var(--space-3);
   min-width: 0;
 }
@@ -1233,19 +1234,38 @@ section > .evidence-meta {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.gd-past-meta,
+.gd-past-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
 .gd-past-result {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
-.gd-past-meta {
-  justify-content: space-between;
+.gd-past-result .ui-badge {
+  justify-content: center;
+  width: 100%;
+}
+.gd-past-status:only-child {
+  grid-column: 1 / -1;
 }
 .gd-past-link {
+  justify-self: end;
+  text-align: end;
   color: var(--accent);
   font-size: var(--text-small);
+}
+@container (min-width: 480px) {
+  .gd-past-market {
+    grid-template-columns: minmax(0, 1fr) 15rem;
+    align-items: center;
+    gap: var(--space-3);
+  }
 }
 .gd-past-live > summary {
   cursor: pointer;
