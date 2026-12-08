@@ -176,40 +176,54 @@ include clean sheets and show a win, loss or draw. Use `state: "void"` for an
 abandoned fixture. Increase the revision to correct an earlier publication.
 Omit `--write` to preview the points.
 
-### Solana entry stakes
+### Funded Solana fixtures
 
-The funded entry instructions use Outcomia's existing shared wallet. Deposit
-through `deposit_asset` for the protocol's configured USDC mint. Then
-`enter_game_day` moves the stake from that wallet's free balance to its locked
-balance. An entry does not require a new token vault.
+Register the confirmed lineup as above, then register the same fixture on
+Solana with the paid rules document. Use the existing indexer and a wallet
+with the active Outcomia admin role. Set `SOLANA_RPC_URL`,
+`GAMEDAY_OPERATOR_KEY` (local keypair file), and the libpq connection
+(`PGSERVICE` or the usual PostgreSQL environment variables).
 
-| Tier | USDC atoms locked per wallet |
-| --- | ---: |
-| $10 | 10,000,000 |
-| $50 | 50,000,000 |
-| $100 | 100,000,000 |
+```sh
+node scripts/gameday-funded.mjs register FIXTURE FEE_BPS https://example.com/rules.json rules.json
+node scripts/gameday-funded.mjs watch FIXTURE
+```
 
-An active admin registers each fixture with its kickoff, roster digest and
-rules digest. A wallet signs one entry per fixture and commits to its XI and
-captain. Entry closes at the fixture's on-chain kickoff. The current escrow
-slice supports refunds only. A player can release their pending entry before
-kickoff, and anyone can release it back to the owner after kickoff.
+Pick an explicit fixture fee up to 1,000 bps. Publish the exact rules file at
+the supplied URL; the program pins its digest, the starting roster, kickoff,
+fee, and operator. Registration refuses to convert a fixture that already
+has free entries. Applying the indexer migrations and upgrading the Solana
+program to this ABI must precede registration. Test the rollout with devnet
+collateral before offering real stakes.
 
-The paid GameDay flow still needs on-chain pairing and result settlement. It
-will use the existing challenge pattern for invite authorization, match only
-entries in the same tier, and remove both entries from the refundable pool
-atomically. The indexer will display confirmed entry and match accounts
-alongside the registered roster and stats. It must check the lineup against
-the signed commitment before listing an entry. Final payout should use the
-protocol's existing resolution and review rules. Until these paths are
-connected and verified, the team page offers free entries.
+The wallet uses the existing USDC balance. It deposits only a shortfall, then
+locks 10, 50, or 100 USDC. The program checks the selected XI and captain
+against the confirmed positions. The indexer lists only entries whose
+finalized Solana account matches the published lineup and terms.
 
-For a decisive result, the winner receives the two entry stakes minus the
-platform fee, which accrues to the protocol treasury. Draws and voids
-return each stake in full. The fee is specified in basis points when the
-fixture is registered, capped at 1,000 bps (10%) using the protocol's existing
-cap. The entry instruction checks the rate quoted to the wallet. For
-example, two $10 stakes at 100 bps yield $19.80 to the winner and $0.20 to the
-treasury. The example rate is illustrative. A standalone GameDay payout
-can share the existing resolution lifecycle and integer fee math while
-leaving existing YES/NO redemption unchanged.
+A wallet can accept a compatible public entry or an invitation before
+kickoff. The watcher pairs the remaining entries by tier during the
+15-minute kickoff draw. An open link is unlisted in GameDay and the funded
+entry is public on Solana. Targeted invites require the named wallet before
+kickoff. The operator runs the draw off-chain, and the program enforces
+same-tier pairing, opt-in and one match per entry. After the draw window,
+unmatched entries can be refunded by anyone to the original wallet.
+Unanswered invitations that did not opt in are refundable at kickoff.
+
+After publishing the final score, put the exported score snapshot and its
+fixture ID in an evidence document as `{"fixture":"FIXTURE","score":{...}}`.
+Publish the exact document, then propose it:
+
+```sh
+node scripts/gameday-funded.mjs propose FIXTURE https://example.com/result.json result.json
+node scripts/gameday-funded.mjs settle FIXTURE
+node scripts/gameday-funded.mjs sweep FIXTURE
+```
+
+The designated resolver determines the on-chain result from both signed XIs.
+The prediction engine gives it a 15-minute review delay. Once mature,
+anyone can finalize, and the winner receives the combined stakes minus the
+quoted fee. Draws and voids return both stakes in full, including if nobody
+proposes within seven days. Fees are swept to the existing protocol
+treasury. The watcher also retries draws, refunds, and mature settlement
+after a restart.
