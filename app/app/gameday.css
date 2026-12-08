@@ -2225,3 +2225,39 @@ button.gd-tp-token:focus-visible .gd-tp-shirt {
     animation: none;
   }
 }
+
+.gd-contests {
+  margin-top: var(--space-4);
+  align-items: start;
+}
+
+.gd-contest-form,
+.gd-contest-link,
+.gd-contest-lineup {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.gd-contest-lineup {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+}
+
+.gd-contest-form fieldset {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.gd-contest-form fieldset label {
+  display: block;
+  padding-block: 0.25em;
+}
+
+.gd-contest-link input {
+  width: 100%;
+}
+
+.gd-contest-form > .ui-btn {
+  justify-self: start;
+}

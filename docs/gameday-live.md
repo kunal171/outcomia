@@ -130,3 +130,48 @@ bot polls every 30, so trading can stay open for up to a minute after a goal.
 The free API plan allows 100 requests a day, which is not enough for a match
 at this rate; ESPN has no quota but no guarantee either. Markets are binary for now; first-goalscorer markets need
 lineups and are not created yet.
+
+## Fantasy team picks
+
+The **Team picks** tab at `/gameday/team` uses the indexer's PostgreSQL database
+and the site's existing wallet sign-in. Each account can enter one free XI per
+fixture. A public entry can be challenged by any signed-in player. An open
+link is visible to anyone with the URL. A direct challenge shows up in the
+recipient's board after sign-in with their Outcomia profile.
+
+At the scheduled kickoff, entry and acceptance close. The indexer checks for
+due draws every five seconds and pairs the remaining public entries and
+private entries that opted in. An odd entry receives a bye. Other unanswered
+invitations expire.
+
+Apply the indexer migrations. Set `NEXT_PUBLIC_INDEXER_ENABLED=true` on the
+site and point `INDEXER_API_URL` at that indexer. After both clubs confirm
+their starters, an operator can register a
+fixture from `app/`:
+
+```sh
+node scripts/gameday-register-fixture.mjs fixture.json
+PGSERVICE=outcomia node scripts/gameday-register-fixture.mjs fixture.json --write
+```
+
+The input has `id` (the GameDay fixture ID), `title`, `kickoff` (ISO 8601
+with timezone), and `starters` (22 entries). Each starter has `id`, `name`,
+`number`, `position` (`GK`, `DEF`, `MID`, or `FWD`), and `club` (`home`
+or `away`). Use the confirmed player IDs and the published kickoff.
+Registration rejects an existing fixture ID so an entered contest retains
+the roster players picked from.
+
+Publish match stats from the official box score during play and after full time:
+
+```sh
+PGSERVICE=outcomia node scripts/gameday-publish-score.mjs score.json --write
+```
+
+Use `fixture`, a positive integer `revision`, `state` (`live` or `final`),
+club goals (`home`, `away`), and `players`. Each registered starter needs a
+row with `id`, `played` (boolean), `goals`, `assists`, `saves`, `yellow`, and
+`red`. Club goals include substitutes and own goals. Published updates replace
+the previous snapshot and appear automatically on the team page. Final scores
+include clean sheets and show a win, loss or draw. Use `state: "void"` for an
+abandoned fixture. Increase the revision to correct an earlier publication.
+Omit `--write` to preview the points.

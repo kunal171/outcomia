@@ -110,3 +110,24 @@ test("team picks: points from the demo match, captain double, clean sheets at fu
   assert.equal(tp.playerPoints(p("home-2"), quiet, 90), 1 + tp.POINTS.cleanSheet.DEF);
   assert.equal(tp.playerPoints(p("home-2"), quiet, 89), 1);
 });
+
+
+test("matchday scoring uses complete snapshots and applies clean sheets at full time", async () => {
+  const { scoreMatch, lineupScore } = await import("../lib/gameday-scoring.ts");
+  const [keeper, defender] = tp.DEMO_LINEUPS;
+  const snapshot = {
+    state: "live",
+    home: 2,
+    away: 0,
+    players: [
+      { id: keeper.id, played: true, goals: 0, assists: 0, saves: 3, yellow: 0, red: 0 },
+      { id: defender.id, played: true, goals: 1, assists: 0, saves: 0, yellow: 1, red: 0 },
+    ],
+  };
+  const starters = [keeper, defender];
+  const team = { players: [keeper.id, defender.id], captain: defender.id };
+  assert.equal(lineupScore(team, scoreMatch(snapshot, starters)), 16);
+  assert.equal(lineupScore(team, scoreMatch({ ...snapshot, state: "final" }, starters)), 28);
+  assert.throws(() => scoreMatch({ ...snapshot, home: 0 }, starters), /exceed/);
+  assert.throws(() => scoreMatch({ ...snapshot, players: [snapshot.players[0], snapshot.players[0]] }, starters), /duplicate/);
+});

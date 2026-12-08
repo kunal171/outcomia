@@ -544,6 +544,22 @@ pub(crate) async fn merge_canton_user(
         .execute(&mut **tx)
         .await?;
     }
+    // Preserve contest ownership and incoming invitations when linking accounts.
+    let conflicting_entries: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM gameday_teams a JOIN gameday_teams b USING(fixture)
+                       WHERE a.owner=$1::uuid AND b.owner=$2::uuid)",
+    )
+    .bind(from)
+    .bind(into)
+    .fetch_one(&mut **tx)
+    .await?;
+    if conflicting_entries {
+        return Err(AuthError(StatusCode::CONFLICT, "Both accounts have a team in the same GameDay fixture"));
+    }
+    sqlx::query("UPDATE gameday_teams SET owner=$2::uuid WHERE owner=$1::uuid")
+        .bind(from).bind(into).execute(&mut **tx).await?;
+    sqlx::query("UPDATE gameday_teams SET recipient=$2::uuid WHERE recipient=$1::uuid")
+        .bind(from).bind(into).execute(&mut **tx).await?;
     sqlx::query("DELETE FROM users WHERE id=$1::uuid")
         .bind(from)
         .execute(&mut **tx)
