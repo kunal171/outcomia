@@ -63,7 +63,7 @@ struct Team {
     mode: String,
     status: String,
     mine: bool,
-    opponent: Option<String>,
+    opponent: Option<Value>,
 }
 
 const INVALID: AuthError = AuthError(StatusCode::BAD_REQUEST, "Invalid team or formation");
@@ -230,7 +230,7 @@ async fn board(
     let details: Value = sqlx::query_scalar(
         "SELECT jsonb_build_object('id', id, 'title', title, 'starters', starters,
             'kickoff', (extract(epoch FROM kickoff)*1000)::bigint,
-            'open', NOT paired AND clock_timestamp() < kickoff)
+            'open', NOT paired AND clock_timestamp() < kickoff, 'score', match_score)
          FROM gameday_fixtures WHERE id=$1",
     )
     .bind(fixture)
@@ -240,7 +240,11 @@ async fn board(
     let mut teams: Vec<Team> = sqlx::query_as(
         "WITH visible AS (
            SELECT t.id, t.name, t.players, t.captain, t.mode, t.status,
-                  COALESCE(t.owner=$2::uuid,false) AS mine, opponent.name AS opponent
+                  COALESCE(t.owner=$2::uuid,false) AS mine,
+                  CASE WHEN t.owner=$2::uuid AND opponent.id IS NOT NULL THEN
+                      jsonb_build_object('name', opponent.name, 'players', opponent.players,
+                                         'captain', opponent.captain)
+                  END AS opponent
            FROM gameday_teams t JOIN gameday_fixtures f ON f.id=t.fixture
            LEFT JOIN gameday_teams opponent ON t.opponent=opponent.id
            WHERE t.fixture=$1 AND (

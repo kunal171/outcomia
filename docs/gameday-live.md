@@ -142,7 +142,7 @@ recipient's board after sign-in with their Outcomia profile.
 At the scheduled kickoff, entry and acceptance close. The indexer checks for
 due draws every five seconds and pairs the remaining public entries and
 private entries that opted in. An odd entry receives a bye. Other unanswered
-invitations expire. Live fantasy scoring is a separate step.
+invitations expire.
 
 Apply the indexer migrations. Set `NEXT_PUBLIC_INDEXER_ENABLED=true` on the
 site and point `INDEXER_API_URL` at that indexer. After both clubs confirm
@@ -160,3 +160,18 @@ with timezone), and `starters` (22 entries). Each starter has `id`, `name`,
 or `away`). Use the confirmed player IDs and the published kickoff.
 Registration rejects an existing fixture ID so an entered contest retains
 the roster players picked from.
+
+Publish match stats from the official box score during play and after full time:
+
+```sh
+PGSERVICE=outcomia node scripts/gameday-publish-score.mjs score.json --write
+```
+
+Use `fixture`, a positive integer `revision`, `state` (`live` or `final`),
+club goals (`home`, `away`), and `players`. Each registered starter needs a
+row with `id`, `played` (boolean), `goals`, `assists`, `saves`, `yellow`, and
+`red`. Club goals include substitutes and own goals. Published updates replace
+the previous snapshot and appear automatically on the team page. Final scores
+include clean sheets and show a win, loss or draw. Use `state: "void"` for an
+abandoned fixture. Increase the revision to correct an earlier publication.
+Omit `--write` to preview the points.

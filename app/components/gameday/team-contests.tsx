@@ -8,6 +8,7 @@ import {
   teamIssues,
   type Player,
 } from "../../lib/team-pick";
+import { lineupScore, type MatchScore } from "../../lib/gameday-scoring";
 import { useWalletSession } from "../wallet-session-provider";
 
 type Fixture = { id: string; title: string; kickoff: number };
@@ -19,10 +20,14 @@ type Team = {
   mode: "pool" | "link" | "friend" | "response";
   status: "waiting" | "matched" | "bye" | "expired";
   mine: boolean;
-  opponent: string | null;
+  opponent: Pick<Team, "name" | "players" | "captain"> | null;
 };
 type Board = {
-  fixture: Fixture & { open: boolean; starters: Player[] };
+  fixture: Fixture & {
+    open: boolean;
+    starters: Player[];
+    score: MatchScore | null;
+  };
   teams: Team[];
   signedIn: boolean;
   next: string | null;
@@ -247,8 +252,15 @@ function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
                   expired: "Invitation expired",
                 }[mine.status]
               }
-              {mine.opponent && ` · vs ${mine.opponent}`}
+              {mine.opponent && ` · vs ${mine.opponent.name}`}
             </p>
+            {mine.opponent && (
+              <MatchResult
+                team={mine}
+                opponent={mine.opponent}
+                score={board.fixture.score}
+              />
+            )}
             {open && mine.status === "waiting" && mine.mode === "link" && (
               <label className="gd-contest-link">
                 Share this challenge{" "}
@@ -484,5 +496,28 @@ function FixtureContest({ id, invite }: { id: string; invite: string | null }) {
         )}
       </article>
     </div>
+  );
+}
+
+function MatchResult({
+  team,
+  opponent,
+  score,
+}: {
+  team: Team;
+  opponent: NonNullable<Team["opponent"]>;
+  score: MatchScore | null;
+}) {
+  if (!score) return <p>Waiting for match stats.</p>;
+  if (score.state === "void") return <p>This matchup was voided.</p>;
+  const yours = lineupScore(team, score);
+  const theirs = lineupScore(opponent, score);
+  const result =
+    yours === theirs ? "Draw" : yours > theirs ? "You won" : "You lost";
+  return (
+    <p aria-live="polite">
+      {score.state === "final" ? result : "Provisional points"} · {yours}–
+      {theirs}
+    </p>
   );
 }

@@ -163,4 +163,15 @@ async fn invites_acceptance_race_and_kickoff_draw(pool: PgPool) {
     .await
     .unwrap();
     assert_eq!(paired, 6);
+    sqlx::query("UPDATE gameday_fixtures SET score_revision=1, match_score=$1 WHERE id='fixture'")
+        .bind(json!({"state":"final","home":1,"away":0,"points":{"home-0":5}}))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, result) = call(&app, "host", board(&Value::Null)).await;
+    assert_eq!(result["fixture"]["score"]["state"], "final");
+    assert_eq!(result["teams"][0]["opponent"]["name"], "Responder");
+    assert_eq!(result["teams"][0]["opponent"]["captain"], "home-0");
+    let (_, guest) = call(&app, "", board(&Value::Null)).await;
+    assert_eq!(guest["teams"], json!([]));
 }
