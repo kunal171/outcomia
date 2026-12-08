@@ -411,6 +411,24 @@ pub(crate) mod tests {
             lamports: u64::MAX.to_string(),
         }
     }
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn upgrades_database_bound_to_december_six_devnet_idl(pool: PgPool) {
+        let deployed = "8e997c8f7657c3b726767f4f82c90d08f6132e39c90a6dcce1c25ed14ef9a879";
+        sqlx::query("INSERT INTO indexer_identity(genesis_hash,program_id,idl_hash) VALUES('devnet','program',$1)")
+            .bind(deployed).execute(&pool).await.unwrap();
+
+        bind_identity(&pool, "devnet", "program").await.unwrap();
+        let current: String = sqlx::query_scalar("SELECT idl_hash FROM indexer_identity")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            current,
+            format!("{:x}", Sha256::digest(IDL_BYTES.as_bytes()))
+        );
+    }
+
     #[test]
     fn rejects_unknown_context_or_incomplete_data() {
         assert!(parse_snapshot(serde_json::json!({"value":[]}), "program").is_err());
