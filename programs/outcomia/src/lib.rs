@@ -50,6 +50,7 @@ pub mod outcomia {
         fixture_id: [u8; 32],
         kickoff: i64,
         roster_hash: [u8; 32],
+        positions: [u32; 4],
         rules_hash: [u8; 32],
         winner_fee_bps: u16,
     ) -> Result<()> {
@@ -58,6 +59,7 @@ pub mod outcomia {
             fixture_id,
             kickoff,
             roster_hash,
+            positions,
             rules_hash,
             winner_fee_bps,
         )
@@ -68,19 +70,57 @@ pub mod outcomia {
         ctx: Context<EnterGameDay>,
         tier: GameDayTier,
         lineup_hash: [u8; 32],
+        lineup: u32,
+        captain: u8,
         expected_winner_fee_bps: u16,
+        invitee: Option<Pubkey>,
+        auto_match: bool,
     ) -> Result<()> {
         instructions::gameday_entries::handle_enter_game_day(
             ctx,
             tier,
             lineup_hash,
+            lineup,
+            captain,
             expected_winner_fee_bps,
+            invitee,
+            auto_match,
         )
     }
 
-    /// Releases a pending GameDay stake and closes its entry.
+    /// Releases a pending GameDay stake and marks its entry refunded.
     pub fn refund_game_day_entry(ctx: Context<RefundGameDayEntry>) -> Result<()> {
         instructions::gameday_entries::handle_refund_game_day_entry(ctx)
+    }
+
+    /// Pairs two funded entries with the same tier.
+    pub fn pair_game_day(ctx: Context<PairGameDay>) -> Result<()> {
+        instructions::gameday_matches::handle_pair_game_day(ctx)
+    }
+
+    /// Proposes or corrects the result with evidence.
+    pub fn propose_game_day(
+        ctx: Context<ProposeGameDay>,
+        outcome: PredictionResolution,
+        evidence_uri: String,
+        evidence_hash: [u8; 32],
+    ) -> Result<()> {
+        instructions::gameday_matches::handle_propose_game_day(
+            ctx,
+            outcome,
+            evidence_uri,
+            evidence_hash,
+        )
+    }
+
+    /// Redeems both match positions after review or a no-result timeout.
+    pub fn settle_game_day(ctx: Context<SettleGameDay>) -> Result<()> {
+        instructions::gameday_matches::handle_settle_game_day(ctx)
+    }
+
+    /// Moves accrued GameDay fees to the established protocol treasury.
+    pub fn sweep_game_day_fees(ctx: Context<SweepGameDayFees>) -> Result<()> {
+        instructions::gameday_matches::handle_sweep_game_day_fees(ctx)
     }
 
     /// Creates a club owned by the signer, who also becomes its first admin.

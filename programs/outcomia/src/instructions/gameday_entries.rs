@@ -33,6 +33,7 @@ pub fn handle_register_game_day_fixture(
     fixture_id: [u8; 32],
     kickoff: i64,
     roster_hash: [u8; 32],
+    positions: [u32; 4],
     rules_hash: [u8; 32],
     winner_fee_bps: u16,
 ) -> Result<()> {
@@ -49,11 +50,22 @@ pub fn handle_register_game_day_fixture(
         fixture_id != [0; 32] && roster_hash != [0; 32] && rules_hash != [0; 32],
         OutcomiaError::InvalidGameDayCommitment
     );
+    let mut covered = 0u32;
+    for mask in positions {
+        require!(covered & mask == 0, OutcomiaError::InvalidGameDayCommitment);
+        covered |= mask;
+    }
+    require!(
+        covered == (1 << 22) - 1,
+        OutcomiaError::InvalidGameDayCommitment
+    );
     ctx.accounts.fixture.set_inner(GameDayFixture {
         fixture_id,
         mint: ctx.accounts.mint.key(),
         kickoff,
+        operator: ctx.accounts.admin.key(),
         roster_hash,
+        positions,
         rules_hash,
         winner_fee_bps,
         bump: ctx.bumps.fixture,
@@ -81,7 +93,11 @@ pub fn handle_enter_game_day(
     ctx: Context<EnterGameDay>,
     tier: GameDayTier,
     lineup_hash: [u8; 32],
+    lineup: u32,
+    captain: u8,
     expected_winner_fee_bps: u16,
+    invitee: Option<Pubkey>,
+    auto_match: bool,
 ) -> Result<()> {
     quoted_fee(ctx.accounts.fixture.winner_fee_bps, expected_winner_fee_bps)?;
     require!(
@@ -90,6 +106,26 @@ pub fn handle_enter_game_day(
     );
     require!(
         lineup_hash != [0; 32],
+        OutcomiaError::InvalidGameDayCommitment
+    );
+    require!(
+        invitee.is_none_or(|key| key != ctx.accounts.owner.key() && key != Pubkey::default()),
+        OutcomiaError::GameDayPairUnavailable
+    );
+    require!(
+        lineup < (1 << 22)
+            && lineup.count_ones() == 11
+            && captain < 22
+            && lineup & (1 << captain) != 0,
+        OutcomiaError::InvalidGameDayCommitment
+    );
+    let counts = ctx
+        .accounts
+        .fixture
+        .positions
+        .map(|mask| (mask & lineup).count_ones());
+    require!(
+        matches!(counts, [1, 4..=5, 3..=4, 2..=3]),
         OutcomiaError::InvalidGameDayCommitment
     );
     let stake = tier.stake_atoms();
@@ -107,6 +143,12 @@ pub fn handle_enter_game_day(
         owner: ctx.accounts.owner.key(),
         tier,
         lineup_hash,
+        lineup,
+        captain,
+        invitee,
+        auto_match,
+        matchup: None,
+        refunded: false,
         bump: ctx.bumps.entry,
     });
     Ok(())
@@ -115,12 +157,12 @@ pub fn handle_enter_game_day(
 #[derive(Accounts)]
 pub struct RefundGameDayEntry<'info> {
     pub caller: Signer<'info>,
-    /// CHECK: Rent goes only to the recorded entry owner.
-    #[account(mut, address = entry.owner)]
+    /// CHECK: Only the recorded owner can receive the released stake.
+    #[account(address = entry.owner)]
     pub owner: UncheckedAccount<'info>,
     #[account(seeds = [GAMEDAY_FIXTURE_SEED, fixture.fixture_id.as_ref()], bump = fixture.bump)]
     pub fixture: Account<'info, GameDayFixture>,
-    #[account(mut, close = owner, has_one = fixture,
+    #[account(mut, has_one = fixture,
         seeds = [GAMEDAY_ENTRY_SEED, fixture.key().as_ref(), owner.key().as_ref()], bump = entry.bump)]
     pub entry: Account<'info, GameDayEntry>,
     #[account(mut, seeds = [ASSET_BALANCE_SEED, owner.key().as_ref(), fixture.mint.as_ref()],
@@ -129,12 +171,24 @@ pub struct RefundGameDayEntry<'info> {
     pub asset_balance: Account<'info, AssetBalance>,
 }
 
-/// Refunds the pending entry to its original balance. Once kickoff has passed,
-/// anyone may trigger it, including the indexer on behalf of an offline player.
+/// Refunds the pending entry to its original balance. After the entry expires, anyone
+/// may trigger it, including the operator on behalf of an offline player.
 pub fn handle_refund_game_day_entry(ctx: Context<RefundGameDayEntry>) -> Result<()> {
+    let now = Clock::get()?.unix_timestamp;
+    let fixture = &ctx.accounts.fixture;
+    let entry = &ctx.accounts.entry;
     require!(
-        ctx.accounts.caller.key() == ctx.accounts.owner.key()
-            || Clock::get()?.unix_timestamp >= ctx.accounts.fixture.kickoff,
+        entry.matchup.is_none() && !entry.refunded,
+        OutcomiaError::GameDayPairUnavailable
+    );
+    let may_cancel = now < fixture.kickoff && ctx.accounts.caller.key() == ctx.accounts.owner.key();
+    let expires = fixture.kickoff.saturating_add(if entry.auto_match {
+        GAMEDAY_DRAW_SECONDS
+    } else {
+        0
+    });
+    require!(
+        may_cancel || now >= expires,
         OutcomiaError::GameDayRefundRequiresOwner
     );
     let stake = ctx.accounts.entry.tier.stake_atoms();
@@ -147,5 +201,6 @@ pub fn handle_refund_game_day_entry(ctx: Context<RefundGameDayEntry>) -> Result<
         .free
         .checked_add(stake)
         .ok_or(balance::FreeBalanceOverflow)?;
+    ctx.accounts.entry.refunded = true;
     Ok(())
 }

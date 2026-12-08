@@ -650,6 +650,8 @@ pub enum OutcomiaError {
     GameDayEntryClosed = 247,
     #[msg("GameDay requires nonzero fixture, roster, rules and lineup commitments")]
     InvalidGameDayCommitment = 248,
-    #[msg("Only the owner may release a GameDay stake before kickoff")]
+    #[msg("This GameDay entry cannot be refunded yet")]
     GameDayRefundRequiresOwner = 249,
+    #[msg("These entries cannot be paired or refunded")]
+    GameDayPairUnavailable = 250,
 }
