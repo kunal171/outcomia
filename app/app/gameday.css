@@ -1520,7 +1520,7 @@
   }
 }
 
-/* ---------- Team picks (coming soon) ---------- */
+/* ---------- Team-picking demo ---------- */
 .gd-tp-how,
 .gd-tp-hero,
 #gd-tp-build,
@@ -1528,15 +1528,6 @@
 .gd-tp-h2h {
   --gd-home: rgb(var(--hue-2-rgb));
   --gd-away: rgb(var(--hue-5-rgb));
-}
-.gd-tab-soon {
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
-  font-size: var(--text-micro);
-  font-weight: 600;
 }
 .gd-tp-hero .gd-hero-art {
   display: grid;
@@ -2260,4 +2251,102 @@ button.gd-tp-token:focus-visible .gd-tp-shirt {
 
 .gd-contest-form > .ui-btn {
   justify-self: start;
+}
+
+.gd.gd-team-page,
+.gd.gd-past-page {
+  gap: var(--space-5);
+}
+
+.gd-team-lobby {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+}
+
+.gd-team-lobby-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.gd-team-lobby-header .gd-title {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+}
+
+.gd-contest-fixture {
+  width: min(100%, 360px);
+}
+
+.gd-team-lobby-header .ui-lead {
+  margin: var(--space-2) 0 0;
+}
+
+.gd-team-empty,
+.gd-upcoming {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.gd-team-empty h2,
+.gd-upcoming h2,
+.gd-team-empty p,
+.gd-upcoming p {
+  margin: 0;
+}
+
+.gd-team-empty h2 {
+  font-size: 1rem;
+  margin-bottom: var(--space-2);
+}
+
+.gd-upcoming h2 {
+  font-size: 1.125rem;
+  margin-bottom: var(--space-3);
+}
+
+.gd-upcoming-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gd-upcoming-row,
+.gd-upcoming-name,
+.gd-upcoming-crests {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gd-upcoming-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.gd-upcoming-row:last-child {
+  padding-bottom: 0;
+}
+
+.gd-upcoming-row p {
+  margin-top: var(--space-2);
+}
+
+.gd-upcoming-crests .gd-logo {
+  width: 20px;
+  height: 20px;
+}
+
+.gd-contest-demo > summary {
+  cursor: pointer;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-weight: 600;
 }

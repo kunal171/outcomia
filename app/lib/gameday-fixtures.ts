@@ -106,6 +106,7 @@ export interface EspnSummary {
         score?: string;
         team: {
           displayName: string;
+          logo?: string;
           logos?: { href?: string; rel?: string[] }[];
         };
       }[];

@@ -7,25 +7,36 @@ import type { Fixture } from "../../lib/gameday-fixtures";
 const REFRESH_MS = 60_000;
 
 export function useGameDayFixtures() {
+  return useGameDayFixtureFeed().fixtures;
+}
+
+export function useGameDayFixtureFeed(endpoint = "/api/gameday/fixtures") {
   const [fixtures, setFixtures] = useState<Fixture[] | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    let stopped = false;
+    const controller = new AbortController();
     const load = async () => {
       try {
-        const r = await fetch("/api/gameday/fixtures");
-        if (!r.ok) return;
+        const r = await fetch(endpoint, {
+          signal: controller.signal,
+        });
+        if (!r.ok) throw new Error("Fixture feed unavailable");
         const body = (await r.json()) as { fixtures: Fixture[] };
-        if (!stopped) setFixtures(body.fixtures);
+        if (!controller.signal.aborted) {
+          setFixtures(body.fixtures);
+          setFailed(false);
+        }
       } catch {
-        // Keep the last list; the next refresh tries again.
+        if (!controller.signal.aborted) setFailed(true);
+        // Keep the last successful list while the next refresh retries.
       }
     };
     void load();
     const id = window.setInterval(load, REFRESH_MS);
     return () => {
-      stopped = true;
+      controller.abort();
       window.clearInterval(id);
     };
-  }, []);
-  return fixtures;
+  }, [endpoint]);
+  return { fixtures, failed };
 }
