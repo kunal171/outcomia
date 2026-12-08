@@ -1,7 +1,7 @@
 /** Operate funded fixtures with an explicit admin key and libpq connection.
  * Commands only submit transactions when invoked for that purpose. */
 import { readFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { query as databaseQuery } from "./support/gameday/database.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { createHash, randomInt } from "node:crypto";
 import { AnchorProvider, BN, Program, Wallet } from "@anchor-lang/core";
@@ -22,6 +22,8 @@ if (
   ![
     "register",
     "watch",
+    "tick",
+    "archive-state",
     "draw",
     "propose",
     "settle",
@@ -32,7 +34,7 @@ if (
   !/^[\w-]{1,64}$/.test(id)
 ) {
   console.error(
-    "Usage: node scripts/gameday-funded.mjs <register|watch|draw|propose|settle|refund|sweep> fixture-id",
+    "Usage: node scripts/gameday-funded.mjs <register|watch|tick|archive-state|draw|propose|settle|refund|sweep> fixture-id",
   );
   process.exit(1);
 }
@@ -71,23 +73,8 @@ const entries = program.account.gameDayEntry;
 const balance = (owner, mint) =>
   pda("asset_balance", owner.toBytes(), mint.toBytes());
 
-function query(sql, extra = {}) {
-  const vars = Object.entries({ id, ...extra }).flatMap(([name, value]) => [
-    "-v",
-    `${name}=${value}`,
-  ]);
-  const result = spawnSync(
-    "psql",
-    ["-XAtq", "-v", "ON_ERROR_STOP=1", ...vars],
-    {
-      input: sql,
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "inherit"],
-    },
-  );
-  if (result.error || result.status !== 0)
-    throw new Error("PostgreSQL command failed.");
-  return result.stdout.trim();
+function query(sql, values = {}) {
+  return databaseQuery(sql, { id, ...values });
 }
 
 const record = JSON.parse(
@@ -117,7 +104,8 @@ const positions = ["GK", "DEF", "MID", "FWD"].map((position) =>
     0,
   ),
 );
-const send = (ix) => provider.sendAndConfirm(new Transaction().add(ix));
+const send = (ix, options) =>
+  provider.sendAndConfirm(new Transaction().add(ix), [], options);
 
 async function register() {
   const [fee, rulesUri, rulesFile] = args;
@@ -139,7 +127,10 @@ async function register() {
   const clubRules = pda("club_rules_config");
   const { depositMint: mint } =
     await program.account.clubRulesConfig.fetch(clubRules);
-  let known = await program.account.gameDayFixture.fetchNullable(fixture);
+  let known = await program.account.gameDayFixture.fetchNullable(
+    fixture,
+    "finalized",
+  );
   if (!known) {
     if (
       query("SELECT count(*) FROM gameday_teams WHERE fixture=:'id';") !== "0"
@@ -164,8 +155,9 @@ async function register() {
           systemProgram: SystemProgram.programId,
         })
         .instruction(),
+      { commitment: "finalized", preflightCommitment: "confirmed" },
     );
-    known = await program.account.gameDayFixture.fetch(fixture);
+    known = await program.account.gameDayFixture.fetch(fixture, "finalized");
   }
   if (
     !known.operator.equals(signer.publicKey) ||
@@ -181,7 +173,7 @@ async function register() {
     `
     BEGIN;
     SELECT id FROM gameday_fixtures WHERE id=:'id' FOR UPDATE;
-    UPDATE gameday_fixtures SET paid_address=:'address',paid_rules_uri=:'uri'
+    UPDATE gameday_fixtures SET paid_address=:'address',paid_rules_uri=:'uri',entries_pending=false
       WHERE id=:'id' AND (
         (paid_address=:'address' AND paid_rules_uri=:'uri')
         OR (paid_address IS NULL AND NOT EXISTS (SELECT 1 FROM gameday_teams WHERE fixture=:'id')))
@@ -220,18 +212,10 @@ async function draw(f) {
   const now = Date.now() / 1000;
   if (now < record.kickoff || now >= record.kickoff + 15 * 60)
     throw new Error("Outside the kickoff draw window.");
-  const listed = new Set(
-    query(`
-    SELECT paid_entry FROM gameday_teams WHERE fixture=:'id' AND auto_match
-      AND paid_entry IS NOT NULL AND status='waiting' ORDER BY paid_entry;
-  `).split("\n"),
-  );
+  // A finalized wallet entry can reach the chain before the website has
+  // published its metadata. Its on-chain opt-in is sufficient for the draw.
   const waiting = (await accountsFor(entries)).filter(
-    ({ publicKey, account }) =>
-      listed.has(publicKey.toBase58()) &&
-      account.autoMatch &&
-      !account.refunded &&
-      !account.matchup,
+    ({ account }) => account.autoMatch && !account.refunded && !account.matchup,
   );
   for (const tier of ["ten", "fifty", "hundred"]) {
     const pool = waiting.filter(({ account }) => tier in account.tier);
@@ -412,22 +396,27 @@ async function sweep(f) {
   }
 }
 
+/** Take one pass through the existing chain draw and payout instructions. */
+async function tick(f) {
+  if (!f.operator.equals(signer.publicKey))
+    throw new Error("The watcher needs the fixture operator.");
+  const now = Date.now() / 1000;
+  if (now < record.kickoff) return false;
+  if (now < record.kickoff + 900) await draw(f);
+  await refund(f);
+  await settle(f);
+  if (now < record.kickoff + 900) return false;
+  return !(await accountsFor(matches)).some(
+    ({ account }) => !account.finalOutcome,
+  );
+}
+
 async function watch(f) {
   if (!f.operator.equals(signer.publicKey))
     throw new Error("The watcher needs the fixture operator.");
-  // On restart, paid accounts already paired or refunded are skipped.
   while (true) {
-    const now = Date.now() / 1000;
     try {
-      if (now >= record.kickoff && now < record.kickoff + 900) await draw(f);
-      if (now >= record.kickoff) {
-        await refund(f);
-        await settle(f);
-        const unfinished = (await accountsFor(matches)).some(
-          ({ account }) => !account.finalOutcome,
-        );
-        if (now >= record.kickoff + 900 && !unfinished) return;
-      }
+      if (await tick(f)) return;
     } catch (error) {
       console.error(`GameDay worker will retry: ${error.message}`);
     }
@@ -435,8 +424,78 @@ async function watch(f) {
   }
 }
 
-if (command === "register") await register();
-else
-  await { watch, draw, propose, settle, refund, sweep }[command](
-    await funded(),
+/** Read entries and matches in one finalized RPC snapshot. Paid entries and
+ * their lineup commitments survive refund, and can be archived after a restart. */
+async function archiveState() {
+  const connection = provider.connection;
+  const slot = await connection.getSlot("finalized");
+  const blockTime = await connection.getBlockTime(slot);
+  if (blockTime === null || blockTime < record.kickoff) {
+    console.log("null");
+    return;
+  }
+  const accounts = await connection.getProgramAccounts(program.programId, {
+    commitment: "finalized",
+    minContextSlot: slot,
+    withContext: true,
+    filters: [{ memcmp: { offset: 8, bytes: fixture.toBase58() } }],
+  });
+  const entryType = program.idl.accounts.find(
+    ({ name }) => name === "gameDayEntry",
   );
+  const matchType = program.idl.accounts.find(
+    ({ name }) => name === "gameDayMatch",
+  );
+  const state = {
+    slot: accounts.context.slot,
+    blockTime,
+    entries: [],
+    matches: [],
+  };
+  for (const {
+    pubkey,
+    account: { data },
+  } of accounts.value) {
+    const hasType = ({ discriminator }) =>
+      data.subarray(0, 8).equals(Buffer.from(discriminator));
+    const address = pubkey.toBase58();
+    if (hasType(entryType)) {
+      const entry = program.coder.accounts.decode(entryType.name, data);
+      state.entries.push({
+        address,
+        tier: Object.keys(entry.tier)[0],
+        commitment: Buffer.from(entry.lineupHash).toString("hex"),
+        mask: entry.lineup,
+        captainSlot: entry.captain,
+        autoMatch: entry.autoMatch,
+        refunded: entry.refunded,
+        matchup: entry.matchup?.toBase58() ?? null,
+      });
+    } else if (hasType(matchType)) {
+      const match = program.coder.accounts.decode(matchType.name, data);
+      state.matches.push({
+        address,
+        tier: Object.keys(match.tier)[0],
+        left: match.left.toBase58(),
+        right: match.right.toBase58(),
+        outcome: match.finalOutcome && Object.keys(match.finalOutcome)[0],
+        evidence: match.proposal && {
+          uri: match.proposal.evidenceUri,
+          sha256: Buffer.from(match.proposal.evidenceHash).toString("hex"),
+        },
+      });
+    }
+  }
+  console.log(JSON.stringify(state));
+}
+
+if (command === "register") await register();
+else if (command === "archive-state") {
+  await funded();
+  await archiveState();
+} else if (
+  await { watch, tick, draw, propose, settle, refund, sweep }[command](
+    await funded(),
+  )
+)
+  console.log("complete");
