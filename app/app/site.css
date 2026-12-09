@@ -100,26 +100,91 @@ body:has(.lp) .site-footer {
 
 /* About */
 .site-about {
-  gap: clamp(36px, 5vw, 68px);
-  max-width: 920px;
+  max-width: 1040px;
+  gap: clamp(40px, 6vw, 80px);
+}
+.site-about-opening {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 72px);
+  padding-block: var(--space-4) var(--space-3);
 }
 .site-about-hero {
   gap: var(--space-3);
-  padding-block: var(--space-3) 0;
 }
-.site-about-hero::before {
-  content: "";
-  width: 42px;
-  height: 2px;
-  background: var(--accent);
-}
-.site-about .site-about-hero h1 {
-  font-size: clamp(46px, 7vw, 88px);
+.site-about-hero h1 {
+  max-width: 10ch;
+  font-size: clamp(52px, 7vw, 104px);
 }
 .site-about .ui-lead,
 .site-about-story p,
 .site-about-build dd {
   max-width: 66ch;
+}
+.site-about-example {
+  margin: 0;
+  padding: clamp(20px, 3vw, 36px);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+}
+.site-about-example figcaption {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.site-about-question {
+  margin: var(--space-2) 0 var(--space-5);
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3vw, 38px);
+  line-height: 1.05;
+}
+.site-about-prices {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-about-prices li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-small);
+}
+.site-about-prices strong {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.site-about-prices li:last-child strong {
+  color: var(--accent-strong);
+}
+.site-about-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+}
+.site-about-bar::before {
+  content: "";
+  display: block;
+  width: 45%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted);
+  transform-origin: left;
+}
+.site-about-prices li:last-child .site-about-bar::before {
+  width: 60%;
+  background: var(--accent);
+}
+.site-about-narrative {
+  display: grid;
+  gap: clamp(34px, 5vw, 64px);
+  max-width: 920px;
+  padding-inline-start: clamp(18px, 4vw, 52px);
+  border-inline-start: 1px solid var(--line-strong);
 }
 .site-about-grid {
   display: grid;
@@ -156,18 +221,18 @@ body:has(.lp) .site-footer {
   line-height: 1.65;
 }
 
+@media (max-width: 760px) {
+  .site-about-opening {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 620px) {
   .site-about-build dl > div {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .site-about-hero::before {
-    animation: about-rule-in 520ms var(--ease-out) both;
-    transform-origin: left;
-  }
-  .site-about-hero h1,
-  .site-about-hero .ui-lead {
+  .site-about-hero > * {
     animation: about-text-in 620ms var(--ease-out) both;
   }
   .site-about-hero h1 {
@@ -176,6 +241,14 @@ body:has(.lp) .site-footer {
   .site-about-hero .ui-lead {
     animation-delay: 180ms;
   }
+  .site-about-example[data-reveal="in"] .site-about-bar::before {
+    animation: about-price-in 650ms 180ms var(--ease-out) both;
+  }
+  .site-about-example[data-reveal="in"] li:last-child .site-about-bar::before {
+    animation-delay: 780ms;
+  }
+  .site-about-story [data-reveal]:nth-child(2),
+  .site-about-grid > :nth-child(2),
   .site-about-build dl > div:nth-child(2) {
     --reveal-index: 1;
   }
@@ -183,13 +256,23 @@ body:has(.lp) .site-footer {
     --reveal-index: 2;
   }
 }
-@keyframes about-rule-in {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+@keyframes about-price-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 @keyframes about-text-in {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Terms */
