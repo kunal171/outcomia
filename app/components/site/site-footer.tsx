@@ -1,5 +1,5 @@
 "use client";
-/** Footer on every page: copyright, terms, contact and social links. */
+/** Footer on every page: copyright and site links. */
 import Link from "next/link";
 import { useI18n } from "../preferences-provider";
 import { BrandMark } from "../workspace-brand";
@@ -22,6 +22,7 @@ export function SiteFooter() {
         <small>{t("Runs on Solana devnet. Test tokens have no value.")}</small>
       </div>
       <nav aria-label={t("Footer")}>
+        <Link href="/about">{t("About us")}</Link>
         <Link href="/terms">{t("Terms and conditions")}</Link>
         <Link href="/contact">{t("Contact us")}</Link>
         <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>

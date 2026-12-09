@@ -6,9 +6,15 @@ import { AppHeader } from "../app-header";
 import { useNetworkWallet } from "../network-wallet-provider";
 import { NetworkHeader } from "../network-workspace";
 
-export function PageShell({ children }: { children: ReactNode }) {
+export function PageShell({
+  children,
+  standalone = false,
+}: {
+  children: ReactNode;
+  standalone?: boolean;
+}) {
   const { chain } = useNetworkWallet();
-  if (chain === "solana")
+  if (!standalone && chain === "solana")
     return (
       <div className="app-shell">
         <AppHeader />
