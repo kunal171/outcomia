@@ -36,9 +36,8 @@ export function NetworkHeader() {
  * This is UI isolation, not authorization: each backend must enforce ownership.
  * A remembered URL cannot select a network or grant access to a workspace.
  */
-/** Routes rendered without a wallet: the landing page, the password gate and
- * the design reference. */
-const PUBLIC_ROUTES = new Set(["/", "/design"]);
+/** Standalone pages that use the same shell for connected wallets and visitors. */
+const PUBLIC_ROUTES = new Set(["/", "/about", "/design"]);
 /** Pages anyone may read; a connected wallet sees them inside the app.
  * Callout and challenge links must open for whoever receives them. */
 const OPEN_ROUTES = new Set([
