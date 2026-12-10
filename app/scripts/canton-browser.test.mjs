@@ -57,6 +57,29 @@ try {
     quantity: "1",
   });
   privateData.push(order);
+  publicData.deployment.challengeHistory = true;
+  const receipt = c("ChallengeResult", "challenge-receipt", {
+    key,
+    vault: publicData.deployment.vault,
+    challengeId: "closed-challenge",
+    challenger: party,
+    invitee: "visible-invitee::1220test",
+    outcome: "Yes",
+    price: "0.6",
+    quantity: "3",
+    stake: "1.8",
+    createdAt: "2026-01-01T00:00:00Z",
+    closedAt: "2026-01-01T00:01:00Z",
+    disposition: "Accepted",
+  });
+  privateData.push(receipt, c("ChallengeResult", "unrelated-receipt", {
+    ...receipt.data,
+    challengeId: "unrelated-challenge",
+    challenger: "other-challenger::1220test",
+    invitee: "other-invitee::1220test",
+    disposition: "Withdrawn",
+  }));
+
   publicData.contracts.find((c) => c.kind === "OrderBook").data.orders = [
     { order: order.id },
   ];
@@ -86,6 +109,7 @@ try {
   await page.addInitScript(
     ({ privateData, party }) => {
       sessionStorage.setItem("outcomia:active-chain", "canton");
+      sessionStorage.setItem("outcomia:active-chain-seen", String(Date.now()));
       sessionStorage.setItem("outcomia-canton:wallet", "console");
       window.__private = privateData;
       window.__commands = [];
@@ -220,6 +244,13 @@ try {
     .getByRole("button", { name: "Close market", exact: true })
     .waitFor();
   await page.getByRole("link", { name: "Orders", exact: true }).click();
+  const completedChallenge = page.getByRole("row").filter({
+    has: page.getByRole("cell", { name: "Accepted", exact: true }),
+  });
+  await completedChallenge.waitFor();
+  assert.equal(await completedChallenge.getByRole("button").count(), 0);
+  assert.equal(await page.getByRole("cell", { name: "Withdrawn", exact: true }).count(), 0);
+
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByText("Transaction confirmed:", { exact: false }).waitFor();
   await page.getByText("No open orders.", { exact: true }).waitFor();
@@ -315,7 +346,7 @@ try {
   await page.getByRole("heading", { name: "USD", exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: wallet restore, discovery, detail quote, rules, admin controls, cancellation submission/refresh, positions, redemption submission/refresh, revoked-asset exits, zero-balance withdrawal controls and mobile layout; no browser errors.",
+    "PASS: wallet restore, discovery, detail quote, rules, admin controls, cancellation submission/refresh, private challenge history, positions, redemption submission/refresh, revoked-asset exits, zero-balance withdrawal controls and mobile layout; no browser errors.",
   );
 } finally {
   await browser.close();
