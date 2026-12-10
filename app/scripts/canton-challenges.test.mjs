@@ -7,6 +7,7 @@ import {
   challengeQuote,
   challengeSides,
   decodeContracts,
+  publicKinds,
 } from "../lib/canton/model.ts";
 import { registryContext } from "../lib/canton/server.ts";
 import {
@@ -332,5 +333,47 @@ test("the registry context serves challenge actions", async () => {
         ),
     );
     assert.equal(value.party, bob);
+  }
+});
+
+test("challenge receipts match the selected package and carry exact private terms", () => {
+  const closed = (extra = {}) => c("ChallengeResult", "receipt", {
+    key,
+    vault: d.vault,
+    challenger: "alice",
+    invitee: bob,
+    challengeId: "challenge",
+    outcome: "Yes",
+    price: "0.6",
+    quantity: "3",
+    stake: "1.8",
+    disposition: "Accepted",
+    createdAt: "2026-01-01T00:00:00Z",
+    closedAt: "2026-01-01T00:01:00Z",
+    ...extra,
+  });
+  const deployment = { ...d, challengeHistory: true };
+  assert.equal(publicKinds.includes("ChallengeResult"), false);
+  assert.deepEqual(decodeContracts([event(closed())], d), []);
+  assert.deepEqual(
+    decodeContracts([event(closed({ vault: "another-vault" }))], deployment),
+    [],
+  );
+  for (const result of ["Accepted", "Withdrawn", "Expired"]) {
+    const [row] = decodeContracts([event(closed({ disposition: result }))], deployment);
+    assert.equal(row.kind, "ChallengeResult");
+    assert.equal(row.data.disposition, result);
+    assert.equal(challengeSides(row, bob).mine, "1.2");
+  }
+  for (const bad of [
+    { stake: "0" },
+    { disposition: "Open" },
+    { closedAt: "2025-01-01T00:00:00Z" },
+    { challengeId: "invalid id" },
+  ]) {
+    assert.throws(
+      () => decodeContracts([event(closed(bad))], deployment),
+      /Invalid (challenge|contract ID)/,
+    );
   }
 });

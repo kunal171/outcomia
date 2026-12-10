@@ -410,7 +410,9 @@ export function OrdersList() {
       </div>
       <h2>{t("My challenges")}</h2>
       <ChallengeRows
-        challenges={s.owned.filter((c) => c.kind === "Challenge")}
+        challenges={s.owned.filter(
+          (c) => c.kind === "Challenge" || c.kind === "ChallengeResult",
+        )}
         showMarket
       />
     </TradingFrame>

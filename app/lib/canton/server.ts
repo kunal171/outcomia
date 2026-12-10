@@ -49,6 +49,7 @@ export function deployment(env: NodeJS.ProcessEnv): Deployment | null {
     synchronizerId,
     network: env.NEXT_PUBLIC_CANTON_NETWORK_ID ?? "canton:testnet",
     trading: env.CANTON_TRADING_ENABLED === "true",
+    challengeHistory: env.CANTON_CHALLENGE_HISTORY_ENABLED === "true",
   };
 }
 export function endpoint(value: string): URL {
