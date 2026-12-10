@@ -38,6 +38,7 @@ export const templates = {
   BondForfeit: "Outcomia.Custody:BondForfeit",
   LiveOperators: "Outcomia.Live:LiveOperators",
   Challenge: "Outcomia.Positions:Challenge",
+  ChallengeResult: "Outcomia.Positions:ChallengeResult",
 } as const;
 /** Interfaces of the open market-factory standard (separate package). */
 export const interfaces = {
@@ -62,6 +63,8 @@ export type Deployment = {
   namespace: string;
   synchronizerId: string;
   trading: boolean;
+  /** The selected package provides private ChallengeResult receipts. */
+  challengeHistory?: boolean;
 };
 /** Public trade history without parties: one row per fill receipt. */
 export type Fill = {
@@ -368,7 +371,7 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
     const kind = (Object.keys(templates) as Kind[]).find(
       (k) => templateId(d, k) === tid,
     );
-    if (!kind) continue;
+    if (!kind || (kind === "ChallengeResult" && !d.challengeHistory)) continue;
     if (seen.has(id)) throw new Error("Duplicate contract in ledger snapshot.");
     seen.add(id);
     const data = obj(e.createArgument);
@@ -494,15 +497,32 @@ export function decodeContracts(value: unknown, d: Deployment): Contract[] {
       integer(data.yes);
       integer(data.no);
     }
-    if (kind === "Challenge") {
-      // A direct challenge: private to its two parties, the operator and
-      // the vault. The stake is always price × quantity.
+    if (kind === "Challenge" || kind === "ChallengeResult") {
+      // Both shapes carry the same exact stake terms. Only a receipt has a
+      // terminal disposition, so timing alone cannot imply a refund.
       text(data.invitee);
-      text(data.closeAt);
+      if (kind === "Challenge") text(data.closeAt);
+      else {
+        cid(data.challengeId);
+        const created = Date.parse(text(data.createdAt));
+        const closed = Date.parse(text(data.closedAt));
+        if (
+          !Number.isFinite(created) ||
+          !Number.isFinite(closed) ||
+          closed < created ||
+          !["Accepted", "Withdrawn", "Expired"].includes(String(data.disposition))
+        )
+          throw new Error("Invalid challenge result.");
+      }
+      const price = raw(data.price);
+      const quantity = integer(data.quantity);
       if (
         text(data.challenger) === data.invitee ||
         !["Yes", "No"].includes(String(data.outcome)) ||
-        raw(data.price) * integer(data.quantity) !== raw(data.stake)
+        price <= BigInt(0) ||
+        price >= scale ||
+        quantity === BigInt(0) ||
+        price * quantity !== raw(data.stake)
       )
         throw new Error("Invalid challenge.");
     }

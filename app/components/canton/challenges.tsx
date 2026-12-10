@@ -157,9 +157,8 @@ export function ChallengeForm({
   );
 }
 
-/** The wallet's open challenges, sent and received, with their actions:
- * accept (the invitee, while the market trades), take back (the challenger,
- * any time) and return the stake (the operator, once trading stopped). */
+/** Show sent and received challenges and private receipts. Actions apply only
+ * to active offers and are scoped to the challenger, invitee or operator. */
 export function ChallengeRows({
   challenges,
   showMarket = false,
@@ -185,6 +184,7 @@ export function ChallengeRows({
               "Contracts",
               "You put in",
               "They put in",
+              "Status",
               "Actions",
             ].map((label) => (
               <th key={label}>{t(label)}</th>
@@ -201,7 +201,9 @@ export function ChallengeRows({
                 c,
                 involved ? party : text(c.data.challenger),
               ),
-              open = trading(contracts, c);
+              actionable = c.kind === "Challenge",
+              open = actionable && trading(contracts, c),
+              status = actionable ? "Open" : text(c.data.disposition);
             return (
               <tr key={c.id}>
                 {showMarket ? (
@@ -234,6 +236,7 @@ export function ChallengeRows({
                 <td className="ui-num">{text(c.data.quantity)}</td>
                 <td className="ui-num">{sides.mine}</td>
                 <td className="ui-num">{sides.theirs}</td>
+                <td>{t(status)}</td>
                 <td>
                   {received && open ? (
                     <ActionButton
@@ -241,13 +244,13 @@ export function ChallengeRows({
                       intent={{ action: "acceptChallenge", target: c.id }}
                     />
                   ) : null}
-                  {involved && sides.sent ? (
+                  {actionable && involved && sides.sent ? (
                     <ActionButton
                       label="Take it back"
                       intent={{ action: "cancelChallenge", target: c.id }}
                     />
                   ) : null}
-                  {operator && !open ? (
+                  {actionable && operator && !open ? (
                     <ActionButton
                       label="Return stake"
                       intent={{ action: "expireChallenge", target: c.id }}
@@ -260,7 +263,9 @@ export function ChallengeRows({
         </tbody>
       </table>
       {!challenges.length ? (
-        <p className="canton-empty">{t("No open challenges.")}</p>
+        <p className="canton-empty">
+          {t(showMarket ? "No challenges." : "No open challenges.")}
+        </p>
       ) : null}
     </div>
   );

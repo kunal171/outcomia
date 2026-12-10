@@ -84,6 +84,9 @@ dApp Standard provider (`request`, `on`, `removeListener`).
     per party per minute (`lib/canton/context-auth.ts`).
   - **Provider duty:** the adapter must refuse contract IDs that the requested
     party can't see. The app can't check this itself.
+- **Challenge history:** set `CANTON_CHALLENGE_HISTORY_ENABLED=true` after the
+  configured package includes `ChallengeResult`. The wallet reads the private
+  receipts through CIP-0103. The public catalog excludes those receipts.
 - **Gate:** `CANTON_TRADING_ENABLED` stays `false` until the DAR is deployed and a
   live wallet smoke test passes. The server variables are in `app/.env.example`.
 

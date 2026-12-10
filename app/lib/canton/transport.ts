@@ -66,9 +66,9 @@ export function holdingContracts(session: CantonSession) {
 }
 
 export async function readContracts(session: CantonSession, d: Deployment) {
-  const ids = (Object.keys(templates) as (keyof typeof templates)[]).map((k) =>
-    templateId(d, k),
-  );
+  const ids = (Object.keys(templates) as (keyof typeof templates)[])
+    .filter((kind) => kind !== "ChallengeResult" || d.challengeHistory)
+    .map((kind) => templateId(d, kind));
   const response = await activeContracts(
     session,
     ids.map((id) => ({
@@ -89,6 +89,7 @@ export async function readContracts(session: CantonSession, d: Deployment) {
       "MultiOrder",
       "BondForfeit",
       "Challenge",
+      "ChallengeResult",
     ].includes(c.kind),
   );
   // A forfeited bond belongs to the party that may claim it; a challenge to
@@ -96,7 +97,7 @@ export async function readContracts(session: CantonSession, d: Deployment) {
   return session.partyId === d.operator
     ? privateContracts
     : privateContracts.filter((c) =>
-        c.kind === "Challenge"
+        c.kind === "Challenge" || c.kind === "ChallengeResult"
           ? c.data.challenger === session.partyId ||
             c.data.invitee === session.partyId
           : (c.kind === "BondForfeit" ? c.data.beneficiary : c.data.owner) ===
