@@ -17,6 +17,7 @@ use std::{sync::Arc, time::Duration};
 mod collateral;
 pub(crate) mod enroll;
 mod proof;
+mod trading;
 
 use webauthn_rs::prelude::{COSEAlgorithm, COSEKeyType, ECDSACurve, Passkey};
 
@@ -99,8 +100,8 @@ struct WalletConfig {
     seed: [u8; 32],
     passkey: [u8; 33],
     nonce: u64,
-    _session: Pubkey,
-    _session_expires_at: i64,
+    session: Pubkey,
+    session_expires_at: i64,
     bump: u8,
     falcon_key: Pubkey,
     _pending_falcon_key: Pubkey,
@@ -207,6 +208,7 @@ pub(crate) fn routes() -> Router<AuthState> {
         .route("/auth/smart-wallet", get(status))
         .merge(enroll::routes())
         .merge(collateral::routes())
+        .merge(trading::routes())
 }
 
 #[cfg(test)]

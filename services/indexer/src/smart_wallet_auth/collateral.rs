@@ -29,13 +29,14 @@ use solana_pubkey::Pubkey;
 use solana_signer::Signer;
 use sqlx::PgPool;
 
-const MINT: Pubkey = Pubkey::from_str_const("FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd");
+pub(super) const MINT: Pubkey =
+    Pubkey::from_str_const("FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd");
 const TOKEN: Pubkey = Pubkey::from_str_const("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const ASSOCIATED_TOKEN: Pubkey =
     Pubkey::from_str_const("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 const ASSET_BALANCE_BYTES: usize = 89;
 const TOKEN_ACCOUNT_BYTES: usize = 165;
-const PREPARE_WALLET: u8 = 3;
+pub(super) const PREPARE_WALLET: u8 = 3;
 
 #[derive(BorshDeserialize)]
 struct AssetBalance {
@@ -100,13 +101,13 @@ impl Accounts {
     }
 }
 
-struct Plan {
-    bytes: Vec<u8>,
-    accounts: Vec<AccountMeta>,
+pub(super) struct Plan {
+    pub(super) bytes: Vec<u8>,
+    pub(super) accounts: Vec<AccountMeta>,
 }
 
 impl Plan {
-    fn action(&self, nonce: u64) -> WalletAction {
+    pub(super) fn action(&self, nonce: u64) -> WalletAction {
         let mut payload: [u8; 32] = Sha256::digest(&self.bytes).into();
         for account in &self.accounts {
             let mut digest = Sha256::new();
@@ -121,7 +122,7 @@ impl Plan {
         }
     }
 
-    fn instruction(
+    pub(super) fn instruction(
         self,
         config: &SmartWalletAuth,
         wallet: &ProfileWallet,
@@ -177,7 +178,7 @@ struct Collateral {
     pending: bool,
 }
 
-fn discriminator(name: &str) -> [u8; 8] {
+pub(super) fn discriminator(name: &str) -> [u8; 8] {
     Sha256::digest(name.as_bytes())[..8].try_into().unwrap()
 }
 
@@ -292,7 +293,7 @@ fn available(config: &SmartWalletAuth) -> Option<i64> {
         .and_then(|sponsor| sponsor.collateral_daily_limit)
 }
 
-async fn pending(
+pub(super) async fn pending(
     pool: &PgPool,
     config: &SmartWalletAuth,
     wallet: &ProfileWallet,
@@ -494,11 +495,12 @@ async fn submit(
     if reserve(
         &state.pool,
         &wallet,
-        result.nonce,
+        Some(result.nonce),
         &signature,
         height,
         last_valid.try_into().map_err(|_| unavailable())?,
         limit,
+        false,
     )
     .await?
         && preflight_rejected(&config.rpc, &transaction).await
@@ -516,40 +518,42 @@ async fn submit(
     ))
 }
 
-async fn reserve(
+/// Serializes sponsor spend and permits one outstanding approval per wallet nonce.
+pub(super) async fn reserve(
     pool: &PgPool,
     wallet: &ProfileWallet,
-    nonce: u64,
+    nonce: Option<u64>,
     signature: &str,
     height: i64,
     last_valid: i64,
     limit: i64,
+    trading: bool,
 ) -> Result<bool> {
     let mut tx = pool.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(583494602)")
         .execute(&mut *tx)
         .await?;
     let key = wallet.config.to_string();
-    let nonce = nonce.to_string();
+    let nonce = nonce.map(|nonce| nonce.to_string()).unwrap_or_default();
     let active: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM smart_wallet_collateral_attempts WHERE wallet=$1 AND wallet_nonce=$2 AND last_valid_height >= $3 AND NOT preflight_rejected)",
-    ).bind(&key).bind(&nonce).bind(height).fetch_one(&mut *tx).await?;
+        "SELECT EXISTS(SELECT 1 FROM smart_wallet_collateral_attempts WHERE signature=$4 OR ($2<>'' AND wallet=$1 AND wallet_nonce=$2 AND last_valid_height >= $3 AND NOT preflight_rejected))",
+    ).bind(&key).bind(&nonce).bind(height).bind(signature).fetch_one(&mut *tx).await?;
     if active {
         return Ok(false);
     }
     let used: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM smart_wallet_collateral_attempts WHERE created_at > NOW() - INTERVAL '24 hours'",
-    ).fetch_one(&mut *tx).await?;
+        "SELECT COUNT(*) FROM smart_wallet_collateral_attempts WHERE trading=$1 AND created_at > NOW() - INTERVAL '24 hours'",
+    ).bind(trading).fetch_one(&mut *tx).await?;
     if used >= limit {
         return Err(AuthError(
             StatusCode::TOO_MANY_REQUESTS,
-            "Collateral sponsorship budget reached. Try again later.",
+            "Wallet sponsorship budget reached. Try again later.",
         ));
     }
     sqlx::query("DELETE FROM smart_wallet_collateral_attempts WHERE created_at < NOW() - INTERVAL '2 days' AND last_valid_height < $1")
         .bind(height).execute(&mut *tx).await?;
-    sqlx::query("INSERT INTO smart_wallet_collateral_attempts (wallet,wallet_nonce,signature,last_valid_height) VALUES($1,$2,$3,$4)")
-        .bind(key).bind(nonce).bind(signature).bind(last_valid).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO smart_wallet_collateral_attempts (wallet,wallet_nonce,signature,last_valid_height,trading) VALUES($1,$2,$3,$4,$5)")
+        .bind(key).bind(nonce).bind(signature).bind(last_valid).bind(trading).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(true)
 }
@@ -591,17 +595,33 @@ mod tests {
     async fn collateral_reservations_hold_one_attempt_per_nonce(pool: PgPool) {
         let wallet = ProfileWallet::derive(&Pubkey::new_unique(), b"test", [2; 33]);
         let (left, right) = tokio::join!(
-            reserve(&pool, &wallet, 1, "left", 10, 30, 2),
-            reserve(&pool, &wallet, 1, "right", 10, 30, 2),
+            reserve(&pool, &wallet, Some(1), "left", 10, 30, 2, false),
+            reserve(&pool, &wallet, Some(1), "right", 10, 30, 2, false),
         );
         assert_ne!(left.unwrap(), right.unwrap());
 
-        // Finalized setup changes the nonce. A deposit can proceed even
-        // while setup's blockhash is still valid.
-        assert!(reserve(&pool, &wallet, 2, "deposit", 11, 31, 2)
+        // Trading and collateral approvals spend different budgets but
+        // consume the same on-chain wallet nonce.
+        assert!(
+            !reserve(&pool, &wallet, Some(1), "session", 10, 30, 1, true)
+                .await
+                .unwrap()
+        );
+        assert!(reserve(&pool, &wallet, None, "relayed", 10, 30, 1, true)
             .await
             .unwrap());
-        let quota = reserve(&pool, &wallet, 3, "over-limit", 12, 32, 2)
+        assert!(!reserve(&pool, &wallet, None, "relayed", 11, 30, 1, true)
+            .await
+            .unwrap());
+
+        // Finalized setup changes the nonce. A deposit can proceed even
+        // while setup's blockhash is still valid.
+        assert!(
+            reserve(&pool, &wallet, Some(2), "deposit", 11, 31, 2, false)
+                .await
+                .unwrap()
+        );
+        let quota = reserve(&pool, &wallet, Some(3), "over-limit", 12, 32, 2, false)
             .await
             .unwrap_err();
         assert_eq!(quota.0, StatusCode::TOO_MANY_REQUESTS);

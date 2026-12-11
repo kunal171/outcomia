@@ -39,6 +39,7 @@ pub(crate) struct Sponsor {
     pub(super) key: Keypair,
     daily_limit: i64,
     pub(super) collateral_daily_limit: Option<i64>,
+    pub(super) trading_daily_limit: Option<i64>,
 }
 
 impl Sponsor {
@@ -72,12 +73,24 @@ impl Sponsor {
                     .ok_or("Set APP_SMART_WALLET_COLLATERAL_DAILY_LIMIT to a positive count")
             })
             .transpose()?;
+        let trading_daily_limit = std::env::var("APP_SMART_WALLET_TRADING_DAILY_LIMIT")
+            .ok()
+            .filter(|value| !value.is_empty())
+            .map(|value| {
+                value
+                    .parse::<i64>()
+                    .ok()
+                    .filter(|limit| *limit > 0)
+                    .ok_or("Set APP_SMART_WALLET_TRADING_DAILY_LIMIT to a positive count")
+            })
+            .transpose()?;
         let key =
             read_keypair_file(path).map_err(|_| "Unable to load the wallet sponsor keypair")?;
         Ok(Some(Self {
             key,
             daily_limit,
             collateral_daily_limit,
+            trading_daily_limit,
         }))
     }
 }
