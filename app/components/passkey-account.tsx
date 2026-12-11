@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { callWalletAuth, type WalletUser } from "../lib/auth/client";
 import { linkBrowserWallet, registerPasskey, signInWithPasskey } from "../lib/auth/passkey";
+import { enrollMobileWallet, type WalletStatus } from "../lib/smart-wallet/enrollment";
 import { useNetworkWallet } from "./network-wallet-provider";
 import { useWalletSession } from "./wallet-session-provider";
 
@@ -122,15 +123,32 @@ export function WalletAccess() {
   );
 }
 
-type WalletStatus =
-  | { status: "no_passkey" | "unsupported_passkey" | "not_enrolled" }
-  | { status: "ready"; authority: string; falconEnabled: boolean };
-
 /** Displays the address only after the indexer verifies the finalized config. */
 function MobileWallet() {
   const [wallet, setWallet] = useState<WalletStatus>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [enrolling, setEnrolling] = useState(false);
+  const [enrollmentError, setEnrollmentError] = useState<string>();
+
+  function checkAgain() {
+    setFailed(false);
+    setAttempt((value) => value + 1);
+  }
+
+  async function createWallet() {
+    setEnrolling(true);
+    setEnrollmentError(undefined);
+    try {
+      setWallet(await enrollMobileWallet());
+    } catch (cause) {
+      // Reconcile with the indexer in case the RPC sent the transaction before a timeout.
+      setEnrollmentError(passkeyError(cause));
+      checkAgain();
+    } finally {
+      setEnrolling(false);
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -144,17 +162,19 @@ function MobileWallet() {
     return () => controller.abort();
   }, [attempt]);
 
+  useEffect(() => {
+    if (wallet?.status !== "pending" || failed) return;
+    const timer = setTimeout(() => setAttempt((value) => value + 1), 4_000);
+    return () => clearTimeout(timer);
+  }, [attempt, failed, wallet]);
+
   return (
     <section className="passkey-mobile-wallet" aria-label="Mobile wallet">
       <h2>Mobile wallet</h2>
       {failed ? (
         <>
           <p role="alert">Couldn’t verify your mobile wallet.</p>
-          <button type="button" className="text-button" onClick={() => {
-            setFailed(false);
-            setWallet(undefined);
-            setAttempt((value) => value + 1);
-          }}>Try again</button>
+          <button type="button" className="text-button" onClick={checkAgain}>Try again</button>
         </>
       ) : (
         <div role="status">
@@ -162,6 +182,14 @@ function MobileWallet() {
           {wallet?.status === "no_passkey" && <p>Add a passkey to use a mobile wallet.</p>}
           {wallet?.status === "unsupported_passkey" && <p>This passkey can sign in. Mobile wallets require a P-256 passkey.</p>}
           {wallet?.status === "not_enrolled" && <p>Your mobile wallet hasn’t been set up yet.</p>}
+          {wallet?.status === "enrollment_available" && (
+            <>
+              <button type="button" className="admin-action-button" disabled={enrolling}
+                onClick={() => void createWallet()}>Create mobile wallet</button>
+              {enrolling && <p>Confirm with your passkey.</p>}
+            </>
+          )}
+          {wallet?.status === "pending" && <p>Waiting for Solana to finalize your wallet…</p>}
           {wallet?.status === "ready" && (
             <>
               <p><code>{wallet.authority}</code></p>
@@ -170,6 +198,7 @@ function MobileWallet() {
           )}
         </div>
       )}
+      {enrollmentError && wallet?.status === "enrollment_available" && <p role="alert">{enrollmentError}</p>}
     </section>
   );
 }

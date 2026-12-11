@@ -23,10 +23,9 @@ and public binary order books.
   minutes. Use a distinct program ID for each cluster. The program expects the
   exact `https://outcomia.xyz` origin and `outcomia.xyz` relying party.
 - **Fees.** A Solana signer submits and pays for transactions. The PDA needs
-  SOL for exchange account rent. The website still needs a fee sponsor and
-  the wallet-to-profile association before it can offer this flow to mobile
-  users. A deployment's upgrade authorities also control the code that can
-  move wallet and exchange funds.
+  SOL for exchange account rent. The optional enrollment sponsor pays for
+  wallet configuration and network fees. A deployment's upgrade authorities
+  also control the code that can move wallet and exchange funds.
 
 ## Wallet access
 
@@ -37,6 +36,23 @@ credential and checks the finalized configuration account before displaying its
 funding address. A passkey synced to another device resolves to the same address.
 New passkeys prefer P-256 when the panel is enabled. An existing passkey using
 another algorithm remains usable for profile sign-in.
+
+## Sponsored enrollment
+
+With sponsorship configured, **Create mobile wallet** in Wallet access opens a
+passkey prompt. The indexer derives the wallet from the signed-in profile and
+verifies the signed enrollment challenge against Solana's clock. It builds the
+transaction itself and funds a one-use rent payer. Wallet access shows the address once enrollment
+finalizes.
+
+Set `APP_SMART_WALLET_SPONSOR_KEYPAIR` to the mounted file for a dedicated
+devnet payer and set `APP_SMART_WALLET_SPONSOR_DAILY_LIMIT` to the maximum
+number of attempts in a rolling 24-hour window. Leave the keypair path unset
+for read-only status. Enrollment requires `APP_ORIGIN=https://outcomia.xyz`
+because the deployed wallet checks that WebAuthn origin. Use a separate key
+with only the SOL allocated to enrollment. Failed submissions count toward the
+cap. A definite preflight rejection allows a fresh approval. After an ambiguous
+submission, Wallet access checks for finality or blockhash expiry before retrying.
 
 ## Falcon-512 mode
 
@@ -69,5 +85,6 @@ npm --prefix app run test:smart-wallet
 The LiteSVM tests use the compiled programs, synthetic P-256 and Falcon keys,
 and SPL Token CPIs. They check the legacy packet size for each transaction.
 The browser client under `app/lib/smart-wallet/` builds the same proofs and
-instructions using the generated Anchor IDL. Transaction submission from the website,
-Falcon key storage, live deployment, and recovery remain pending.
+instructions using the generated Anchor IDL. The app submits initial enrollment
+through the sponsor. Mobile deposits, trading, Falcon key storage, live
+deployment, and recovery remain pending.

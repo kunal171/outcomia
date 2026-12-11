@@ -40,6 +40,7 @@
     "idl:check": "node scripts/sync-idl.mjs --check",
     "test:indexer": "node scripts/generate-indexer-fixtures.mjs && node scripts/indexer-client.test.mjs && node scripts/indexer-proxy.test.mjs && node scripts/combined-pnl.test.mjs",
     "test:smart-wallet": "node --test scripts/smart-wallet.test.mjs",
+    "test:wallet-enrollment:browser": "node scripts/smart-wallet-enrollment-browser.test.mjs",
     "test:passkey:browser": "node scripts/passkey-browser.test.mjs"
   },
   "dependencies": {
@@ -53,6 +54,7 @@
     "@solana/wallet-adapter-react-ui": "0.9.40",
     "@solana/web3.js": "1.99.0",
     "bigint-buffer": "file:./vendor/bigint-buffer",
+    "buffer": "6.0.3",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"

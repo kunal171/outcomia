@@ -1,3 +1,4 @@
+import { Buffer } from "buffer";
 import { PublicKey, TransactionInstruction } from "@solana/web3.js";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
 
@@ -7,11 +8,11 @@ const P256_HALF_N = P256_N / BigInt(2);
 const DOMAIN = Buffer.from("outcomia-wallet/webauthn-p256/v1");
 const RP_ID = "outcomia.xyz";
 
-function fromBase64url(value: string) {
+export function fromBase64url(value: string) {
   return Buffer.from(value.replace(/-/g, "+").replace(/_/g, "/"), "base64");
 }
 
-function toBase64url(value: Buffer) {
+export function toBase64url(value: Buffer) {
   return value.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
@@ -137,6 +138,7 @@ export async function passkeyProof(
       data: Buffer.concat([header, key, signature, message]),
     }),
     approval: { expiresAt, clientDataJson, authenticatorData },
+    signature,
   };
 }
 

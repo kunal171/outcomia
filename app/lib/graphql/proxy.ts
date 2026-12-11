@@ -1,10 +1,10 @@
 /** Same-origin boundary keeps HttpOnly sessions out of browser JavaScript. */
+const smartWalletsEnabled = process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === "true" &&
+  process.env.NEXT_PUBLIC_SMART_WALLETS_ENABLED === "true";
+
 const reads = new Set([
   "auth/me",
-  ...(process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === "true" &&
-      process.env.NEXT_PUBLIC_SMART_WALLETS_ENABLED === "true"
-    ? ["auth/smart-wallet"]
-    : []),
+  ...(smartWalletsEnabled ? ["auth/smart-wallet"] : []),
 ]);
 
 const paths = new Set([
@@ -16,6 +16,7 @@ const paths = new Set([
   "auth/logout",
   "auth/logout-all",
   "auth/solana/link",
+  ...(smartWalletsEnabled ? ["auth/smart-wallet/enroll", "auth/smart-wallet/enroll/options"] : []),
   ...(process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === "true"
     ? [
         "auth/passkey/register/options",

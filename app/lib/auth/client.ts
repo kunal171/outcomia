@@ -16,6 +16,7 @@ export async function callWalletAuth<T>(
   path: string,
   body?: unknown,
   signal?: AbortSignal,
+  timeoutMs = 5000,
 ): Promise<T> {
   let response: Response;
   try {
@@ -26,7 +27,7 @@ export async function callWalletAuth<T>(
       credentials: "same-origin",
       cache: "no-store",
       signal: AbortSignal.any([
-        AbortSignal.timeout(5000),
+        AbortSignal.timeout(timeoutMs),
         ...(signal ? [signal] : []),
       ]),
     });
