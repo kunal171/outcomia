@@ -165,6 +165,10 @@ async fn main() -> Result<(), BoxError> {
     if smart_wallet_program_id == Some(program_id) {
         return Err(io::Error::other("Smart wallet and exchange program IDs must differ").into());
     }
+    let wallet_sponsor =
+        smart_wallet_auth::enroll::Sponsor::from_env(smart_wallet_program_id, &config.app_origin)
+            .map_err(io::Error::other)?
+            .map(Arc::new);
     let auth = auth::state(pool.clone(), &config.app_origin)
         .and_then(|state| state.with_proxy_secret(config.proxy_secret.clone()))
         .and_then(|state| {
@@ -179,6 +183,7 @@ async fn main() -> Result<(), BoxError> {
             let smart_wallet =
                 smart_wallet_program_id.map(|program| smart_wallet_auth::SmartWalletAuth {
                     program,
+                    sponsor: wallet_sponsor,
                     rpc: Arc::new(solana_rpc_client::nonblocking::rpc_client::RpcClient::new(
                         config.rpc_url.clone(),
                     )),

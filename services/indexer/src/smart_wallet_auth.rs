@@ -14,12 +14,16 @@ use solana_commitment_config::CommitmentConfig;
 use solana_pubkey::Pubkey;
 use solana_rpc_client::nonblocking::rpc_client::RpcClient;
 use std::{sync::Arc, time::Duration};
+pub(crate) mod enroll;
+mod proof;
+
 use webauthn_rs::prelude::{COSEAlgorithm, COSEKeyType, ECDSACurve, Passkey};
 
 #[derive(Clone)]
 pub(crate) struct SmartWalletAuth {
     pub(crate) program: Pubkey,
     pub(crate) rpc: Arc<RpcClient>,
+    pub(crate) sponsor: Option<Arc<enroll::Sponsor>>,
 }
 
 #[derive(Serialize)]
@@ -28,6 +32,8 @@ enum WalletStatus {
     NoPasskey,
     UnsupportedPasskey,
     NotEnrolled,
+    EnrollmentAvailable,
+    Pending,
     Ready {
         authority: String,
         #[serde(rename = "falconEnabled")]
@@ -37,6 +43,7 @@ enum WalletStatus {
 
 struct ProfileWallet {
     seed: [u8; 32],
+    salt: [u8; 32],
     passkey: [u8; 33],
     config: Pubkey,
     bump: u8,
@@ -50,9 +57,10 @@ impl ProfileWallet {
         let mut salt = Sha256::new();
         salt.update(b"outcomia-wallet/profile-salt/v1");
         salt.update(credential_id);
+        let salt: [u8; 32] = salt.finalize().into();
         let mut enrollment = Sha256::new();
         enrollment.update(b"outcomia-wallet/enrollment/v1");
-        enrollment.update(salt.finalize());
+        enrollment.update(salt);
         enrollment.update(passkey);
         let seed: [u8; 32] = enrollment.finalize().into();
         let (config, bump) = Pubkey::find_program_address(&[b"wallet", &seed[..]], program);
@@ -60,6 +68,7 @@ impl ProfileWallet {
             Pubkey::find_program_address(&[b"authority", config.as_ref()], program);
         Self {
             seed,
+            salt,
             passkey,
             config,
             bump,
@@ -123,23 +132,37 @@ async fn status(State(state): State<AuthState>, headers: HeaderMap) -> Result<im
     let user = current(&state.pool, &headers)
         .await?
         .ok_or_else(signed_out)?;
-    let credential: Option<sqlx::types::Json<Passkey>> =
-        sqlx::query_scalar("SELECT credential FROM passkey_credentials WHERE user_id=$1::uuid")
-            .bind(user.id)
-            .fetch_optional(&state.pool)
-            .await?;
+    let credential = load_credential(&state, &user.id).await?;
     let status = match credential {
         None => WalletStatus::NoPasskey,
-        Some(credential) => match compressed_key(&credential.0) {
+        Some(credential) => match compressed_key(&credential) {
             Some(key) => {
                 let wallet =
-                    ProfileWallet::derive(&config.program, credential.0.cred_id().as_slice(), key);
-                read_wallet(config, &wallet).await?
+                    ProfileWallet::derive(&config.program, credential.cred_id().as_slice(), key);
+                let status = read_wallet(config, &wallet).await?;
+                if matches!(status, WalletStatus::NotEnrolled) && config.sponsor.is_some() {
+                    if enroll::pending(&state.pool, &config.rpc, &wallet.config).await? {
+                        WalletStatus::Pending
+                    } else {
+                        WalletStatus::EnrollmentAvailable
+                    }
+                } else {
+                    status
+                }
             }
             None => WalletStatus::UnsupportedPasskey,
         },
     };
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(status)))
+}
+
+async fn load_credential(state: &AuthState, user_id: &str) -> Result<Option<Passkey>> {
+    let credential: Option<sqlx::types::Json<Passkey>> =
+        sqlx::query_scalar("SELECT credential FROM passkey_credentials WHERE user_id=$1::uuid")
+            .bind(user_id)
+            .fetch_optional(&state.pool)
+            .await?;
+    Ok(credential.map(|sqlx::types::Json(credential)| credential))
 }
 
 async fn read_wallet(config: &SmartWalletAuth, wallet: &ProfileWallet) -> Result<WalletStatus> {
@@ -178,7 +201,9 @@ async fn read_wallet(config: &SmartWalletAuth, wallet: &ProfileWallet) -> Result
 }
 
 pub(crate) fn routes() -> Router<AuthState> {
-    Router::new().route("/auth/smart-wallet", get(status))
+    Router::new()
+        .route("/auth/smart-wallet", get(status))
+        .merge(enroll::routes())
 }
 
 #[cfg(test)]
@@ -230,6 +255,7 @@ mod tests {
             SmartWalletAuth {
                 program,
                 rpc: Arc::new(RpcClient::new_mock_with_mocks("succeeds".into(), responses)),
+                sponsor: None,
             }
         }
 
