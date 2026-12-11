@@ -153,6 +153,7 @@ mod tests {
             id: "local-test".into(),
             wallet: Some("owner-wallet".into()),
             parties: vec![],
+                has_passkey: false,
         };
         let ids = vec!["p2".into(), "p1".into()];
         let hash = lineup_hash("My team", &ids, "p1");

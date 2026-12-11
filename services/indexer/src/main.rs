@@ -11,6 +11,7 @@ mod canton_auth;
 mod config;
 mod health;
 mod ingestion;
+mod passkey_auth;
 mod processing;
 mod reporter;
 mod shutdown;
@@ -157,6 +158,9 @@ async fn main() -> Result<(), BoxError> {
         .map_err(io::Error::other)?;
     let auth = auth::state(pool.clone(), &config.app_origin)
         .and_then(|state| state.with_proxy_secret(config.proxy_secret.clone()))
+        .and_then(|state| {
+            state.with_passkeys(std::env::var("APP_PASSKEYS_ENABLED").as_deref() == Ok("true"))
+        })
         .map(|state| auth::AuthState { canton, ..state })
         .map_err(io::Error::other)?;
     let api_listener = TcpListener::bind(&config.api_address).await?;

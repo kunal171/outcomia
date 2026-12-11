@@ -53,3 +53,5 @@ tower = { version = "=0.5.3", features = ["util"] }
 solana-account-decoder-client-types = "=4.3.0"
 # Canton profile claims are read from the Ledger JSON API (same build as the RPC client).
 reqwest = { version = "=0.12.28", default-features = false, features = ["json", "rustls-tls"] }
+# Registration/authentication state is serialized only into server-side Postgres.
+webauthn-rs = { version = "=0.6.3", default-features = false, features = ["conditional-ui", "danger-allow-state-serialisation"] }

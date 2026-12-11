@@ -78,6 +78,7 @@ impl T {
                     .unwrap(),
                 wallet: Some(key(n)),
                 parties: vec![],
+                has_passkey: false,
             })
         };
         let r = self
