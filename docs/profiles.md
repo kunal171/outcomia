@@ -82,3 +82,34 @@ app route producing `PnlRow`s, and finally deployment.
 **Not verified:** a real Canton wallet creating a claim end to end. It needs a
 deployed DAR with `Outcomia.Profiles`, with the app's `CANTON_PACKAGE_ID` and the
 indexer's settings pointing at it.
+
+## Passkey sign-in
+
+Passkeys let mobile browsers open an Outcomia profile with the device screen
+lock. Desktop browsers can offer a native QR prompt for a nearby phone. The
+indexer verifies WebAuthn for the exact `APP_ORIGIN`. Use the same host for
+enrollment and sign-in.
+
+Enable `APP_PASSKEYS_ENABLED=true` on the indexer and
+`NEXT_PUBLIC_PASSKEYS_ENABLED=true` in an app build with indexed authentication
+enabled. Both default to off. For local testing use one consistent loopback
+origin, such as `http://localhost:3193`, and an isolated indexer database.
+With Chromium and Playwright installed, run `npm run test:passkey:browser` from
+`app/` against that setup. The test covers signup, reload, passkey sign-in and
+linking in both directions with a virtual authenticator and a generated test
+wallet.
+
+From **Wallet access**, a wallet user signs a fresh wallet message before
+adding a passkey. A passkey user connects an extension, signs a wallet-link
+message and confirms the link with their passkey. A browser wallet and its
+on-chain positions continue to use the same Solana address. Linking also
+supports an existing wallet profile if the profiles can merge without a
+conflict.
+
+### Mobile smart wallet
+
+Passkey sign-in and profile linking are separate from transaction signing.
+The mobile wallet is a separate Solana address owned by a wallet program.
+Linking it to a profile leaves a connected extension wallet and its balances
+at their existing address. See [Smart wallet](smart-wallet.md) for the
+on-chain authorization model.

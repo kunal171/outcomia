@@ -1,0 +1,63 @@
+# Solana smart wallet
+
+The Outcomia wallet program gives a phone passkey control over a Solana
+program-derived address (PDA). The connected browser wallet stays associated
+with the same Outcomia profile and keeps its own Solana balance and positions.
+The wallet program uses the existing Outcomia exchange instructions for custody
+and public binary order books.
+
+## Approvals
+
+- **Enrollment.** A P-256 passkey assertion creates a wallet configuration PDA
+  derived from the compressed public key and an enrollment salt. A separate,
+  system-owned PDA holds funds and pays exchange account rent.
+- **Trading.** A passkey approves a temporary key for up to 10 minutes. The
+  key can place, match and cancel allowed public binary orders. The on-chain
+  program rejects other instructions from the session key.
+- **Custody.** Balance initialization, deposits and binary redemption use
+  passkey-approved instructions. Each withdrawal approves the mint, exact
+  recipient token account and its owner, amount, and whether the funds are in
+  the exchange or still in the wallet's token account.
+- **Replay protection.** Each approval signs the program ID, wallet address,
+  action, payload digest, current wallet nonce and an expiry of up to two
+  minutes. Use a distinct program ID for each cluster. The program expects the
+  exact `https://outcomia.xyz` origin and `outcomia.xyz` relying party.
+- **Fees.** A Solana signer submits and pays for transactions. The PDA needs
+  SOL for exchange account rent. The website still needs a fee sponsor and
+  the wallet-to-profile association before it can offer this flow to mobile
+  users. A deployment's upgrade authorities also control the code that can
+  move wallet and exchange funds.
+
+## Falcon-512 mode
+
+The local program supports opt-in hybrid approvals using
+[Blueshift's Falcon verifier](https://github.com/blueshift-gg/solana-falcon512).
+To opt in, register the Falcon public key on-chain, select it with the passkey,
+stage a Falcon proof of possession, then confirm with a passkey approval for the
+same challenge. This revokes the active trade session.
+
+With hybrid mode enabled, stage a Falcon proof before finalizing a sensitive
+action with the passkey. Both proofs cover the same wallet nonce, action,
+parameters and expiry. A successful action consumes the approval. The wallet
+has no downgrade or recovery path. The caller must retain both keys.
+
+The two proofs use separate transactions to fit the legacy Solana packet.
+Falcon verification adds compute to each staged action. P-256 passkeys,
+Ed25519 trading sessions and current fee payers still use classical
+cryptography. A compromised session can cause trading losses during its
+lifetime. Review the protocol and verifier before funding these wallets.
+
+## Local verification
+
+```bash
+cargo build-sbf --manifest-path programs/outcomia/Cargo.toml
+cargo build-sbf --manifest-path programs/outcomia-wallet/Cargo.toml
+cargo test --locked -p outcomia-wallet
+npm --prefix app run test:smart-wallet
+```
+
+The LiteSVM tests use the compiled programs, synthetic P-256 and Falcon keys,
+and SPL Token CPIs. They check the legacy packet size for each transaction.
+The browser client under `app/lib/smart-wallet/` builds the same proofs and
+instructions using the generated Anchor IDL. Transaction submission from the website,
+Falcon key storage, live deployment, and recovery remain pending.

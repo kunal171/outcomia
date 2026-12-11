@@ -1,0 +1,827 @@
+{
+  "address": "3p1e27Xgc3WBe8kFuTmRK3LbS7KHMo7PxXrkmeWzXxLG",
+  "metadata": {
+    "name": "outcomia_wallet",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Passkey-authorized Solana smart wallets for Outcomia"
+  },
+  "instructions": [
+    {
+      "name": "authorize_trades",
+      "docs": [
+        "Replaces any previous trade session after fresh passkey approval."
+      ],
+      "discriminator": [
+        247,
+        17,
+        64,
+        84,
+        59,
+        27,
+        109,
+        80
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "writable": true
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "session",
+          "type": "pubkey"
+        },
+        {
+          "name": "expires_at",
+          "type": "i64"
+        },
+        {
+          "name": "approval",
+          "type": {
+            "defined": {
+              "name": "PasskeyApproval"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "enable_falcon",
+      "docs": [
+        "Permanently enables hybrid authorization for this wallet. Existing",
+        "classical sessions are revoked. There is no passkey-only fallback."
+      ],
+      "discriminator": [
+        26,
+        68,
+        76,
+        95,
+        200,
+        194,
+        251,
+        255
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "writable": true
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "key",
+          "type": "pubkey"
+        },
+        {
+          "name": "approval",
+          "type": {
+            "defined": {
+              "name": "PasskeyApproval"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "execute_trade",
+      "docs": [
+        "Only the current session signer can submit the allowed order operations."
+      ],
+      "discriminator": [
+        77,
+        16,
+        192,
+        135,
+        13,
+        0,
+        106,
+        97
+      ],
+      "accounts": [
+        {
+          "name": "route",
+          "accounts": [
+            {
+              "name": "wallet",
+              "writable": true
+            },
+            {
+              "name": "authority",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      97,
+                      117,
+                      116,
+                      104,
+                      111,
+                      114,
+                      105,
+                      116,
+                      121
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "wallet"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "outcomia_program",
+              "address": "AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL"
+            }
+          ]
+        },
+        {
+          "name": "session",
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "initialize_wallet",
+      "docs": [
+        "Creates a stable wallet after a verified, domain-bound passkey assertion."
+      ],
+      "discriminator": [
+        213,
+        0,
+        239,
+        240,
+        73,
+        100,
+        188,
+        193
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "wallet",
+          "writable": true
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "key",
+          "type": {
+            "array": [
+              "u8",
+              33
+            ]
+          }
+        },
+        {
+          "name": "approval",
+          "type": {
+            "defined": {
+              "name": "PasskeyApproval"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "prepare_wallet",
+      "docs": [
+        "Initializes cash or positions, deposits to Outcomia's vault, or redeems",
+        "resolved binary claims. The passkey approves the exact CPI."
+      ],
+      "discriminator": [
+        69,
+        226,
+        208,
+        33,
+        43,
+        155,
+        61,
+        96
+      ],
+      "accounts": [
+        {
+          "name": "route",
+          "accounts": [
+            {
+              "name": "wallet",
+              "writable": true
+            },
+            {
+              "name": "authority",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      97,
+                      117,
+                      116,
+                      104,
+                      111,
+                      114,
+                      105,
+                      116,
+                      121
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "wallet"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "outcomia_program",
+              "address": "AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL"
+            }
+          ]
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "data",
+          "type": "bytes"
+        },
+        {
+          "name": "approval",
+          "type": {
+            "defined": {
+              "name": "PasskeyApproval"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "register_falcon_key",
+      "docs": [
+        "Registers an immutable Falcon key separately to fit a legacy packet."
+      ],
+      "discriminator": [
+        99,
+        9,
+        82,
+        228,
+        8,
+        135,
+        157,
+        69
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "key",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  97,
+                  108,
+                  99,
+                  111,
+                  110,
+                  45,
+                  107,
+                  101,
+                  121
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "digest"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "digest",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "wire",
+          "type": {
+            "array": [
+              "u8",
+              897
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "revoke_trades",
+      "docs": [
+        "Ends the current session without changing the wallet or its balances."
+      ],
+      "discriminator": [
+        40,
+        106,
+        84,
+        31,
+        48,
+        132,
+        162,
+        21
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "writable": true
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "approval",
+          "type": {
+            "defined": {
+              "name": "PasskeyApproval"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "select_falcon_key",
+      "docs": [
+        "Pins one candidate using the passkey before anyone can stage its proof.",
+        "A new selection advances the nonce and invalidates any old approval."
+      ],
+      "discriminator": [
+        221,
+        77,
+        174,
+        167,
+        45,
+        186,
+        174,
+        188
+      ],
+      "accounts": [
+        {
+          "name": "manage",
+          "accounts": [
+            {
+              "name": "wallet",
+              "writable": true
+            },
+            {
+              "name": "instructions",
+              "address": "Sysvar1nstructions1111111111111111111111111"
+            }
+          ]
+        },
+        {
+          "name": "key"
+        }
+      ],
+      "args": [
+        {
+          "name": "approval",
+          "type": {
+            "defined": {
+              "name": "PasskeyApproval"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "stage_falcon_approval",
+      "docs": [
+        "Records possession of the key for one exact, unexpired action. Anyone",
+        "can relay the proof. It cannot authorize the action by itself."
+      ],
+      "discriminator": [
+        5,
+        213,
+        1,
+        243,
+        189,
+        41,
+        108,
+        30
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "writable": true
+        },
+        {
+          "name": "key"
+        }
+      ],
+      "args": [
+        {
+          "name": "action",
+          "type": "u8"
+        },
+        {
+          "name": "payload",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "expires_at",
+          "type": "i64"
+        },
+        {
+          "name": "signature",
+          "type": {
+            "array": [
+              "u8",
+              666
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "withdraw",
+      "docs": [
+        "Withdraws free exchange collateral or transfers funds that are still",
+        "in the wallet's token account. The approval binds which funds to use."
+      ],
+      "discriminator": [
+        183,
+        18,
+        70,
+        156,
+        148,
+        109,
+        161,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "route",
+          "accounts": [
+            {
+              "name": "wallet",
+              "writable": true
+            },
+            {
+              "name": "authority",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      97,
+                      117,
+                      116,
+                      104,
+                      111,
+                      114,
+                      105,
+                      116,
+                      121
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "wallet"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "outcomia_program",
+              "address": "AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL"
+            }
+          ]
+        },
+        {
+          "name": "asset_balance",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "wallet_token",
+          "writable": true
+        },
+        {
+          "name": "destination",
+          "writable": true
+        },
+        {
+          "name": "vault_authority"
+        },
+        {
+          "name": "asset_vault",
+          "writable": true
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "from_exchange",
+          "type": "bool"
+        },
+        {
+          "name": "approval",
+          "type": {
+            "defined": {
+              "name": "PasskeyApproval"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "FalconKey",
+      "discriminator": [
+        55,
+        5,
+        176,
+        56,
+        213,
+        222,
+        184,
+        42
+      ]
+    },
+    {
+      "name": "Wallet",
+      "discriminator": [
+        24,
+        89,
+        59,
+        139,
+        81,
+        154,
+        232,
+        95
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidAssertion",
+      "msg": "The passkey assertion does not authorize this action"
+    },
+    {
+      "code": 6001,
+      "name": "MissingPrecompile",
+      "msg": "The P-256 verification instruction does not match this assertion"
+    },
+    {
+      "code": 6002,
+      "name": "ApprovalExpired",
+      "msg": "The passkey approval is expired or too far in the future"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidSession",
+      "msg": "The wallet has no usable trading session for this signer"
+    },
+    {
+      "code": 6004,
+      "name": "OperationUnavailable",
+      "msg": "That instruction is outside the wallet operation scope"
+    },
+    {
+      "code": 6005,
+      "name": "InvalidAmount",
+      "msg": "The withdrawal amount must be positive"
+    },
+    {
+      "code": 6006,
+      "name": "InvalidDestination",
+      "msg": "The withdrawal must use a separate destination account"
+    },
+    {
+      "code": 6007,
+      "name": "NonceExhausted",
+      "msg": "The wallet nonce cannot be advanced"
+    },
+    {
+      "code": 6008,
+      "name": "InvalidFalconKey",
+      "msg": "That Falcon key cannot be used for this wallet action"
+    },
+    {
+      "code": 6009,
+      "name": "InvalidFalconProof",
+      "msg": "The Falcon signature does not authorize this action"
+    },
+    {
+      "code": 6010,
+      "name": "MissingFalconApproval",
+      "msg": "A matching Falcon approval is required"
+    }
+  ],
+  "types": [
+    {
+      "name": "FalconKey",
+      "docs": [
+        "Stored immutable so a wallet can bind the address to one exact public key."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "prepared",
+            "type": {
+              "array": [
+                "u8",
+                1024
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PasskeyApproval",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "expires_at",
+            "type": "i64"
+          },
+          {
+            "name": "client_data_json",
+            "docs": [
+              "Exact bytes signed by WebAuthn, including the browser's JSON formatting."
+            ],
+            "type": "bytes"
+          },
+          {
+            "name": "authenticator_data",
+            "docs": [
+              "RP ID hash, flags and authenticator counter without assertion extensions."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                37
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Wallet",
+      "docs": [
+        "The account stores public authorization material only. Funds and positions",
+        "use the separate authority PDA, whose system ownership supports rent debits."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "seed",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "passkey",
+            "type": {
+              "array": [
+                "u8",
+                33
+              ]
+            }
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          },
+          {
+            "name": "session",
+            "type": "pubkey"
+          },
+          {
+            "name": "session_expires_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "falcon_key",
+            "docs": [
+              "The zero address denotes P-256-only authorization."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "pending_falcon_key",
+            "docs": [
+              "The passkey must pin this candidate before a proof can be staged."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "falcon_approval",
+            "docs": [
+              "Exact staged challenge, bound to the current wallet nonce."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
