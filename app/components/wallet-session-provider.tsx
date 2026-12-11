@@ -20,6 +20,7 @@ import {
   callWalletAuth as call,
   type WalletUser as User,
 } from "../lib/auth/client";
+import { clearMobileTradingKey } from "../lib/smart-wallet/session-key";
 type Session = {
   user: User | null;
   busy: boolean;
@@ -49,6 +50,11 @@ export function WalletSessionProvider({ children }: { children: ReactNode }) {
     [deferred, setDeferred] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null);
+  const previousProfile = useRef<string>(undefined);
+  useEffect(() => {
+    if (previousProfile.current && previousProfile.current !== user?.id) clearMobileTradingKey();
+    previousProfile.current = user?.id;
+  }, [user?.id]);
   const signIn = useCallback(async () => {
     if (!INDEXER_ENABLED || !address) return;
     const current = ++generation.current;

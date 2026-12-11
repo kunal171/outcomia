@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { clearMobileTradingKey } from "../lib/smart-wallet/session-key";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
@@ -113,6 +114,7 @@ export function WalletAccess() {
           )}
           <button type="button" className="text-button passkey-signout" disabled={pending}
             onClick={() => void change(async () => {
+              clearMobileTradingKey();
               await callWalletAuth<void>("logout", {});
               return null;
             })}>Sign out</button>
@@ -200,7 +202,10 @@ function MobileWallet() {
         </div>
       )}
       {!failed && wallet?.status === "ready" && (
-        <MobileWalletFunding key={wallet.authority} address={wallet.authority} />
+        <>
+          <MobileWalletFunding key={wallet.authority} address={wallet.authority} />
+          <Link href="/predictions">Browse prediction markets →</Link>
+        </>
       )}
       {enrollmentError && wallet?.status === "enrollment_available" && <p role="alert">{enrollmentError}</p>}
     </section>

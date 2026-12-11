@@ -515,18 +515,20 @@ export function PredictionMarkets({
           )}
           position={
             <>
-              <PredictionSettlement
-                view="position"
-                address={key}
-                market={market}
-                symbol={metadata?.quoteSymbol ?? "collateral"}
-                onChanged={() => setRefresh((v) => v + 1)}
-              />
               <SharedMarket
                 market={key}
                 kind="prediction"
                 refreshKey={refresh}
                 view="orders"
+                browserPosition={
+                  <PredictionSettlement
+                    view="position"
+                    address={key}
+                    market={market}
+                    symbol={metadata?.quoteSymbol ?? "collateral"}
+                    onChanged={() => setRefresh((v) => v + 1)}
+                  />
+                }
                 onChanged={() => setRefresh((v) => v + 1)}
                 tradingOpen={false}
                 authority={market.authority}

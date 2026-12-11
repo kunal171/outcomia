@@ -78,6 +78,25 @@ separately from enrollment. The sponsor pays the account rent for setup and
 the network fee for both actions. Leave the setting empty for read-only
 balance display. Falcon-enabled wallets require a separate signing flow.
 
+## Binary trading
+
+From **Wallet access**, open **Browse prediction markets**. On a public
+test USDC binary market, use **Enable mobile trading for 9 minutes** and
+approve with your passkey. The browser keeps the temporary
+signing key in memory. Reloading the page or signing out drops the key. Use
+**End trading session** to revoke the on-chain approval early.
+
+Your first order in a market needs a separate passkey approval to create
+its position account. Place, match and cancel orders with the temporary key
+for the rest of the session. Wallet access shows the available collateral.
+Users with both wallets can choose which wallet trades on the market.
+
+Set `APP_SMART_WALLET_TRADING_DAILY_LIMIT` on the indexer to enable
+sponsorship. It caps session changes, position setup and order submissions
+in a rolling 24-hour window. The sponsor pays transaction fees and the rent
+needed for supported accounts. The browser checks the quoted order before
+signing it, and the indexer binds sponsorship to that exact transaction.
+
 ## Falcon-512 mode
 
 The local program supports opt-in hybrid approvals using
@@ -110,5 +129,5 @@ The LiteSVM tests use the compiled programs, synthetic P-256 and Falcon keys,
 and SPL Token CPIs. They check the legacy packet size for each transaction.
 The browser client under `app/lib/smart-wallet/` builds the same proofs and
 instructions using the generated Anchor IDL. The app submits initial enrollment
-through the sponsor. Mobile order placement, withdrawals, Falcon key storage, live
+through the sponsor. Mobile withdrawals, Falcon key storage, live
 deployment, and recovery remain pending.

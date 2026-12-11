@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { BN } from "@anchor-lang/core";
-import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { useConnection } from "@solana/wallet-adapter-react";
 import {
   getOutcomiaAccounts,
   getOutcomiaReadProgram,
@@ -20,7 +20,7 @@ import { PredictionOrderBook } from "./order-book";
 export function PredictionTradeWorkspace(props: PredictionTradeTicketProps) {
   const { t } = useI18n();
   const { connection } = useConnection();
-  const owner = useWallet().publicKey;
+  const owner = props.owner;
   const reader = useMemo(
     () => getOutcomiaReadProgram(connection),
     [connection],
