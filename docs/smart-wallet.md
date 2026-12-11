@@ -62,9 +62,21 @@ copy once the token account exists and matches the wallet and mint. A connected
 browser wallet can send test USDC with one transaction that creates the account
 if needed. That sender pays the account rent and network fee.
 
-Incoming tokens appear in the mobile wallet balance. Moving that balance into
-the exchange, funding exchange account rent, and withdrawing through the app
-are separate steps.
+Incoming tokens appear in the mobile wallet balance.
+
+## Trading balance
+
+In Wallet access, **Set up trading balance** uses a passkey approval to
+initialize the shared exchange balance. Once it finalizes, **Move to trading
+balance** asks for approval of the exact test USDC amount to deposit. The
+indexer builds both requests from the verified mobile wallet and checks the
+Solana wallet nonce before submitting the transaction.
+
+Set `APP_SMART_WALLET_COLLATERAL_DAILY_LIMIT` on the indexer to enable these
+sponsored transactions. This rolling 24-hour cap covers setup and deposits
+separately from enrollment. The sponsor pays the account rent for setup and
+the network fee for both actions. Leave the setting empty for read-only
+balance display. Falcon-enabled wallets require a separate signing flow.
 
 ## Falcon-512 mode
 
@@ -98,5 +110,5 @@ The LiteSVM tests use the compiled programs, synthetic P-256 and Falcon keys,
 and SPL Token CPIs. They check the legacy packet size for each transaction.
 The browser client under `app/lib/smart-wallet/` builds the same proofs and
 instructions using the generated Anchor IDL. The app submits initial enrollment
-through the sponsor. Mobile deposits, trading, Falcon key storage, live
+through the sponsor. Mobile order placement, withdrawals, Falcon key storage, live
 deployment, and recovery remain pending.

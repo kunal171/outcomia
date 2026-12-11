@@ -3,10 +3,11 @@
 import { BN } from "@anchor-lang/core";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TEST_USDC_SYMBOL } from "../lib/collateral-display";
 import { formatAtomicAmount, transactionExplorerUrl } from "../lib/outcomia";
 import { buildMobileFundingTransfer, readMobileFunding, type MobileFunding } from "../lib/smart-wallet/funding";
+import { MobileWalletCollateral } from "./mobile-wallet-collateral";
 import { createGuardedProvider } from "../lib/transactions/provider";
 
 /** Receives test USDC into the verified PDA's wallet balance. */
@@ -17,6 +18,7 @@ export function MobileWalletFunding({ address }: { address: string }) {
   const [funding, setFunding] = useState<MobileFunding>();
   const [readError, setReadError] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const refreshWallet = useCallback(() => setRefresh((value) => value + 1), []);
   const [amount, setAmount] = useState("");
   const [sending, setSending] = useState(false);
   const [actionError, setActionError] = useState<string>();
@@ -53,7 +55,7 @@ export function MobileWalletFunding({ address }: { address: string }) {
       const sent = await createGuardedProvider(connection, wallet).sendAndConfirm(tx);
       setSignature(sent);
       setAmount("");
-      setRefresh((value) => value + 1);
+      refreshWallet();
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Couldn’t send test USDC");
     } finally {
@@ -104,13 +106,16 @@ export function MobileWalletFunding({ address }: { address: string }) {
         </form>
       )}
       <button type="button" className="text-button" disabled={sending}
-        onClick={() => setRefresh((value) => value + 1)}>Refresh receive account</button>
+        onClick={refreshWallet}>Refresh receive account</button>
       {signature && (
         <p role="status">
           Transfer confirmed. <a href={transactionExplorerUrl(signature)} target="_blank" rel="noreferrer">View transaction</a>
         </p>
       )}
       {actionError && <p role="alert">{actionError}</p>}
+      {funding?.status === "ready" && (
+        <MobileWalletCollateral decimals={funding.decimals} walletRevision={refresh} refreshWallet={refreshWallet} />
+      )}
     </section>
   );
 }

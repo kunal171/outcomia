@@ -4,7 +4,7 @@ const smartWalletsEnabled = process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === "true" 
 
 const reads = new Set([
   "auth/me",
-  ...(smartWalletsEnabled ? ["auth/smart-wallet"] : []),
+  ...(smartWalletsEnabled ? ["auth/smart-wallet", "auth/smart-wallet/collateral"] : []),
 ]);
 
 const paths = new Set([
@@ -16,7 +16,10 @@ const paths = new Set([
   "auth/logout",
   "auth/logout-all",
   "auth/solana/link",
-  ...(smartWalletsEnabled ? ["auth/smart-wallet/enroll", "auth/smart-wallet/enroll/options"] : []),
+  ...(smartWalletsEnabled ? [
+    "auth/smart-wallet/enroll", "auth/smart-wallet/enroll/options",
+    "auth/smart-wallet/collateral", "auth/smart-wallet/collateral/options",
+  ] : []),
   ...(process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === "true"
     ? [
         "auth/passkey/register/options",
