@@ -1,4 +1,4 @@
-//! Verifies the enrollment assertion and builds the two wallet instructions.
+//! Validates a passkey assertion against an exact on-chain wallet action.
 use super::ProfileWallet;
 use crate::auth::{AuthError, Result};
 use axum::http::StatusCode;
@@ -14,9 +14,9 @@ pub(super) const ORIGIN: &str = "https://outcomia.xyz";
 pub(super) const APPROVAL_SECONDS: i64 = 90;
 const RP_ID: &str = "outcomia.xyz";
 const P256_PROGRAM: Pubkey = Pubkey::from_str_const("Secp256r1SigVerify1111111111111111111111111");
-const INSTRUCTIONS_SYSVAR: Pubkey =
+pub(super) const INSTRUCTIONS_SYSVAR: Pubkey =
     Pubkey::from_str_const("Sysvar1nstructions1111111111111111111111111");
-const SYSTEM_PROGRAM: Pubkey = Pubkey::new_from_array([0; 32]);
+pub(super) const SYSTEM_PROGRAM: Pubkey = Pubkey::new_from_array([0; 32]);
 
 fn invalid() -> AuthError {
     AuthError(
@@ -51,9 +51,21 @@ struct ClientData<'a> {
 struct Enrollment {
     salt: [u8; 32],
     key: [u8; 33],
+    approval: VerifiedApproval,
+}
+
+#[derive(BorshSerialize)]
+pub(super) struct VerifiedApproval {
     expires_at: i64,
     client_data_json: Vec<u8>,
     authenticator_data: [u8; 37],
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct WalletAction {
+    pub(super) nonce: u64,
+    pub(super) kind: u8,
+    pub(super) payload: [u8; 32],
 }
 
 impl Proof {
@@ -65,6 +77,43 @@ impl Proof {
         payer: Pubkey,
         now: i64,
     ) -> Result<[Instruction; 2]> {
+        let action = WalletAction {
+            nonce: 0,
+            kind: 0,
+            payload: wallet.seed,
+        };
+        let (verification, approval) = self.verify(program, wallet, action, now)?;
+        let mut data = Sha256::digest(b"global:initialize_wallet")[..8].to_vec();
+        let enrollment = Enrollment {
+            salt: wallet.salt,
+            key: wallet.passkey,
+            approval,
+        };
+        enrollment.serialize(&mut data).map_err(|_| {
+            AuthError(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Unable to serialize wallet enrollment",
+            )
+        })?;
+        let initialize = Instruction {
+            program_id: program,
+            accounts: vec![
+                AccountMeta::new(payer, true),
+                AccountMeta::new(wallet.config, false),
+                AccountMeta::new_readonly(INSTRUCTIONS_SYSVAR, false),
+                AccountMeta::new_readonly(SYSTEM_PROGRAM, false),
+            ],
+            data,
+        };
+        Ok([verification, initialize])
+    }
+    pub(super) fn verify(
+        self,
+        program: Pubkey,
+        wallet: &ProfileWallet,
+        action: WalletAction,
+        now: i64,
+    ) -> Result<(Instruction, VerifiedApproval)> {
         if self.expires_at <= now || self.expires_at > now + APPROVAL_SECONDS {
             return Err(invalid());
         }
@@ -80,7 +129,7 @@ impl Proof {
             .decode(self.signature)
             .map_err(|_| invalid())?;
         let client: ClientData<'_> = serde_json::from_slice(&client_json).map_err(|_| invalid())?;
-        let expected = enrollment_challenge(program, wallet, self.expires_at);
+        let expected = challenge(program, wallet, self.expires_at, action);
         let flags = authenticator_data[32];
         if client_json.len() > 384
             || client.ceremony != "webauthn.get"
@@ -115,43 +164,31 @@ impl Proof {
             data,
         };
 
-        let mut data = Sha256::digest(b"global:initialize_wallet")[..8].to_vec();
-        let enrollment = Enrollment {
-            salt: wallet.salt,
-            key: wallet.passkey,
-            expires_at: self.expires_at,
-            client_data_json: client_json,
-            authenticator_data,
-        };
-        enrollment.serialize(&mut data).map_err(|_| {
-            AuthError(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "Unable to serialize wallet enrollment",
-            )
-        })?;
-        let initialize = Instruction {
-            program_id: program,
-            accounts: vec![
-                AccountMeta::new(payer, true),
-                AccountMeta::new(wallet.config, false),
-                AccountMeta::new_readonly(INSTRUCTIONS_SYSVAR, false),
-                AccountMeta::new_readonly(SYSTEM_PROGRAM, false),
-            ],
-            data,
-        };
-        Ok([verification, initialize])
+        Ok((
+            verification,
+            VerifiedApproval {
+                expires_at: self.expires_at,
+                client_data_json: client_json,
+                authenticator_data,
+            },
+        ))
     }
 }
 
-fn enrollment_challenge(program: Pubkey, wallet: &ProfileWallet, expires_at: i64) -> [u8; 32] {
+fn challenge(
+    program: Pubkey,
+    wallet: &ProfileWallet,
+    expires_at: i64,
+    action: WalletAction,
+) -> [u8; 32] {
     let mut digest = Sha256::new();
     digest.update(b"outcomia-wallet/webauthn-p256/v1");
     digest.update(program.as_ref());
     digest.update(wallet.config.as_ref());
-    digest.update(0u64.to_le_bytes()); // new wallet nonce
+    digest.update(action.nonce.to_le_bytes());
     digest.update(expires_at.to_le_bytes());
-    digest.update([0]); // enrollment action
-    digest.update(wallet.seed);
+    digest.update([action.kind]);
+    digest.update(action.payload);
     digest.finalize().into()
 }
 
@@ -167,7 +204,7 @@ mod tests {
             "type": "webauthn.get",
             "origin": ORIGIN,
             "crossOrigin": false,
-            "challenge": URL_SAFE_NO_PAD.encode(enrollment_challenge(program, wallet, expires_at)),
+            "challenge": URL_SAFE_NO_PAD.encode(challenge(program, wallet, expires_at, WalletAction { nonce: 0, kind: 0, payload: wallet.seed })),
         })
         .to_string();
         let mut auth_data = [0u8; 37];

@@ -1,0 +1,609 @@
+//! Sponsors the existing prepare-wallet instruction for two fixed collateral operations.
+use super::{
+    enroll::{
+        chain_time, checked_transaction, finalized_height, preflight_rejected, profile, within,
+        MAX_RENT_LAMPORTS,
+    },
+    proof::{
+        Proof, VerifiedApproval, WalletAction, APPROVAL_SECONDS, INSTRUCTIONS_SYSVAR,
+        SYSTEM_PROGRAM,
+    },
+    ProfileWallet, SmartWalletAuth,
+};
+use crate::auth::{AuthError, AuthState, Result};
+use axum::{
+    extract::{DefaultBodyLimit, State},
+    http::{header, HeaderMap, StatusCode},
+    response::IntoResponse,
+    routing::{get, post},
+    Json, Router,
+};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use borsh::{BorshDeserialize, BorshSerialize};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use solana_commitment_config::CommitmentConfig;
+use solana_instruction::{AccountMeta, Instruction};
+use solana_message::Message;
+use solana_pubkey::Pubkey;
+use solana_signer::Signer;
+use sqlx::PgPool;
+
+const MINT: Pubkey = Pubkey::from_str_const("FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd");
+const TOKEN: Pubkey = Pubkey::from_str_const("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+const ASSOCIATED_TOKEN: Pubkey =
+    Pubkey::from_str_const("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
+const ASSET_BALANCE_BYTES: usize = 89;
+const TOKEN_ACCOUNT_BYTES: usize = 165;
+const PREPARE_WALLET: u8 = 3;
+
+#[derive(BorshDeserialize)]
+struct AssetBalance {
+    owner: Pubkey,
+    mint: Pubkey,
+    free: u64,
+    locked: u64,
+    bump: u8,
+}
+
+struct Accounts {
+    ledger: Pubkey,
+    ledger_bump: u8,
+    source: Pubkey,
+    vault_owner: Pubkey,
+    vault: Pubkey,
+}
+
+impl Accounts {
+    fn derive(exchange: &Pubkey, authority: &Pubkey) -> Self {
+        let derive = |seed| Pubkey::find_program_address(&[seed, MINT.as_ref()], exchange).0;
+        let (ledger, ledger_bump) = Pubkey::find_program_address(
+            &[b"asset_balance", authority.as_ref(), MINT.as_ref()],
+            exchange,
+        );
+        Self {
+            ledger,
+            ledger_bump,
+            vault_owner: derive(b"asset_authority"),
+            vault: derive(b"asset_vault"),
+            source: Pubkey::find_program_address(
+                &[authority.as_ref(), TOKEN.as_ref(), MINT.as_ref()],
+                &ASSOCIATED_TOKEN,
+            )
+            .0,
+        }
+    }
+
+    /// Keep the exact exchange account order used by the wallet CPI.
+    fn plan(&self, amount: Option<u64>) -> Plan {
+        let mut accounts = vec![
+            AccountMeta::new_readonly(MINT, false),
+            AccountMeta::new(self.ledger, false),
+        ];
+        let mut bytes = match amount {
+            Some(_) => discriminator("global:deposit_asset").to_vec(),
+            None => discriminator("global:initialize_asset_balance").to_vec(),
+        };
+        if let Some(amount) = amount {
+            accounts.push(AccountMeta::new(self.source, false));
+            bytes.extend_from_slice(&amount.to_le_bytes());
+        }
+        accounts.extend([
+            AccountMeta::new_readonly(self.vault_owner, false),
+            AccountMeta::new(self.vault, false),
+            AccountMeta::new_readonly(TOKEN, false),
+        ]);
+        if amount.is_none() {
+            accounts.push(AccountMeta::new_readonly(SYSTEM_PROGRAM, false));
+        }
+        Plan { bytes, accounts }
+    }
+}
+
+struct Plan {
+    bytes: Vec<u8>,
+    accounts: Vec<AccountMeta>,
+}
+
+impl Plan {
+    fn action(&self, nonce: u64) -> WalletAction {
+        let mut payload: [u8; 32] = Sha256::digest(&self.bytes).into();
+        for account in &self.accounts {
+            let mut digest = Sha256::new();
+            digest.update(payload);
+            digest.update(account.pubkey.as_ref());
+            payload = digest.finalize().into();
+        }
+        WalletAction {
+            nonce,
+            kind: PREPARE_WALLET,
+            payload,
+        }
+    }
+
+    fn instruction(
+        self,
+        config: &SmartWalletAuth,
+        wallet: &ProfileWallet,
+        approval: VerifiedApproval,
+    ) -> Result<Instruction> {
+        #[derive(BorshSerialize)]
+        struct Prepare {
+            bytes: Vec<u8>,
+            approval: VerifiedApproval,
+        }
+        let mut data = discriminator("global:prepare_wallet").to_vec();
+        Prepare {
+            bytes: self.bytes,
+            approval,
+        }
+        .serialize(&mut data)
+        .map_err(|_| unavailable())?;
+        let mut accounts = vec![
+            AccountMeta::new(wallet.config, false),
+            AccountMeta::new(wallet.authority, false),
+            AccountMeta::new_readonly(config.exchange, false),
+            AccountMeta::new_readonly(INSTRUCTIONS_SYSVAR, false),
+        ];
+        accounts.extend(self.accounts);
+        Ok(Instruction {
+            program_id: config.program,
+            accounts,
+            data,
+        })
+    }
+}
+
+struct Snapshot {
+    nonce: u64,
+    hybrid: bool,
+    ledger: Option<AssetBalance>,
+    ledger_prefund: u64,
+    vault_prefund: Option<u64>,
+    tokens: u64,
+    authority_lamports: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Collateral {
+    initialized: bool,
+    nonce: String,
+    free_atoms: String,
+    locked_atoms: String,
+    wallet_atoms: String,
+    hybrid: bool,
+    sponsor_enabled: bool,
+    pending: bool,
+}
+
+fn discriminator(name: &str) -> [u8; 8] {
+    Sha256::digest(name.as_bytes())[..8].try_into().unwrap()
+}
+
+fn unavailable() -> AuthError {
+    AuthError(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "Trading balance is unavailable",
+    )
+}
+
+fn conflict(message: &'static str) -> AuthError {
+    AuthError(StatusCode::CONFLICT, message)
+}
+
+async fn snapshot(
+    config: &SmartWalletAuth,
+    wallet: &ProfileWallet,
+    addresses: &Accounts,
+) -> Result<Snapshot> {
+    let values = within(config.rpc.get_multiple_accounts_with_commitment(
+        &[
+            wallet.config,
+            addresses.ledger,
+            addresses.source,
+            addresses.vault,
+            wallet.authority,
+        ],
+        CommitmentConfig::finalized(),
+    ))
+    .await?
+    .value;
+    let [settings, ledger, source, vault, authority] = values.as_slice() else {
+        return Err(unavailable());
+    };
+    let settings = settings
+        .as_ref()
+        .filter(|row| row.owner == config.program && !row.executable)
+        .ok_or(conflict("Create your mobile wallet first"))?;
+    let settings = wallet.check_config(&settings.data).map_err(conflict)?;
+
+    let ledger_prefund = ledger
+        .as_ref()
+        .filter(|row| row.owner == SYSTEM_PROGRAM && row.data.is_empty())
+        .map_or(0, |row| row.lamports);
+    // A system transfer can prefund a PDA before Anchor allocates its data.
+    let vault_prefund = match vault.as_ref() {
+        None => Some(0),
+        Some(row) if row.owner == SYSTEM_PROGRAM && row.data.is_empty() => Some(row.lamports),
+        Some(row) if row.owner == TOKEN && !row.executable => None,
+        _ => return Err(conflict("Unexpected exchange vault account")),
+    };
+    let ledger = ledger
+        .as_ref()
+        .filter(|row| row.owner != SYSTEM_PROGRAM || !row.data.is_empty())
+        .map(|row| {
+            if row.owner != config.exchange || row.executable {
+                return Err(conflict("Unexpected trading balance account"));
+            }
+            let data = row
+                .data
+                .strip_prefix(discriminator("account:AssetBalance").as_slice())
+                .ok_or(conflict("Unexpected trading balance account"))?;
+            let balance = AssetBalance::try_from_slice(data)
+                .map_err(|_| conflict("Invalid trading balance"))?;
+            if balance.owner != wallet.authority
+                || balance.mint != MINT
+                || balance.bump != addresses.ledger_bump
+            {
+                return Err(conflict(
+                    "The trading balance does not belong to your mobile wallet",
+                ));
+            }
+            Ok(balance)
+        })
+        .transpose()?;
+    let tokens = source
+        .as_ref()
+        .map(|row| {
+            // SPL Account layout: 32-byte mint, 32-byte owner, u64 amount.
+            // Frozen or uninitialized accounts cannot fund the exchange.
+            if row.owner != TOKEN
+                || row.executable
+                || row.data.len() != TOKEN_ACCOUNT_BYTES
+                || row.data[..32] != MINT.to_bytes()
+                || row.data[32..64] != wallet.authority.to_bytes()
+            {
+                return Err(conflict("Unexpected mobile wallet token account"));
+            }
+            Ok(if row.data[108] == 1 {
+                u64::from_le_bytes(row.data[64..72].try_into().unwrap())
+            } else {
+                0
+            })
+        })
+        .transpose()?
+        .unwrap_or(0);
+    Ok(Snapshot {
+        nonce: settings.nonce,
+        hybrid: settings.falcon_key != Pubkey::default(),
+        ledger,
+        ledger_prefund,
+        vault_prefund,
+        tokens,
+        authority_lamports: authority.as_ref().map_or(0, |row| row.lamports),
+    })
+}
+
+fn available(config: &SmartWalletAuth) -> Option<i64> {
+    config
+        .sponsor
+        .as_ref()
+        .and_then(|sponsor| sponsor.collateral_daily_limit)
+}
+
+async fn pending(
+    pool: &PgPool,
+    config: &SmartWalletAuth,
+    wallet: &ProfileWallet,
+    nonce: u64,
+) -> Result<bool> {
+    let end: Option<i64> = sqlx::query_scalar(
+        "SELECT MAX(last_valid_height) FROM smart_wallet_collateral_attempts WHERE wallet=$1 AND wallet_nonce=$2 AND NOT preflight_rejected",
+    ).bind(wallet.config.to_string()).bind(nonce.to_string()).fetch_one(pool).await?;
+    match end {
+        Some(end) => Ok(finalized_height(&config.rpc).await? <= end),
+        None => Ok(false),
+    }
+}
+
+async fn status(State(state): State<AuthState>, headers: HeaderMap) -> Result<impl IntoResponse> {
+    let (config, wallet, _) = profile(&state, &headers).await?;
+    let accounts = Accounts::derive(&config.exchange, &wallet.authority);
+    let result = snapshot(config, &wallet, &accounts).await?;
+    let in_flight = pending(&state.pool, config, &wallet, result.nonce).await?;
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(Collateral {
+            initialized: result.ledger.is_some(),
+            nonce: result.nonce.to_string(),
+            free_atoms: result
+                .ledger
+                .as_ref()
+                .map_or(0, |balance| balance.free)
+                .to_string(),
+            locked_atoms: result
+                .ledger
+                .as_ref()
+                .map_or(0, |balance| balance.locked)
+                .to_string(),
+            wallet_atoms: result.tokens.to_string(),
+            hybrid: result.hybrid,
+            sponsor_enabled: available(config).is_some(),
+            pending: in_flight,
+        }),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MoveFunds {
+    amount_atoms: Option<String>,
+}
+
+impl MoveFunds {
+    fn validate(&self, result: &Snapshot) -> Result<Option<u64>> {
+        if result.hybrid {
+            return Err(conflict(
+                "This wallet requires Falcon-512 approval as well as a passkey",
+            ));
+        }
+        match (&self.amount_atoms, result.ledger.is_some()) {
+            (None, false) => Ok(None),
+            (None, true) => Err(conflict("Your trading balance is already set up")),
+            (Some(_), false) => Err(conflict("Set up your trading balance first")),
+            (Some(value), true) => {
+                let amount: u64 = value.parse().map_err(|_| invalid_amount())?;
+                if amount == 0 || amount > result.tokens {
+                    return Err(invalid_amount());
+                }
+                Ok(Some(amount))
+            }
+        }
+    }
+}
+
+fn invalid_amount() -> AuthError {
+    AuthError(
+        StatusCode::BAD_REQUEST,
+        "Enter an amount within your available wallet balance",
+    )
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ApprovalOptions {
+    program: String,
+    wallet: String,
+    credential_id: String,
+    compressed_key: String,
+    payload: String,
+    nonce: String,
+    expires_at: i64,
+}
+
+async fn options(
+    State(state): State<AuthState>,
+    headers: HeaderMap,
+    Json(request): Json<MoveFunds>,
+) -> Result<impl IntoResponse> {
+    let (config, wallet, credential_id) = profile(&state, &headers).await?;
+    available(config).ok_or_else(unavailable)?;
+    let accounts = Accounts::derive(&config.exchange, &wallet.authority);
+    let (result, now) = tokio::try_join!(
+        snapshot(config, &wallet, &accounts),
+        chain_time(&config.rpc)
+    )?;
+    let amount = request.validate(&result)?;
+    if pending(&state.pool, config, &wallet, result.nonce).await? {
+        return Err(conflict("Your previous collateral update is still pending"));
+    }
+    let action = accounts.plan(amount).action(result.nonce);
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(ApprovalOptions {
+            program: config.program.to_string(),
+            wallet: wallet.config.to_string(),
+            credential_id,
+            compressed_key: URL_SAFE_NO_PAD.encode(wallet.passkey),
+            payload: URL_SAFE_NO_PAD.encode(action.payload),
+            nonce: result.nonce.to_string(),
+            expires_at: now + APPROVAL_SECONDS,
+        }),
+    ))
+}
+
+#[derive(Deserialize)]
+struct Submit {
+    #[serde(flatten)]
+    request: MoveFunds,
+    proof: Proof,
+}
+
+async fn submit(
+    State(state): State<AuthState>,
+    headers: HeaderMap,
+    Json(input): Json<Submit>,
+) -> Result<impl IntoResponse> {
+    let (config, wallet, _) = profile(&state, &headers).await?;
+    let limit = available(config).ok_or_else(unavailable)?;
+    let sponsor = config.sponsor.as_ref().ok_or_else(unavailable)?;
+    let addresses = Accounts::derive(&config.exchange, &wallet.authority);
+    let (result, now) = tokio::try_join!(
+        snapshot(config, &wallet, &addresses),
+        chain_time(&config.rpc)
+    )?;
+    let amount = input.request.validate(&result)?;
+    let plan = addresses.plan(amount);
+    let (verification, approval) =
+        input
+            .proof
+            .verify(config.program, &wallet, plan.action(result.nonce), now)?;
+
+    let mut instructions = Vec::new();
+    if amount.is_none() {
+        let asset_rent = within(
+            config
+                .rpc
+                .get_minimum_balance_for_rent_exemption(ASSET_BALANCE_BYTES),
+        )
+        .await?;
+        let vault_rent = if let Some(prefund) = result.vault_prefund {
+            within(
+                config
+                    .rpc
+                    .get_minimum_balance_for_rent_exemption(TOKEN_ACCOUNT_BYTES),
+            )
+            .await?
+            .saturating_sub(prefund)
+        } else {
+            0
+        };
+        let rent = asset_rent
+            .saturating_sub(result.ledger_prefund)
+            .checked_add(vault_rent)
+            .ok_or_else(unavailable)?;
+        if rent > MAX_RENT_LAMPORTS {
+            return Err(unavailable());
+        }
+        let needed = rent.saturating_sub(result.authority_lamports);
+        if needed > 0 {
+            // Only the system transfer sees the sponsor as a signer. The
+            // authority pays rent to the canonical exchange accounts.
+            instructions.push(solana_system_interface::instruction::transfer(
+                &sponsor.key.pubkey(),
+                &wallet.authority,
+                needed,
+            ));
+        }
+    }
+    instructions.push(verification);
+    instructions.push(plan.instruction(config, &wallet, approval)?);
+    let (height, (blockhash, last_valid)) = tokio::try_join!(
+        finalized_height(&config.rpc),
+        within(
+            config
+                .rpc
+                .get_latest_blockhash_with_commitment(CommitmentConfig::finalized())
+        ),
+    )?;
+    let message =
+        Message::new_with_blockhash(&instructions, Some(&sponsor.key.pubkey()), &blockhash);
+    let transaction = checked_transaction(&config.rpc, message, &[&sponsor.key]).await?;
+    let signature = transaction.signatures[0].to_string();
+    if reserve(
+        &state.pool,
+        &wallet,
+        result.nonce,
+        &signature,
+        height,
+        last_valid.try_into().map_err(|_| unavailable())?,
+        limit,
+    )
+    .await?
+        && preflight_rejected(&config.rpc, &transaction).await
+    {
+        sqlx::query("UPDATE smart_wallet_collateral_attempts SET preflight_rejected=TRUE WHERE signature=$1")
+            .bind(&signature).execute(&state.pool).await?;
+        return Err(AuthError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Solana rejected the collateral update. Refresh and try again.",
+        ));
+    }
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(serde_json::json!({ "pending": true })),
+    ))
+}
+
+async fn reserve(
+    pool: &PgPool,
+    wallet: &ProfileWallet,
+    nonce: u64,
+    signature: &str,
+    height: i64,
+    last_valid: i64,
+    limit: i64,
+) -> Result<bool> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock(583494602)")
+        .execute(&mut *tx)
+        .await?;
+    let key = wallet.config.to_string();
+    let nonce = nonce.to_string();
+    let active: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM smart_wallet_collateral_attempts WHERE wallet=$1 AND wallet_nonce=$2 AND last_valid_height >= $3 AND NOT preflight_rejected)",
+    ).bind(&key).bind(&nonce).bind(height).fetch_one(&mut *tx).await?;
+    if active {
+        return Ok(false);
+    }
+    let used: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM smart_wallet_collateral_attempts WHERE created_at > NOW() - INTERVAL '24 hours'",
+    ).fetch_one(&mut *tx).await?;
+    if used >= limit {
+        return Err(AuthError(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Collateral sponsorship budget reached. Try again later.",
+        ));
+    }
+    sqlx::query("DELETE FROM smart_wallet_collateral_attempts WHERE created_at < NOW() - INTERVAL '2 days' AND last_valid_height < $1")
+        .bind(height).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO smart_wallet_collateral_attempts (wallet,wallet_nonce,signature,last_valid_height) VALUES($1,$2,$3,$4)")
+        .bind(key).bind(nonce).bind(signature).bind(last_valid).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(true)
+}
+
+pub(super) fn routes() -> Router<AuthState> {
+    Router::new()
+        .route("/auth/smart-wallet/collateral", get(status).post(submit))
+        .route("/auth/smart-wallet/collateral/options", post(options))
+        .layer(DefaultBodyLimit::max(2_048))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn setup_and_deposit_bind_distinct_canonical_accounts_and_amounts() {
+        let authority = Pubkey::new_unique();
+        let addresses = Accounts::derive(&Pubkey::new_unique(), &authority);
+        let setup = addresses.plan(None);
+        let deposit = addresses.plan(Some(1_250_000));
+        assert_eq!(
+            setup.bytes,
+            discriminator("global:initialize_asset_balance")
+        );
+        assert_eq!(&deposit.bytes[..8], &discriminator("global:deposit_asset"));
+        assert_eq!(&deposit.bytes[8..], &1_250_000u64.to_le_bytes());
+        assert_eq!(deposit.accounts[2].pubkey, addresses.source);
+        assert!(!deposit.accounts.iter().any(|account| account.is_signer));
+        assert_ne!(setup.action(1).payload, deposit.action(1).payload);
+        assert_ne!(
+            addresses.plan(Some(1)).action(1).payload,
+            deposit.action(1).payload
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn collateral_reservations_hold_one_attempt_per_nonce(pool: PgPool) {
+        let wallet = ProfileWallet::derive(&Pubkey::new_unique(), b"test", [2; 33]);
+        let (left, right) = tokio::join!(
+            reserve(&pool, &wallet, 1, "left", 10, 30, 2),
+            reserve(&pool, &wallet, 1, "right", 10, 30, 2),
+        );
+        assert_ne!(left.unwrap(), right.unwrap());
+
+        // Finalized setup changes the nonce. A deposit can proceed even
+        // while setup's blockhash is still valid.
+        assert!(reserve(&pool, &wallet, 2, "deposit", 11, 31, 2)
+            .await
+            .unwrap());
+        let quota = reserve(&pool, &wallet, 3, "over-limit", 12, 32, 2)
+            .await
+            .unwrap_err();
+        assert_eq!(quota.0, StatusCode::TOO_MANY_REQUESTS);
+    }
+}

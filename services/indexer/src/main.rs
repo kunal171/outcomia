@@ -183,6 +183,7 @@ async fn main() -> Result<(), BoxError> {
             let smart_wallet =
                 smart_wallet_program_id.map(|program| smart_wallet_auth::SmartWalletAuth {
                     program,
+                    exchange: program_id,
                     sponsor: wallet_sponsor,
                     rpc: Arc::new(solana_rpc_client::nonblocking::rpc_client::RpcClient::new(
                         config.rpc_url.clone(),

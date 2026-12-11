@@ -32,12 +32,13 @@ const RPC_TIMEOUT: Duration = Duration::from_secs(3);
 const CLOCK_SYSVAR: Pubkey = Pubkey::from_str_const("SysvarC1ock11111111111111111111111111111111");
 // Discriminator plus the serialized Wallet fields of this program release.
 const WALLET_ACCOUNT_BYTES: usize = 218;
-const MAX_RENT_LAMPORTS: u64 = 5_000_000;
+pub(super) const MAX_RENT_LAMPORTS: u64 = 5_000_000;
 const MAX_FEE_LAMPORTS: u64 = 50_000;
 
 pub(crate) struct Sponsor {
-    key: Keypair,
+    pub(super) key: Keypair,
     daily_limit: i64,
+    pub(super) collateral_daily_limit: Option<i64>,
 }
 
 impl Sponsor {
@@ -60,27 +61,44 @@ impl Sponsor {
             .and_then(|value| value.parse().ok())
             .filter(|value| *value > 0)
             .ok_or("Set APP_SMART_WALLET_SPONSOR_DAILY_LIMIT to a positive count")?;
+        let collateral_daily_limit = std::env::var("APP_SMART_WALLET_COLLATERAL_DAILY_LIMIT")
+            .ok()
+            .filter(|value| !value.is_empty())
+            .map(|value| {
+                value
+                    .parse::<i64>()
+                    .ok()
+                    .filter(|limit| *limit > 0)
+                    .ok_or("Set APP_SMART_WALLET_COLLATERAL_DAILY_LIMIT to a positive count")
+            })
+            .transpose()?;
         let key =
             read_keypair_file(path).map_err(|_| "Unable to load the wallet sponsor keypair")?;
-        Ok(Some(Self { key, daily_limit }))
+        Ok(Some(Self {
+            key,
+            daily_limit,
+            collateral_daily_limit,
+        }))
     }
 }
 
 fn unavailable() -> AuthError {
     AuthError(
         StatusCode::SERVICE_UNAVAILABLE,
-        "Wallet enrollment service is unavailable",
+        "Wallet sponsorship is unavailable",
     )
 }
 
-async fn within<T, E>(request: impl Future<Output = std::result::Result<T, E>>) -> Result<T> {
+pub(super) async fn within<T, E>(
+    request: impl Future<Output = std::result::Result<T, E>>,
+) -> Result<T> {
     tokio::time::timeout(RPC_TIMEOUT, request)
         .await
         .map_err(|_| unavailable())?
         .map_err(|_| unavailable())
 }
 
-async fn finalized_height(rpc: &RpcClient) -> Result<i64> {
+pub(super) async fn finalized_height(rpc: &RpcClient) -> Result<i64> {
     let height =
         within(rpc.get_block_height_with_commitment(CommitmentConfig::finalized())).await?;
     height.try_into().map_err(|_| unavailable())
@@ -103,15 +121,25 @@ async fn wallet<'a>(
     state: &'a AuthState,
     headers: &HeaderMap,
 ) -> Result<(&'a SmartWalletAuth, ProfileWallet, String)> {
-    check_origin(state, headers)?;
-    let config = state
-        .smart_wallet
-        .as_ref()
-        .filter(|config| config.sponsor.is_some())
-        .ok_or(AuthError(
+    let profile = profile(state, headers).await?;
+    if profile.0.sponsor.is_none() {
+        return Err(AuthError(
             StatusCode::NOT_FOUND,
             "Sponsored wallet enrollment is unavailable",
-        ))?;
+        ));
+    }
+    Ok(profile)
+}
+
+pub(super) async fn profile<'a>(
+    state: &'a AuthState,
+    headers: &HeaderMap,
+) -> Result<(&'a SmartWalletAuth, ProfileWallet, String)> {
+    check_origin(state, headers)?;
+    let config = state.smart_wallet.as_ref().ok_or(AuthError(
+        StatusCode::NOT_FOUND,
+        "Mobile wallets are unavailable",
+    ))?;
     let user = current(&state.pool, headers)
         .await?
         .ok_or_else(signed_out)?;
@@ -158,7 +186,7 @@ async fn options(State(state): State<AuthState>, headers: HeaderMap) -> Result<i
 }
 
 /// The program checks its Clock sysvar, which can differ from the indexer host.
-async fn chain_time(rpc: &RpcClient) -> Result<i64> {
+pub(super) async fn chain_time(rpc: &RpcClient) -> Result<i64> {
     let account =
         within(rpc.get_account_with_commitment(&CLOCK_SYSVAR, CommitmentConfig::confirmed()))
             .await?
@@ -255,24 +283,8 @@ async fn submit(
         Some(&sponsor.key.pubkey()),
         &blockhash,
     );
-    if within(config.rpc.get_fee_for_message(&message)).await? > MAX_FEE_LAMPORTS {
-        return Err(unavailable());
-    }
-    let transaction = VersionedTransaction::try_new(
-        VersionedMessage::Legacy(message),
-        &[&sponsor.key, &rent_payer],
-    )
-    .map_err(|_| unavailable())?;
-    if wincode::serialize(&transaction)
-        .map_err(|_| unavailable())?
-        .len()
-        > 1_232
-    {
-        return Err(AuthError(
-            StatusCode::BAD_REQUEST,
-            "Wallet enrollment exceeds the transaction size limit",
-        ));
-    }
+    let transaction =
+        checked_transaction(&config.rpc, message, &[&sponsor.key, &rent_payer]).await?;
     let signature = transaction.signatures[0].to_string();
     if reserve(
         &state.pool,
@@ -286,38 +298,68 @@ async fn submit(
     {
         // The signed transaction is fixed to enrollment. Preflight stays enabled.
         // A timeout can occur after broadcast, so preserve the reservation either way.
-        let submitted = tokio::time::timeout(
-            RPC_TIMEOUT,
-            config.rpc.send_transaction_with_config(
-                &transaction,
-                RpcSendTransactionConfig {
-                    preflight_commitment: Some(CommitmentConfig::confirmed().commitment),
-                    ..Default::default()
-                },
-            ),
-        )
-        .await;
-        if let Ok(Err(error)) = submitted {
-            if let ErrorKind::RpcError(RpcError::RpcResponseError {
-                data: RpcResponseErrorData::SendTransactionPreflightFailure(_),
-                ..
-            }) = error.kind()
-            {
-                // The RPC rejected this attempt before broadcast. Keep the
-                // budget entry and let the user request a fresh approval.
-                sqlx::query("UPDATE smart_wallet_enrollments SET preflight_rejected=TRUE WHERE signature=$1")
-                    .bind(&signature).execute(&state.pool).await?;
-                return Err(AuthError(
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    "Solana rejected the enrollment. Try again.",
-                ));
-            }
+        if preflight_rejected(&config.rpc, &transaction).await {
+            sqlx::query(
+                "UPDATE smart_wallet_enrollments SET preflight_rejected=TRUE WHERE signature=$1",
+            )
+            .bind(&signature)
+            .execute(&state.pool)
+            .await?;
+            return Err(AuthError(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Solana rejected the enrollment. Try again.",
+            ));
         }
     }
     Ok((
         [(header::CACHE_CONTROL, "no-store")],
         Json(WalletStatus::Pending),
     ))
+}
+
+/// Applies the same packet and fee limits to every sponsored wallet action.
+pub(super) async fn checked_transaction(
+    rpc: &RpcClient,
+    message: Message,
+    signers: &[&Keypair],
+) -> Result<VersionedTransaction> {
+    if within(rpc.get_fee_for_message(&message)).await? > MAX_FEE_LAMPORTS {
+        return Err(unavailable());
+    }
+    let transaction = VersionedTransaction::try_new(VersionedMessage::Legacy(message), signers)
+        .map_err(|_| unavailable())?;
+    if wincode::serialize(&transaction)
+        .map_err(|_| unavailable())?
+        .len()
+        > 1_232
+    {
+        return Err(AuthError(
+            StatusCode::BAD_REQUEST,
+            "Wallet transaction exceeds the packet size limit",
+        ));
+    }
+    Ok(transaction)
+}
+
+/// Only a definite preflight rejection releases the in-flight reservation.
+pub(super) async fn preflight_rejected(
+    rpc: &RpcClient,
+    transaction: &VersionedTransaction,
+) -> bool {
+    let result = tokio::time::timeout(
+        RPC_TIMEOUT,
+        rpc.send_transaction_with_config(
+            transaction,
+            RpcSendTransactionConfig {
+                preflight_commitment: Some(CommitmentConfig::confirmed().commitment),
+                ..Default::default()
+            },
+        ),
+    )
+    .await;
+    matches!(result, Ok(Err(error)) if matches!(error.kind(), ErrorKind::RpcError(
+        RpcError::RpcResponseError { data: RpcResponseErrorData::SendTransactionPreflightFailure(_), .. }
+    )))
 }
 
 pub(super) fn routes() -> Router<AuthState> {

@@ -14,6 +14,7 @@ use solana_commitment_config::CommitmentConfig;
 use solana_pubkey::Pubkey;
 use solana_rpc_client::nonblocking::rpc_client::RpcClient;
 use std::{sync::Arc, time::Duration};
+mod collateral;
 pub(crate) mod enroll;
 mod proof;
 
@@ -22,6 +23,7 @@ use webauthn_rs::prelude::{COSEAlgorithm, COSEKeyType, ECDSACurve, Passkey};
 #[derive(Clone)]
 pub(crate) struct SmartWalletAuth {
     pub(crate) program: Pubkey,
+    pub(crate) exchange: Pubkey,
     pub(crate) rpc: Arc<RpcClient>,
     pub(crate) sponsor: Option<Arc<enroll::Sponsor>>,
 }
@@ -96,7 +98,7 @@ impl ProfileWallet {
 struct WalletConfig {
     seed: [u8; 32],
     passkey: [u8; 33],
-    _nonce: u64,
+    nonce: u64,
     _session: Pubkey,
     _session_expires_at: i64,
     bump: u8,
@@ -204,6 +206,7 @@ pub(crate) fn routes() -> Router<AuthState> {
     Router::new()
         .route("/auth/smart-wallet", get(status))
         .merge(enroll::routes())
+        .merge(collateral::routes())
 }
 
 #[cfg(test)]
@@ -254,6 +257,7 @@ mod tests {
             .collect();
             SmartWalletAuth {
                 program,
+                exchange: Pubkey::default(),
                 rpc: Arc::new(RpcClient::new_mock_with_mocks("succeeds".into(), responses)),
                 sponsor: None,
             }
