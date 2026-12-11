@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Postgres, Transaction};
 use std::net::SocketAddr;
 use webauthn_rs::prelude::{
-    DiscoverableAuthentication, Passkey, PasskeyRegistration, PublicKeyCredential,
+    COSEAlgorithm, DiscoverableAuthentication, Passkey, PasskeyRegistration, PublicKeyCredential,
     RegisterPublicKeyCredential, Uuid, Webauthn,
 };
 
@@ -137,9 +137,15 @@ async fn register_options(
         }
         ("register", None, None, None)
     };
-    let (options, registration) = webauthn
+    let (mut options, registration) = webauthn
         .start_passkey_registration(handle, &format!("Outcomia {handle}"), "Outcomia", None)
         .map_err(|_| invalid())?;
+    if state.smart_wallet.is_some() {
+        // Keep the library's allowed algorithms and ask browsers to prefer
+        // the one supported by Solana's wallet verifier.
+        options.public_key.pub_key_cred_params
+            .sort_by_key(|param| param.cose_alg() != Some(COSEAlgorithm::ES256));
+    }
     // Browser sign-in discovers credentials by RP ID without a username.
     let mut options = serde_json::to_value(options).map_err(|_| invalid())?;
     options["publicKey"]["authenticatorSelection"]["residentKey"] = "required".into();

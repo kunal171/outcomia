@@ -30,6 +30,7 @@ pub struct AuthState {
     /// Canton sign-in and linking; off when not configured.
     pub canton: Option<crate::canton_auth::CantonAuth>,
     pub passkeys: Option<Arc<webauthn_rs::Webauthn>>,
+    pub(crate) smart_wallet: Option<crate::smart_wallet_auth::SmartWalletAuth>,
 }
 #[derive(Debug)]
 pub struct AuthError(pub StatusCode, pub &'static str);
@@ -160,6 +161,7 @@ pub fn state(pool: PgPool, origin: &str) -> std::result::Result<AuthState, Strin
         proxy_secret: None,
         canton: None,
         passkeys: None,
+        smart_wallet: None,
     })
 }
 impl AuthState {
@@ -810,6 +812,7 @@ pub fn router(state: AuthState) -> Router {
         .route("/auth/solana/link", post(link_solana))
         .merge(crate::canton_auth::routes())
         .merge(crate::passkey_auth::routes())
+        .merge(crate::smart_wallet_auth::routes())
         .route("/auth/me", get(me))
         .route("/auth/logout", post(logout))
         .route("/auth/logout-all", post(logout_all))
