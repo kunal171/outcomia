@@ -1,4 +1,5 @@
 "use client";
+import { PASSKEYS_ENABLED } from "../lib/auth/passkey";
 import { APP_HOME } from "../lib/routes";
 
 import { useEffect, type ReactNode } from "react";
@@ -53,7 +54,10 @@ const OPEN_ROUTES = new Set([
   "/terms",
   "/contact",
 ]);
+const isPasskeyRoute = (path: string) =>
+  PASSKEYS_ENABLED && (path === "/wallet/access" || path === "/sign-in/passkey");
 const isOpenRoute = (path: string) =>
+  isPasskeyRoute(path) ||
   OPEN_ROUTES.has(path) ||
   path.startsWith("/gameday/match/") ||
   path.startsWith("/c/") ||
@@ -86,6 +90,7 @@ function WalletBoundary({ children }: { children: ReactNode }) {
     if (chain && !allowed) router.replace(destination);
     else if (!chain && pathname !== APP_HOME) router.replace(APP_HOME);
   }, [chain, ready, busy, open, allowed, destination, pathname, router]);
+  if (isPasskeyRoute(pathname) && chain !== "solana") return <>{children}</>;
   if ((pathname === APP_HOME || open) && !chain) return <>{children}</>;
   if (!ready || busy || !allowed)
     return (

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { PASSKEYS_ENABLED } from "../lib/auth/passkey";
 import { CANTON_ENABLED } from "../lib/canton-enabled";
 import {
   createContext,
@@ -147,8 +149,10 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
     operation.current = true;
     setBusy(true);
     setPendingName(null);
-    void solana
-      .connect()
+    // A preapproved extension can emit "connect" synchronously. Wait until
+    // the provider has attached its listeners for the newly selected adapter.
+    void Promise.resolve()
+      .then(() => solana.connect())
       .catch((cause) => {
         chosenWallet.current = null;
         remember(null);
@@ -383,6 +387,11 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
               </li>
             ))}
         </ul>
+        {PASSKEYS_ENABLED && INDEXER_ENABLED && network !== "canton" && (
+          <Link href="/sign-in/passkey" onClick={() => setVisible(false)}>
+            Continue with a passkey
+          </Link>
+        )}
         {network !== "canton" && !available.length && (
           <p>{t("Install a compatible Solana wallet to continue.")}</p>
         )}

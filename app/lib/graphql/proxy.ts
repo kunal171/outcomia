@@ -9,6 +9,14 @@ const paths = new Set([
   "auth/logout",
   "auth/logout-all",
   "auth/solana/link",
+  ...(process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === "true"
+    ? [
+        "auth/passkey/register/options",
+        "auth/passkey/register",
+        "auth/passkey/sign-in/options",
+        "auth/passkey/sign-in",
+      ]
+    : []),
   // See lib/canton-enabled.ts.
   ...(process.env.NEXT_PUBLIC_CANTON_ENABLED === "true"
     ? ["auth/canton/challenge", "auth/canton/verify", "auth/canton/unlink"]
@@ -61,7 +69,7 @@ export async function proxyIndexerRequest(
   }
   const finish = (response: Response) => {
     if (path === "auth/logout" || path === "auth/logout-all")
-      for (const name of ["outcomia_session", "outcomia_challenge"])
+      for (const name of ["outcomia_session", "outcomia_challenge", "outcomia_passkey_challenge"])
         response.headers.append(
           "Set-Cookie",
           `${name}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${origin.startsWith("https:") ? "; Secure" : ""}`,

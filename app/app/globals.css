@@ -3092,3 +3092,24 @@ body:has(.prediction-guide[open]) {
 .market-traders-result { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-small); }
 .lb-table .market-traders-holding { min-width: 14ch; max-width: 26ch; color: var(--muted); font-size: var(--text-small); white-space: normal; }
 @media (max-width: 640px) { .market-traders .market-traders-holding, .market-traders .lb-num small { display: none; } }
+
+.passkey-access {
+  max-width: 36rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.passkey-access h1 {
+  margin-top: 0;
+}
+
+.passkey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.passkey-signout {
+  display: block;
+  margin-top: 1rem;
+}

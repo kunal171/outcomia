@@ -1,0 +1,120 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { callWalletAuth, type WalletUser } from "../lib/auth/client";
+import { linkBrowserWallet, registerPasskey, signInWithPasskey } from "../lib/auth/passkey";
+import { useNetworkWallet } from "./network-wallet-provider";
+import { useWalletSession } from "./wallet-session-provider";
+
+export function PasskeySignIn() {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+  async function authenticate(action: "signIn" | "register") {
+    setPending(true);
+    setError(undefined);
+    try {
+      await (action === "signIn" ? signInWithPasskey() : registerPasskey());
+      router.replace("/wallet/access");
+    } catch (cause) {
+      setError(passkeyError(cause));
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <section className="access-card passkey-access">
+      <h1>Continue with a passkey</h1>
+      <p>Use your screen lock to confirm. On a computer, choose your phone in the passkey prompt to scan a QR code.</p>
+      <div className="passkey-actions">
+        <button type="button" className="admin-action-button" disabled={pending}
+          onClick={() => void authenticate("signIn")}>Sign in with a passkey</button>
+        <button type="button" className="admin-action-button" disabled={pending}
+          onClick={() => void authenticate("register")}>Create an account</button>
+      </div>
+      {pending && <p role="status">Waiting for passkey approval…</p>}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
+function passkeyError(cause: unknown) {
+  if (cause instanceof Error && ["NotAllowedError", "AbortError"].includes(cause.name))
+    return "Passkey approval was canceled or timed out. Try again when ready.";
+  return cause instanceof Error ? cause.message : "Unable to complete the request.";
+}
+
+/** Manages login credentials separately from the connected transaction signer. */
+export function WalletAccess() {
+  const { publicKey, signMessage } = useWallet();
+  const { openPicker } = useNetworkWallet();
+  const walletSession = useWalletSession();
+  const address = publicKey?.toBase58();
+  const [profile, setProfile] = useState<WalletUser | null>();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    const request = new AbortController();
+    void callWalletAuth<WalletUser | null>("me", undefined, request.signal)
+      .then((user) => { if (!request.signal.aborted) setProfile(user); })
+      .catch((cause) => { if (!request.signal.aborted) setError(passkeyError(cause)); });
+    return () => request.abort();
+  }, [address, walletSession?.user?.id, walletSession?.user?.signedInWith]);
+
+  async function change(action: () => Promise<WalletUser | null>) {
+    setPending(true);
+    setError(undefined);
+    try {
+      const changed = await action();
+      setProfile(changed);
+      walletSession?.setUser(changed);
+    } catch (cause) {
+      setError(passkeyError(cause));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="access-card passkey-access">
+      <h1>Wallet access</h1>
+      {profile === undefined && !error && <p role="status">Checking your sign-in…</p>}
+      {profile === null && <Link href="/sign-in/passkey">Continue with a passkey</Link>}
+      {profile && (
+        <>
+          <p>Passkey {profile.hasPasskey ? "added" : "available to add"}</p>
+          {profile.wallet && <p>Browser wallet <code>{profile.wallet}</code></p>}
+          {!profile.hasPasskey && profile.wallet === address && signMessage && (
+            <button type="button" className="admin-action-button" disabled={pending}
+              onClick={() => void change(async () => {
+                await registerPasskey(signMessage);
+                return callWalletAuth<WalletUser>("me");
+              })}>Add a passkey</button>
+          )}
+          {profile.signedInWith === "passkey" && !profile.wallet && (
+            address && signMessage ? (
+              <button type="button" className="admin-action-button" disabled={pending}
+                onClick={() => void change(async () => {
+                  await linkBrowserWallet(address, signMessage);
+                  return callWalletAuth<WalletUser>("me");
+                })}>Link this browser wallet</button>
+            ) : (
+              <button type="button" className="admin-action-button" disabled={pending}
+                onClick={() => openPicker("solana")}>Connect a browser wallet</button>
+            )
+          )}
+          <button type="button" className="text-button passkey-signout" disabled={pending}
+            onClick={() => void change(async () => {
+              await callWalletAuth<void>("logout", {});
+              return null;
+            })}>Sign out</button>
+        </>
+      )}
+      {pending && <p role="status">Waiting for approval…</p>}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}

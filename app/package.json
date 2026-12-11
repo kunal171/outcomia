@@ -38,13 +38,15 @@
     "idl:sync": "node scripts/sync-idl.mjs",
     "test:multi-outcome:browser": "node scripts/multi-outcome-browser.test.mjs",
     "idl:check": "node scripts/sync-idl.mjs --check",
-    "test:indexer": "node scripts/generate-indexer-fixtures.mjs && node scripts/indexer-client.test.mjs && node scripts/indexer-proxy.test.mjs && node scripts/combined-pnl.test.mjs"
+    "test:indexer": "node scripts/generate-indexer-fixtures.mjs && node scripts/indexer-client.test.mjs && node scripts/indexer-proxy.test.mjs && node scripts/combined-pnl.test.mjs",
+    "test:passkey:browser": "node scripts/passkey-browser.test.mjs"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.0",
     "@ardrive/turbo-sdk": "2.2.0",
     "@console-wallet/dapp-sdk": "3.0.0",
     "@fivenorth/loop-sdk": "0.16.0",
+    "@simplewebauthn/browser": "14.2.0",
     "@solana/spl-token": "0.4.15",
     "@solana/wallet-adapter-react": "0.15.40",
     "@solana/wallet-adapter-react-ui": "0.9.40",
