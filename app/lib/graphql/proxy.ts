@@ -4,7 +4,7 @@ const smartWalletsEnabled = process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === "true" 
 
 const reads = new Set([
   "auth/me",
-  ...(smartWalletsEnabled ? ["auth/smart-wallet", "auth/smart-wallet/collateral"] : []),
+  ...(smartWalletsEnabled ? ["auth/smart-wallet", "auth/smart-wallet/collateral", "auth/smart-wallet/trading"] : []),
 ]);
 
 const paths = new Set([
@@ -19,6 +19,8 @@ const paths = new Set([
   ...(smartWalletsEnabled ? [
     "auth/smart-wallet/enroll", "auth/smart-wallet/enroll/options",
     "auth/smart-wallet/collateral", "auth/smart-wallet/collateral/options",
+    "auth/smart-wallet/trading", "auth/smart-wallet/trading/options",
+    "auth/smart-wallet/trading/order", "auth/smart-wallet/trading/order/quote",
   ] : []),
   ...(process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === "true"
     ? [
