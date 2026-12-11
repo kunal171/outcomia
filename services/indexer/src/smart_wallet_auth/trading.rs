@@ -1,4 +1,5 @@
 //! Passkey approvals and a bounded fee relay for public binary trading.
+mod relay;
 
 use super::{
     collateral::{discriminator, pending, reserve, Plan, MINT},
@@ -438,5 +439,6 @@ pub(super) fn routes() -> Router<AuthState> {
     Router::new()
         .route("/auth/smart-wallet/trading", get(status).post(submit))
         .route("/auth/smart-wallet/trading/options", post(options))
+        .merge(relay::routes())
         .layer(DefaultBodyLimit::max(12_288))
 }
