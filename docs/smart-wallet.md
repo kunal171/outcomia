@@ -54,6 +54,18 @@ with only the SOL allocated to enrollment. Failed submissions count toward the
 cap. A definite preflight rejection allows a fresh approval. After an ambiguous
 submission, Wallet access checks for finality or blockhash expiry before retrying.
 
+## Receive test USDC
+
+After enrollment, Wallet access reads the Outcomia test USDC mint and the
+PDA's associated token account together. The receive address is available to
+copy once the token account exists and matches the wallet and mint. A connected
+browser wallet can send test USDC with one transaction that creates the account
+if needed. That sender pays the account rent and network fee.
+
+Incoming tokens appear in the mobile wallet balance. Moving that balance into
+the exchange, funding exchange account rent, and withdrawing through the app
+are separate steps.
+
 ## Falcon-512 mode
 
 The local program supports opt-in hybrid approvals using

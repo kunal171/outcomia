@@ -7,6 +7,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { callWalletAuth, type WalletUser } from "../lib/auth/client";
 import { linkBrowserWallet, registerPasskey, signInWithPasskey } from "../lib/auth/passkey";
 import { enrollMobileWallet, type WalletStatus } from "../lib/smart-wallet/enrollment";
+import { MobileWalletFunding } from "./mobile-wallet-funding";
 import { useNetworkWallet } from "./network-wallet-provider";
 import { useWalletSession } from "./wallet-session-provider";
 
@@ -192,11 +193,14 @@ function MobileWallet() {
           {wallet?.status === "pending" && <p>Waiting for Solana to finalize your wallet…</p>}
           {wallet?.status === "ready" && (
             <>
-              <p><code>{wallet.authority}</code></p>
+              <p>Wallet address <code>{wallet.authority}</code></p>
               <p>{wallet.falconEnabled ? "Passkey and Falcon-512" : "Passkey authorization"}</p>
             </>
           )}
         </div>
+      )}
+      {!failed && wallet?.status === "ready" && (
+        <MobileWalletFunding key={wallet.authority} address={wallet.authority} />
       )}
       {enrollmentError && wallet?.status === "enrollment_available" && <p role="alert">{enrollmentError}</p>}
     </section>
