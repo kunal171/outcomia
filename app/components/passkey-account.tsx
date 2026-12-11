@@ -87,6 +87,9 @@ export function WalletAccess() {
         <>
           <p>Passkey {profile.hasPasskey ? "added" : "available to add"}</p>
           {profile.wallet && <p>Browser wallet <code>{profile.wallet}</code></p>}
+          {process.env.NEXT_PUBLIC_SMART_WALLETS_ENABLED === "true" && profile.hasPasskey && (
+            <MobileWallet key={profile.id} />
+          )}
           {!profile.hasPasskey && profile.wallet === address && signMessage && (
             <button type="button" className="admin-action-button" disabled={pending}
               onClick={() => void change(async () => {
@@ -115,6 +118,58 @@ export function WalletAccess() {
       )}
       {pending && <p role="status">Waiting for approval…</p>}
       {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
+type WalletStatus =
+  | { status: "no_passkey" | "unsupported_passkey" | "not_enrolled" }
+  | { status: "ready"; authority: string; falconEnabled: boolean };
+
+/** Displays the address only after the indexer verifies the finalized config. */
+function MobileWallet() {
+  const [wallet, setWallet] = useState<WalletStatus>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void callWalletAuth<WalletStatus>("smart-wallet", undefined, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setWallet(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [attempt]);
+
+  return (
+    <section className="passkey-mobile-wallet" aria-label="Mobile wallet">
+      <h2>Mobile wallet</h2>
+      {failed ? (
+        <>
+          <p role="alert">Couldn’t verify your mobile wallet.</p>
+          <button type="button" className="text-button" onClick={() => {
+            setFailed(false);
+            setWallet(undefined);
+            setAttempt((value) => value + 1);
+          }}>Try again</button>
+        </>
+      ) : (
+        <div role="status">
+          {!wallet && <p>Checking your mobile wallet…</p>}
+          {wallet?.status === "no_passkey" && <p>Add a passkey to use a mobile wallet.</p>}
+          {wallet?.status === "unsupported_passkey" && <p>This passkey can sign in. Mobile wallets require a P-256 passkey.</p>}
+          {wallet?.status === "not_enrolled" && <p>Your mobile wallet hasn’t been set up yet.</p>}
+          {wallet?.status === "ready" && (
+            <>
+              <p><code>{wallet.authority}</code></p>
+              <p>{wallet.falconEnabled ? "Passkey and Falcon-512" : "Passkey authorization"}</p>
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -3113,3 +3113,9 @@ body:has(.prediction-guide[open]) {
   display: block;
   margin-top: 1rem;
 }
+
+.passkey-mobile-wallet {
+  margin-block: 1rem;
+  padding-block: 1rem 0;
+  border-top: 1px solid var(--line);
+}

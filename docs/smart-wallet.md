@@ -28,6 +28,16 @@ and public binary order books.
   users. A deployment's upgrade authorities also control the code that can
   move wallet and exchange funds.
 
+## Wallet access
+
+Enable passkeys and set `APP_SMART_WALLET_PROGRAM_ID` on the indexer to the
+companion program on its Solana cluster. Set `NEXT_PUBLIC_SMART_WALLETS_ENABLED=true`
+in the web build to show the panel. The indexer derives one wallet per profile
+credential and checks the finalized configuration account before displaying its
+funding address. A passkey synced to another device resolves to the same address.
+New passkeys prefer P-256 when the panel is enabled. An existing passkey using
+another algorithm remains usable for profile sign-in.
+
 ## Falcon-512 mode
 
 The local program supports opt-in hybrid approvals using

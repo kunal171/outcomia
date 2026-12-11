@@ -94,6 +94,10 @@ async function profile(page) {
 try {
   const { page, context, wallet } = await setup(true);
   await page.goto(origin + "/sign-in/passkey");
+  const smartWallet = process.env.SMART_WALLET_TEST_ENABLED === "true";
+  const registrationOptions = smartWallet ? page.waitForResponse(
+    (response) => response.url().endsWith("/auth/passkey/register/options") && response.ok(),
+  ) : undefined;
   const enrollment = page.waitForResponse(
     (response) => response.url().endsWith("/auth/passkey/register") && response.ok(),
   );
@@ -105,6 +109,16 @@ try {
     throw new Error(`Registration failed: ${alert.join(" ")}`, { cause: error });
   }
   await page.getByRole("heading", { name: "Wallet access" }).waitFor();
+  if (registrationOptions) {
+    const body = await (await registrationOptions).json();
+    assert.equal(body.options.publicKey.pubKeyCredParams[0].alg, -7); // ES256
+    const panel = page.getByRole("region", { name: "Mobile wallet" });
+    await panel.getByText("Your mobile wallet hasn’t been set up yet.").waitFor();
+    const status = await page.request.get(origin + "/api/indexer/auth/smart-wallet");
+    assert.equal(status.status(), 200);
+    assert.deepEqual(await status.json(), { status: "not_enrolled" });
+    assert.equal(status.headers()["cache-control"], "no-store");
+  }
   const first = await profile(page);
   assert.equal(first.signedInWith, "passkey");
   assert.equal(first.hasPasskey, true);

@@ -1,11 +1,18 @@
 /** Same-origin boundary keeps HttpOnly sessions out of browser JavaScript. */
+const reads = new Set([
+  "auth/me",
+  ...(process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === "true" &&
+      process.env.NEXT_PUBLIC_SMART_WALLETS_ENABLED === "true"
+    ? ["auth/smart-wallet"]
+    : []),
+]);
+
 const paths = new Set([
   "graphql",
   "gameday/teams",
   "graphql/stream",
   "auth/challenge",
   "auth/verify",
-  "auth/me",
   "auth/logout",
   "auth/logout-all",
   "auth/solana/link",
@@ -45,7 +52,7 @@ export async function proxyIndexerRequest(
   context: { params: Promise<{ path: string[] }> },
 ) {
   const path = (await context.params).path.join("/");
-  if (!paths.has(path) || (request.method === "GET" && path !== "auth/me"))
+  if (!(request.method === "GET" ? reads : paths).has(path))
     return new Response("Not found", { status: 404 });
   const requestOrigin = request.headers.get("origin");
   const host = request.headers.get("host") ?? new URL(request.url).host;
