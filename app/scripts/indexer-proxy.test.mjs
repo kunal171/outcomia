@@ -42,3 +42,26 @@ test("sends nothing without a secret or a client IP", () => {
   );
   assert.deepEqual(clientIdentityHeaders(request({}), SECRET), {});
 });
+
+
+test("uses the public HTTPS origin for smart-wallet GETs behind a reverse proxy", () => {
+  const url = "http://localhost:3195/api/indexer/auth/smart-wallet";
+  assert.equal(
+    loaded.indexerRequestOrigin(new Request(url, {
+      headers: { Host: "outcomia.example", "X-Forwarded-Proto": "https" },
+    })),
+    "https://outcomia.example",
+  );
+  assert.equal(loaded.indexerRequestOrigin(new Request(url)), "http://localhost:3195");
+});
+
+test("still requires a matching browser origin for indexer POSTs", () => {
+  const url = "http://localhost:3195/api/indexer/auth/smart-wallet/enroll";
+  const originFor = (origin) => loaded.indexerRequestOrigin(new Request(url, {
+    method: "POST",
+    headers: { Host: "outcomia.example", Origin: origin, "X-Forwarded-Proto": "https" },
+  }));
+  assert.equal(originFor("https://outcomia.example"), "https://outcomia.example");
+  assert.equal(originFor("https://unrelated.example"), null);
+  assert.equal(originFor(""), null);
+});

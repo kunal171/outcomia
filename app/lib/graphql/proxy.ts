@@ -55,6 +55,31 @@ export function clientIdentityHeaders(
     "x-outcomia-proxy-token": secret,
   };
 }
+/** Use the browser-facing origin when Next receives the request over HTTP
+ * from a TLS-terminating proxy. Same-origin GETs usually omit Origin. */
+export function indexerRequestOrigin(request: Request): string | null {
+  const url = new URL(request.url);
+  const host = request.headers.get("host") ?? url.host;
+  try {
+    if (request.method === "POST") {
+      const source = new URL(request.headers.get("origin") ?? "");
+      return source.host === host && ["http:", "https:"].includes(source.protocol)
+        ? source.origin
+        : null;
+    }
+
+    const protocol = request.headers.get("x-forwarded-proto") === "https"
+      ? "https:"
+      : url.protocol;
+    const source = new URL(`${protocol}//${host}`);
+    return source.username || source.password || source.pathname !== "/" || source.search || source.hash
+      ? null
+      : source.origin;
+  } catch {
+    return null;
+  }
+}
+
 export async function proxyIndexerRequest(
   request: Request,
   context: { params: Promise<{ path: string[] }> },
@@ -62,26 +87,9 @@ export async function proxyIndexerRequest(
   const path = (await context.params).path.join("/");
   if (!(request.method === "GET" ? reads : paths).has(path))
     return new Response("Not found", { status: 404 });
-  const requestOrigin = request.headers.get("origin");
-  const host = request.headers.get("host") ?? new URL(request.url).host;
-  let origin = new URL(request.url).origin;
-  if (request.method === "POST") {
-    let source: URL;
-    try {
-      source = new URL(requestOrigin ?? "");
-    } catch {
-      return Response.json(
-        { error: "Request origin mismatch" },
-        { status: 403 },
-      );
-    }
-    if (source.host !== host || !["http:", "https:"].includes(source.protocol))
-      return Response.json(
-        { error: "Request origin mismatch" },
-        { status: 403 },
-      );
-    origin = source.origin;
-  }
+  const origin = indexerRequestOrigin(request);
+  if (!origin)
+    return Response.json({ error: "Request origin mismatch" }, { status: 403 });
   const finish = (response: Response) => {
     if (path === "auth/logout" || path === "auth/logout-all")
       for (const name of ["outcomia_session", "outcomia_challenge", "outcomia_passkey_challenge"])
