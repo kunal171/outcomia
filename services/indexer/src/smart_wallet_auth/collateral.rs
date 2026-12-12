@@ -1,4 +1,5 @@
-//! Sponsors the existing prepare-wallet instruction for two fixed collateral operations.
+//! Sponsors the wallet program's fixed test USDC operations.
+mod withdrawal;
 use super::{
     enroll::{
         chain_time, checked_transaction, finalized_height, preflight_rejected, profile, within,
@@ -67,11 +68,7 @@ impl Accounts {
             ledger_bump,
             vault_owner: derive(b"asset_authority"),
             vault: derive(b"asset_vault"),
-            source: Pubkey::find_program_address(
-                &[authority.as_ref(), TOKEN.as_ref(), MINT.as_ref()],
-                &ASSOCIATED_TOKEN,
-            )
-            .0,
+            source: associated_token_address(authority),
         }
     }
 
@@ -99,6 +96,14 @@ impl Accounts {
         }
         Plan { bytes, accounts }
     }
+}
+
+fn associated_token_address(owner: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[owner.as_ref(), TOKEN.as_ref(), MINT.as_ref()],
+        &ASSOCIATED_TOKEN,
+    )
+    .0
 }
 
 pub(super) struct Plan {
@@ -162,6 +167,7 @@ struct Snapshot {
     ledger_prefund: u64,
     vault_prefund: Option<u64>,
     tokens: u64,
+    token_state: Option<u8>,
     authority_lamports: u64,
 }
 
@@ -254,8 +260,9 @@ async fn snapshot(
             Ok(balance)
         })
         .transpose()?;
-    let tokens = source
+    let source = source
         .as_ref()
+        .filter(|row| row.owner != SYSTEM_PROGRAM || !row.data.is_empty())
         .map(|row| {
             // SPL Account layout: 32-byte mint, 32-byte owner, u64 amount.
             // Frozen or uninitialized accounts cannot fund the exchange.
@@ -267,14 +274,15 @@ async fn snapshot(
             {
                 return Err(conflict("Unexpected mobile wallet token account"));
             }
-            Ok(if row.data[108] == 1 {
-                u64::from_le_bytes(row.data[64..72].try_into().unwrap())
-            } else {
-                0
-            })
+            Ok((
+                row.data[108],
+                u64::from_le_bytes(row.data[64..72].try_into().unwrap()),
+            ))
         })
-        .transpose()?
-        .unwrap_or(0);
+        .transpose()?;
+    let tokens = source
+        .filter(|(state, _)| *state == 1)
+        .map_or(0, |(_, amount)| amount);
     Ok(Snapshot {
         nonce: settings.nonce,
         hybrid: settings.falcon_key != Pubkey::default(),
@@ -282,6 +290,7 @@ async fn snapshot(
         ledger_prefund,
         vault_prefund,
         tokens,
+        token_state: source.map(|(state, _)| state),
         authority_lamports: authority.as_ref().map_or(0, |row| row.lamports),
     })
 }
@@ -480,6 +489,24 @@ async fn submit(
     }
     instructions.push(verification);
     instructions.push(plan.instruction(config, &wallet, approval)?);
+    submit_sponsored(&state, config, &wallet, result.nonce, instructions, limit).await?;
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(serde_json::json!({ "pending": true })),
+    ))
+}
+
+/// Reserve the nonce before broadcasting. An ambiguous RPC response keeps the
+/// reservation until finality or blockhash expiry.
+async fn submit_sponsored(
+    state: &AuthState,
+    config: &SmartWalletAuth,
+    wallet: &ProfileWallet,
+    nonce: u64,
+    instructions: Vec<Instruction>,
+    limit: i64,
+) -> Result<Option<String>> {
+    let sponsor = config.sponsor.as_ref().ok_or_else(unavailable)?;
     let (height, (blockhash, last_valid)) = tokio::try_join!(
         finalized_height(&config.rpc),
         within(
@@ -492,10 +519,10 @@ async fn submit(
         Message::new_with_blockhash(&instructions, Some(&sponsor.key.pubkey()), &blockhash);
     let transaction = checked_transaction(&config.rpc, message, &[&sponsor.key]).await?;
     let signature = transaction.signatures[0].to_string();
-    if reserve(
+    if !reserve(
         &state.pool,
-        &wallet,
-        Some(result.nonce),
+        wallet,
+        Some(nonce),
         &signature,
         height,
         last_valid.try_into().map_err(|_| unavailable())?,
@@ -503,8 +530,10 @@ async fn submit(
         false,
     )
     .await?
-        && preflight_rejected(&config.rpc, &transaction).await
     {
+        return Ok(None);
+    }
+    if preflight_rejected(&config.rpc, &transaction).await {
         sqlx::query("UPDATE smart_wallet_collateral_attempts SET preflight_rejected=TRUE WHERE signature=$1")
             .bind(&signature).execute(&state.pool).await?;
         return Err(AuthError(
@@ -512,10 +541,7 @@ async fn submit(
             "Solana rejected the collateral update. Refresh and try again.",
         ));
     }
-    Ok((
-        [(header::CACHE_CONTROL, "no-store")],
-        Json(serde_json::json!({ "pending": true })),
-    ))
+    Ok(Some(signature))
 }
 
 /// Serializes sponsor spend and permits one outstanding approval per wallet nonce.
@@ -562,6 +588,7 @@ pub(super) fn routes() -> Router<AuthState> {
     Router::new()
         .route("/auth/smart-wallet/collateral", get(status).post(submit))
         .route("/auth/smart-wallet/collateral/options", post(options))
+        .merge(withdrawal::routes())
         .layer(DefaultBodyLimit::max(2_048))
 }
 
