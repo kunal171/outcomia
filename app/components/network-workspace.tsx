@@ -58,10 +58,11 @@ const OPEN_ROUTES = new Set([
 ]);
 const isPasskeyRoute = (path: string) =>
   PASSKEYS_ENABLED && (path === "/wallet/access" || path === "/sign-in/passkey");
+const mobileWorkspaceEnabled =
+  PASSKEYS_ENABLED && INDEXER_ENABLED &&
+  process.env.NEXT_PUBLIC_SMART_WALLETS_ENABLED === "true";
 const isMobileMarketRoute = (path: string) =>
-  PASSKEYS_ENABLED && INDEXER_ENABLED
-  && process.env.NEXT_PUBLIC_SMART_WALLETS_ENABLED === "true"
-  && (path === "/predictions" || /^\/predictions\/[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(path));
+  path === "/predictions" || /^\/predictions\/[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(path);
 const isOpenRoute = (path: string) =>
   isPasskeyRoute(path) ||
   OPEN_ROUTES.has(path) ||
@@ -86,7 +87,10 @@ function WalletBoundary({ children }: { children: ReactNode }) {
   const cantonRoute =
     pathname === "/canton/markets" || pathname.startsWith("/canton/");
   const open = isOpenRoute(pathname);
-  const verifyPasskey = ready && !busy && !chain && isMobileMarketRoute(pathname);
+  const mobileMarketRoute = isMobileMarketRoute(pathname);
+  const verifyPasskey =
+    mobileWorkspaceEnabled && ready && !busy && !chain &&
+    (pathname === APP_HOME || mobileMarketRoute);
   const [passkey, setPasskey] = useState<boolean>();
   useEffect(() => {
     if (!verifyPasskey) {
@@ -103,7 +107,9 @@ function WalletBoundary({ children }: { children: ReactNode }) {
       .catch(() => { if (!controller.signal.aborted) setPasskey(false); });
     return () => controller.abort();
   }, [verifyPasskey]);
-  const passkeyMarkets = verifyPasskey && passkey === true;
+  const mobileSession = verifyPasskey && passkey === true;
+  const passkeyMarkets = mobileSession && mobileMarketRoute;
+  const enterMobileWorkspace = mobileSession && pathname === APP_HOME;
   const checkingPasskey = verifyPasskey && passkey === undefined;
   const destination = chain === "canton" ? "/canton/markets" : "/predictions";
   const allowed =
@@ -112,11 +118,11 @@ function WalletBoundary({ children }: { children: ReactNode }) {
       : passkeyMarkets || (chain === "solana" && !cantonRoute && pathname !== APP_HOME);
   useEffect(() => {
     if (!ready || busy || open || checkingPasskey || passkeyMarkets) return;
-    if (chain && !allowed) router.replace(destination);
+    if (enterMobileWorkspace || (chain && !allowed)) router.replace(destination);
     else if (!chain && pathname !== APP_HOME) router.replace(APP_HOME);
-  }, [chain, ready, busy, open, allowed, destination, pathname, router, checkingPasskey, passkeyMarkets]);
+  }, [chain, ready, busy, open, allowed, destination, pathname, router, checkingPasskey, passkeyMarkets, enterMobileWorkspace]);
   if (isPasskeyRoute(pathname) && chain !== "solana") return <>{children}</>;
-  if ((pathname === APP_HOME || open) && !chain) return <>{children}</>;
+  if ((pathname === APP_HOME || open) && !chain && !enterMobileWorkspace) return <>{children}</>;
   if (!ready || busy || !allowed)
     return (
       <main className="network-wait" role="status">

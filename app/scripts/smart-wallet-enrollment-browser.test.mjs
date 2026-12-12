@@ -25,15 +25,18 @@ try {
     }) });
   });
   const authority = "HWEAWh1TeSWjFTueD1JBDTR7NeamRuL35o8rcu5Y6aSc";
-  let requested = false, submitted = false, checked = 0;
+  let signedIn = false, requested = false, submitted = false, checked = 0;
   await page.route("**/api/indexer/auth/**", async (route) => {
     const path = new URL(route.request().url()).pathname.split("/auth/")[1];
     let body;
     if (path === "me") {
-      body = { id: "test-user", wallet: null, parties: [], hasPasskey: true, signedInWith: "passkey" };
+      body = signedIn ? { id: "test-user", wallet: null, parties: [], hasPasskey: true, signedInWith: "passkey" } : null;
     } else if (path === "smart-wallet") {
       body = !submitted ? { status: "enrollment_available" } : ++checked >= 2 ?
         { status: "ready", authority, falconEnabled: false } : { status: "pending" };
+    } else if (path === "smart-wallet/collateral") {
+      body = { initialized: false, nonce: "1", freeAtoms: "0", lockedAtoms: "0", walletAtoms: "0",
+        hybrid: false, sponsorEnabled: false, pending: false };
     } else if (path === "smart-wallet/enroll/options") {
       requested = true;
       body = {
@@ -52,13 +55,27 @@ try {
     } else throw new Error("Unexpected path " + path);
     await route.fulfill({ json: body });
   });
+  await page.goto(host + "/app");
+  await page.getByRole("main").getByRole("link", { name: "Continue with a passkey" }).waitFor();
+  signedIn = true;
   await page.goto(host + "/wallet/access");
   const panel = page.getByRole("region", { name: "Mobile wallet" });
+  // A signed-in user can enter before enrolling a PDA or connecting an extension.
+  const enter = page.getByRole("link", { name: "Enter app", exact: true });
+  await enter.waitFor();
+  assert.equal(await enter.getAttribute("href"), "/predictions");
   await panel.getByRole("button", { name: "Create mobile wallet" }).click();
   await panel.getByText("Waiting for Solana to finalize your wallet…").waitFor();
   await panel.getByText(authority, { exact: true }).waitFor();
   assert.ok(requested && submitted);
-  console.log("PASS: Wallet access enrolls, waits for finality and displays the verified address.");
+  await enter.click();
+  await page.waitForURL("**/predictions");
+  await page.getByRole("link", { name: "Passkey settings", exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Connect wallet", exact: true }).count(), 0);
+
+  await page.goto(host + "/app");
+  await page.waitForURL("**/predictions");
+  console.log("PASS: Passkey users can enter predictions, resume from the app entry, and enroll a mobile wallet.");
 } finally {
   await browser.close();
 }

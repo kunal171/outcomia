@@ -2677,5 +2677,6 @@
   "{value0} contracts were not posted. Refresh the book before continuing.": "{value0} contracts were not posted. Refresh the book before continuing.",
   "Continue with a passkey": "Continue with a passkey",
   "Connect a Solana wallet or use a passkey.": "Connect a Solana wallet or use a passkey.",
-  "Passkey settings": "Passkey settings"
+  "Passkey settings": "Passkey settings",
+  "Enter app": "Enter app"
 }

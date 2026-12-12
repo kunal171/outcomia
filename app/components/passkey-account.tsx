@@ -9,6 +9,7 @@ import { callWalletAuth, type WalletUser } from "../lib/auth/client";
 import { linkBrowserWallet, registerPasskey, signInWithPasskey } from "../lib/auth/passkey";
 import { enrollMobileWallet, type WalletStatus } from "../lib/smart-wallet/enrollment";
 import { MobileWalletFunding } from "./mobile-wallet-funding";
+import { useI18n } from "./preferences-provider";
 import { useNetworkWallet } from "./network-wallet-provider";
 import { useWalletSession } from "./wallet-session-provider";
 
@@ -52,6 +53,7 @@ function passkeyError(cause: unknown) {
 
 /** Manages login credentials separately from the connected transaction signer. */
 export function WalletAccess() {
+  const { t } = useI18n();
   const { publicKey, signMessage } = useWallet();
   const { openPicker } = useNetworkWallet();
   const walletSession = useWalletSession();
@@ -81,6 +83,11 @@ export function WalletAccess() {
     }
   }
 
+  const canEnter = profile && (
+    (profile.hasPasskey && profile.signedInWith === "passkey" &&
+      process.env.NEXT_PUBLIC_SMART_WALLETS_ENABLED === "true") ||
+    (!!address && profile.wallet === address)
+  );
   return (
     <section className="access-card passkey-access">
       <h1>Wallet access</h1>
@@ -90,6 +97,13 @@ export function WalletAccess() {
         <>
           <p>Passkey {profile.hasPasskey ? "added" : "available to add"}</p>
           {profile.wallet && <p>Browser wallet <code>{profile.wallet}</code></p>}
+          {canEnter && (
+            <div className="passkey-actions">
+              <Link className="ui-btn ui-btn-primary" href="/predictions">
+                {t("Enter app")}
+              </Link>
+            </div>
+          )}
           {process.env.NEXT_PUBLIC_SMART_WALLETS_ENABLED === "true" && profile.hasPasskey && (
             <MobileWallet key={profile.id} />
           )}
@@ -202,10 +216,7 @@ function MobileWallet() {
         </div>
       )}
       {!failed && wallet?.status === "ready" && (
-        <>
-          <MobileWalletFunding key={wallet.authority} address={wallet.authority} />
-          <Link href="/predictions">Browse prediction markets →</Link>
-        </>
+        <MobileWalletFunding key={wallet.authority} address={wallet.authority} />
       )}
       {enrollmentError && wallet?.status === "enrollment_available" && <p role="alert">{enrollmentError}</p>}
     </section>
