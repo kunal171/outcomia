@@ -99,25 +99,6 @@ export async function approveMobileTrading(
   );
 }
 
-/** Read finalized status so a following approval uses the consumed nonce. */
-export async function waitForMobileApproval(
-  connection: Connection,
-  signature: string,
-) {
-  const deadline = Date.now() + 28_000;
-  while (Date.now() < deadline) {
-    const status = (await connection.getSignatureStatuses([signature]))
-      .value[0];
-    if (status?.err)
-      throw new Error("Solana rejected the mobile wallet update");
-    if (status?.confirmationStatus === "finalized") return;
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-  }
-  throw new Error(
-    "Solana is still confirming your wallet update. Refresh before retrying.",
-  );
-}
-
 type Quote = {
   transaction: string;
   quote: string;

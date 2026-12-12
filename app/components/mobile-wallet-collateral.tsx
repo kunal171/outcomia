@@ -1,19 +1,22 @@
 "use client";
 
 import { BN } from "@anchor-lang/core";
+import type { PublicKey } from "@solana/web3.js";
+import { MobileWalletWithdrawal } from "./mobile-wallet-withdrawal";
 import { useEffect, useState } from "react";
 import { TEST_USDC_SYMBOL } from "../lib/collateral-display";
 import { formatAtomicAmount, parseTokenAmount } from "../lib/outcomia";
 import { moveTradingCollateral, readTradingCollateral, type TradingCollateral } from "../lib/smart-wallet/collateral";
 
 export function MobileWalletCollateral({
-  decimals, walletRevision, refreshWallet,
-}: { decimals: number; walletRevision: number; refreshWallet: () => void }) {
+  authority, decimals, walletRevision, refreshWallet,
+}: { authority: PublicKey; decimals: number; walletRevision: number; refreshWallet: () => void }) {
   const [balance, setBalance] = useState<TradingCollateral>();
   const [amount, setAmount] = useState("");
   const [revision, setRevision] = useState(0);
   const [submittedNonce, setSubmittedNonce] = useState<string>();
   const [working, setWorking] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
   const [issue, setIssue] = useState<string>();
   const [readFailed, setReadFailed] = useState(false);
 
@@ -51,7 +54,7 @@ export function MobileWalletCollateral({
   }, [submittedNonce, revision, walletRevision, refreshWallet]);
 
   async function submit() {
-    if (!balance || working || balance.pending || submittedNonce !== undefined) return;
+    if (!balance || working || withdrawing || balance.pending || submittedNonce !== undefined) return;
     setWorking(true);
     setIssue(undefined);
     try {
@@ -89,22 +92,26 @@ export function MobileWalletCollateral({
             <label>
               Amount to move
               <input type="text" inputMode="decimal" autoComplete="off" value={amount}
-                disabled={working} onChange={(event) => setAmount(event.target.value)} />
+                disabled={working || withdrawing} onChange={(event) => setAmount(event.target.value)} />
             </label>
             <button type="submit" className="admin-action-button"
-              disabled={working || !amount.trim() || balance.walletAtoms === "0"}>
+              disabled={working || withdrawing || !amount.trim() || balance.walletAtoms === "0"}>
               Move to trading balance
             </button>
           </form>
         ) : (
-          <button type="button" className="admin-action-button" disabled={working}
+          <button type="button" className="admin-action-button" disabled={working || withdrawing}
             onClick={() => void submit()}>Set up trading balance</button>
         )
       )}
       {working && <p role="status">Confirm with your passkey.</p>}
       {issue && <p role="alert">{issue}</p>}
-      <button type="button" className="text-button" disabled={working}
+      <button type="button" className="text-button" disabled={working || withdrawing}
         onClick={() => setRevision((value) => value + 1)}>Refresh trading balance</button>
+      {balance?.sponsorEnabled && !balance.hybrid && (
+        <MobileWalletWithdrawal authority={authority} balance={balance} decimals={decimals}
+          disabled={working || !!pending || readFailed} onWorking={setWithdrawing} onChanged={refreshWallet} />
+      )}
     </section>
   );
 }

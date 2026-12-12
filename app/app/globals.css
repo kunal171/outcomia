@@ -3144,7 +3144,8 @@ body:has(.prediction-guide[open]) {
   gap: 0.25rem;
 }
 
-.mobile-wallet-funding-form input {
+.mobile-wallet-funding-form input,
+.mobile-wallet-funding-form select {
   min-width: 0;
   padding: 0.5rem 0.625rem;
 }

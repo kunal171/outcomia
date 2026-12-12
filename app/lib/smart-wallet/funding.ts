@@ -5,7 +5,7 @@ import {
   unpackAccount,
   unpackMint,
 } from "@solana/spl-token";
-import { PublicKey, Transaction, type Connection } from "@solana/web3.js";
+import { PublicKey, SystemProgram, Transaction, type Connection } from "@solana/web3.js";
 import { TEST_USDC_MINT } from "../collateral-display";
 import { parseTokenAmount, TOKEN_PROGRAM_ID } from "../outcomia";
 
@@ -26,7 +26,10 @@ export async function readMobileFunding(connection: Connection, authority: Publi
   const [mintInfo, tokenInfo] = await connection.getMultipleAccountsInfo([mint, address], "confirmed");
   const { decimals, isInitialized } = unpackMint(mint, mintInfo, TOKEN_PROGRAM_ID);
   if (!isInitialized) throw new Error("The Outcomia test USDC mint is unavailable");
-  if (!tokenInfo) return { address, decimals, status: "missing" };
+  if (!tokenInfo || (tokenInfo.owner.equals(SystemProgram.programId)
+    && tokenInfo.data.length === 0 && !tokenInfo.executable)) {
+    return { address, decimals, status: "missing" };
+  }
 
   const token = unpackAccount(address, tokenInfo, TOKEN_PROGRAM_ID);
   if (!token.isInitialized || !token.owner.equals(authority) || !token.mint.equals(mint)) {

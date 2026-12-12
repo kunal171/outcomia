@@ -73,10 +73,22 @@ indexer builds both requests from the verified mobile wallet and checks the
 Solana wallet nonce before submitting the transaction.
 
 Set `APP_SMART_WALLET_COLLATERAL_DAILY_LIMIT` on the indexer to enable these
-sponsored transactions. This rolling 24-hour cap covers setup and deposits
-separately from enrollment. The sponsor pays the account rent for setup and
-the network fee for both actions. Leave the setting empty for read-only
-balance display. Falcon-enabled wallets require a separate signing flow.
+sponsored transactions. This rolling 24-hour cap covers setup, deposits, and
+withdrawals separately from enrollment. The sponsor pays the network fee and
+rent for new accounts. Leave the setting empty for read-only balance display.
+Falcon-enabled wallets require a separate signing flow.
+
+## Withdraw test USDC
+
+In **Wallet access**, open **Withdraw test USDC**. Choose the mobile wallet
+balance or available trading collateral, enter a Solana recipient wallet
+address, and review the amount and address before approving with your
+passkey. Each withdrawal requires fresh approval. Locked collateral stays
+with its orders.
+
+The sponsor can create the recipient's test USDC token account in the same
+transaction. Wallet access links to the transaction and refreshes both
+balances after it finalizes.
 
 ## Binary trading
 
@@ -129,5 +141,5 @@ The LiteSVM tests use the compiled programs, synthetic P-256 and Falcon keys,
 and SPL Token CPIs. They check the legacy packet size for each transaction.
 The browser client under `app/lib/smart-wallet/` builds the same proofs and
 instructions using the generated Anchor IDL. The app submits initial enrollment
-through the sponsor. Mobile withdrawals, Falcon key storage, live
-deployment, and recovery remain pending.
+through the sponsor. Falcon key storage, live deployment, and recovery
+remain pending.

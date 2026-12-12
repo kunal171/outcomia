@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   approveMobileTrading,
   readMobileTrading,
-  waitForMobileApproval,
   type MobileTrading,
 } from "../../lib/smart-wallet/trading";
+import { waitForMobileApproval } from "../../lib/smart-wallet/approval";
 import {
   clearMobileTradingKey,
   mobileTradingKey,

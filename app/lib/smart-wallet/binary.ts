@@ -18,9 +18,9 @@ import {
 import {
   approveMobileTrading,
   mobileOrderFits,
-  waitForMobileApproval,
   type MobileTrading,
 } from "./trading";
+import { waitForMobileApproval } from "./approval";
 
 /** Initializes the position once, then plans the same public order used by browser wallets. */
 export async function buildMobileBinaryOrder(

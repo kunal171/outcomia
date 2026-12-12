@@ -1,4 +1,4 @@
-import { PublicKey } from "@solana/web3.js";
+import { PublicKey, type Connection } from "@solana/web3.js";
 import { fromBase64url, requestWalletApproval, toBase64url, type Action } from "./proofs";
 
 export type ApprovalOptions = {
@@ -26,4 +26,23 @@ export async function sponsoredApproval(options: ApprovalOptions, action: Action
     authenticatorData: toBase64url(proof.approval.authenticatorData),
     signature: toBase64url(proof.signature),
   };
+}
+
+/** Read finalized status so a following approval uses the consumed nonce. */
+export async function waitForMobileApproval(
+  connection: Connection,
+  signature: string,
+) {
+  const deadline = Date.now() + 28_000;
+  while (Date.now() < deadline) {
+    const status = (await connection.getSignatureStatuses([signature]))
+      .value[0];
+    if (status?.err)
+      throw new Error("Solana rejected the mobile wallet update");
+    if (status?.confirmationStatus === "finalized") return;
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+  throw new Error(
+    "Solana is still confirming your wallet update. Refresh before retrying.",
+  );
 }

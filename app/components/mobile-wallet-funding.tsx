@@ -113,8 +113,8 @@ export function MobileWalletFunding({ address }: { address: string }) {
         </p>
       )}
       {actionError && <p role="alert">{actionError}</p>}
-      {funding?.status === "ready" && (
-        <MobileWalletCollateral decimals={funding.decimals} walletRevision={refresh} refreshWallet={refreshWallet} />
+      {funding && funding.status !== "frozen" && (
+        <MobileWalletCollateral authority={authority} decimals={funding.decimals} walletRevision={refresh} refreshWallet={refreshWallet} />
       )}
     </section>
   );
