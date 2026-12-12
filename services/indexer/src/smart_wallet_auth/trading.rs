@@ -2,7 +2,7 @@
 mod relay;
 
 use super::{
-    collateral::{discriminator, pending, reserve, Plan, MINT},
+    collateral::{discriminator, pending, reserve, trade_funding, Plan, SponsorBudget, MINT},
     enroll::{
         chain_time, checked_transaction, finalized_height, preflight_rejected, profile, within,
         Sponsor, MAX_RENT_LAMPORTS,
@@ -33,8 +33,13 @@ use solana_pubkey::Pubkey;
 use solana_signer::Signer;
 use solana_transaction::versioned::VersionedTransaction;
 
-const SESSION_SECONDS: i64 = 540;
+const SESSION_SECONDS: i64 = 600;
+const LEGACY_SESSION_SECONDS: i64 = 540;
 const POSITION_BYTES: usize = 8 + 32 + 32 + 6 * 8 + 1;
+
+fn inline_trading_enabled() -> bool {
+    std::env::var("APP_SMART_WALLET_INLINE_TRADING_ENABLED").as_deref() == Ok("true")
+}
 
 fn unavailable() -> AuthError {
     AuthError(
@@ -125,6 +130,8 @@ enum Request {
     Start {
         session: String,
         session_expires_at: Option<i64>,
+        session_seconds: Option<i64>,
+        deposit_atoms: Option<String>,
     },
     End,
     Position {
@@ -133,7 +140,12 @@ enum Request {
 }
 
 enum Operation {
-    Start { session: Pubkey, expires_at: i64 },
+    Start {
+        session: Pubkey,
+        expires_at: i64,
+        funding: Vec<Plan>,
+        rent: u64,
+    },
     End,
     Position(Plan),
 }
@@ -150,12 +162,20 @@ impl Operation {
             Request::Start {
                 session,
                 session_expires_at,
+                session_seconds,
+                deposit_atoms,
             } => {
                 let session: Pubkey = session
                     .parse()
                     .map_err(|_| conflict("Invalid trading key"))?;
+                // Older clients compare against a previously read clock and
+                // need the original margin. Updated clients request 600 seconds.
+                let duration = session_seconds.unwrap_or(LEGACY_SESSION_SECONDS);
+                if !(1..=SESSION_SECONDS).contains(&duration) {
+                    return Err(conflict("Invalid trading session duration"));
+                }
                 let expires_at = if offering {
-                    now + SESSION_SECONDS
+                    now + duration
                 } else {
                     session_expires_at.ok_or(conflict("Missing trading session expiry"))?
                 };
@@ -163,13 +183,26 @@ impl Operation {
                     || session == sponsor(config)?.0.key.pubkey()
                     || !session.is_on_curve()
                     || expires_at <= now
-                    || expires_at > now + SESSION_SECONDS
+                    || expires_at > now + duration
                 {
                     return Err(conflict("Invalid trading key or expiry"));
                 }
+                let (funding, rent) = if let Some(amount) = deposit_atoms {
+                    if !inline_trading_enabled() {
+                        return Err(conflict("Combined mobile wallet funding is unavailable"));
+                    }
+                    let amount = amount
+                        .parse()
+                        .map_err(|_| conflict("Invalid funding amount"))?;
+                    trade_funding(config, wallet, amount, !offering).await?
+                } else {
+                    (Vec::new(), 0)
+                };
                 Ok(Self::Start {
                     session,
                     expires_at,
+                    funding,
+                    rent,
                 })
             }
             Request::End => Ok(Self::End),
@@ -194,11 +227,22 @@ impl Operation {
             Self::Start {
                 session,
                 expires_at,
+                funding,
+                ..
             } => {
                 let mut digest = Sha256::new();
                 digest.update(session.as_ref());
                 digest.update(expires_at.to_le_bytes());
-                (1, digest.finalize().into())
+                let payload =
+                    funding
+                        .iter()
+                        .fold(digest.finalize().into(), |payload: [u8; 32], plan| {
+                            let mut digest = Sha256::new();
+                            digest.update(payload);
+                            digest.update(plan.action(nonce).payload);
+                            digest.finalize().into()
+                        });
+                (if funding.is_empty() { 1 } else { 8 }, payload)
             }
             Self::End => (2, [0; 32]),
             Self::Position(plan) => return plan.action(nonce),
@@ -216,26 +260,52 @@ impl Operation {
         wallet: &ProfileWallet,
         approval: VerifiedApproval,
     ) -> Result<Instruction> {
-        let mut data = match self {
+        let manage = vec![
+            AccountMeta::new(wallet.config, false),
+            AccountMeta::new_readonly(INSTRUCTIONS_SYSVAR, false),
+        ];
+        let (mut data, accounts) = match self {
             Self::Start {
                 session,
                 expires_at,
+                funding,
+                ..
             } => {
-                let mut data = discriminator("global:authorize_trades").to_vec();
+                let mut data = if funding.is_empty() {
+                    discriminator("global:authorize_trades").to_vec()
+                } else {
+                    discriminator("global:fund_and_authorize_trades").to_vec()
+                };
                 data.extend_from_slice(session.as_ref());
                 data.extend_from_slice(&expires_at.to_le_bytes());
-                data
+                let accounts = if funding.is_empty() {
+                    manage
+                } else {
+                    let mut accounts = vec![
+                        AccountMeta::new(wallet.config, false),
+                        AccountMeta::new(wallet.authority, false),
+                        AccountMeta::new_readonly(config.exchange, false),
+                        AccountMeta::new_readonly(INSTRUCTIONS_SYSVAR, false),
+                    ];
+                    let bytes: Vec<_> = funding
+                        .into_iter()
+                        .map(|plan| {
+                            accounts.extend(plan.accounts);
+                            plan.bytes
+                        })
+                        .collect();
+                    bytes.serialize(&mut data).map_err(|_| unavailable())?;
+                    accounts
+                };
+                (data, accounts)
             }
-            Self::End => discriminator("global:revoke_trades").to_vec(),
+            Self::End => (discriminator("global:revoke_trades").to_vec(), manage),
             Self::Position(plan) => return plan.instruction(config, wallet, approval),
         };
         approval.serialize(&mut data).map_err(|_| unavailable())?;
         Ok(Instruction {
             program_id: config.program,
-            accounts: vec![
-                AccountMeta::new(wallet.config, false),
-                AccountMeta::new_readonly(INSTRUCTIONS_SYSVAR, false),
-            ],
+            accounts,
             data,
         })
     }
@@ -298,6 +368,7 @@ async fn status(State(state): State<AuthState>, headers: HeaderMap) -> Result<im
     let pending = pending(&state.pool, config, &wallet, settings.nonce).await?;
     Ok(response(json!({
         "sponsorEnabled": sponsor(config).is_ok(),
+        "inlineOrderSetup": inline_trading_enabled(),
         "collateralSponsorEnabled": super::collateral::available(config).is_some(),
         "program": config.program.to_string(),
         "wallet": wallet.config.to_string(),
@@ -333,6 +404,7 @@ async fn options(
         "payload": URL_SAFE_NO_PAD.encode(action.payload),
         "nonce": settings.nonce.to_string(),
         "expiresAt": now + APPROVAL_SECONDS,
+        "chainTime": now,
         "sessionExpiresAt": match operation { Operation::Start { expires_at, .. } => Some(expires_at), _ => None },
     })))
 }
@@ -359,7 +431,23 @@ async fn submit(
         operation.action(settings.nonce),
         now,
     )?;
+    let mut budget = SponsorBudget::Trading(limit);
     let mut instructions = Vec::new();
+    if let Operation::Start { funding, rent, .. } = &operation {
+        if !funding.is_empty() {
+            budget = SponsorBudget::FundedTrade {
+                collateral: super::collateral::available(config).ok_or_else(unavailable)?,
+                trading: limit,
+            };
+        }
+        if *rent > 0 {
+            instructions.push(solana_system_interface::instruction::transfer(
+                &sponsor.key.pubkey(),
+                &wallet.authority,
+                *rent,
+            ));
+        }
+    }
     if let Operation::Position(plan) = &operation {
         instructions.extend(
             rent_transfer(
@@ -390,7 +478,7 @@ async fn submit(
         Some(settings.nonce),
         transaction,
         last_valid,
-        limit,
+        budget,
     )
     .await?;
     Ok(response(json!({"signature": signature})))
@@ -403,7 +491,7 @@ async fn broadcast(
     nonce: Option<u64>,
     transaction: VersionedTransaction,
     last_valid: u64,
-    limit: i64,
+    budget: SponsorBudget,
 ) -> Result<String> {
     let height = finalized_height(&config.rpc).await?;
     let last_valid = i64::try_from(last_valid).map_err(|_| unavailable())?;
@@ -418,8 +506,7 @@ async fn broadcast(
         &signature,
         height,
         last_valid,
-        limit,
-        true,
+        budget,
     )
     .await?;
     if !reserved && nonce.is_some() {
