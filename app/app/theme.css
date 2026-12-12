@@ -531,14 +531,22 @@ body {
   font-size: var(--text-small);
   line-height: 1.6;
 }
-.wallet-picker a {
+.wallet-picker a:not(.ui-btn) {
   color: var(--ink);
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
   text-underline-offset: 3px;
 }
-.wallet-picker a:hover {
+.wallet-picker a:not(.ui-btn):hover {
   text-decoration-color: var(--accent);
+}
+
+.wallet-picker .wallet-picker-passkey {
+  min-height: 48px;
+  margin-bottom: var(--space-3);
+  padding-block: var(--space-2);
+  text-align: center;
+  white-space: normal;
 }
 
 /* Translated loading labels must fit alongside the market heading on small screens. */

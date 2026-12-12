@@ -337,6 +337,15 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
             ×
           </button>
         </div>
+        {PASSKEYS_ENABLED && INDEXER_ENABLED && network !== "canton" && (
+          <Link
+            className="ui-btn ui-btn-primary ui-btn-block wallet-picker-passkey"
+            href="/sign-in/passkey"
+            onClick={() => setVisible(false)}
+          >
+            {t("Continue with a passkey")}
+          </Link>
+        )}
         <ul>
           {network !== "solana" && (
             <>
@@ -387,11 +396,6 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
               </li>
             ))}
         </ul>
-        {PASSKEYS_ENABLED && INDEXER_ENABLED && network !== "canton" && (
-          <Link href="/sign-in/passkey" onClick={() => setVisible(false)}>
-            Continue with a passkey
-          </Link>
-        )}
         {network !== "canton" && !available.length && (
           <p>{t("Install a compatible Solana wallet to continue.")}</p>
         )}

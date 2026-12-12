@@ -14,6 +14,14 @@
 .wallet-page-heading h1 {
   margin-bottom: 8px;
 }
+.wallet-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.wallet-heading-actions > .ui-btn {
+  min-height: 44px;
+}
 .wallet-address-bar {
   display: flex;
   align-items: center;
@@ -356,6 +364,12 @@
   .wallet-section-heading {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+  .wallet-heading-actions {
+    width: 100%;
+  }
+  .wallet-heading-actions > .ui-btn {
+    flex-grow: 1;
   }
   .wallet-updated {
     width: 100%;
