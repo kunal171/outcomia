@@ -298,6 +298,7 @@ async fn status(State(state): State<AuthState>, headers: HeaderMap) -> Result<im
     let pending = pending(&state.pool, config, &wallet, settings.nonce).await?;
     Ok(response(json!({
         "sponsorEnabled": sponsor(config).is_ok(),
+        "collateralSponsorEnabled": super::collateral::available(config).is_some(),
         "program": config.program.to_string(),
         "wallet": wallet.config.to_string(),
         "authority": wallet.authority.to_string(),

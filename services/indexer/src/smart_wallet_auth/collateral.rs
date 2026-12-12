@@ -1,4 +1,5 @@
 //! Sponsors the wallet program's fixed test USDC operations.
+mod redemption;
 mod withdrawal;
 use super::{
     enroll::{
@@ -295,7 +296,7 @@ async fn snapshot(
     })
 }
 
-fn available(config: &SmartWalletAuth) -> Option<i64> {
+pub(super) fn available(config: &SmartWalletAuth) -> Option<i64> {
     config
         .sponsor
         .as_ref()
@@ -588,6 +589,7 @@ pub(super) fn routes() -> Router<AuthState> {
     Router::new()
         .route("/auth/smart-wallet/collateral", get(status).post(submit))
         .route("/auth/smart-wallet/collateral/options", post(options))
+        .merge(redemption::routes())
         .merge(withdrawal::routes())
         .layer(DefaultBodyLimit::max(2_048))
 }
