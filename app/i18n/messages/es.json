@@ -2678,5 +2678,8 @@
   "Continue with a passkey": "Continuar con una passkey",
   "Connect a Solana wallet or use a passkey.": "Conecta una cartera de Solana o usa una passkey.",
   "Passkey settings": "Configuración de passkeys",
-  "Enter app": "Entrar en la aplicación"
+  "Enter app": "Entrar en la aplicación",
+  "Your passkey approves up to 10 minutes of mobile trading.": "Tu llave de acceso autoriza hasta 10 minutos de trading móvil.",
+  "Move {value0} {value1} into your trading balance, approve up to 10 minutes of trading, and submit this order.": "Mueve {value0} {value1} a tu saldo de trading, autoriza hasta 10 minutos de trading y envía esta orden.",
+  "Approve and trade": "Aprobar y operar"
 }

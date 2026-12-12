@@ -1306,6 +1306,12 @@ body:has(.lp) {
 .entry-passkey {
   margin-top: var(--space-5);
 }
+.entry-passkey .ui-btn {
+  width: min(100%, 440px);
+  min-height: 48px;
+  padding-block: var(--space-2);
+  white-space: normal;
+}
 .entry-passkey + .entry-networks {
   margin-top: var(--space-5);
 }

@@ -48,7 +48,7 @@ export function rememberMobileTradingKey(
     profile,
     wallet: wallet.wallet,
     signer,
-    timer: setTimeout(clearMobileTradingKey, 9 * 60_000),
+    timer: setTimeout(clearMobileTradingKey, 10 * 60_000),
   };
   for (const notify of keyListeners) notify();
 }

@@ -31,6 +31,7 @@ export const COMPLEMENTARY_MATCHING_ENABLED =
   process.env.NEXT_PUBLIC_COMPLEMENTARY_MATCHING_ENABLED === "true";
 export type Outcome = "spot" | "yes" | "no";
 export type Side = "bid" | "ask";
+export const MAX_SHARED_MATCHES = 3;
 export interface AssetBalance {
   owner: PublicKey;
   mint: PublicKey;
@@ -365,6 +366,37 @@ function fitsPacket(instructions: TransactionInstruction[], owner: PublicKey) {
     return false;
   }
 }
+/** Check the book’s increments and order value before moving funds or planning fills. */
+export function validateSharedOrder(
+  book: SharedBook,
+  outcome: Outcome,
+  price: BN,
+  quantity: BN,
+) {
+  if (
+    price.lten(0) ||
+    quantity.lten(0) ||
+    price.bitLength() > 64 ||
+    quantity.bitLength() > 64
+  )
+    throw new Error("Enter positive price and quantity");
+  if (
+    !price.mod(book.priceTick).isZero() ||
+    !quantity.mod(book.quantityLot).isZero()
+  )
+    throw new Error("Price or quantity is outside the market increments");
+  const prediction = "prediction" in book.kind;
+  if (prediction ? outcome !== "yes" && outcome !== "no" : outcome !== "spot")
+    throw new Error("Outcome does not belong to this market type");
+  if (prediction && price.gte(book.payoutPerContract))
+    throw new Error("Contract price must be below its winning payout");
+  const notional = price
+    .mul(quantity)
+    .div(new BN(10).pow(new BN(book.baseDecimals)));
+  if (notional.isZero() || notional.bitLength() > 64)
+    throw new Error("Order value is zero or exceeds u64");
+}
+
 /** Plans at most three makers atomically, then posts only a noncrossing remainder.
  * On binary books, liquidity on the other outcome's same side also crosses
  * through the complete set: a NO bid at 0.40 sells YES at an effective 0.60.
@@ -388,28 +420,8 @@ export async function buildSharedTrade(
 ) {
   if (club?.membersOnly && !club.members.has(owner.toBase58()))
     throw new Error("Only club members can trade in this market");
-  if (
-    price.lten(0) ||
-    quantity.lten(0) ||
-    price.bitLength() > 64 ||
-    quantity.bitLength() > 64
-  )
-    throw new Error("Enter positive price and quantity");
-  if (
-    !price.mod(s.book.priceTick).isZero() ||
-    !quantity.mod(s.book.quantityLot).isZero()
-  )
-    throw new Error("Price or quantity is outside the market increments");
+  validateSharedOrder(s.book, outcome, price, quantity);
   const prediction = "prediction" in s.book.kind;
-  if (prediction ? outcome !== "yes" && outcome !== "no" : outcome !== "spot")
-    throw new Error("Outcome does not belong to this market type");
-  if (prediction && price.gte(s.book.payoutPerContract))
-    throw new Error("Contract price must be below its winning payout");
-  const notional = price
-    .mul(quantity)
-    .div(new BN(10).pow(new BN(s.book.baseDecimals)));
-  if (notional.isZero() || notional.bitLength() > 64)
-    throw new Error("Order value is zero or exceeds u64");
   // The program refuses the fill if the fee changed since this snapshot.
   const feeBps = s.takerFeeBps;
   const opposite: Side = side === "bid" ? "ask" : "bid";
@@ -470,7 +482,7 @@ export async function buildSharedTrade(
     packetFull = false;
   const instructions: TransactionInstruction[] = [];
   const t = traderAccounts(s.book, owner);
-  while (remaining.gtn(0) && fills < 3) {
+  while (remaining.gtn(0) && fills < MAX_SHARED_MATCHES) {
     const best = candidates()[0];
     if (!best || !crossing(best.effective)) break;
     const l = best.level;

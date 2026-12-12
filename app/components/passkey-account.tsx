@@ -92,7 +92,13 @@ export function WalletAccess() {
     <section className="access-card passkey-access">
       <h1>Wallet access</h1>
       {profile === undefined && !error && <p role="status">Checking your sign-in…</p>}
-      {profile === null && <Link href="/sign-in/passkey">Continue with a passkey</Link>}
+      {profile === null && (
+        <div className="passkey-actions">
+          <Link className="ui-btn ui-btn-primary" href="/sign-in/passkey">
+            {t("Continue with a passkey")}
+          </Link>
+        </div>
+      )}
       {profile && (
         <>
           <p>Passkey {profile.hasPasskey ? "added" : "available to add"}</p>

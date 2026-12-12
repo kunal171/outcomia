@@ -11,20 +11,23 @@ import {
   type TransactionInstruction,
 } from "@solana/web3.js";
 import { callWalletAuth } from "../auth/client";
-import { sponsoredApproval, type ApprovalOptions } from "./approval";
+import { sponsoredApproval, waitForMobileApproval, type ApprovalOptions } from "./approval";
 import {
   fromBase64url,
-  sessionPayload,
   setupPayload,
   toBase64url,
+  tradeFundingPayload,
 } from "./proofs";
 import { smartWalletProgram, tradeInstruction } from "./program";
+import { mobileTradingKey, rememberMobileTradingKey } from "./session-key";
 
 const path = "smart-wallet/trading";
+const SESSION_SECONDS = 10 * 60;
 
 export type MobileTrading = {
   sponsorEnabled: boolean;
   collateralSponsorEnabled?: boolean;
+  inlineOrderSetup?: boolean;
   wallet: string;
   program: string;
   authority: string;
@@ -40,8 +43,13 @@ export function readMobileTrading(signal?: AbortSignal) {
   return callWalletAuth<MobileTrading>(path, undefined, signal, 8_000);
 }
 
+export type MobileTradeFunding = {
+  amountAtoms: string;
+  instructions: TransactionInstruction[];
+};
+
 type Action =
-  | { kind: "start"; session: Keypair }
+  | { kind: "start"; session: Keypair; funding?: MobileTradeFunding }
   | { kind: "end" }
   | {
       kind: "position";
@@ -56,7 +64,12 @@ export async function approveMobileTrading(
 ) {
   const request =
     action.kind === "start"
-      ? { kind: action.kind, session: action.session.publicKey.toBase58() }
+      ? {
+        kind: action.kind,
+        session: action.session.publicKey.toBase58(),
+        sessionSeconds: SESSION_SECONDS,
+        depositAtoms: action.funding?.amountAtoms,
+      }
       : action.kind === "position"
         ? { kind: action.kind, market: action.market.toBase58() }
         : { kind: action.kind };
@@ -64,12 +77,18 @@ export async function approveMobileTrading(
     ApprovalOptions & {
       nonce: string;
       sessionExpiresAt: number | null;
+      chainTime?: number;
     }
   >(path + "/options", request, undefined, 8_000);
   const expiry = options.sessionExpiresAt;
+  const observedTime = options.chainTime ?? wallet.chainTime;
   const payload =
     action.kind === "start"
-      ? await sessionPayload(action.session.publicKey, BigInt(expiry ?? 0))
+      ? await tradeFundingPayload(
+          action.session.publicKey,
+          BigInt(expiry ?? 0),
+          action.funding?.instructions ?? [],
+        )
       : action.kind === "position"
         ? await setupPayload(action.instruction)
         : new Uint8Array(32);
@@ -80,11 +99,12 @@ export async function approveMobileTrading(
     (action.kind === "start" &&
       (!expiry ||
         expiry <= wallet.chainTime ||
-        expiry > wallet.chainTime + 600))
+        expiry <= observedTime ||
+        expiry > observedTime + SESSION_SECONDS))
   ) {
     throw new Error("The passkey approval does not match this trading request");
   }
-  const code = action.kind === "start" ? 1 : action.kind === "end" ? 2 : 3;
+  const code = action.kind === "start" ? (action.funding ? 8 : 1) : action.kind === "end" ? 2 : 3;
   const proof = await sponsoredApproval(options, code, BigInt(options.nonce));
   return callWalletAuth<{ signature: string }>(
     path,
@@ -98,6 +118,31 @@ export async function approveMobileTrading(
     undefined,
     16_000,
   );
+}
+
+/** Resume the existing browser key or authorize one as part of order submission. */
+export async function prepareMobileOrderSession(
+  connection: Connection,
+  profile: string,
+  wallet: MobileTrading,
+  funding?: MobileTradeFunding,
+) {
+  const existing = mobileTradingKey(profile, wallet);
+  if (existing && !funding && wallet.sessionExpiresAt - wallet.chainTime > 15) {
+    return { wallet, signer: existing };
+  }
+  if (!wallet.sponsorEnabled || wallet.hybrid || wallet.pending) {
+    throw new Error("A mobile trading approval is unavailable. Check Wallet access and try again.");
+  }
+  const signer = Keypair.generate();
+  const approval = await approveMobileTrading(wallet, { kind: "start", session: signer, funding });
+  rememberMobileTradingKey(profile, wallet, signer);
+  await waitForMobileApproval(connection, approval.signature);
+  const verified = await readMobileTrading();
+  if (verified.authority !== wallet.authority || mobileTradingKey(profile, verified) !== signer) {
+    throw new Error("The trading session changed. Review the order before trying again.");
+  }
+  return { wallet: verified, signer };
 }
 
 type Quote = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Keypair, type Connection } from "@solana/web3.js";
+import { type Connection } from "@solana/web3.js";
 import { useEffect, useRef, useState } from "react";
 import {
   approveMobileTrading,
@@ -11,7 +11,6 @@ import { waitForMobileApproval } from "../../lib/smart-wallet/approval";
 import {
   clearMobileTradingKey,
   mobileTradingKey,
-  rememberMobileTradingKey,
   subscribeMobileTradingKey,
 } from "../../lib/smart-wallet/session-key";
 import { useWalletSession } from "../wallet-session-provider";
@@ -68,20 +67,15 @@ export function useMobileTrading(connection: Connection, eligible: boolean) {
   const wallet =
     verification?.profile === profile ? verification?.wallet : undefined;
 
-  async function changeSession(end: boolean) {
+  async function endSession() {
     if (busy || !profile) return;
     setBusy(true);
     setProblem(undefined);
     try {
       const latest = await readMobileTrading();
-      const key = end ? undefined : Keypair.generate();
-      const result = await approveMobileTrading(
-        latest,
-        key ? { kind: "start", session: key } : { kind: "end" },
-      );
+      const result = await approveMobileTrading(latest, { kind: "end" });
       if (currentProfile.current !== profile) return;
-      if (key) rememberMobileTradingKey(profile, latest, key);
-      else clearMobileTradingKey();
+      clearMobileTradingKey();
       await waitForMobileApproval(connection, result.signature);
       const verified = await readMobileTrading();
       if (currentProfile.current === profile)
@@ -101,5 +95,5 @@ export function useMobileTrading(connection: Connection, eligible: boolean) {
 
   const signer =
     profile && wallet ? mobileTradingKey(profile, wallet) : undefined;
-  return { wallet, signer, busy, problem, changeSession, profile };
+  return { wallet, signer, busy, problem, endSession, profile };
 }

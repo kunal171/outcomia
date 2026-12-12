@@ -41,7 +41,7 @@ export type Action = {
   wallet: PublicKey;
   nonce: bigint;
   expiresAt: bigint;
-  action: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  action: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   payload: Uint8Array;
 };
 
@@ -54,6 +54,19 @@ export async function walletChallenge({ program, wallet, nonce, expiresAt, actio
 
 export function sessionPayload(session: PublicKey, expiresAt: bigint) {
   return sha256(session.toBytes(), encodeInt(expiresAt, true));
+}
+
+/** Binds the trading key and expiry to every collateral instruction in order. */
+export async function tradeFundingPayload(
+  session: PublicKey,
+  expiresAt: bigint,
+  instructions: TransactionInstruction[],
+) {
+  let payload = await sessionPayload(session, expiresAt);
+  for (const instruction of instructions) {
+    payload = await sha256(payload, await setupPayload(instruction));
+  }
+  return payload;
 }
 
 export function withdrawalPayload(mint: PublicKey, destination: PublicKey, owner: PublicKey, amount: bigint) {

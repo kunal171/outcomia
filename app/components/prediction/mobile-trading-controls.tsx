@@ -7,17 +7,22 @@ import type { useMobileTrading } from "./use-mobile-trading";
 export function MobileTradingControls({
   trading,
   pending,
+  showSessionNotice,
 }: {
   trading: ReturnType<typeof useMobileTrading>;
   pending: boolean;
+  showSessionNotice: boolean;
 }) {
   const { t } = useI18n();
-  const { wallet, signer, busy, problem, changeSession } = trading;
+  const { wallet, signer, busy, problem, endSession } = trading;
   if (!wallet) return null;
   const active = !!wallet.session && wallet.sessionExpiresAt > wallet.chainTime;
   return (
     <div className="prediction-funding">
       {signer && <p>{t("Mobile trading is active on this device.")}</p>}
+      {showSessionNotice && !signer && (
+        <p>{t("Your passkey approves up to 10 minutes of mobile trading.")}</p>
+      )}
       {active && !signer && (
         <p>
           {t(
@@ -25,24 +30,11 @@ export function MobileTradingControls({
           )}
         </p>
       )}
-      <button
-        type="button"
-        className="admin-action-button"
-        disabled={pending || busy || wallet.pending}
-        onClick={() => void changeSession(!!signer)}
-      >
-        {signer
-          ? t("End trading session")
-          : t("Enable mobile trading for 9 minutes")}
-      </button>
-      {active && !signer && (
-        <button
-          type="button"
-          className="text-button"
+      {active && (
+        <button type="button" className="text-button"
           disabled={pending || busy || wallet.pending}
-          onClick={() => void changeSession(true)}
-        >
-          {t("End existing session")}
+          onClick={() => void endSession()}>
+          {t("End trading session")}
         </button>
       )}
       {(wallet.pending || busy) && (

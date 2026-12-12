@@ -56,6 +56,7 @@ import {
   deriveAdminRecordPda,
   deriveProtocolConfigPda,
   parseTokenAmount,
+  formatAtomicAmount,
   TOKEN_PROGRAM_ID,
   transactionExplorerUrl,
   getOutcomiaAccounts,
@@ -72,9 +73,8 @@ import { PredictionTradeWorkspace } from "./prediction/trade-workspace";
 import { SharedOpenOrders } from "./shared-open-orders";
 import { useProtocolRole } from "./protocol-role-provider";
 import { TEST_USDC_MINT } from "../lib/collateral-display";
-import { readMobileTrading, relayMobileOrder } from "../lib/smart-wallet/trading";
-import { buildMobileBinaryOrder } from "../lib/smart-wallet/binary";
-import { mobileTradingKey } from "../lib/smart-wallet/session-key";
+import { prepareMobileOrderSession, readMobileTrading, relayMobileOrder } from "../lib/smart-wallet/trading";
+import { buildMobileBinaryOrder, planMobileTradeFunding } from "../lib/smart-wallet/binary";
 import { useMobileTrading } from "./prediction/use-mobile-trading";
 import { MobileTradingControls } from "./prediction/mobile-trading-controls";
 import { MobilePositionSummary } from "./prediction/mobile-position-summary";
@@ -150,6 +150,10 @@ function Market(props: Props) {
   );
   const mobileSelected = mobileAvailable && (!wallet || preferMobile);
   const owner = mobileSelected && mobile.wallet ? new PublicKey(mobile.wallet.authority) : wallet?.publicKey;
+  const [fundingReview, setFundingReview] = useState<{ key: string; atoms: string }>();
+  const sendingMobileOrder = useRef(false);
+  const orderKey = JSON.stringify([props.market.toBase58(), owner?.toBase58(), outcome, side, price, quantity]);
+  const reviewedFunding = mobileSelected && fundingReview?.key === orderKey ? fundingReview : undefined;
   // Live updates (and the parent's refreshKey) reload in the background:
   // only a first load or a different market shows the loading state.
   const shown = useRef("");
@@ -454,8 +458,10 @@ function Market(props: Props) {
       setPending(false);
     }
   }
-  async function transactMobile(order?: PublicKey) {
-    if (!mobile.profile || !owner || pending || claiming || mobile.busy) return;
+  async function transactMobile(order?: PublicKey, approvedAtoms?: string) {
+    if (!mobile.profile || !owner || sendingMobileOrder.current || pending ||
+      claiming || mobile.busy || (!order && (!props.tradingOpen || props.entryDisabled))) return;
+    sendingMobileOrder.current = true;
     setPending(true);
     setIssue(null);
     setSignature(null);
@@ -465,26 +471,31 @@ function Market(props: Props) {
         readMobileTrading(), readSharedBook(program, props.market),
       ]);
       if (!current) throw new Error("Shared book is not initialized");
-      const signer = mobileTradingKey(mobile.profile, verified);
-      if (!signer || verified.authority !== owner.toBase58()) {
-        throw new Error("Enable mobile trading on this device");
+      if (verified.authority !== owner.toBase58()) throw new Error("The mobile wallet changed");
+      const request = order ? undefined : {
+        outcome: outcome === "no" ? "no" as const : "yes" as const,
+        side,
+        price: parseTokenAmount(price, props.quoteDecimals, "Price"),
+        quantity: parseTokenAmount(quantity, 0, "Quantity"),
+      };
+      const funding = request
+        ? await planMobileTradeFunding(program, verified, current, request)
+        : undefined;
+      if (funding && funding.amountAtoms !== approvedAtoms) {
+        setFundingReview({ key: orderKey, atoms: funding.amountAtoms });
+        return;
       }
+      setFundingReview(undefined);
+      const session = await prepareMobileOrderSession(connection, mobile.profile, verified, funding);
+      // Session approval can take time. Refresh FIFO heads before signing the order.
+      const live = await readSharedBook(program, props.market);
+      if (!live) throw new Error("Shared book is unavailable");
       let instructions: TransactionInstruction[];
       if (order) {
-        instructions = [await cancelShared(program, current, owner, order)];
+        instructions = [await cancelShared(program, live, owner, order)];
       } else {
         const plan = await buildMobileBinaryOrder(
-          connection,
-          program,
-          verified,
-          signer,
-          current,
-          {
-            outcome: outcome === "no" ? "no" : "yes",
-            side,
-            price: parseTokenAmount(price, props.quoteDecimals, "Price"),
-            quantity: parseTokenAmount(quantity, 0, "Quantity"),
-          },
+          connection, program, session.wallet, session.signer, live, request!,
         ).catch((cause: unknown) => {
           throw explainSelfTrade(cause, t, props.quoteDecimals);
         });
@@ -498,7 +509,7 @@ function Market(props: Props) {
           ));
         }
       }
-      setSignature(await relayMobileOrder(connection, verified, signer, props.market, instructions));
+      setSignature(await relayMobileOrder(connection, session.wallet, session.signer, props.market, instructions));
       setRevision((value) => value + 1);
       props.onChanged?.();
       if (!order) {
@@ -509,6 +520,7 @@ function Market(props: Props) {
       setIssue(cause instanceof Error ? cause.message : String(cause));
       setNotice("");
     } finally {
+      sendingMobileOrder.current = false;
       setPending(false);
     }
   }
@@ -524,7 +536,11 @@ function Market(props: Props) {
     </label>
   );
   const mobileControls = mobileSelected && mobile.wallet?.sponsorEnabled
-    && <MobileTradingControls trading={mobile} pending={pending || claiming} />;
+    && <MobileTradingControls
+      trading={mobile}
+      pending={pending || claiming}
+      showSessionNotice={props.view === "trade" && props.tradingOpen}
+    />;
 
   // Club books are created with their market; there is nothing to set up here.
   const canSetup =
@@ -556,7 +572,7 @@ function Market(props: Props) {
       snapshot={snapshot}
       loaded={loaded}
       owner={owner}
-      pending={pending || claiming || (mobileSelected && (mobile.busy || !mobile.signer))}
+      pending={pending || claiming || (mobileSelected && (mobile.busy || mobile.wallet?.pending || !mobile.wallet?.sponsorEnabled))}
       decimals={props.quoteDecimals}
       quantityDecimals={props.kind === "prediction" ? 0 : props.baseDecimals!}
       symbol={props.quoteSymbol}
@@ -666,7 +682,7 @@ function Market(props: Props) {
           loaded={loaded}
           failed={!!issue}
           pending={pending}
-          disabled={!!props.entryDisabled || !props.tradingOpen || (mobileSelected && (!mobile.signer || mobile.busy))}
+          disabled={!!props.entryDisabled || !props.tradingOpen || (mobileSelected && (mobile.busy || !!mobile.wallet?.pending))}
           connected={!!owner}
           owner={owner}
           pendingLabel={mobileSelected ? "Submitting from mobile wallet…" : undefined}
@@ -680,7 +696,24 @@ function Market(props: Props) {
           onSide={setSide}
           onPrice={setPrice}
           onQuantity={setQuantity}
-          onSubmit={() => void (mobileSelected ? transactMobile() : transact("trade"))}
+          onSubmit={() =>
+            void (mobileSelected
+              ? transactMobile(undefined, reviewedFunding?.atoms)
+              : transact("trade"))
+          }
+          submitLabel={reviewedFunding ? "Approve and trade" : undefined}
+          review={reviewedFunding && (
+            <div className="prediction-funding">
+              <p role="status">{t("Move {value0} {value1} into your trading balance, approve up to 10 minutes of trading, and submit this order.", {
+                value0: formatAtomicAmount(new BN(reviewedFunding.atoms), props.quoteDecimals),
+                value1: props.quoteSymbol,
+              })}</p>
+              <button type="button" className="text-button" disabled={pending}
+                onClick={() => setFundingReview(undefined)}>
+                {t("Cancel")}
+              </button>
+            </div>
+          )}
           onInitialize={
             canSetup && props.tradingOpen
               ? () => void transact("initialize")

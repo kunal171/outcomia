@@ -23,6 +23,11 @@ struct Operation {
 
 const TRADE: &[Operation] = &[
     Operation {
+        name: "initialize_prediction_position",
+        bytes: 8,
+        accounts: 4,
+    },
+    Operation {
         name: "place_shared_order",
         bytes: 34,
         accounts: 12,
@@ -91,6 +96,29 @@ pub fn setup_payload<'info>(
 
 pub(crate) fn verify_setup(data: &[u8], others: usize) -> Result<()> {
     verify_operation(SETUP, data, others)
+}
+
+/// Both collateral setup instructions take six accounts after the owner.
+pub(crate) const FUNDING_ACCOUNTS: usize = 6;
+
+pub(crate) fn verify_trade_funding(funding: &[Vec<u8>], accounts: usize) -> Result<()> {
+    let deposit = match funding {
+        [deposit] => deposit,
+        [init, deposit]
+            if init.as_slice() == discriminator("initialize_asset_balance").as_slice() =>
+        {
+            deposit
+        }
+        _ => return err!(WalletError::OperationUnavailable),
+    };
+    require!(
+        accounts == funding.len() * FUNDING_ACCOUNTS
+            && deposit.len() == 16
+            && deposit[..8] == discriminator("deposit_asset"),
+        WalletError::OperationUnavailable
+    );
+    require!(deposit[8..] != [0; 8], WalletError::InvalidAmount);
+    Ok(())
 }
 
 pub(crate) fn verify_trade(data: &[u8], others: usize) -> Result<()> {

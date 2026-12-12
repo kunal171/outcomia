@@ -453,34 +453,8 @@ async fn submit(
 
     let mut instructions = Vec::new();
     if amount.is_none() {
-        let asset_rent = within(
-            config
-                .rpc
-                .get_minimum_balance_for_rent_exemption(ASSET_BALANCE_BYTES),
-        )
-        .await?;
-        let vault_rent = if let Some(prefund) = result.vault_prefund {
-            within(
-                config
-                    .rpc
-                    .get_minimum_balance_for_rent_exemption(TOKEN_ACCOUNT_BYTES),
-            )
-            .await?
-            .saturating_sub(prefund)
-        } else {
-            0
-        };
-        let rent = asset_rent
-            .saturating_sub(result.ledger_prefund)
-            .checked_add(vault_rent)
-            .ok_or_else(unavailable)?;
-        if rent > MAX_RENT_LAMPORTS {
-            return Err(unavailable());
-        }
-        let needed = rent.saturating_sub(result.authority_lamports);
+        let needed = setup_rent(config, &result).await?;
         if needed > 0 {
-            // Only the system transfer sees the sponsor as a signer. The
-            // authority pays rent to the canonical exchange accounts.
             instructions.push(solana_system_interface::instruction::transfer(
                 &sponsor.key.pubkey(),
                 &wallet.authority,
@@ -495,6 +469,62 @@ async fn submit(
         [(header::CACHE_CONTROL, "no-store")],
         Json(serde_json::json!({ "pending": true })),
     ))
+}
+
+/// Additional lamports for the canonical cash ledger and vault.
+async fn setup_rent(config: &SmartWalletAuth, result: &Snapshot) -> Result<u64> {
+    let asset_rent = within(
+        config
+            .rpc
+            .get_minimum_balance_for_rent_exemption(ASSET_BALANCE_BYTES),
+    )
+    .await?;
+    let vault_rent = match result.vault_prefund {
+        Some(prefund) => within(
+            config
+                .rpc
+                .get_minimum_balance_for_rent_exemption(TOKEN_ACCOUNT_BYTES),
+        )
+        .await?
+        .saturating_sub(prefund),
+        None => 0,
+    };
+    let rent = asset_rent
+        .saturating_sub(result.ledger_prefund)
+        .checked_add(vault_rent)
+        .ok_or_else(unavailable)?;
+    if rent > MAX_RENT_LAMPORTS {
+        return Err(unavailable());
+    }
+    Ok(rent.saturating_sub(result.authority_lamports))
+}
+
+/// Build the only funding instructions accepted by the combined approval.
+pub(super) async fn trade_funding(
+    config: &SmartWalletAuth,
+    wallet: &ProfileWallet,
+    amount: u64,
+    calculate_rent: bool,
+) -> Result<(Vec<Plan>, u64)> {
+    available(config).ok_or_else(unavailable)?;
+    let accounts = Accounts::derive(&config.exchange, &wallet.authority);
+    let result = snapshot(config, wallet, &accounts).await?;
+    if amount == 0 || amount > result.tokens {
+        return Err(invalid_amount());
+    }
+    let mut plans = Vec::with_capacity(2);
+    let rent = if result.ledger.is_none() {
+        plans.push(accounts.plan(None));
+        if calculate_rent {
+            setup_rent(config, &result).await?
+        } else {
+            0
+        }
+    } else {
+        0
+    };
+    plans.push(accounts.plan(Some(amount)));
+    Ok((plans, rent))
 }
 
 /// Reserve the nonce before broadcasting. An ambiguous RPC response keeps the
@@ -527,8 +557,7 @@ async fn submit_sponsored(
         &signature,
         height,
         last_valid.try_into().map_err(|_| unavailable())?,
-        limit,
-        false,
+        SponsorBudget::Collateral(limit),
     )
     .await?
     {
@@ -545,6 +574,13 @@ async fn submit_sponsored(
     Ok(Some(signature))
 }
 
+/// A funded session consumes both quotas while reserving one nonce and signature.
+pub(super) enum SponsorBudget {
+    Collateral(i64),
+    Trading(i64),
+    FundedTrade { collateral: i64, trading: i64 },
+}
+
 /// Serializes sponsor spend and permits one outstanding approval per wallet nonce.
 pub(super) async fn reserve(
     pool: &PgPool,
@@ -553,8 +589,7 @@ pub(super) async fn reserve(
     signature: &str,
     height: i64,
     last_valid: i64,
-    limit: i64,
-    trading: bool,
+    budget: SponsorBudget,
 ) -> Result<bool> {
     let mut tx = pool.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(583494602)")
@@ -568,10 +603,24 @@ pub(super) async fn reserve(
     if active {
         return Ok(false);
     }
-    let used: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM smart_wallet_collateral_attempts WHERE trading=$1 AND created_at > NOW() - INTERVAL '24 hours'",
-    ).bind(trading).fetch_one(&mut *tx).await?;
-    if used >= limit {
+    let (collateral_limit, trading_limit) = match budget {
+        SponsorBudget::Collateral(limit) => (Some(limit), None),
+        SponsorBudget::Trading(limit) => (None, Some(limit)),
+        SponsorBudget::FundedTrade {
+            collateral,
+            trading,
+        } => (Some(collateral), Some(trading)),
+    };
+    let (collateral_used, trading_used): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE NOT trading OR funded_trade),
+                COUNT(*) FILTER (WHERE trading)
+         FROM smart_wallet_collateral_attempts WHERE created_at > NOW() - INTERVAL '24 hours'",
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if collateral_limit.is_some_and(|limit| collateral_used >= limit)
+        || trading_limit.is_some_and(|limit| trading_used >= limit)
+    {
         return Err(AuthError(
             StatusCode::TOO_MANY_REQUESTS,
             "Wallet sponsorship budget reached. Try again later.",
@@ -579,8 +628,9 @@ pub(super) async fn reserve(
     }
     sqlx::query("DELETE FROM smart_wallet_collateral_attempts WHERE created_at < NOW() - INTERVAL '2 days' AND last_valid_height < $1")
         .bind(height).execute(&mut *tx).await?;
-    sqlx::query("INSERT INTO smart_wallet_collateral_attempts (wallet,wallet_nonce,signature,last_valid_height,trading) VALUES($1,$2,$3,$4,$5)")
-        .bind(key).bind(nonce).bind(signature).bind(last_valid).bind(trading).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO smart_wallet_collateral_attempts (wallet,wallet_nonce,signature,last_valid_height,trading,funded_trade) VALUES($1,$2,$3,$4,$5,$6)")
+        .bind(key).bind(nonce).bind(signature).bind(last_valid)
+        .bind(trading_limit.is_some()).bind(matches!(budget, SponsorBudget::FundedTrade { .. })).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(true)
 }
@@ -624,35 +674,133 @@ mod tests {
     async fn collateral_reservations_hold_one_attempt_per_nonce(pool: PgPool) {
         let wallet = ProfileWallet::derive(&Pubkey::new_unique(), b"test", [2; 33]);
         let (left, right) = tokio::join!(
-            reserve(&pool, &wallet, Some(1), "left", 10, 30, 2, false),
-            reserve(&pool, &wallet, Some(1), "right", 10, 30, 2, false),
+            reserve(
+                &pool,
+                &wallet,
+                Some(1),
+                "left",
+                10,
+                30,
+                SponsorBudget::Collateral(2)
+            ),
+            reserve(
+                &pool,
+                &wallet,
+                Some(1),
+                "right",
+                10,
+                30,
+                SponsorBudget::Collateral(2)
+            ),
         );
         assert_ne!(left.unwrap(), right.unwrap());
 
         // Trading and collateral approvals spend different budgets but
         // consume the same on-chain wallet nonce.
-        assert!(
-            !reserve(&pool, &wallet, Some(1), "session", 10, 30, 1, true)
-                .await
-                .unwrap()
-        );
-        assert!(reserve(&pool, &wallet, None, "relayed", 10, 30, 1, true)
-            .await
-            .unwrap());
-        assert!(!reserve(&pool, &wallet, None, "relayed", 11, 30, 1, true)
-            .await
-            .unwrap());
+        assert!(!reserve(
+            &pool,
+            &wallet,
+            Some(1),
+            "session",
+            10,
+            30,
+            SponsorBudget::Trading(1)
+        )
+        .await
+        .unwrap());
+        assert!(reserve(
+            &pool,
+            &wallet,
+            None,
+            "relayed",
+            10,
+            30,
+            SponsorBudget::Trading(1)
+        )
+        .await
+        .unwrap());
+        assert!(!reserve(
+            &pool,
+            &wallet,
+            None,
+            "relayed",
+            11,
+            30,
+            SponsorBudget::Trading(1)
+        )
+        .await
+        .unwrap());
 
         // Finalized setup changes the nonce. A deposit can proceed even
         // while setup's blockhash is still valid.
-        assert!(
-            reserve(&pool, &wallet, Some(2), "deposit", 11, 31, 2, false)
-                .await
-                .unwrap()
-        );
-        let quota = reserve(&pool, &wallet, Some(3), "over-limit", 12, 32, 2, false)
-            .await
-            .unwrap_err();
+        assert!(reserve(
+            &pool,
+            &wallet,
+            Some(2),
+            "deposit",
+            11,
+            31,
+            SponsorBudget::Collateral(2)
+        )
+        .await
+        .unwrap());
+        let quota = reserve(
+            &pool,
+            &wallet,
+            Some(3),
+            "over-limit",
+            12,
+            32,
+            SponsorBudget::Collateral(2),
+        )
+        .await
+        .unwrap_err();
         assert_eq!(quota.0, StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
+    async fn combined_trade_reserves_both_sponsor_budgets(pool: PgPool) {
+        let wallet = ProfileWallet::derive(&Pubkey::new_unique(), b"test", [2; 33]);
+        let budget = SponsorBudget::FundedTrade {
+            collateral: 1,
+            trading: 1,
+        };
+        assert!(reserve(&pool, &wallet, Some(1), "funded", 10, 30, budget)
+            .await
+            .unwrap());
+        let (collateral, trading) = tokio::join!(
+            reserve(
+                &pool,
+                &wallet,
+                Some(2),
+                "deposit",
+                10,
+                30,
+                SponsorBudget::Collateral(1)
+            ),
+            reserve(
+                &pool,
+                &wallet,
+                None,
+                "order",
+                10,
+                30,
+                SponsorBudget::Trading(1)
+            ),
+        );
+        assert_eq!(collateral.unwrap_err().0, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(trading.unwrap_err().0, StatusCode::TOO_MANY_REQUESTS);
+        assert!(!reserve(
+            &pool,
+            &wallet,
+            Some(1),
+            "retry",
+            10,
+            30,
+            SponsorBudget::Trading(5)
+        )
+        .await
+        .unwrap());
     }
 }

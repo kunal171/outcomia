@@ -82,54 +82,71 @@ fn wrap(
     .0;
     let mut rent = Vec::new();
     let mut instructions = Vec::new();
+    let standalone = inputs.len() == 1;
     for input in inputs {
         let inner = URL_SAFE_NO_PAD.decode(input.data).map_err(|_| invalid())?;
         let accounts = input.accounts;
         let at = |index: usize| accounts.get(index).map(|key| key.address);
         let kind = inner.get(..8).ok_or_else(invalid)?;
+        let init = kind == discriminator("global:initialize_prediction_position");
         let cancel = kind == discriminator("global:cancel_shared_order");
         let place = kind == discriminator("global:place_shared_order");
         let direct = kind == discriminator("global:match_shared_order");
         let complement = kind == discriminator("global:match_shared_complement");
-        let valid = match (cancel, place, direct, complement) {
-            (true, false, false, false) => {
-                inner.len() == 8
-                    && accounts.len() == 11
-                    && at(0) == Some(book)
-                    && at(2) == Some(quote)
-                    && at(3) == Some(position)
+        let valid = if init {
+            inline_trading_enabled()
+                && standalone
+                && inner.len() == 8
+                && accounts.len() == 3
+                && at(0) == Some(market)
+                && at(1) == Some(position)
+                && at(2) == Some(SYSTEM_PROGRAM)
+                && accounts[1].writable
+        } else {
+            match (cancel, place, direct, complement) {
+                (true, false, false, false) => {
+                    inner.len() == 8
+                        && accounts.len() == 11
+                        && at(0) == Some(book)
+                        && at(2) == Some(quote)
+                        && at(3) == Some(position)
+                }
+                (false, true, false, false) => {
+                    inner.len() == 34
+                        && accounts.len() == 11
+                        && at(3) == Some(quote)
+                        && at(4) == Some(position)
+                        && at(10) == Some(SYSTEM_PROGRAM)
+                        && rent.is_empty()
+                }
+                (false, false, true, false) => {
+                    inner.len() == 28
+                        && accounts.len() == 14
+                        && at(9) == Some(quote)
+                        && at(10) == Some(position)
+                }
+                (false, false, false, true) => {
+                    inner.len() == 28
+                        && accounts.len() == 18
+                        && at(7) == Some(quote)
+                        && at(8) == Some(position)
+                        && at(9) == Some(MINT)
+                }
+                _ => false,
             }
-            (false, true, false, false) => {
-                inner.len() == 34
-                    && accounts.len() == 11
-                    && at(3) == Some(quote)
-                    && at(4) == Some(position)
-                    && at(10) == Some(SYSTEM_PROGRAM)
-                    && rent.is_empty()
-            }
-            (false, false, true, false) => {
-                inner.len() == 28
-                    && accounts.len() == 14
-                    && at(9) == Some(quote)
-                    && at(10) == Some(position)
-            }
-            (false, false, false, true) => {
-                inner.len() == 28
-                    && accounts.len() == 18
-                    && at(7) == Some(quote)
-                    && at(8) == Some(position)
-                    && at(9) == Some(MINT)
-            }
-            _ => false,
         };
         if !valid
             || (!cancel
+                && !init
                 && (!matches!(inner[8], 1 | 2) || at(0) != Some(market) || at(1) != Some(book)))
             || accounts
                 .iter()
                 .any(|key| [payer, session, wallet.config].contains(&key.address))
         {
             return Err(invalid());
+        }
+        if init {
+            rent.push((position, POSITION_BYTES));
         }
         if place {
             rent.extend([
@@ -304,7 +321,7 @@ async fn relay(
         None,
         transaction,
         request.last_valid_block_height,
-        limit,
+        SponsorBudget::Trading(limit),
     )
     .await?;
     Ok(response(json!({ "signature": signature })))

@@ -160,6 +160,92 @@
       ]
     },
     {
+      "name": "fund_and_authorize_trades",
+      "docs": [
+        "Moves the exact approved collateral and grants the session atomically.",
+        "Allows a deposit, optionally preceded by initial exchange balance setup."
+      ],
+      "discriminator": [
+        109,
+        96,
+        243,
+        176,
+        146,
+        132,
+        202,
+        168
+      ],
+      "accounts": [
+        {
+          "name": "route",
+          "accounts": [
+            {
+              "name": "wallet",
+              "writable": true
+            },
+            {
+              "name": "authority",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      97,
+                      117,
+                      116,
+                      104,
+                      111,
+                      114,
+                      105,
+                      116,
+                      121
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "wallet"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "outcomia_program",
+              "address": "AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL"
+            }
+          ]
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "session",
+          "type": "pubkey"
+        },
+        {
+          "name": "expires_at",
+          "type": "i64"
+        },
+        {
+          "name": "funding",
+          "type": {
+            "vec": "bytes"
+          }
+        },
+        {
+          "name": "approval",
+          "type": {
+            "defined": {
+              "name": "PasskeyApproval"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "initialize_wallet",
       "docs": [
         "Creates a stable wallet after a verified, domain-bound passkey assertion."

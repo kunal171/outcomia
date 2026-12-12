@@ -461,31 +461,12 @@ fn passkey_enrollment_requires_the_bound_origin_and_precompile() {
     assert_eq!(f.read::<Wallet>(f.wallet).nonce, 1);
 }
 
-#[test]
-fn session_places_binary_order_and_only_a_fresh_passkey_withdraws() {
-    let mut f = Fixture::new();
-    let (verify, approval) = f.approve(
-        0,
-        outcomia_wallet::ENROLL,
-        wallet_seed(&f.salt, &f.public_key),
-    );
-    f.submit(&[verify, f.enrollment(approval)], false);
-    f.prepare(1, f.init_cash());
-    f.prepare(2, f.deposit());
-
-    let (market, book, position) = binary_book(&mut f);
-    let init_position = instruction(
-        EXCHANGE,
-        outcomia::accounts::InitializePredictionPosition {
-            owner: f.authority,
-            market,
-            position,
-            system_program: system_program::ID,
-        },
-        outcomia::instruction::InitializePredictionPosition {},
-    );
-    f.prepare(3, init_position);
-
+fn first_bid(
+    f: &Fixture,
+    market: Pubkey,
+    book: Pubkey,
+    position: Pubkey,
+) -> (Instruction, Pubkey, Pubkey) {
     let price = 400_000u64;
     let order = pda(
         &EXCHANGE,
@@ -527,6 +508,140 @@ fn session_places_binary_order_and_only_a_fresh_passkey_withdraws() {
             order_id: 1,
         },
     ));
+    (trade, order, level)
+}
+
+/// A funded first trade uses one assertion for the deposit and session. The
+/// temporary key can initialize a position without a second assertion.
+#[test]
+fn one_approval_funds_the_trading_balance_and_starts_the_session() {
+    let mut f = Fixture::new();
+    let (verify, approval) = f.approve(
+        0,
+        outcomia_wallet::ENROLL,
+        wallet_seed(&f.salt, &f.public_key),
+    );
+    f.submit(&[verify, f.enrollment(approval)], false);
+    let setup = [f.init_cash(), f.deposit()];
+    let session = f.session.pubkey();
+    let expires_at = f.now() + 600;
+    let payload = outcomia_wallet::trade_funding_payload(
+        &session,
+        expires_at,
+        setup
+            .iter()
+            .map(|ix| setup_payload(&ix.data, ix.accounts.iter().skip(1).map(|key| &key.pubkey))),
+    );
+    let (verify, approval) = f.approve(1, outcomia_wallet::FUND_AND_AUTHORIZE_TRADES, payload);
+    let transaction = |f: &Fixture, funding: Vec<Vec<u8>>, expires_at| {
+        let mut call = instruction(
+            WALLET,
+            outcomia_wallet::accounts::PrepareWallet {
+                route: f.route(),
+                instructions: IX_SYSVAR,
+            },
+            outcomia_wallet::instruction::FundAndAuthorizeTrades {
+                session,
+                expires_at,
+                funding,
+                approval: approval.clone(),
+            },
+        );
+        call.accounts.extend(
+            setup
+                .iter()
+                .flat_map(|ix| ix.accounts.iter().skip(1).cloned()),
+        );
+        call
+    };
+    let data: Vec<_> = setup.iter().map(|ix| ix.data.clone()).collect();
+    let mut changed = data.clone();
+    changed[1][8] ^= 1;
+    f.reject(
+        &[verify.clone(), transaction(&f, changed, expires_at)],
+        false,
+        "InvalidAssertion",
+    );
+    f.reject(
+        &[
+            verify.clone(),
+            transaction(&f, data.clone(), expires_at + 1),
+        ],
+        false,
+        "InvalidSession",
+    );
+    assert!(f.svm.get_account(&f.collateral).is_none());
+    assert_eq!(f.tokens(f.wallet_token), 20_000_000);
+    let approved = transaction(&f, data, expires_at);
+    // The sponsored funding transaction may also include a rent transfer.
+    let rent = anchor_lang::solana_program::system_instruction::transfer(
+        &f.payer.pubkey(),
+        &f.authority,
+        1,
+    );
+    f.submit(&[rent, verify.clone(), approved.clone()], false);
+    let wallet: Wallet = f.read(f.wallet);
+    assert_eq!(wallet.nonce, 2);
+    assert_eq!(wallet.session, session);
+    assert_eq!(wallet.session_expires_at, expires_at);
+    assert_eq!(f.read::<AssetBalance>(f.collateral).free, 10_000_000);
+    assert_eq!(f.tokens(f.wallet_token), 10_000_000);
+    f.reject(&[verify, approved], false, "InvalidAssertion");
+
+    let init_position = |f: &Fixture, market, position| {
+        f.wrap_trade(instruction(
+            EXCHANGE,
+            outcomia::accounts::InitializePredictionPosition {
+                owner: f.authority,
+                market,
+                position,
+                system_program: system_program::ID,
+            },
+            outcomia::instruction::InitializePredictionPosition {},
+        ))
+    };
+    let (market, book, position) = binary_book(&mut f);
+    let init = init_position(&f, market, position);
+    f.submit(&[init.clone()], true);
+    assert_eq!(f.read::<PredictionPosition>(position).owner, f.authority);
+    let (bid, _, _) = first_bid(&f, market, book, position);
+    f.submit(&[bid], true);
+    let balance: AssetBalance = f.read(f.collateral);
+    assert_eq!((balance.free, balance.locked), (8_800_000, 1_200_000));
+    // The session cannot be used to move more collateral or withdraw it.
+    f.reject(&[f.wrap_trade(f.deposit())], true, "OperationUnavailable");
+    let mut clock = f.svm.get_sysvar::<Clock>();
+    clock.unix_timestamp = expires_at;
+    f.svm.set_sysvar(&clock);
+    f.reject(&[init], true, "InvalidSession");
+}
+
+#[test]
+fn session_places_binary_order_and_only_a_fresh_passkey_withdraws() {
+    let mut f = Fixture::new();
+    let (verify, approval) = f.approve(
+        0,
+        outcomia_wallet::ENROLL,
+        wallet_seed(&f.salt, &f.public_key),
+    );
+    f.submit(&[verify, f.enrollment(approval)], false);
+    f.prepare(1, f.init_cash());
+    f.prepare(2, f.deposit());
+
+    let (market, book, position) = binary_book(&mut f);
+    let init_position = instruction(
+        EXCHANGE,
+        outcomia::accounts::InitializePredictionPosition {
+            owner: f.authority,
+            market,
+            position,
+            system_program: system_program::ID,
+        },
+        outcomia::instruction::InitializePredictionPosition {},
+    );
+    f.prepare(3, init_position);
+
+    let (trade, order, level) = first_bid(&f, market, book, position);
     f.reject(std::slice::from_ref(&trade), true, "InvalidSession");
     let expires_at = f.now() + 300;
     let session = f.session.pubkey();

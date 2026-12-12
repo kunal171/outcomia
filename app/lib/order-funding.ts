@@ -16,9 +16,25 @@ import { assetBalancePda, assetCustody, sharedAccounts } from "./shared";
 /** Most collateral a buy can lock, in atoms: its limit for every contract
  * (fills happen at the limit or better) plus the taker fee, rounded up.
  * Sells lock contracts you hold, never collateral, so they need no deposit. */
-export function maxBuyCost(args: { price: BN; quantity: BN; feeBps: number }) {
-  const notional = args.price.mul(args.quantity);
-  return notional.add(notional.muln(args.feeBps).addn(9999).divn(10000));
+export function maxBuyCost({
+  price,
+  quantity,
+  feeBps,
+  maxFills = 1,
+}: {
+  price: BN;
+  quantity: BN;
+  feeBps: number;
+  maxFills?: number;
+}) {
+  const notional = price.mul(quantity);
+  const roundedFee = (amount: BN) => amount.muln(feeBps).addn(9999).divn(10000);
+  const fee = roundedFee(notional);
+  if (maxFills <= 1 || quantity.lten(1)) return notional.add(fee);
+  // Rounding per maker can cost one atom per extra fill. The fee also
+  // cannot exceed rounding each contract separately at the limit price.
+  const extra = BN.min(quantity, new BN(maxFills)).subn(1);
+  return notional.add(BN.min(fee.add(extra), roundedFee(price).mul(quantity)));
 }
 
 /** What an order needs on top of the free balance (`deposit`), and how much

@@ -164,20 +164,22 @@ export function WalletWorkspace() {
         <div className="wallet-page-heading">
           <div className="route-heading">
             <h1>{t("Wallet")}</h1>
+          </div>
+          <div className="wallet-heading-actions">
             {PASSKEYS_ENABLED && INDEXER_ENABLED && (
-              <Link className="ui-btn ui-btn-sm" href="/wallet/access">
+              <Link className="ui-btn ui-btn-primary" href="/wallet/access">
                 {t("Passkey settings")}
               </Link>
             )}
+            <button
+              className="ui-btn"
+              type="button"
+              disabled={!owner || pending}
+              onClick={() => setRevision((n) => n + 1)}
+            >
+              {pending ? t("Refreshing…") : t("Refresh balances")}
+            </button>
           </div>
-          <button
-            className="admin-action-button"
-            type="button"
-            disabled={!owner || pending}
-            onClick={() => setRevision((n) => n + 1)}
-          >
-            {pending ? t("Refreshing…") : t("Refresh balances")}
-          </button>
         </div>
         {!owner ? (
           <div className="access-card wallet-connect">

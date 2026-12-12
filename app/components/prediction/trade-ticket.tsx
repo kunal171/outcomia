@@ -23,6 +23,8 @@ export interface PredictionTradeTicketProps {
   connected: boolean;
   owner?: PublicKey;
   pendingLabel?: string;
+  submitLabel?: string;
+  review?: ReactNode;
   symbol: string;
   decimals: number;
   outcome: Outcome;
@@ -324,6 +326,7 @@ export function PredictionTradeTicket(props: PredictionTradeTicketProps) {
               </div>
             )}
           </dl>
+          {props.review}
           <button
             type="submit"
             className="prediction-submit"
@@ -331,7 +334,9 @@ export function PredictionTradeTicket(props: PredictionTradeTicketProps) {
           >
             {pending
               ? t(props.pendingLabel ?? "Confirm in wallet…")
-              : `${side === "bid" ? t("Buy") : t("Sell")} ${outcome.toUpperCase()}`}
+              : props.submitLabel
+                ? t(props.submitLabel)
+                : `${side === "bid" ? t("Buy") : t("Sell")} ${outcome.toUpperCase()}`}
           </button>
         </form>
       ) : (

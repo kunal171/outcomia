@@ -104,15 +104,24 @@ balances after it finalizes.
 
 ## Binary trading
 
-From **Wallet access**, open **Browse prediction markets**. On a public
-test USDC binary market, use **Enable mobile trading for 9 minutes** and
-approve with your passkey. The browser keeps the temporary
-signing key in memory. Reloading the page or signing out drops the key. Use
-**End trading session** to revoke the on-chain approval early.
+Open a public test USDC binary market and enter the order. If the mobile
+wallet has no active session on this device, submitting the order asks for
+one passkey approval and starts a session for up to 10 minutes. The browser
+keeps the temporary key in memory. Reloading the page or signing out drops
+the key. Use **End trading session** to revoke the on-chain approval early.
 
-Your first order in a market needs a separate passkey approval to create
-its position account. Place, match and cancel orders with the temporary key
-for the rest of the session. Wallet access shows the available collateral.
+With inline funding enabled, a buy that needs more collateral shows the
+exact top-up before asking for approval. The wallet moves that amount from
+its test USDC token account and starts the session in one transaction. The
+same session sets up the market position if needed and submits the order.
+Setup and order submission may use separate Solana transactions. If the
+order is rejected after the top-up finalizes, the funds stay available in
+the trading balance. Wallet access still supports manual deposits.
+
+Enable `APP_SMART_WALLET_INLINE_TRADING_ENABLED=true` after upgrading the
+wallet companion on the target network. That setting enables the combined
+funding approval and session-signed position setup. A combined funding
+approval counts toward both collateral and trading sponsorship limits.
 Users with both wallets can choose which wallet trades on the market.
 
 Set `APP_SMART_WALLET_TRADING_DAILY_LIMIT` on the indexer to enable

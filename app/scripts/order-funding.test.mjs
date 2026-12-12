@@ -23,6 +23,15 @@ test("the fee rounds up and a zero fee adds nothing", () => {
   assert.equal(maxBuyCost({ price: new BN(3), quantity: new BN(1), feeBps: 0 }).toString(), "3");
 });
 
+test("a sponsored buy covers separate fee rounding across makers", () => {
+  const order = { price: new BN(300), quantity: new BN(3), feeBps: 10, maxFills: 3 };
+  // Three one-contract fills pay one atom each, even though the combined fee rounds to one.
+  assert.equal(maxBuyCost(order).toString(), "903");
+  assert.equal(maxBuyCost({ ...order, quantity: new BN(2) }).toString(), "602");
+  assert.equal(maxBuyCost({ ...order, price: new BN(1_000) }).toString(), "3003");
+  assert.equal(maxBuyCost({ ...order, feeBps: 0 }).toString(), "900");
+});
+
 // The funding decisions and the wallet read, with the real module.
 import { loadTypeScript } from "./support/typescript.mjs";
 const funding = loadTypeScript(new URL("../lib/order-funding.ts", import.meta.url));
