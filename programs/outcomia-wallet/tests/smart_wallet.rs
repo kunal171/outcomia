@@ -866,3 +866,109 @@ fn falcon_wallet_requires_both_approvals_for_each_sensitive_action() {
     f.reject(&[falcon_budget(), correct], false, "InvalidFalconProof");
     assert_eq!(f.tokens(f.destination), amount);
 }
+
+#[test]
+fn mobile_claim_credits_only_free_resolved_contracts() {
+    let mut f = Fixture::new();
+    let (verify, approval) = f.approve(
+        0,
+        outcomia_wallet::ENROLL,
+        wallet_seed(&f.salt, &f.public_key),
+    );
+    f.submit(&[verify, f.enrollment(approval)], false);
+    f.prepare(1, f.init_cash());
+    f.prepare(2, f.deposit());
+
+    let (market, _, position) = binary_book(&mut f);
+    let (market_vault, _) = pda(&EXCHANGE, &[VAULT_SEED, market.as_ref(), f.mint.as_ref()]);
+    let (market_authority, _) = pda(&EXCHANGE, &[VAULT_AUTHORITY_SEED, market.as_ref()]);
+    let mut terms = f.read::<PredictionMarket>(market);
+    terms.status = PredictionStatus::Resolved;
+    terms.final_outcome = Some(PredictionResolution::Yes);
+    terms.collateral_vault = market_vault;
+    terms.yes_supply = 3;
+    terms.no_supply = 3;
+    terms.backing_reserve = 3_000_000;
+    store_exchange(&mut f.svm, market, terms);
+    store_token(
+        &mut f.svm,
+        market_vault,
+        f.mint,
+        market_authority,
+        3_000_000,
+    );
+    let (_, bump) = pda(
+        &EXCHANGE,
+        &[
+            PREDICTION_POSITION_SEED,
+            market.as_ref(),
+            f.authority.as_ref(),
+        ],
+    );
+    store_exchange(
+        &mut f.svm,
+        position,
+        PredictionPosition {
+            market,
+            owner: f.authority,
+            collateral_free: 0,
+            collateral_locked: 0,
+            yes_free: 2,
+            yes_locked: 1,
+            no_free: 1,
+            no_locked: 0,
+            bump,
+        },
+    );
+
+    let exchange = instruction(
+        EXCHANGE,
+        outcomia::accounts::SharedPredictionCustody {
+            owner: f.authority,
+            market,
+            position,
+            mint: f.mint,
+            asset_balance: f.collateral,
+            asset_authority: f.vault_authority,
+            asset_vault: f.vault,
+            market_authority,
+            market_vault,
+            token_program: TOKEN,
+        },
+        outcomia::instruction::RedeemPrediction { yes: 2, no: 1 },
+    );
+    let payload = setup_payload(
+        &exchange.data,
+        exchange.accounts.iter().skip(1).map(|meta| &meta.pubkey),
+    );
+    let (verify, approval) = f.approve(3, outcomia_wallet::PREPARE_WALLET, payload);
+    let mut redeem = instruction(
+        WALLET,
+        outcomia_wallet::accounts::PrepareWallet {
+            route: f.route(),
+            instructions: IX_SYSVAR,
+        },
+        outcomia_wallet::instruction::PrepareWallet {
+            data: exchange.data,
+            approval,
+        },
+    );
+    redeem
+        .accounts
+        .extend(exchange.accounts.into_iter().skip(1));
+
+    let mut changed = redeem.clone();
+    // After the 8-byte discriminator and 4-byte Vec length, the CPI starts
+    // with its own discriminator followed by the little-endian YES quantity.
+    changed.data[8 + 4 + 8] = 3;
+    f.reject(&[verify.clone(), changed], false, "InvalidAssertion");
+    f.submit(&[verify.clone(), redeem.clone()], false);
+    let claims = f.read::<PredictionPosition>(position);
+    assert_eq!(
+        (claims.yes_free, claims.yes_locked, claims.no_free),
+        (0, 1, 0)
+    );
+    assert_eq!(f.read::<AssetBalance>(f.collateral).free, 12_000_000);
+    assert_eq!(f.tokens(market_vault), 1_000_000);
+    f.reject(&[verify, redeem], false, "InvalidAssertion");
+}
