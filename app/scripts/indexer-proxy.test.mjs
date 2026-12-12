@@ -44,24 +44,34 @@ test("sends nothing without a secret or a client IP", () => {
 });
 
 
+const { publicRequestOrigin } = loadTypeScript(new URL("../lib/request-origin.ts", import.meta.url));
+
 test("uses the public HTTPS origin for smart-wallet GETs behind a reverse proxy", () => {
   const url = "http://localhost:3195/api/indexer/auth/smart-wallet";
   assert.equal(
-    loaded.indexerRequestOrigin(new Request(url, {
+    publicRequestOrigin(new Request(url, {
       headers: { Host: "outcomia.example", "X-Forwarded-Proto": "https" },
     })),
     "https://outcomia.example",
   );
-  assert.equal(loaded.indexerRequestOrigin(new Request(url)), "http://localhost:3195");
+  assert.equal(publicRequestOrigin(new Request(url)), "http://localhost:3195");
 });
 
-test("still requires a matching browser origin for indexer POSTs", () => {
-  const url = "http://localhost:3195/api/indexer/auth/smart-wallet/enroll";
-  const originFor = (origin) => loaded.indexerRequestOrigin(new Request(url, {
+
+test("rejects mismatched or absent browser origins on indexer POSTs", async () => {
+  const url = "http://localhost:3195/api/indexer/auth/challenge";
+  const params = Promise.resolve({ path: ["auth", "challenge"] });
+  for (const origin of ["https://unrelated.example", "http://outcomia.example", ""]) {
+    const request = new Request(url, {
+      method: "POST",
+      headers: { Host: "outcomia.example", Origin: origin, "X-Forwarded-Proto": "https" },
+    });
+    assert.equal((await loaded.proxyIndexerRequest(request, { params })).status, 403);
+  }
+  const matching = new Request(url, {
     method: "POST",
-    headers: { Host: "outcomia.example", Origin: origin, "X-Forwarded-Proto": "https" },
-  }));
-  assert.equal(originFor("https://outcomia.example"), "https://outcomia.example");
-  assert.equal(originFor("https://unrelated.example"), null);
-  assert.equal(originFor(""), null);
+    headers: { Host: "outcomia.example", Origin: "https://outcomia.example", "X-Forwarded-Proto": "https" },
+  });
+  // The test environment has no indexer URL. A matching origin reaches that check.
+  assert.equal((await loaded.proxyIndexerRequest(matching, { params })).status, 503);
 });

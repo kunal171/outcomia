@@ -1,3 +1,5 @@
+import { publicRequestOrigin } from "./request-origin";
+
 /** Server-side RPC forwarding. The upstream URL/key never becomes response data.
  * Small bounds protect the research endpoint; the per-instance limiter is not a
  * distributed quota. Signed broadcasts are forwarded once, without retry; a
@@ -142,14 +144,8 @@ export async function handleRpcProxy(
 ): Promise<Response> {
   if (request.method !== "POST") return reply(405, "POST required");
   const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin)
-        return reply(403, "Origin not allowed");
-    } catch {
-      return reply(403, "Origin not allowed");
-    }
-  }
+  if (origin && origin !== publicRequestOrigin(request))
+    return reply(403, "Origin not allowed");
   if (!request.headers.get("content-type")?.includes("application/json"))
     return reply(415, "JSON required");
   const current = Math.floor(Date.now() / 10_000);

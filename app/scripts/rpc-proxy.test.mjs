@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import { loadTypeScript } from "./support/typescript.mjs";
 const module = { exports: {} };
 runInNewContext(
   ts.transpileModule(
@@ -17,6 +18,10 @@ runInNewContext(
   {
     module,
     exports: module.exports,
+    require(name) {
+      assert.equal(name, "./request-origin");
+      return loadTypeScript(new URL("../lib/request-origin.ts", import.meta.url));
+    },
     Response,
     Request,
     TextDecoder,
@@ -65,6 +70,24 @@ test("forwards the RPC body once while keeping the private endpoint out of the r
   assert.equal((await r.json()).result, 123);
   assert.equal(count, 1);
 });
+test("accepts the public browser origin when Next sits behind a TLS proxy", async () => {
+  const r = await handleRpcProxy(new Request("http://127.0.0.1:3195/api/solana", {
+    method: "POST",
+    headers: {
+      Host: "outcomia.example",
+      Origin: "https://outcomia.example",
+      "X-Forwarded-Proto": "https",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getBalance", params: [programId] }),
+  }), {
+    endpoint,
+    programId,
+    fetcher: async () => Response.json({ jsonrpc: "2.0", id: 1, result: 123 }),
+  });
+  assert.equal(r.status, 200);
+});
+
 test("signed broadcasts are forwarded once, with no server retry", async () => {
   let count = 0;
   const r = await handleRpcProxy(
