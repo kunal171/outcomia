@@ -2674,5 +2674,9 @@
   "View claim transaction ↗": "दावे का लेनदेन देखें ↗",
   "Waiting for passkey approval and Solana confirmation…": "पासकी की मंज़ूरी और Solana की पुष्टि की प्रतीक्षा है…",
   "Wallet access": "वॉलेट ऐक्सेस",
-  "{value0} contracts were not posted. Refresh the book before continuing.": "{value0} कॉन्ट्रैक्ट के ऑर्डर दर्ज नहीं हुए। आगे बढ़ने से पहले ऑर्डर बुक रीफ़्रेश करें।"
+  "{value0} contracts were not posted. Refresh the book before continuing.": "{value0} कॉन्ट्रैक्ट के ऑर्डर दर्ज नहीं हुए। आगे बढ़ने से पहले ऑर्डर बुक रीफ़्रेश करें।",
+  "Continue with a passkey": "पासकी से जारी रखें",
+  "Connect a Solana wallet or use a passkey.": "Solana वॉलेट कनेक्ट करें या पासकी का इस्तेमाल करें।",
+  "Passkey settings": "पासकी की सेटिंग",
+  "Enter app": "ऐप खोलें"
 }

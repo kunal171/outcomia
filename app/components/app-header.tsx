@@ -12,7 +12,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { SharedWalletButton } from "./network-wallet-provider";
-import { WalletSessionStatus } from "./wallet-session-provider";
+import { WalletSessionStatus, useWalletSession } from "./wallet-session-provider";
 import { DisplayPreferences } from "./display-preferences";
 import { BrandMark, OutcomiaBrand } from "./workspace-brand";
 export { OutcomiaBrand } from "./workspace-brand";
@@ -107,6 +107,9 @@ export function AppHeader() {
 
   const pathname = usePathname();
   const owner = useWallet().publicKey?.toBase58() ?? null;
+  const user = useWalletSession()?.user;
+  const mobileSession = !owner && user?.hasPasskey && user.signedInWith === "passkey";
+  const walletPage = mobileSession ? "/wallet/access" : "/wallet";
   const waiting = useWaitingChallenges(owner);
   const { role, loading } = useProtocolRole();
   const roleLabel = loading ? "Checking role" : roleLabels[role];
@@ -207,10 +210,10 @@ export function AppHeader() {
         pathname.startsWith("/d/"),
     },
     {
-      href: "/wallet",
+      href: walletPage,
       label: "Wallet",
       icon: "wallet",
-      active: pathname === "/wallet",
+      active: pathname === walletPage,
     },
     {
       href: "/leaderboard",
@@ -435,7 +438,11 @@ export function AppHeader() {
           </span>
           <DisplayPreferences />
           <WalletSessionStatus />
-          <SharedWalletButton />
+          {mobileSession ? (
+            <Link className="ui-btn ui-btn-sm" href="/wallet/access">
+              {t("Passkey settings")}
+            </Link>
+          ) : <SharedWalletButton />}
         </div>
       </header>
       <dialog

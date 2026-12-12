@@ -164,7 +164,11 @@ export function WalletWorkspace() {
         <div className="wallet-page-heading">
           <div className="route-heading">
             <h1>{t("Wallet")}</h1>
-            {PASSKEYS_ENABLED && INDEXER_ENABLED && <Link href="/wallet/access">Wallet access</Link>}
+            {PASSKEYS_ENABLED && INDEXER_ENABLED && (
+              <Link className="ui-btn ui-btn-sm" href="/wallet/access">
+                {t("Passkey settings")}
+              </Link>
+            )}
           </div>
           <button
             className="admin-action-button"

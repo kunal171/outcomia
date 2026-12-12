@@ -2674,5 +2674,9 @@
   "View claim transaction ↗": "Ver a transação de resgate ↗",
   "Waiting for passkey approval and Solana confirmation…": "Aguardando a aprovação com chave de acesso e a confirmação da Solana…",
   "Wallet access": "Acesso à carteira",
-  "{value0} contracts were not posted. Refresh the book before continuing.": "{value0} contratos não foram inseridos. Atualize o livro de ordens antes de continuar."
+  "{value0} contracts were not posted. Refresh the book before continuing.": "{value0} contratos não foram inseridos. Atualize o livro de ordens antes de continuar.",
+  "Continue with a passkey": "Continuar com uma chave de acesso",
+  "Connect a Solana wallet or use a passkey.": "Conecte uma carteira Solana ou use uma chave de acesso.",
+  "Passkey settings": "Configurações de chaves de acesso",
+  "Enter app": "Entrar no aplicativo"
 }
