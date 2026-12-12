@@ -1,4 +1,4 @@
-import { BN } from "@anchor-lang/core";
+import { BN, type Program } from "@anchor-lang/core";
 import {
   PublicKey,
   Transaction,
@@ -6,9 +6,13 @@ import {
 } from "@solana/web3.js";
 import {
   deriveClubPredictionMarketPda,
+  derivePredictionPositionPda,
   type PredictionMarketAccount,
   type PredictionPositionAccount,
 } from "./prediction";
+
+import { deriveVaultAuthorityPda, TOKEN_PROGRAM_ID } from "./outcomia";
+import { assetAuthorityPda, assetBalancePda, assetVaultPda } from "./shared";
 
 /** What a final binary market pays for a position's free contracts, in
  * collateral base units: YES pays yes × payout, NO pays no × payout, Invalid
@@ -46,6 +50,27 @@ export interface Claim {
   decimals: number;
   /** Some contracts sit in open orders and are not part of this claim. */
   locked: boolean;
+}
+
+export function publicBinaryClaimInstruction(
+  program: Program,
+  owner: PublicKey,
+  claim: Pick<Claim, "market" | "mint" | "vault" | "yes" | "no">,
+) {
+  return program.methods.redeemPrediction(claim.yes, claim.no)
+    .accountsStrict({
+      owner,
+      market: claim.market,
+      position: derivePredictionPositionPda(claim.market, owner),
+      mint: claim.mint,
+      assetBalance: assetBalancePda(owner, claim.mint),
+      assetAuthority: assetAuthorityPda(claim.mint),
+      assetVault: assetVaultPda(claim.mint),
+      marketAuthority: deriveVaultAuthorityPda(claim.market),
+      marketVault: claim.vault,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .instruction();
 }
 
 /** Positions in final markets that pay something now. Redeeming takes every

@@ -24,6 +24,7 @@ const path = "smart-wallet/trading";
 
 export type MobileTrading = {
   sponsorEnabled: boolean;
+  collateralSponsorEnabled?: boolean;
   wallet: string;
   program: string;
   authority: string;

@@ -73,8 +73,8 @@ indexer builds both requests from the verified mobile wallet and checks the
 Solana wallet nonce before submitting the transaction.
 
 Set `APP_SMART_WALLET_COLLATERAL_DAILY_LIMIT` on the indexer to enable these
-sponsored transactions. This rolling 24-hour cap covers setup, deposits, and
-withdrawals separately from enrollment. The sponsor pays the network fee and
+sponsored transactions. This rolling 24-hour cap covers setup, deposits,
+claims and withdrawals separately from enrollment. The sponsor pays the network fee and
 rent for new accounts. Leave the setting empty for read-only balance display.
 Falcon-enabled wallets require a separate signing flow.
 
@@ -108,6 +108,17 @@ sponsorship. It caps session changes, position setup and order submissions
 in a rolling 24-hour window. The sponsor pays transaction fees and the rent
 needed for supported accounts. The browser checks the quoted order before
 signing it, and the indexer binds sponsorship to that exact transaction.
+
+## Claim a resolved binary payout
+
+In **Your position** on a finalized public test USDC binary market, the
+mobile wallet shows the payout available from free contracts. Select
+**Claim** and approve the exact YES and NO counts with your passkey.
+The payout goes to the trading balance and can be withdrawn from
+**Wallet access**. Cancel open orders to free any locked contracts first.
+
+Claims use collateral sponsorship and
+`NEXT_PUBLIC_PREDICTION_RESOLUTION_ENABLED=true`.
 
 ## Falcon-512 mode
 

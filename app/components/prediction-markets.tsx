@@ -520,6 +520,7 @@ export function PredictionMarkets({
                 kind="prediction"
                 refreshKey={refresh}
                 view="orders"
+                binaryMarket={market}
                 browserPosition={
                   <PredictionSettlement
                     view="position"

@@ -60,7 +60,7 @@ import {
   transactionExplorerUrl,
   getOutcomiaAccounts,
 } from "../lib/outcomia";
-import { derivePredictionPositionPda } from "../lib/prediction";
+import { derivePredictionPositionPda, type PredictionMarketAccount } from "../lib/prediction";
 import {
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
@@ -83,6 +83,7 @@ interface Props {
   view?: "all" | "trade" | "orders";
   refreshKey?: number;
   browserPosition?: ReactNode;
+  binaryMarket?: PredictionMarketAccount;
   market: PublicKey;
   onChanged?: () => void;
   tradingOpen: boolean;
@@ -143,7 +144,10 @@ function Market(props: Props) {
   const mobile = useMobileTrading(connection,
     props.kind === "prediction" && !props.club && props.quoteMint.toBase58() === TEST_USDC_MINT);
   const [preferMobile, setPreferMobile] = useState(false);
-  const mobileAvailable = !!mobile.wallet?.sponsorEnabled && !mobile.wallet.hybrid;
+  const [claiming, setClaiming] = useState(false);
+  const mobileAvailable = !!mobile.wallet && !mobile.wallet.hybrid && (
+    mobile.wallet.sponsorEnabled || (props.view === "orders" && !!mobile.wallet.collateralSponsorEnabled)
+  );
   const mobileSelected = mobileAvailable && (!wallet || preferMobile);
   const owner = mobileSelected && mobile.wallet ? new PublicKey(mobile.wallet.authority) : wallet?.publicKey;
   // Live updates (and the parent's refreshKey) reload in the background:
@@ -451,7 +455,7 @@ function Market(props: Props) {
     }
   }
   async function transactMobile(order?: PublicKey) {
-    if (!mobile.profile || !owner || pending || mobile.busy) return;
+    if (!mobile.profile || !owner || pending || claiming || mobile.busy) return;
     setPending(true);
     setIssue(null);
     setSignature(null);
@@ -512,14 +516,15 @@ function Market(props: Props) {
   const walletChoice = wallet && mobileAvailable && (
     <label className="prediction-funding">
       {t("Trading wallet")}
-      <select value={mobileSelected ? "mobile" : "browser"} disabled={pending || mobile.busy}
+      <select value={mobileSelected ? "mobile" : "browser"} disabled={pending || claiming || mobile.busy}
         onChange={(event) => setPreferMobile(event.target.value === "mobile")}>
         <option value="browser">{t("Browser wallet")}</option>
         <option value="mobile">{t("Mobile wallet")}</option>
       </select>
     </label>
   );
-  const mobileControls = mobileSelected && <MobileTradingControls trading={mobile} pending={pending} />;
+  const mobileControls = mobileSelected && mobile.wallet?.sponsorEnabled
+    && <MobileTradingControls trading={mobile} pending={pending || claiming} />;
 
   // Club books are created with their market; there is nothing to set up here.
   const canSetup =
@@ -551,7 +556,7 @@ function Market(props: Props) {
       snapshot={snapshot}
       loaded={loaded}
       owner={owner}
-      pending={pending || (mobileSelected && (mobile.busy || !mobile.signer))}
+      pending={pending || claiming || (mobileSelected && (mobile.busy || !mobile.signer))}
       decimals={props.quoteDecimals}
       quantityDecimals={props.kind === "prediction" ? 0 : props.baseDecimals!}
       symbol={props.quoteSymbol}
@@ -598,8 +603,17 @@ function Market(props: Props) {
           <MobilePositionSummary
             key={mobile.wallet.authority}
             market={props.market.toBase58()}
-            authority={mobile.wallet.authority}
+            wallet={mobile.wallet}
+            terms={props.binaryMarket}
+            decimals={props.quoteDecimals}
+            symbol={props.quoteSymbol}
             refresh={revision + (props.refreshKey ?? 0)}
+            busy={pending || mobile.busy}
+            onWorking={setClaiming}
+            onClaimed={() => {
+              setRevision((value) => value + 1);
+              props.onChanged?.();
+            }}
           />
         ) : props.browserPosition}
         {openOrders}

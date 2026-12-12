@@ -14,7 +14,6 @@ import {
   type TransactionInstruction,
 } from "@solana/web3.js";
 import {
-  deriveVaultAuthorityPda,
   getOutcomiaProgram,
   TOKEN_PROGRAM_ID,
 } from "../lib/outcomia";
@@ -22,10 +21,8 @@ import { derivePredictionPositionPda } from "../lib/prediction";
 import {
   PREDICTION_RESOLUTION_ENABLED,
   SHARED_BALANCES_ENABLED,
-  assetAuthorityPda,
   assetBalancePda,
   assetCustody,
-  assetVaultPda,
   sharedAccounts,
 } from "../lib/shared";
 import {
@@ -36,6 +33,7 @@ import { readableAmount } from "../lib/market-display";
 import {
   claimsFrom,
   packInstructions,
+  publicBinaryClaimInstruction,
   type Claim,
   type ClaimSource,
 } from "../lib/claims";
@@ -62,21 +60,7 @@ async function redeemInstruction(
       claim.no,
     );
   }
-  return p.methods
-    .redeemPrediction(claim.yes, claim.no)
-    .accountsPartial({
-      owner,
-      market: claim.market,
-      position,
-      mint: claim.mint,
-      assetBalance: assetBalancePda(owner, claim.mint),
-      assetAuthority: assetAuthorityPda(claim.mint),
-      assetVault: assetVaultPda(claim.mint),
-      marketAuthority: deriveVaultAuthorityPda(claim.market),
-      marketVault: claim.vault,
-      tokenProgram: TOKEN_PROGRAM_ID,
-    })
-    .instruction();
+  return publicBinaryClaimInstruction(p, owner, claim);
 }
 
 function short(key: PublicKey) {

@@ -19,6 +19,7 @@ const paths = new Set([
   ...(smartWalletsEnabled ? [
     "auth/smart-wallet/enroll", "auth/smart-wallet/enroll/options",
     "auth/smart-wallet/collateral", "auth/smart-wallet/collateral/options",
+    "auth/smart-wallet/redeem", "auth/smart-wallet/redeem/options",
     "auth/smart-wallet/withdraw", "auth/smart-wallet/withdraw/options",
     "auth/smart-wallet/trading", "auth/smart-wallet/trading/options",
     "auth/smart-wallet/trading/order", "auth/smart-wallet/trading/order/quote",
