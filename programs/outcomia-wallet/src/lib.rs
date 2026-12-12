@@ -31,6 +31,7 @@ pub const WITHDRAW: u8 = 4;
 pub const ENABLE_FALCON: u8 = 5;
 pub const SELECT_FALCON: u8 = 6;
 pub const WITHDRAW_TOKENS: u8 = 7;
+pub const FUND_AND_AUTHORIZE_TRADES: u8 = 8;
 
 /// A salt permits more than one wallet per credential. Including the original
 /// key in the seed binds enrollment to its owner, even before the account exists.
@@ -40,6 +41,29 @@ pub fn wallet_seed(salt: &[u8; 32], key: &[u8; 33]) -> [u8; 32] {
 
 pub fn session_payload(session: &Pubkey, expires_at: i64) -> [u8; 32] {
     hashv(&[session.as_ref(), &expires_at.to_le_bytes()]).to_bytes()
+}
+
+/// Commits to the session and each approved exchange instruction in order.
+pub fn trade_funding_payload(
+    session: &Pubkey,
+    expires_at: i64,
+    funding: impl IntoIterator<Item = [u8; 32]>,
+) -> [u8; 32] {
+    funding
+        .into_iter()
+        .fold(session_payload(session, expires_at), |payload, plan| {
+            hashv(&[&payload, &plan]).to_bytes()
+        })
+}
+
+fn validate_session(session: Pubkey, expires_at: i64, now: i64) -> Result<()> {
+    require!(
+        session != Pubkey::default()
+            && expires_at > now
+            && expires_at <= now.saturating_add(SESSION_MAX_SECONDS),
+        WalletError::InvalidSession
+    );
+    Ok(())
 }
 
 /// Binds both the token account and its current owner to the approved amount.
@@ -158,7 +182,12 @@ pub mod outcomia_wallet {
             require!(
                 matches!(
                     action,
-                    AUTHORIZE_TRADES | REVOKE_TRADES | PREPARE_WALLET | WITHDRAW | WITHDRAW_TOKENS
+                    AUTHORIZE_TRADES
+                        | REVOKE_TRADES
+                        | PREPARE_WALLET
+                        | WITHDRAW
+                        | WITHDRAW_TOKENS
+                        | FUND_AND_AUTHORIZE_TRADES
                 ),
                 WalletError::OperationUnavailable
             );
@@ -210,12 +239,7 @@ pub mod outcomia_wallet {
         approval: PasskeyApproval,
     ) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
-        require!(
-            session != Pubkey::default()
-                && expires_at > now
-                && expires_at <= now.saturating_add(SESSION_MAX_SECONDS),
-            WalletError::InvalidSession
-        );
+        validate_session(session, expires_at, now)?;
         let wallet = &mut ctx.accounts.wallet;
         wallet.approve(
             &ctx.accounts.instructions,
@@ -224,6 +248,52 @@ pub mod outcomia_wallet {
             &session_payload(&session, expires_at),
             now,
         )?;
+        wallet.session = session;
+        wallet.session_expires_at = expires_at;
+        Ok(())
+    }
+
+    /// Moves the exact approved collateral and grants the session atomically.
+    /// Allows a deposit, optionally preceded by initial exchange balance setup.
+    pub fn fund_and_authorize_trades<'info>(
+        ctx: Context<'info, PrepareWallet<'info>>,
+        session: Pubkey,
+        expires_at: i64,
+        funding: Vec<Vec<u8>>,
+        approval: PasskeyApproval,
+    ) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        validate_session(session, expires_at, now)?;
+        exchange::verify_trade_funding(&funding, ctx.remaining_accounts.len())?;
+        let groups = ctx
+            .remaining_accounts
+            .chunks_exact(exchange::FUNDING_ACCOUNTS);
+        let payload = trade_funding_payload(
+            &session,
+            expires_at,
+            funding.iter().zip(groups.clone()).map(|(data, accounts)| {
+                setup_payload(data, accounts.iter().map(|account| account.key))
+            }),
+        );
+
+        let wallet = &mut ctx.accounts.route.wallet;
+        wallet.approve(
+            &ctx.accounts.instructions,
+            &approval,
+            FUND_AND_AUTHORIZE_TRADES,
+            &payload,
+            now,
+        )?;
+        for (data, accounts) in funding.into_iter().zip(groups) {
+            exchange::invoke(
+                &wallet.key(),
+                ctx.bumps.route.authority,
+                ctx.accounts.route.authority.to_account_info(),
+                ctx.accounts.route.outcomia_program.to_account_info(),
+                accounts,
+                data,
+            )?;
+        }
         wallet.session = session;
         wallet.session_expires_at = expires_at;
         Ok(())
