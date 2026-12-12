@@ -383,6 +383,8 @@ export async function buildSharedTrade(
   prefix: TransactionInstruction[] = [],
   complement = COMPLEMENTARY_MATCHING_ENABLED,
   club?: ClubTrading | null,
+  fits = (instructions: TransactionInstruction[]) =>
+    Promise.resolve(fitsPacket(instructions, owner)),
 ) {
   if (club?.membersOnly && !club.members.has(owner.toBase58()))
     throw new Error("Only club members can trade in this market");
@@ -559,7 +561,7 @@ export async function buildSharedTrade(
             }),
           )
           .instruction();
-    if (!fitsPacket([...prefix, ...instructions, ix], owner)) {
+    if (!(await fits([...prefix, ...instructions, ix]))) {
       packetFull = true;
       break;
     }
@@ -633,7 +635,7 @@ export async function buildSharedTrade(
         }),
       )
       .instruction();
-    if (fitsPacket([...prefix, ...instructions, ix], owner))
+    if (await fits([...prefix, ...instructions, ix]))
       instructions.push(ix);
     else unposted = true;
   }

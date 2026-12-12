@@ -725,6 +725,7 @@ mod profiles_and_leaderboards {
                 id: ids[wallet].clone(),
                 wallet: Some(wallet.into()),
                 parties: vec![],
+                has_passkey: false,
             })
         };
 
@@ -806,7 +807,7 @@ mod profiles_and_leaderboards {
                 async_graphql::Request::new(
                     "mutation{updateProfile(input:{username:\"carol\",displayName:\"Carol\",bio:\"\",avatarHue:5,showOnLeaderboards:true}){wallet username cantonParties}}",
                 )
-                .data(Some(User { id, wallet: None, parties: vec![party.into()] }))
+                .data(Some(User { id, wallet: None, parties: vec![party.into()], has_passkey: false }))
                 .data(SameOrigin(true)),
             )
             .await;

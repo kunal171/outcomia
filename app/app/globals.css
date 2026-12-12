@@ -3092,3 +3092,60 @@ body:has(.prediction-guide[open]) {
 .market-traders-result { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-small); }
 .lb-table .market-traders-holding { min-width: 14ch; max-width: 26ch; color: var(--muted); font-size: var(--text-small); white-space: normal; }
 @media (max-width: 640px) { .market-traders .market-traders-holding, .market-traders .lb-num small { display: none; } }
+
+.passkey-access {
+  max-width: 36rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.passkey-access h1 {
+  margin-top: 0;
+}
+
+.passkey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.passkey-signout {
+  display: block;
+  margin-top: 1rem;
+}
+
+.passkey-mobile-wallet {
+  margin-block: 1rem;
+  padding-block: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.mobile-wallet-funding {
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+
+.mobile-wallet-funding h3 {
+  margin: 0;
+}
+
+.mobile-wallet-funding-form {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.mobile-wallet-funding-form label {
+  display: grid;
+  flex: 1 1 8rem;
+  gap: 0.25rem;
+}
+
+.mobile-wallet-funding-form input,
+.mobile-wallet-funding-form select {
+  min-width: 0;
+  padding: 0.5rem 0.625rem;
+}

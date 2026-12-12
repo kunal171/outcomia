@@ -1,7 +1,10 @@
 "use client";
+import { PASSKEYS_ENABLED } from "../lib/auth/passkey";
 import { APP_HOME } from "../lib/routes";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { callWalletAuth, type WalletUser } from "../lib/auth/client";
+import { INDEXER_ENABLED } from "../lib/graphql/client";
 import { usePathname, useRouter } from "next/navigation";
 import { OutcomiaBrand } from "./workspace-brand";
 import { DisplayPreferences } from "./display-preferences";
@@ -53,7 +56,14 @@ const OPEN_ROUTES = new Set([
   "/terms",
   "/contact",
 ]);
+const isPasskeyRoute = (path: string) =>
+  PASSKEYS_ENABLED && (path === "/wallet/access" || path === "/sign-in/passkey");
+const isMobileMarketRoute = (path: string) =>
+  PASSKEYS_ENABLED && INDEXER_ENABLED
+  && process.env.NEXT_PUBLIC_SMART_WALLETS_ENABLED === "true"
+  && (path === "/predictions" || /^\/predictions\/[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(path));
 const isOpenRoute = (path: string) =>
+  isPasskeyRoute(path) ||
   OPEN_ROUTES.has(path) ||
   path.startsWith("/gameday/match/") ||
   path.startsWith("/c/") ||
@@ -76,16 +86,36 @@ function WalletBoundary({ children }: { children: ReactNode }) {
   const cantonRoute =
     pathname === "/canton/markets" || pathname.startsWith("/canton/");
   const open = isOpenRoute(pathname);
+  const verifyPasskey = ready && !busy && !chain && isMobileMarketRoute(pathname);
+  const [passkey, setPasskey] = useState<boolean>();
+  useEffect(() => {
+    if (!verifyPasskey) {
+      setPasskey(undefined);
+      return;
+    }
+    const controller = new AbortController();
+    void callWalletAuth<WalletUser | null>("me", undefined, controller.signal)
+      .then((profile) => {
+        if (!controller.signal.aborted) {
+          setPasskey(profile?.signedInWith === "passkey" && profile.hasPasskey === true);
+        }
+      })
+      .catch(() => { if (!controller.signal.aborted) setPasskey(false); });
+    return () => controller.abort();
+  }, [verifyPasskey]);
+  const passkeyMarkets = verifyPasskey && passkey === true;
+  const checkingPasskey = verifyPasskey && passkey === undefined;
   const destination = chain === "canton" ? "/canton/markets" : "/predictions";
   const allowed =
     chain === "canton"
       ? cantonRoute
-      : chain === "solana" && !cantonRoute && pathname !== APP_HOME;
+      : passkeyMarkets || (chain === "solana" && !cantonRoute && pathname !== APP_HOME);
   useEffect(() => {
-    if (!ready || busy || open) return;
+    if (!ready || busy || open || checkingPasskey || passkeyMarkets) return;
     if (chain && !allowed) router.replace(destination);
     else if (!chain && pathname !== APP_HOME) router.replace(APP_HOME);
-  }, [chain, ready, busy, open, allowed, destination, pathname, router]);
+  }, [chain, ready, busy, open, allowed, destination, pathname, router, checkingPasskey, passkeyMarkets]);
+  if (isPasskeyRoute(pathname) && chain !== "solana") return <>{children}</>;
   if ((pathname === APP_HOME || open) && !chain) return <>{children}</>;
   if (!ready || busy || !allowed)
     return (
@@ -93,7 +123,7 @@ function WalletBoundary({ children }: { children: ReactNode }) {
         {t("Checking wallet…")}
       </main>
     );
-  if (chain === "solana")
+  if (chain === "solana" || passkeyMarkets)
     return (
       <SolanaWorkspaceProvider>
         <WalletSessionProvider>

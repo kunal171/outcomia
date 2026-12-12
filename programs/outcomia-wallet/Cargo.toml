@@ -1,0 +1,46 @@
+[package]
+name = "outcomia-wallet"
+version = "0.1.0"
+description = "Passkey-authorized Solana smart wallets for Outcomia"
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "outcomia_wallet"
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = "1.2.0"
+anchor-spl = { version = "1.2.0", default-features = false, features = ["token"] }
+base64 = { version = "=0.22.1", default-features = false }
+serde = { version = "=1.0.230", default-features = false, features = ["derive"] }
+serde_json = { version = "=1.0.157", default-features = false, features = ["alloc"] }
+solana-falcon512 = "=0.2.1"
+solana-instructions-sysvar = "=3.0.1"
+solana-sha256-hasher = "=3.1.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
+
+[dev-dependencies]
+falcon-rust = "=0.3.1"
+outcomia = { path = "../outcomia", features = ["no-entrypoint"] }
+litesvm = { version = "=0.16.0", features = ["precompiles"] }
+openssl = "=0.10.81"
+solana-account = "=4.3.2"
+solana-keypair = "=3.1.2"
+solana-message = "=4.4.1"
+solana-secp256r1-program = "=3.0.0"
+solana-signer = "=3.0.1"
+solana-transaction = "=4.1.6"
+wincode = "=0.5.5"

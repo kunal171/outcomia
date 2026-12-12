@@ -7,14 +7,16 @@ export type WalletUser = {
   wallet: string | null;
   /** Canton parties proven on the ledger. */
   parties: string[];
+  hasPasskey?: boolean;
   /** How this browser's session was proven (absent on sign-in responses). */
-  signedInWith?: "solana" | "canton";
+  signedInWith?: "solana" | "canton" | "passkey";
 };
 
 export async function callWalletAuth<T>(
   path: string,
   body?: unknown,
   signal?: AbortSignal,
+  timeoutMs = 5000,
 ): Promise<T> {
   let response: Response;
   try {
@@ -25,7 +27,7 @@ export async function callWalletAuth<T>(
       credentials: "same-origin",
       cache: "no-store",
       signal: AbortSignal.any([
-        AbortSignal.timeout(5000),
+        AbortSignal.timeout(timeoutMs),
         ...(signal ? [signal] : []),
       ]),
     });

@@ -20,6 +20,7 @@ import {
   callWalletAuth as call,
   type WalletUser as User,
 } from "../lib/auth/client";
+import { clearMobileTradingKey } from "../lib/smart-wallet/session-key";
 type Session = {
   user: User | null;
   busy: boolean;
@@ -49,6 +50,11 @@ export function WalletSessionProvider({ children }: { children: ReactNode }) {
     [deferred, setDeferred] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null);
+  const previousProfile = useRef<string>(undefined);
+  useEffect(() => {
+    if (previousProfile.current && previousProfile.current !== user?.id) clearMobileTradingKey();
+    previousProfile.current = user?.id;
+  }, [user?.id]);
   const signIn = useCallback(async () => {
     if (!INDEXER_ENABLED || !address) return;
     const current = ++generation.current;
@@ -72,7 +78,11 @@ export function WalletSessionProvider({ children }: { children: ReactNode }) {
       const session = await call<User | null>("me", undefined, request.signal);
       assertCurrent();
       // A Canton-only session stays; the profile page offers to link this wallet.
-      if (session && (session.wallet === address || (CANTON_ENABLED && session.wallet === null))) {
+      if (session && (
+        session.wallet === address ||
+        session.signedInWith === "passkey" ||
+        (CANTON_ENABLED && session.wallet === null)
+      )) {
         setUser(session);
         return;
       }
@@ -171,8 +181,8 @@ export function WalletSessionProvider({ children }: { children: ReactNode }) {
           if (
             !request.signal.aborted &&
             live.current === "" &&
-            CANTON_ENABLED &&
-            session?.signedInWith === "canton"
+            (session?.signedInWith === "passkey" ||
+              (CANTON_ENABLED && session?.signedInWith === "canton"))
           )
             setUser(session);
         })
@@ -226,7 +236,7 @@ export function WalletSessionProvider({ children }: { children: ReactNode }) {
           user &&
           (user.wallet === address ||
             user.wallet === null ||
-            (!address && user.signedInWith === "canton"))
+            (!address && (user.signedInWith === "canton" || user.signedInWith === "passkey")))
             ? user
             : null,
         busy,

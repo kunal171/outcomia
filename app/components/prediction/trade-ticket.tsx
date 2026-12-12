@@ -10,6 +10,7 @@ import {
   type Side,
 } from "../../lib/shared";
 import { parseTokenAmount } from "../../lib/outcomia";
+import type { PublicKey } from "@solana/web3.js";
 import { plainAmount, readableAmount } from "../../lib/market-display";
 
 type Outcome = "yes" | "no";
@@ -20,6 +21,8 @@ export interface PredictionTradeTicketProps {
   pending: boolean;
   disabled: boolean;
   connected: boolean;
+  owner?: PublicKey;
+  pendingLabel?: string;
   symbol: string;
   decimals: number;
   outcome: Outcome;
@@ -327,7 +330,7 @@ export function PredictionTradeTicket(props: PredictionTradeTicketProps) {
             disabled={blocked}
           >
             {pending
-              ? t("Confirm in wallet…")
+              ? t(props.pendingLabel ?? "Confirm in wallet…")
               : `${side === "bid" ? t("Buy") : t("Sell")} ${outcome.toUpperCase()}`}
           </button>
         </form>

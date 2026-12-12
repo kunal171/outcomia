@@ -29,6 +29,8 @@ pub struct AuthState {
     pub proxy_secret: Option<Arc<str>>,
     /// Canton sign-in and linking; off when not configured.
     pub canton: Option<crate::canton_auth::CantonAuth>,
+    pub passkeys: Option<Arc<webauthn_rs::Webauthn>>,
+    pub(crate) smart_wallet: Option<crate::smart_wallet_auth::SmartWalletAuth>,
 }
 #[derive(Debug)]
 pub struct AuthError(pub StatusCode, pub &'static str);
@@ -158,9 +160,28 @@ pub fn state(pool: PgPool, origin: &str) -> std::result::Result<AuthState, Strin
         secure,
         proxy_secret: None,
         canton: None,
+        passkeys: None,
+        smart_wallet: None,
     })
 }
 impl AuthState {
+    /// Use the configured HTTPS origin as the WebAuthn origin and its host as the RP ID.
+    pub fn with_passkeys(mut self, enabled: bool) -> std::result::Result<Self, String> {
+        if enabled {
+            let origin = webauthn_rs::prelude::Url::parse(&self.origin)
+                .map_err(|_| "Invalid passkey origin")?;
+            let host = origin.host_str().ok_or("Missing passkey host")?;
+            self.passkeys = Some(Arc::new(
+                webauthn_rs::WebauthnBuilder::new(host, &origin)
+                    .map_err(|_| "Invalid passkey relying party")?
+                    .rp_name("Outcomia")
+                    .build()
+                    .map_err(|_| "Invalid passkey configuration")?,
+            ));
+        }
+        Ok(self)
+    }
+
     /// Inputs: optional proxy secret. Errors: a secret shorter than 32 bytes.
     /// Returns: state that trusts forwarded client IPs only with that secret.
     pub fn with_proxy_secret(
@@ -225,6 +246,8 @@ pub(crate) fn forwarded_ip(state: &AuthState, headers: &HeaderMap) -> Option<IpA
 #[derive(Deserialize)]
 struct WalletInput {
     wallet: String,
+    #[serde(default)]
+    link_passkey_wallet: bool,
 }
 #[derive(Deserialize)]
 struct VerifyInput {
@@ -245,6 +268,8 @@ pub struct User {
     pub wallet: Option<String>,
     /// Canton parties proven on the ledger, oldest first.
     pub parties: Vec<String>,
+    #[serde(rename = "hasPasskey")]
+    pub has_passkey: bool,
 }
 async fn challenge(
     State(state): State<AuthState>,
@@ -261,6 +286,23 @@ async fn challenge(
     );
     let nonce = random();
     let mut tx = state.pool.begin().await?;
+    let link_session = if input.link_passkey_wallet {
+        if state.passkeys.is_none() {
+            return Err(AuthError(
+                StatusCode::NOT_FOUND,
+                "Passkey sign-in is unavailable",
+            ));
+        }
+        let session = lock_active_session(&mut tx, &headers)
+            .await?
+            .ok_or_else(signed_out)?;
+        if session.method != "passkey" || session.wallet.is_some() {
+            return Err(bad());
+        }
+        Some(session.digest)
+    } else {
+        None
+    };
     lock_client(&mut tx, 718219491, &client).await?;
     // Skips rows another request is deleting instead of waiting for it.
     sqlx::query("DELETE FROM login_challenges WHERE challenge_hash IN (SELECT challenge_hash FROM login_challenges WHERE expires_at<NOW() LIMIT 1000 FOR UPDATE SKIP LOCKED)")
@@ -269,9 +311,19 @@ async fn challenge(
     let recent: Recent = sqlx::query_as("SELECT COUNT(*) AS everyone,COUNT(*) FILTER(WHERE client_hash=$2) AS client,COUNT(*) FILTER(WHERE client_hash=$2 AND wallet_address=$1) AS account FROM login_challenges WHERE created_at>NOW()-INTERVAL '1 minute'").bind(&input.wallet).bind(&client).fetch_one(&mut *tx).await?;
     recent.check()?;
     let (issued,expires):(String,String)=sqlx::query_as("SELECT to_char(NOW() AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),to_char((NOW()+INTERVAL '5 minutes') AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')").fetch_one(&mut *tx).await?;
-    let message=format!("{} wants you to sign in with your Solana account:\n{}\n\nSign in to Outcomia.\n\nURI: {}\nVersion: 1\nChain ID: devnet\nNonce: {}\nIssued At: {}\nExpiration Time: {}",state.domain,input.wallet,state.origin,nonce,issued,expires);
-    sqlx::query("INSERT INTO login_challenges(challenge_hash,wallet_address,domain,message,expires_at,client_hash) VALUES($1,$2,$3,$4,NOW()+INTERVAL '5 minutes',$5)")
-        .bind(hash(&nonce)).bind(&input.wallet).bind(state.origin.as_ref()).bind(&message).bind(&client).execute(&mut *tx).await?;
+    let statement = if link_session.is_some() {
+        "Link this Solana wallet to your signed-in Outcomia profile."
+    } else {
+        "Sign in to Outcomia."
+    };
+    let action = if link_session.is_some() {
+        "verify"
+    } else {
+        "sign in with"
+    };
+    let message=format!("{} wants you to {action} your Solana account:\n{}\n\n{statement}\n\nURI: {}\nVersion: 1\nChain ID: devnet\nNonce: {}\nIssued At: {}\nExpiration Time: {}",state.domain,input.wallet,state.origin,nonce,issued,expires);
+    sqlx::query("INSERT INTO login_challenges(challenge_hash,wallet_address,domain,message,expires_at,client_hash,passkey_link_session) VALUES($1,$2,$3,$4,NOW()+INTERVAL '5 minutes',$5,$6)")
+        .bind(hash(&nonce)).bind(&input.wallet).bind(state.origin.as_ref()).bind(&message).bind(&client).bind(&link_session).execute(&mut *tx).await?;
     tx.commit().await?;
     let mut response = Json(ChallengeResponse {
         nonce: nonce.clone(),
@@ -299,6 +351,7 @@ async fn consume_solana_challenge(
     headers: &HeaderMap,
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     input: &VerifyInput,
+    passkey_link_session: Option<&str>,
 ) -> Result<()> {
     if input.nonce.len() > 64
         || input.signature.len() > 128
@@ -306,8 +359,8 @@ async fn consume_solana_challenge(
     {
         return Err(bad());
     }
-    let row=sqlx::query("SELECT message FROM login_challenges WHERE challenge_hash=$1 AND wallet_address=$2 AND domain=$3 AND consumed_at IS NULL AND expires_at>NOW() FOR UPDATE")
-        .bind(hash(&input.nonce)).bind(&input.wallet).bind(state.origin.as_ref()).fetch_optional(&mut **tx).await?.ok_or_else(bad)?;
+    let row=sqlx::query("SELECT message FROM login_challenges WHERE challenge_hash=$1 AND wallet_address=$2 AND domain=$3 AND passkey_link_session IS NOT DISTINCT FROM $4 AND ($4::text IS NULL OR passkey_link_approved) AND consumed_at IS NULL AND expires_at>NOW() FOR UPDATE")
+        .bind(hash(&input.nonce)).bind(&input.wallet).bind(state.origin.as_ref()).bind(passkey_link_session).fetch_optional(&mut **tx).await?.ok_or_else(bad)?;
     verify_signature(
         &input.wallet,
         &row.get::<String, _>("message"),
@@ -329,12 +382,14 @@ const SESSION_MAX_SECONDS: u32 = 24 * 60 * 60;
 pub(crate) enum SignInMethod {
     Solana,
     Canton,
+    Passkey,
 }
 impl SignInMethod {
     fn as_str(self) -> &'static str {
         match self {
             Self::Solana => "solana",
             Self::Canton => "canton",
+            Self::Passkey => "passkey",
         }
     }
 }
@@ -390,9 +445,10 @@ pub(crate) fn session_response(state: &AuthState, user: User, token: &str) -> Re
 
 /// Loads a user with its linked Canton parties.
 pub(crate) async fn load_user(executor: impl sqlx::PgExecutor<'_>, user_id: &str) -> Result<User> {
-    let (wallet, parties): (Option<String>, Vec<String>) = sqlx::query_as(
+    let (wallet, parties, has_passkey): (Option<String>, Vec<String>, bool) = sqlx::query_as(
         "SELECT u.wallet_address,
-                ARRAY(SELECT a.party FROM canton_accounts a WHERE a.user_id=u.id ORDER BY a.linked_at,a.party)
+                ARRAY(SELECT a.party FROM canton_accounts a WHERE a.user_id=u.id ORDER BY a.linked_at,a.party),
+                EXISTS(SELECT 1 FROM passkey_credentials p WHERE p.user_id=u.id)
            FROM users u WHERE u.id=$1::uuid",
     )
     .bind(user_id)
@@ -402,6 +458,7 @@ pub(crate) async fn load_user(executor: impl sqlx::PgExecutor<'_>, user_id: &str
         id: user_id.to_owned(),
         wallet,
         parties,
+        has_passkey,
     })
 }
 
@@ -412,7 +469,7 @@ async fn verify(
 ) -> Result<Response> {
     check_origin(&state, &headers)?;
     let mut tx = state.pool.begin().await?;
-    consume_solana_challenge(&state, &headers, &mut tx, &input).await?;
+    consume_solana_challenge(&state, &headers, &mut tx, &input, None).await?;
     let id:String=sqlx::query_scalar("INSERT INTO users(wallet_address,last_login_at,verified_at) VALUES($1,NOW(),NOW()) ON CONFLICT(wallet_address) DO UPDATE SET last_login_at=NOW(),verified_at=COALESCE(users.verified_at,NOW()) RETURNING id::text")
         .bind(&input.wallet).fetch_one(&mut *tx).await?;
     let token = start_session(
@@ -440,17 +497,22 @@ async fn link_solana(
     Json(input): Json<VerifyInput>,
 ) -> Result<Response> {
     check_origin(&state, &headers)?;
-    let user = current(&state.pool, &headers)
+    let mut tx = state.pool.begin().await?;
+    let session = lock_active_session(&mut tx, &headers)
         .await?
         .ok_or_else(signed_out)?;
-    if user.wallet.is_some() {
+    if session.wallet.is_some() {
         return Err(AuthError(
             StatusCode::CONFLICT,
             "This profile already has a Solana wallet",
         ));
     }
-    let mut tx = state.pool.begin().await?;
-    consume_solana_challenge(&state, &headers, &mut tx, &input).await?;
+    let link_digest = (session.method == "passkey").then_some(session.digest.as_str());
+    if link_digest.is_some() && state.passkeys.is_none() {
+        return Err(bad());
+    }
+    let user = load_user(&mut *tx, &session.user_id).await?;
+    consume_solana_challenge(&state, &headers, &mut tx, &input, link_digest).await?;
     let existing: Option<String> =
         sqlx::query_scalar("SELECT id::text FROM users WHERE wallet_address=$1 FOR UPDATE")
             .bind(&input.wallet)
@@ -544,6 +606,24 @@ pub(crate) async fn merge_canton_user(
         .execute(&mut **tx)
         .await?;
     }
+    let passkeys: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM passkey_credentials WHERE user_id IN ($1::uuid,$2::uuid)",
+    )
+    .bind(from)
+    .bind(into)
+    .fetch_one(&mut **tx)
+    .await?;
+    if passkeys > 1 {
+        return Err(AuthError(
+            StatusCode::CONFLICT,
+            "Both accounts already have a passkey",
+        ));
+    }
+    sqlx::query("UPDATE passkey_credentials SET user_id=$2::uuid WHERE user_id=$1::uuid")
+        .bind(from)
+        .bind(into)
+        .execute(&mut **tx)
+        .await?;
     // Preserve contest ownership and incoming invitations when linking accounts.
     let conflicting_entries: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM gameday_teams a JOIN gameday_teams b USING(fixture)
@@ -554,17 +634,55 @@ pub(crate) async fn merge_canton_user(
     .fetch_one(&mut **tx)
     .await?;
     if conflicting_entries {
-        return Err(AuthError(StatusCode::CONFLICT, "Both accounts have a team in the same GameDay fixture"));
+        return Err(AuthError(
+            StatusCode::CONFLICT,
+            "Both accounts have a team in the same GameDay fixture",
+        ));
     }
     sqlx::query("UPDATE gameday_teams SET owner=$2::uuid WHERE owner=$1::uuid")
-        .bind(from).bind(into).execute(&mut **tx).await?;
+        .bind(from)
+        .bind(into)
+        .execute(&mut **tx)
+        .await?;
     sqlx::query("UPDATE gameday_teams SET recipient=$2::uuid WHERE recipient=$1::uuid")
-        .bind(from).bind(into).execute(&mut **tx).await?;
+        .bind(from)
+        .bind(into)
+        .execute(&mut **tx)
+        .await?;
     sqlx::query("DELETE FROM users WHERE id=$1::uuid")
         .bind(from)
         .execute(&mut **tx)
         .await?;
     Ok(())
+}
+
+/// Locks live session and account rows during credential and wallet links.
+#[derive(sqlx::FromRow)]
+pub(crate) struct RestrictedSession {
+    pub user_id: String,
+    pub wallet: Option<String>,
+    pub method: String,
+    pub digest: String,
+}
+
+pub(crate) async fn lock_active_session(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    headers: &HeaderMap,
+) -> Result<Option<RestrictedSession>> {
+    let Some(token) = cookie(headers, SESSION).filter(|token| token.len() <= 64) else {
+        return Ok(None);
+    };
+    sqlx::query_as(
+        "SELECT u.id::text AS user_id, u.wallet_address AS wallet, s.method, s.token_hash AS digest
+           FROM user_sessions s JOIN users u ON u.id=s.user_id
+          WHERE s.token_hash=$1 AND u.verified_at IS NOT NULL
+            AND s.expires_at>NOW() AND s.last_seen_at>NOW()-INTERVAL '2 hours'
+          FOR UPDATE OF s,u",
+    )
+    .bind(hash(&token))
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(Into::into)
 }
 
 pub(crate) fn signed_out() -> AuthError {
@@ -580,7 +698,7 @@ pub async fn current(pool: &PgPool, headers: &HeaderMap) -> Result<Option<User>>
 pub struct Session {
     #[serde(flatten)]
     pub user: User,
-    /// "solana" or "canton".
+    /// "solana", "canton", or "passkey".
     #[serde(rename = "signedInWith")]
     pub method: String,
 }
@@ -631,6 +749,18 @@ async fn logout(State(state): State<AuthState>, headers: HeaderMap) -> Result<Re
             .await?;
         tx.commit().await?;
     }
+    if let Some(nonce) = cookie(&headers, crate::passkey_auth::COOKIE).filter(|n| n.len() <= 64) {
+        let mut tx = state.pool.begin().await?;
+        sqlx::query("DELETE FROM passkey_challenges WHERE challenge_hash=$1")
+            .bind(hash(&nonce))
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM user_sessions WHERE method='passkey' AND challenge_hash=$1")
+            .bind(hash(&nonce))
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+    }
     if let Some(token) = cookie(&headers, SESSION) {
         sqlx::query("DELETE FROM user_sessions WHERE token_hash=$1")
             .bind(hash(&token))
@@ -638,6 +768,10 @@ async fn logout(State(state): State<AuthState>, headers: HeaderMap) -> Result<Re
             .await?;
     }
     let mut response = StatusCode::NO_CONTENT.into_response();
+    response.headers_mut().append(
+        header::SET_COOKIE,
+        set_cookie(crate::passkey_auth::COOKIE, "", 0, state.secure),
+    );
     response
         .headers_mut()
         .append(header::SET_COOKIE, set_cookie(SESSION, "", 0, state.secure));
@@ -658,6 +792,10 @@ async fn logout_all(State(state): State<AuthState>, headers: HeaderMap) -> Resul
             .await?;
     }
     let mut response = StatusCode::NO_CONTENT.into_response();
+    response.headers_mut().append(
+        header::SET_COOKIE,
+        set_cookie(crate::passkey_auth::COOKIE, "", 0, state.secure),
+    );
     response
         .headers_mut()
         .append(header::SET_COOKIE, set_cookie(SESSION, "", 0, state.secure));
@@ -673,6 +811,8 @@ pub fn router(state: AuthState) -> Router {
         .route("/auth/verify", post(verify))
         .route("/auth/solana/link", post(link_solana))
         .merge(crate::canton_auth::routes())
+        .merge(crate::passkey_auth::routes())
+        .merge(crate::smart_wallet_auth::routes())
         .route("/auth/me", get(me))
         .route("/auth/logout", post(logout))
         .route("/auth/logout-all", post(logout_all))

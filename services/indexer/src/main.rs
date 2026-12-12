@@ -11,9 +11,11 @@ mod canton_auth;
 mod config;
 mod health;
 mod ingestion;
+mod passkey_auth;
 mod processing;
 mod reporter;
 mod shutdown;
+mod smart_wallet_auth;
 mod storage;
 
 use ingestion::accounts as account_ingest;
@@ -137,7 +139,7 @@ async fn main() -> Result<(), BoxError> {
     // Reuse one client for signature and transaction RPC calls so its HTTP
     // connection pool survives historical bootstrap and every live recovery.
     let client = Arc::new(RpcClient::new_with_commitment(
-        config.rpc_url,
+        config.rpc_url.clone(),
         CommitmentConfig::finalized(),
     ));
 
@@ -155,9 +157,44 @@ async fn main() -> Result<(), BoxError> {
                 .transpose()
         })
         .map_err(io::Error::other)?;
+    let smart_wallet_program_id = config
+        .smart_wallet_program_id
+        .as_deref()
+        .map(Pubkey::from_str)
+        .transpose()?;
+    if smart_wallet_program_id == Some(program_id) {
+        return Err(io::Error::other("Smart wallet and exchange program IDs must differ").into());
+    }
+    let wallet_sponsor =
+        smart_wallet_auth::enroll::Sponsor::from_env(smart_wallet_program_id, &config.app_origin)
+            .map_err(io::Error::other)?
+            .map(Arc::new);
     let auth = auth::state(pool.clone(), &config.app_origin)
         .and_then(|state| state.with_proxy_secret(config.proxy_secret.clone()))
-        .map(|state| auth::AuthState { canton, ..state })
+        .and_then(|state| {
+            state.with_passkeys(std::env::var("APP_PASSKEYS_ENABLED").as_deref() == Ok("true"))
+        })
+        .and_then(|state| {
+            if smart_wallet_program_id.is_some() && state.passkeys.is_none() {
+                return Err(
+                    "APP_SMART_WALLET_PROGRAM_ID requires APP_PASSKEYS_ENABLED=true".into(),
+                );
+            }
+            let smart_wallet =
+                smart_wallet_program_id.map(|program| smart_wallet_auth::SmartWalletAuth {
+                    program,
+                    exchange: program_id,
+                    sponsor: wallet_sponsor,
+                    rpc: Arc::new(solana_rpc_client::nonblocking::rpc_client::RpcClient::new(
+                        config.rpc_url.clone(),
+                    )),
+                });
+            Ok(auth::AuthState {
+                canton,
+                smart_wallet,
+                ..state
+            })
+        })
         .map_err(io::Error::other)?;
     let api_listener = TcpListener::bind(&config.api_address).await?;
     let reads = connect_api(&config.database_url, 5)?;

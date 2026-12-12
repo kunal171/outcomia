@@ -9,4 +9,10 @@ ignore = [
   # curve25519-dalek 4.1.3: AVX-512 backend only, which needs nightly and
   # never runs on-chain. 5.x is not used by the Solana 4 crates yet.
   "RUSTSEC-2026-0620",
+  # LiteSVM's optional precompile bundle uses ed25519-dalek 1.0.1 and
+  # curve25519-dalek 3.2.0 for Ed25519 verification in the simulator.
+  # Test signing uses solana-keypair and dalek 2.2.0. Neither affected
+  # version is in the production dependency graph of either SBF program.
+  "RUSTSEC-2022-0093",
+  "RUSTSEC-2024-0344",
 ]

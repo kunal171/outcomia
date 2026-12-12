@@ -1,14 +1,39 @@
+import { publicRequestOrigin } from "../request-origin";
+
 /** Same-origin boundary keeps HttpOnly sessions out of browser JavaScript. */
+const smartWalletsEnabled = process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === "true" &&
+  process.env.NEXT_PUBLIC_SMART_WALLETS_ENABLED === "true";
+
+const reads = new Set([
+  "auth/me",
+  ...(smartWalletsEnabled ? ["auth/smart-wallet", "auth/smart-wallet/collateral", "auth/smart-wallet/trading"] : []),
+]);
+
 const paths = new Set([
   "graphql",
   "gameday/teams",
   "graphql/stream",
   "auth/challenge",
   "auth/verify",
-  "auth/me",
   "auth/logout",
   "auth/logout-all",
   "auth/solana/link",
+  ...(smartWalletsEnabled ? [
+    "auth/smart-wallet/enroll", "auth/smart-wallet/enroll/options",
+    "auth/smart-wallet/collateral", "auth/smart-wallet/collateral/options",
+    "auth/smart-wallet/redeem", "auth/smart-wallet/redeem/options",
+    "auth/smart-wallet/withdraw", "auth/smart-wallet/withdraw/options",
+    "auth/smart-wallet/trading", "auth/smart-wallet/trading/options",
+    "auth/smart-wallet/trading/order", "auth/smart-wallet/trading/order/quote",
+  ] : []),
+  ...(process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === "true"
+    ? [
+        "auth/passkey/register/options",
+        "auth/passkey/register",
+        "auth/passkey/sign-in/options",
+        "auth/passkey/sign-in",
+      ]
+    : []),
   // See lib/canton-enabled.ts.
   ...(process.env.NEXT_PUBLIC_CANTON_ENABLED === "true"
     ? ["auth/canton/challenge", "auth/canton/verify", "auth/canton/unlink"]
@@ -37,31 +62,14 @@ export async function proxyIndexerRequest(
   context: { params: Promise<{ path: string[] }> },
 ) {
   const path = (await context.params).path.join("/");
-  if (!paths.has(path) || (request.method === "GET" && path !== "auth/me"))
+  if (!(request.method === "GET" ? reads : paths).has(path))
     return new Response("Not found", { status: 404 });
-  const requestOrigin = request.headers.get("origin");
-  const host = request.headers.get("host") ?? new URL(request.url).host;
-  let origin = new URL(request.url).origin;
-  if (request.method === "POST") {
-    let source: URL;
-    try {
-      source = new URL(requestOrigin ?? "");
-    } catch {
-      return Response.json(
-        { error: "Request origin mismatch" },
-        { status: 403 },
-      );
-    }
-    if (source.host !== host || !["http:", "https:"].includes(source.protocol))
-      return Response.json(
-        { error: "Request origin mismatch" },
-        { status: 403 },
-      );
-    origin = source.origin;
-  }
+  const origin = publicRequestOrigin(request);
+  if (!origin || (request.method === "POST" && request.headers.get("origin") !== origin))
+    return Response.json({ error: "Request origin mismatch" }, { status: 403 });
   const finish = (response: Response) => {
     if (path === "auth/logout" || path === "auth/logout-all")
-      for (const name of ["outcomia_session", "outcomia_challenge"])
+      for (const name of ["outcomia_session", "outcomia_challenge", "outcomia_passkey_challenge"])
         response.headers.append(
           "Set-Cookie",
           `${name}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${origin.startsWith("https:") ? "; Secure" : ""}`,

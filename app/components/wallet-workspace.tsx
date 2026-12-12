@@ -1,4 +1,6 @@
 "use client";
+import { PASSKEYS_ENABLED } from "../lib/auth/passkey";
+import { INDEXER_ENABLED } from "../lib/graphql/client";
 import { Pagination, usePage } from "./pagination";
 import { useIndexerUpdates } from "./use-indexer-updates";
 import { MultiWalletActivity } from "./multi-outcome/wallet-activity";
@@ -162,6 +164,7 @@ export function WalletWorkspace() {
         <div className="wallet-page-heading">
           <div className="route-heading">
             <h1>{t("Wallet")}</h1>
+            {PASSKEYS_ENABLED && INDEXER_ENABLED && <Link href="/wallet/access">Wallet access</Link>}
           </div>
           <button
             className="admin-action-button"
