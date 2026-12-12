@@ -1302,6 +1302,13 @@ body:has(.lp) {
   margin-top: var(--space-8);
   text-align: left;
 }
+/* The sign-in action sits next to the network selection on every viewport. */
+.entry-passkey {
+  margin-top: var(--space-5);
+}
+.entry-passkey + .entry-networks {
+  margin-top: var(--space-5);
+}
 .entry-networks-one {
   grid-template-columns: minmax(0, 440px);
   justify-content: center;

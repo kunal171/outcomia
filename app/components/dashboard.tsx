@@ -1,6 +1,9 @@
 "use client";
 import { CANTON_ENABLED } from "../lib/canton-enabled";
 import type { CSSProperties } from "react";
+import Link from "next/link";
+import { PASSKEYS_ENABLED } from "../lib/auth/passkey";
+import { INDEXER_ENABLED } from "../lib/graphql/client";
 import { NetworkHeader } from "./network-workspace";
 import { useNetworkWallet } from "./network-wallet-provider";
 import { useI18n } from "./preferences-provider";
@@ -10,6 +13,7 @@ import { useI18n } from "./preferences-provider";
 export function Dashboard() {
   const { t } = useI18n(),
     { error, busy, openPicker } = useNetworkWallet();
+  const passkeysAvailable = PASSKEYS_ENABLED && INDEXER_ENABLED;
   const networks = [
     {
       name: "Solana",
@@ -48,13 +52,22 @@ export function Dashboard() {
           <p className="ui-lead lp-in" style={{ "--d": 2 } as CSSProperties}>
             {CANTON_ENABLED
               ? t("Connect a wallet. Its network opens your workspace.")
-              : t("Connect a Solana wallet to open your workspace.")}
+              : passkeysAvailable
+                ? t("Connect a Solana wallet or use a passkey.")
+                : t("Connect a Solana wallet to open your workspace.")}
           </p>
           {error ? (
             <p role="alert" className="ui-notice entry-error">
               {error}
             </p>
           ) : null}
+          {passkeysAvailable && (
+            <div className="entry-passkey">
+              <Link className="ui-btn ui-btn-primary" href="/sign-in/passkey">
+                {t("Continue with a passkey")}
+              </Link>
+            </div>
+          )}
           <div
             className={`entry-networks${networks.length === 1 ? " entry-networks-one" : ""}`}
           >

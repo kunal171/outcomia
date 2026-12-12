@@ -2674,5 +2674,8 @@
   "View claim transaction ↗": "View claim transaction ↗",
   "Waiting for passkey approval and Solana confirmation…": "Waiting for passkey approval and Solana confirmation…",
   "Wallet access": "Wallet access",
-  "{value0} contracts were not posted. Refresh the book before continuing.": "{value0} contracts were not posted. Refresh the book before continuing."
+  "{value0} contracts were not posted. Refresh the book before continuing.": "{value0} contracts were not posted. Refresh the book before continuing.",
+  "Continue with a passkey": "Continue with a passkey",
+  "Connect a Solana wallet or use a passkey.": "Connect a Solana wallet or use a passkey.",
+  "Passkey settings": "Passkey settings"
 }
