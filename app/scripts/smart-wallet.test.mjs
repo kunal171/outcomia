@@ -12,6 +12,7 @@ const {
   falconMessage,
   passkeyProof,
   sessionPayload,
+  tradeFundingPayload,
   setupPayload,
   walletChallenge,
   withdrawalPayload,
@@ -99,6 +100,28 @@ test("binds trade sessions and ordered setup accounts", async () => {
     programId: program, keys: [account(authority, true), account(last), account(first)], data,
   });
   assert.notDeepEqual(await setupPayload(swapped), expected);
+});
+
+test("binds a funding approval to the session and both ordered exchange instructions", async () => {
+  const session = publicKey(10);
+  const expires = 600n;
+  const instruction = (amount) => new TransactionInstruction({
+    programId: program,
+    keys: [
+      { pubkey: publicKey(2), isSigner: true, isWritable: true },
+      { pubkey: publicKey(3), isSigner: false, isWritable: true },
+    ],
+    data: le64(amount),
+  });
+  const setup = instruction(0n), deposit = instruction(2_000_000n);
+  const payload = await tradeFundingPayload(session, expires, [setup, deposit]);
+  const initial = hash(session.toBytes(), le64(expires));
+  const setupDigest = hash(hash(setup.data), publicKey(3).toBytes());
+  const depositDigest = hash(hash(deposit.data), publicKey(3).toBytes());
+  assert.deepEqual(payload, hash(hash(initial, setupDigest), depositDigest));
+  assert.notDeepEqual(payload, await tradeFundingPayload(session, expires, [deposit, setup]));
+  assert.notDeepEqual(payload, await tradeFundingPayload(session, expires, [setup, instruction(2_000_001n)]));
+  assert.notDeepEqual(payload, await tradeFundingPayload(session, expires + 1n, [setup, deposit]));
 });
 
 test("builds Anchor instructions with the original exchange accounts and ordered proofs", async () => {

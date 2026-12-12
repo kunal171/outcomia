@@ -2678,5 +2678,8 @@
   "Continue with a passkey": "पासकी से जारी रखें",
   "Connect a Solana wallet or use a passkey.": "Solana वॉलेट कनेक्ट करें या पासकी का इस्तेमाल करें।",
   "Passkey settings": "पासकी की सेटिंग",
-  "Enter app": "ऐप खोलें"
+  "Enter app": "ऐप खोलें",
+  "Your passkey approves up to 10 minutes of mobile trading.": "आपकी पासकी मोबाइल पर 10 मिनट तक ट्रेडिंग की अनुमति देती है।",
+  "Move {value0} {value1} into your trading balance, approve up to 10 minutes of trading, and submit this order.": "{value0} {value1} अपने ट्रेडिंग बैलेंस में डालें, 10 मिनट तक ट्रेडिंग की अनुमति दें और यह ऑर्डर भेजें।",
+  "Approve and trade": "मंज़ूरी दें और ट्रेड करें"
 }
