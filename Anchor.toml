@@ -8,6 +8,7 @@ skip-lint = false
 
 [programs.devnet]
 outcomia = "AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL"
+outcomia_wallet = "3p1e27Xgc3WBe8kFuTmRK3LbS7KHMo7PxXrkmeWzXxLG"
 
 [programs.localnet]
 outcomia = "AG4ztZvcZjzFKjoXLzH8M6U3if9CwVFTXH2FHjqg7SdL"

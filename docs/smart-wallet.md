@@ -27,6 +27,18 @@ and public binary order books.
   wallet configuration and network fees. A deployment's upgrade authorities
   also control the code that can move wallet and exchange funds.
 
+## Devnet deployment
+
+The wallet companion first deployed at slot 532180008. The deployed SBPF v3
+binary matched SHA-256
+`421c0e631f22ad3a851426f4621a83f8bec161245443b4886483d9f6a1a72253`.
+[Devnet program](https://explorer.solana.com/address/3p1e27Xgc3WBe8kFuTmRK3LbS7KHMo7PxXrkmeWzXxLG?cluster=devnet)
+· [Deployment transaction](https://explorer.solana.com/tx/52AX5soctRxZ1uU84ZbGG9tCWuQchpZfGB3Nv229JEYo8gfppKM9UHAZmqyaHrg1XaxxGkXJcm6nx9yuXNUb8nLG?cluster=devnet)
+
+Build the devnet release with
+`cargo build-sbf --arch v3 --manifest-path programs/outcomia-wallet/Cargo.toml -- --locked`.
+Use a deployment buffer sized for that build.
+
 ## Wallet access
 
 Enable passkeys and set `APP_SMART_WALLET_PROGRAM_ID` on the indexer to the
@@ -152,5 +164,4 @@ The LiteSVM tests use the compiled programs, synthetic P-256 and Falcon keys,
 and SPL Token CPIs. They check the legacy packet size for each transaction.
 The browser client under `app/lib/smart-wallet/` builds the same proofs and
 instructions using the generated Anchor IDL. The app submits initial enrollment
-through the sponsor. Falcon key storage, live deployment, and recovery
-remain pending.
+through the sponsor. Falcon key storage and wallet recovery remain pending.
