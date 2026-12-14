@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { loadTypeScript } from "./support/typescript.mjs";
 const decimal = loadTypeScript(new URL("../lib/coingecko/decimal.ts", import.meta.url));
 const ref = loadTypeScript(new URL("../lib/coingecko/price-reference.ts", import.meta.url));
+const analysis = loadTypeScript(new URL("../lib/coingecko/market-price-analysis.ts", import.meta.url));
 const settle = loadTypeScript(new URL("../lib/coingecko/settlement.ts", import.meta.url));
 const server = loadTypeScript(new URL("../lib/coingecko/server.ts", import.meta.url));
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -80,6 +81,42 @@ test("the reference is read from a rules document's additionalRules", () => {
     ref.priceReferenceFromRules({ additionalRules: { priceReference: coinRef } }).asset.coinId,
     "solana",
   );
+});
+
+test("verified legacy contracts get display-only quotes for their exact assets", () => {
+  const resolutionSource = "CoinGecko daily USD price page, cross-checked on Coinbase and Kraken.";
+  for (const [question, expected] of [
+    ["Will Bitcoin's CoinGecko daily close for 15 December 2026 be above $62,000?", ["bitcoin"]],
+    ["Will Ethereum (ETH) trade at or below $1,500 at any time before 1 January?", ["ethereum"]],
+    ["Will the SOL/USD price be at or above $80.00 at 31 December?", ["solana"]],
+    ["Which range will Solana's CoinGecko daily close for 31 December fall in?", ["solana"]],
+    ["Which of Bitcoin, Ethereum and Solana will have the highest percentage change in its CoinGecko daily close?", ["bitcoin", "ethereum", "solana"]],
+  ]) {
+    const doc = { question, resolutionSource };
+    const context = analysis.marketPriceAnalysis({ doc, verified: true });
+    assert.equal(context.kind, "context");
+    assert.deepEqual(plain(context.assets.map(({ coinId }) => coinId)), expected);
+    assert.equal(analysis.marketPriceAnalysis({ doc, verified: false }), null);
+  }
+  for (const doc of [
+    { question: "Will Solana have an outage?", resolutionSource },
+    { question: "Will Bitcoin trade at or above $60,000?", resolutionSource: "Coinbase only" },
+    { question: "Which range will the WETH daily close fall in?", resolutionSource },
+    {
+      question: "Will Bitcoin trade at or above $60,000?", resolutionSource,
+      additionalRules: { priceReference: { provider: "coingecko", version: 2 } },
+    },
+  ]) assert.equal(analysis.marketPriceAnalysis({ doc, verified: true }), null);
+});
+
+test("a verified structured reference keeps its settlement view on binary markets", () => {
+  const rules = {
+    verified: true,
+    doc: { question: "Will Solana trade above $150?", additionalRules: { priceReference: coinRef } },
+  };
+  assert.deepEqual(plain(analysis.marketPriceAnalysis(rules)), { kind: "settlement", reference: coinRef });
+  assert.deepEqual(plain(analysis.marketPriceAnalysis(rules, "multi")), { kind: "context", assets: [coinRef.asset] });
+  assert.equal(analysis.marketPriceAnalysis({ ...rules, verified: false }), null);
 });
 
 test("strictly past the strike is YES; a tie is NO", () => {
