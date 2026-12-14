@@ -25,6 +25,7 @@ import { MultiResolution } from "./resolution";
 import { MultiOutcomeRules } from "./rules";
 import { useMarketClock } from "./use-clock";
 import { PredictionMarketOverview } from "../prediction/market-overview";
+import { PriceReferencePanel } from "../price-reference/price-reference-panel";
 import { MarketTabs } from "../market-tabs";
 import { useProtocolRole } from "../protocol-role-provider";
 import "./multi-outcome.css";
@@ -141,6 +142,11 @@ export function MultiOutcomeDetail({ address }: { address: string }) {
                   }),
                 },
               ]}
+            />
+            <PriceReferencePanel
+              marketKind="multi"
+              rulesUri={d.market.terms.rulesUri}
+              rulesHash={d.market.terms.rulesHash}
             />
             <MarketTabs
               initial={statusOf(d.market) === "resolved" ? "position" : "trade"}

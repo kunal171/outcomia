@@ -76,6 +76,22 @@
 .price-reference-facts dd.price-reference-price {
   font-size: var(--text-h3);
 }
+.market-price-context-asset {
+  padding-top: 16px;
+}
+.market-price-context-asset + .market-price-context-asset {
+  border-top: 1px solid var(--line);
+}
+.market-price-context-asset-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 16px;
+}
+.market-price-context-range {
+  grid-column: 1 / -1;
+}
 .price-change-up {
   color: var(--yes);
 }

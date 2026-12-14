@@ -3,11 +3,15 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../preferences-provider";
 import { PriceSparkline } from "./price-sparkline";
 import { PoweredByCoinGecko } from "./price-ticker";
+import { MarketPriceContext } from "./market-price-context";
 import { PriceHistory } from "./price-history";
 import { loadRulesDocument } from "../../lib/rules-document";
 import {
+  marketPriceAnalysis,
+  type MarketPriceAnalysis,
+} from "../../lib/coingecko/market-price-analysis";
+import {
   outcomeFor,
-  priceReferenceFromRules,
   referencePageUrl,
   settlementDue,
   settlementRequest,
@@ -31,32 +35,40 @@ const SETTLEMENT_RETRY_MS = 60_000;
 interface PriceReferencePanelProps {
   rulesUri: string;
   rulesHash: ArrayLike<number>;
+  marketKind?: "binary" | "multi";
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-/** For a price market (one whose hashed rules carry a CoinGecko price
- * reference): the live price against the strike, then the settlement price
- * the rules name. Shows nothing for other markets, or if the rules document
- * does not match the on-chain hash. */
+/** Loads the verified rules shared by the price and settlement views. */
 export function PriceReferencePanel({
   rulesUri,
   rulesHash,
+  marketKind = "binary",
 }: PriceReferencePanelProps) {
-  const [reference, setReference] = useState<PriceReference | null>(null);
+  const rulesKey = `${marketKind}:${rulesUri}#${Array.from(rulesHash).join(",")}`;
+  const [loaded, setLoaded] = useState<{
+    rulesKey: string;
+    analysis: MarketPriceAnalysis | null;
+  } | null>(null);
+
   useEffect(() => {
     let live = true;
     loadRulesDocument(rulesUri, rulesHash)
-      .then(({ doc, verified }) => {
-        if (live && verified) setReference(priceReferenceFromRules(doc));
+      .then((rules) => {
+        if (live) setLoaded({ rulesKey, analysis: marketPriceAnalysis(rules, marketKind) });
       })
       .catch(() => undefined);
     return () => {
       live = false;
     };
-    // The hash is a stable on-chain array; its contents identify the rules.
-  }, [rulesUri, Array.from(rulesHash).join(",")]);
-  return reference ? <PriceReferenceView reference={reference} /> : null;
+    // The hash contents identify the rules; RPC reads can create a new array.
+  }, [rulesKey]);
+
+  if (loaded?.rulesKey !== rulesKey || !loaded.analysis) return null;
+  return loaded.analysis.kind === "settlement"
+    ? <PriceReferenceView key={rulesKey} reference={loaded.analysis.reference} />
+    : <MarketPriceContext key={rulesKey} assets={loaded.analysis.assets} />;
 }
 
 export function PriceReferenceView({ reference }: { reference: PriceReference }) {
