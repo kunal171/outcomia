@@ -4,9 +4,8 @@
  * far the price usually moves over such a period, the last 30 days, the price
  * on the same date in past years, and the observation month's range in past
  * years. Display only; settlement never reads it. */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useI18n } from "../preferences-provider";
-import { fetchHistory } from "../../lib/coingecko/client";
 import { formatUsd } from "../../lib/coingecko/decimal";
 import {
   baseRate,
@@ -15,9 +14,10 @@ import {
   moveStats,
   recentStats,
   sameDatePastYears,
-  type DailySeries,
 } from "../../lib/coingecko/history";
 import type { PriceReference } from "../../lib/coingecko/price-reference";
+import { PriceHistoryTables } from "./price-history-tables";
+import { useDailyPriceHistory } from "./use-daily-price-history";
 
 const usd = (value: number, locale: string) => formatUsd(String(value), locale);
 const pct = (value: number, digits = 1) =>
@@ -36,15 +36,7 @@ export function PriceHistory({
 }) {
   const { t, locale } = useI18n();
   const { asset, comparator, strikeUsd, observationTimestamp } = reference;
-  const [series, setSeries] = useState<DailySeries | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchHistory(asset, controller.signal)
-      .then(setSeries)
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [asset]);
+  const series = useDailyPriceHistory(asset);
 
   const strike = Number(strikeUsd);
   const current = currentUsd ? Number(currentUsd) : null;
@@ -72,20 +64,7 @@ export function PriceHistory({
   )
     return null;
 
-  const target = new Date(observationTimestamp * 1000);
-  const dayLabel = target.toLocaleDateString(locale, {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "short",
-  });
-  const monthLabel = target.toLocaleDateString(locale, {
-    timeZone: "UTC",
-    month: "long",
-  });
   const { rate, moves, recent } = stats;
-  const past = (price: number) =>
-    comparator === "above" ? price > strike : price < strike;
-  const hits = stats.sameDate.filter((row) => past(row.priceUsd)).length;
   const days = horizon ?? 0;
 
   const facts: { label: string; value: string; hint?: string }[] = [];
@@ -154,60 +133,12 @@ export function PriceHistory({
           ))}
         </dl>
       )}
-      <div className="price-history-tables">
-        {stats.sameDate.length > 0 && (
-          <table className="price-history-table">
-            <caption>
-              {t("{value0} in past years", { value0: dayLabel })}
-              <span>
-                {t("Past the strike in {value0} of {value1}", {
-                  value0: hits,
-                  value1: stats.sameDate.length,
-                })}
-              </span>
-            </caption>
-            <tbody>
-              {stats.sameDate.map((row) => (
-                <tr key={row.year}>
-                  <th scope="row">{row.year}</th>
-                  <td className="price-history-num">
-                    {usd(row.priceUsd, locale)}
-                  </td>
-                  <td
-                    className={
-                      past(row.priceUsd)
-                        ? "price-history-tag price-change-up"
-                        : "price-history-tag"
-                    }
-                  >
-                    {past(row.priceUsd)
-                      ? t("Past the strike")
-                      : t("Short of the strike")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {stats.month.length > 0 && (
-          <table className="price-history-table">
-            <caption>
-              {t("{value0} in past years", { value0: monthLabel })}
-              <span>{t("Low – high")}</span>
-            </caption>
-            <tbody>
-              {stats.month.map((row) => (
-                <tr key={row.year}>
-                  <th scope="row">{row.year}</th>
-                  <td className="price-history-num">
-                    {usd(row.lowUsd, locale)} – {usd(row.highUsd, locale)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      <PriceHistoryTables
+        timestamp={observationTimestamp}
+        sameDate={stats.sameDate}
+        month={stats.month}
+        threshold={{ strike, comparator }}
+      />
     </section>
   );
 }

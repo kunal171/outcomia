@@ -403,6 +403,14 @@
   padding-top: 20px;
   border-top: 1px solid var(--line);
 }
+.market-calendar-history {
+  margin: 0 0 20px;
+}
+.market-calendar-history summary {
+  margin-bottom: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
 .price-history h3 {
   margin: 0;
   font-size: var(--text-body);
@@ -447,7 +455,7 @@
 }
 .price-history-tables {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 24px 40px;
   align-items: start;
 }

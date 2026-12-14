@@ -9,7 +9,7 @@ import {
 type Coin = Extract<PriceAsset, { kind: "coin" }>;
 export type MarketPriceAnalysis =
   | { kind: "settlement"; reference: PriceReference }
-  | { kind: "context"; assets: PriceAsset[] };
+  | { kind: "context"; assets: PriceAsset[]; observationTimestamp?: number };
 
 /** Fixed CoinGecko IDs for the assets covered by the legacy price slate. */
 const contextCoins: readonly Coin[] = [
@@ -30,7 +30,7 @@ export function marketPriceAnalysis(
   const reference = priceReferenceFromRules(rules.doc);
   if (reference) return marketKind === "binary"
     ? { kind: "settlement", reference }
-    : { kind: "context", assets: [reference.asset] };
+    : { kind: "context", assets: [reference.asset], observationTimestamp: reference.observationTimestamp };
 
   const doc = rules.doc as {
     question?: unknown;

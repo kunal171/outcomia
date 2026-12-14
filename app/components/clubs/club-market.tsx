@@ -265,7 +265,11 @@ export function ClubMarket({
           )}
         </div>
       )}
-      <PriceReferencePanel rulesUri={m.rulesUri} rulesHash={m.rulesHash} />
+      <PriceReferencePanel
+        rulesUri={m.rulesUri}
+        rulesHash={m.rulesHash}
+        closeTimestamp={m.closeTs.toNumber()}
+      />
       {/* Club fills replay into the shared binary history (indexer). */}
       <PredictionChart
         market={marketAddress}
