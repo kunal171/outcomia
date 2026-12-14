@@ -115,7 +115,9 @@ test("a verified structured reference keeps its settlement view on binary market
     doc: { question: "Will Solana trade above $150?", additionalRules: { priceReference: coinRef } },
   };
   assert.deepEqual(plain(analysis.marketPriceAnalysis(rules)), { kind: "settlement", reference: coinRef });
-  assert.deepEqual(plain(analysis.marketPriceAnalysis(rules, "multi")), { kind: "context", assets: [coinRef.asset] });
+  assert.deepEqual(plain(analysis.marketPriceAnalysis(rules, "multi")), {
+    kind: "context", assets: [coinRef.asset], observationTimestamp: OBS,
+  });
   assert.equal(analysis.marketPriceAnalysis({ ...rules, verified: false }), null);
 });
 

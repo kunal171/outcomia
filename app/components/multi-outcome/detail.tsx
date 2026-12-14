@@ -147,6 +147,7 @@ export function MultiOutcomeDetail({ address }: { address: string }) {
               marketKind="multi"
               rulesUri={d.market.terms.rulesUri}
               rulesHash={d.market.terms.rulesHash}
+              closeTimestamp={d.market.terms.closeTs.toNumber()}
             />
             <MarketTabs
               initial={statusOf(d.market) === "resolved" ? "position" : "trade"}

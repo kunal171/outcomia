@@ -35,9 +35,12 @@ the on-chain hash, so other markets cost nothing.
 
 Existing BTC, ETH, and SOL price markets whose verified rules cite CoinGecko
 also show a price analysis panel on binary and multi-outcome detail pages.
-It shows current prices, 24-hour changes, and seven-day charts and ranges.
-The market's published rules remain the authority for settlement. The full
-strike and settlement analysis requires `additionalRules.priceReference`.
+It shows current prices, 24-hour changes, seven-day charts, and calendar
+history from CoinGecko's available daily prices. The date and month come
+from the trading close in UTC, or from the observation time in a verified
+price reference. On a market with several assets, each asset's price
+history opens separately. The market's published rules define settlement.
+Strike comparisons require a structured binary price reference.
 
 ### Settlement rules
 

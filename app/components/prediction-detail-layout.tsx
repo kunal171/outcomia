@@ -112,6 +112,7 @@ export function PredictionDetailLayout(props: Props) {
       <PriceReferencePanel
         rulesUri={market.rulesUri}
         rulesHash={market.rulesHash}
+        closeTimestamp={market.closeTs.toNumber()}
       />
       <div
         className="prediction-task-tabs"

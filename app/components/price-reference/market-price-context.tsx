@@ -1,17 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { fetchQuote, type QuoteResponse } from "../../lib/coingecko/client";
 import { compareDecimal, formatUsd } from "../../lib/coingecko/decimal";
 import { referencePageUrl, type PriceAsset } from "../../lib/coingecko/price-reference";
 import { useI18n } from "../preferences-provider";
+import { MarketCalendarHistory } from "./market-calendar-history";
 import { PriceSparkline } from "./price-sparkline";
 import { PoweredByCoinGecko } from "./price-ticker";
 
 const REFRESH_MS = 60_000;
 
 /** CoinGecko charts for contracts that settle under their own published rules. */
-export function MarketPriceContext({ assets }: { assets: PriceAsset[] }) {
+export function MarketPriceContext({
+  assets,
+  historyTimestamp,
+  fromTradingClose,
+}: {
+  assets: PriceAsset[];
+  historyTimestamp: number;
+  fromTradingClose: boolean;
+}) {
   const { t } = useI18n();
   return (
     <section className="price-reference" aria-labelledby="market-price-context-heading">
@@ -24,14 +33,21 @@ export function MarketPriceContext({ assets }: { assets: PriceAsset[] }) {
         </div>
       </header>
       {assets.map((asset) => (
-        <AssetPrice key={asset.kind === "coin" ? asset.coinId : asset.poolAddress} asset={asset} />
+        <AssetPrice key={asset.kind === "coin" ? asset.coinId : asset.poolAddress} asset={asset}>
+          <MarketCalendarHistory
+            asset={asset}
+            timestamp={historyTimestamp}
+            fromTradingClose={fromTradingClose}
+            openByDefault={assets.length === 1}
+          />
+        </AssetPrice>
       ))}
       <p className="price-reference-powered"><PoweredByCoinGecko /></p>
     </section>
   );
 }
 
-function AssetPrice({ asset }: { asset: PriceAsset }) {
+function AssetPrice({ asset, children }: { asset: PriceAsset; children: ReactNode }) {
   const { t, locale } = useI18n();
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -119,6 +135,7 @@ function AssetPrice({ asset }: { asset: PriceAsset }) {
         </div>
       )}
       {unavailable && <p className="price-reference-status" role="status">{t("Price data is unavailable right now.")}</p>}
+      {children}
     </div>
   );
 }

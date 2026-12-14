@@ -35,6 +35,7 @@ const SETTLEMENT_RETRY_MS = 60_000;
 interface PriceReferencePanelProps {
   rulesUri: string;
   rulesHash: ArrayLike<number>;
+  closeTimestamp: number;
   marketKind?: "binary" | "multi";
 }
 
@@ -44,6 +45,7 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 export function PriceReferencePanel({
   rulesUri,
   rulesHash,
+  closeTimestamp,
   marketKind = "binary",
 }: PriceReferencePanelProps) {
   const rulesKey = `${marketKind}:${rulesUri}#${Array.from(rulesHash).join(",")}`;
@@ -68,7 +70,12 @@ export function PriceReferencePanel({
   if (loaded?.rulesKey !== rulesKey || !loaded.analysis) return null;
   return loaded.analysis.kind === "settlement"
     ? <PriceReferenceView key={rulesKey} reference={loaded.analysis.reference} />
-    : <MarketPriceContext key={rulesKey} assets={loaded.analysis.assets} />;
+    : <MarketPriceContext
+        key={rulesKey}
+        assets={loaded.analysis.assets}
+        historyTimestamp={loaded.analysis.observationTimestamp ?? closeTimestamp}
+        fromTradingClose={loaded.analysis.observationTimestamp === undefined}
+      />;
 }
 
 export function PriceReferenceView({ reference }: { reference: PriceReference }) {
