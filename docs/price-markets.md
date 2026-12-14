@@ -33,6 +33,12 @@ A list card loads a market's rules only when its name has the price-market
 shape (`SOL above $150 on …`), and shows the price only when the rules match
 the on-chain hash, so other markets cost nothing.
 
+Existing BTC, ETH, and SOL price markets whose verified rules cite CoinGecko
+also show a price analysis panel on binary and multi-outcome detail pages.
+It shows current prices, 24-hour changes, and seven-day charts and ranges.
+The market's published rules remain the authority for settlement. The full
+strike and settlement analysis requires `additionalRules.priceReference`.
+
 ### Settlement rules
 
 The rules are fixed when the market is created, written in plain English, and
