@@ -40,14 +40,14 @@ export function PriceHistoryTables({
         <table className="price-history-table">
           <caption>
             {t("{value0} in past years", { value0: dayLabel })}
-            {threshold && (
-              <span>
-                {t("Past the strike in {value0} of {value1}", {
-                  value0: sameDate.filter(({ priceUsd }) => past(priceUsd)).length,
-                  value1: sameDate.length,
-                })}
-              </span>
-            )}
+            <span>
+              {threshold
+                ? t("Past the strike in {value0} of {value1}", {
+                    value0: sameDate.filter(({ priceUsd }) => past(priceUsd)).length,
+                    value1: sameDate.length,
+                  })
+                : t("Price")}
+            </span>
           </caption>
           <tbody>
             {sameDate.map(({ year, priceUsd }) => (
