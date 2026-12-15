@@ -171,6 +171,8 @@ npm --prefix app run test:smart-wallet
 
 The LiteSVM tests use the compiled programs, synthetic P-256 and Falcon keys,
 and SPL Token CPIs. They check the legacy packet size for each transaction.
-The browser client under `app/lib/smart-wallet/` builds the same proofs and
-instructions using the generated Anchor IDL. The app submits initial enrollment
-through the sponsor. Falcon key storage and wallet recovery remain pending.
+The browser client under `app/lib/smart-wallet/` uses
+[SolQKit's TypeScript SDK](https://github.com/kunal171/solqkit/releases/tag/sdk-v0.1.0)
+for spending proofs and wallet instruction builders. Outcomia supplies its
+generated Anchor IDL and uses the indexer for sponsored enrollment, trading
+and withdrawals. Falcon key storage and wallet recovery in Outcomia remain pending.

@@ -57,7 +57,8 @@
     "buffer": "6.0.3",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "solqkit": "https://github.com/kunal171/solqkit/releases/download/sdk-v0.1.0/solqkit-0.1.0.tgz"
   },
   "devDependencies": {
     "@types/node": "^26.6.2",
