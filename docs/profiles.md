@@ -61,9 +61,10 @@ both chains have history, a combined USD total.
   - **Unrealized:** at the last trade price.
 - **USD conversion:** `lib/prices` maps each asset to a price, served by
   `/api/prices`.
-  - **Stablecoins:** USD stablecoins are fixed at 1.0.
-  - **SOL and BTC:** use Pyth Hermes, which needs `PYTH_API_KEY`. Without it,
-    those assets show as unpriced and are left out of the total.
+  - Live valuations use CoinGecko first. Pyth fills missing or stale quotes
+    through authenticated Hermes or verified mainnet feed accounts.
+  - Registered test stablecoins use a fixed $1 valuation. Assets without a
+    configured price are listed separately and left out of the USD total.
 - **Combining:** `combinePnl` adds the per-asset rows in exact USD.
 
 **Why Canton P&L (milestone 3) is blocked.** The Canton indexer has fills and lots

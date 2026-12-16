@@ -28,6 +28,7 @@ import {
 } from "./settlement";
 import { budgetFromEnv, type UpstreamBudget } from "./budget";
 import { normalizeDaily, type DailySeries } from "./history";
+import { decimalFromNumber } from "./decimal";
 
 /** CoinGecko's first daily prices (BTC) are from 28 April 2013. */
 const HISTORY_START = 1_367_107_200;
@@ -126,7 +127,7 @@ export function createCoinGecko(
 
   /** GET a JSON body, cached for `ttlMs`. Concurrent callers share one
    * request; failures are not cached. */
-  function get(url: string, ttlMs: number): Promise<unknown> {
+  function get(url: string, ttlMs: number, timeoutMs = TIMEOUT_MS): Promise<unknown> {
     const hit = cache.get(url);
     if (hit && hit.until > now()) return hit.value;
     const value = (async () => {
@@ -137,7 +138,7 @@ export function createCoinGecko(
         response = await transport(url, {
           headers: { accept: "application/json", ...config.headers },
           redirect: "error",
-          signal: AbortSignal.timeout(TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeoutMs),
         });
       } catch {
         throw new CoinGeckoUnavailable(null);
@@ -166,6 +167,31 @@ export function createCoinGecko(
       url.searchParams.set(k, String(v));
     return url.toString();
   };
+
+  /** One current USD request for the configured CoinGecko coin IDs. */
+  async function spotUsd(coinIds: readonly string[]) {
+    const ids = [...new Set(coinIds.filter(isCoinId))].sort();
+    const quotes: Record<string, { usd: string; publishTime: number }> = Object.create(null);
+    if (!ids.length) return quotes;
+    const response = await get(
+      api("/simple/price", {
+        ids: ids.join(","),
+        vs_currencies: "usd",
+        include_last_updated_at: "true",
+        precision: "full",
+      }),
+      30_000,
+      3000,
+    );
+    const body = response as Record<string, { usd?: unknown; last_updated_at?: unknown }> | null;
+    for (const id of ids) {
+      const record = body?.[id];
+      if (typeof record?.usd !== "number" || !Number.isFinite(record.usd) || record.usd <= 0 ||
+          typeof record.last_updated_at !== "number" || !Number.isSafeInteger(record.last_updated_at)) continue;
+      quotes[id] = { usd: decimalFromNumber(record.usd), publishTime: record.last_updated_at };
+    }
+    return quotes;
+  }
 
   /** A Solana mint: its CoinGecko coin when it has one (aggregated price
    * across venues), otherwise the token through its deepest pool. */
@@ -359,7 +385,7 @@ export function createCoinGecko(
     return point ? { status: "settled", point } : { status: "missing" };
   }
 
-  return { config, search, quote, settlement, history };
+  return { config, search, quote, spotUsd, settlement, history };
 }
 
 export type CoinGeckoClient = ReturnType<typeof createCoinGecko>;

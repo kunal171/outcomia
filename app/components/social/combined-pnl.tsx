@@ -32,15 +32,23 @@ export function CombinedPnl({ rows }: { rows: PnlRow[] }) {
       </p>
     );
   const result = combinePnl(rows, prices);
+  const used = new Set(result.priced.map(({ price }) => price.source));
+  const sources = [
+    used.has("coingecko") ? "CoinGecko" : null,
+    used.has("pyth") ? "Pyth" : null,
+    used.has("fixed") ? t("fixed USD prices") : null,
+  ].filter(Boolean);
   return (
     <section className="profile-combined" aria-label={t("Total P&L")}>
       <span className="card-label">{t("Total P&L")}</span>
       <strong className={result.totalUsd.startsWith("-") ? "lb-down" : "lb-up"}>
-        {dollars(result.totalUsd)}
+        {result.priced.length ? dollars(result.totalUsd) : "—"}
       </strong>
-      <small>
-        {result.priced.map((r) => `${r.label} ${dollars(r.usd)}`).join(" · ")}
-      </small>
+      {result.priced.length > 0 && (
+        <small>
+          {result.priced.map((r) => `${r.label} ${dollars(r.usd)}`).join(" · ")}
+        </small>
+      )}
       {result.unpriced.length > 0 && (
         <small>
           {t("Not priced, left out: {value0}", {
@@ -48,11 +56,13 @@ export function CombinedPnl({ rows }: { rows: PnlRow[] }) {
           })}
         </small>
       )}
-      <small>
-        {t(
-          "Realized plus unrealized P&L at current USD prices (Pyth); test stablecoins count as one dollar.",
-        )}
-      </small>
+      {sources.length > 0 && (
+        <small>
+          {t("Realized plus unrealized P&L valued using {value0}.", {
+            value0: sources.join(" · "),
+          })}
+        </small>
+      )}
     </section>
   );
 }
