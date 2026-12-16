@@ -2,7 +2,7 @@
  * integer atom strings with their token decimals. */
 export type Price = {
   usd: string;
-  source: "fixed" | "pyth";
+  source: "fixed" | "coingecko" | "pyth";
   publishTime?: number;
 };
 
@@ -20,8 +20,18 @@ export function pythDecimal(price: string, expo: number): string {
   return (negative ? "-" : "") + whole + (frac ? `.${frac}` : "");
 }
 
-/** Latest parsed prices from a Hermes `/v2/updates/price/latest` response, by
- * feed id with `0x`. Stale prices (older than `maxAgeSeconds`) are dropped. */
+/** Provider timestamps are Unix seconds, with a small allowance for clock skew. */
+export function isFreshQuote(
+  publishTime: unknown,
+  nowSeconds: number,
+  maxAgeSeconds = 300,
+): publishTime is number {
+  return typeof publishTime === "number" && Number.isSafeInteger(publishTime) &&
+    publishTime > 0 && publishTime <= nowSeconds + 30 &&
+    nowSeconds - publishTime <= maxAgeSeconds;
+}
+
+/** Latest valid prices in a Hermes response, by feed ID. */
 export function parseHermes(
   body: unknown,
   nowSeconds: number,
@@ -29,22 +39,20 @@ export function parseHermes(
 ): Record<string, Price> {
   const parsed = (body as { parsed?: unknown[] })?.parsed;
   if (!Array.isArray(parsed)) throw new Error("Invalid Hermes response");
-  const out: Record<string, Price> = {};
+  const prices: Record<string, Price> = {};
   for (const row of parsed) {
     const r = (row ?? {}) as { id?: unknown; price?: Record<string, unknown> };
     const p = r.price ?? {};
-    if (typeof r.id !== "string" || typeof p.price !== "string") continue;
-    const publishTime = Number(p.publish_time);
-    if (
-      !Number.isFinite(publishTime) ||
-      nowSeconds - publishTime > maxAgeSeconds
-    )
-      continue;
-    const usd = pythDecimal(p.price, Number(p.expo));
-    if (usd.startsWith("-")) continue;
-    out[`0x${r.id.replace(/^0x/, "")}`] = { usd, source: "pyth", publishTime };
+    const { price, expo, publish_time: publishTime } = p;
+    if (typeof r.id !== "string" || !/^(?:0x)?[0-9a-f]{64}$/i.test(r.id) ||
+        typeof price !== "string" || !/^[1-9]\d{0,18}$/.test(price) ||
+        typeof expo !== "number" || !Number.isInteger(expo) || Math.abs(expo) > 32 ||
+        !isFreshQuote(publishTime, nowSeconds, maxAgeSeconds)) continue;
+    const id = `0x${r.id.toLowerCase().replace(/^0x/, "")}`;
+    if ((prices[id]?.publishTime ?? 0) >= publishTime) continue;
+    prices[id] = { usd: pythDecimal(price, expo), source: "pyth", publishTime };
   }
-  return out;
+  return prices;
 }
 
 const SCALE = 8;
