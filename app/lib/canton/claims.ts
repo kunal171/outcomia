@@ -14,6 +14,18 @@ export type ClaimChallenge = {
   solanaWallet: string | null;
 };
 
+/** Canton snapshot subscriptions select by package name. Claim matching still checks the exact template ID. */
+export const profileClaimFilter = {
+  identifierFilter: {
+    TemplateFilter: {
+      value: {
+        templateId: "#outcomia-markets:Outcomia.Profiles:ProfileClaim",
+        includeCreatedEventBlob: false,
+      },
+    },
+  },
+};
+
 /** The create command for a claim; the template enforces its shape too. */
 export function claimCommand(challenge: ClaimChallenge, party: string) {
   if (!/^[0-9a-f]{64}$/.test(challenge.nonce))

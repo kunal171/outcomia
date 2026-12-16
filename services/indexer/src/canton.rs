@@ -179,6 +179,9 @@ impl LedgerClaims {
 /// One claim's events are a few KiB; anything near this is not a claim.
 const MAX_RESPONSE_BYTES: usize = 64 * 1024;
 
+/// Event filters use the package name. Compare the returned template with the configured package ID.
+const PROFILE_CLAIM_FILTER_TEMPLATE: &str = "#outcomia-markets:Outcomia.Profiles:ProfileClaim";
+
 impl ClaimSource for LedgerClaims {
     /// Fetches only `contract_id`'s events, as the operator. The cost does
     /// not grow with the number of claims on the ledger (issue #126).
@@ -193,7 +196,7 @@ impl ClaimSource for LedgerClaims {
                             "cumulative": [{
                                 "identifierFilter": {
                                     "TemplateFilter": {
-                                        "value": { "templateId": template, "includeCreatedEventBlob": false }
+                                        "value": { "templateId": PROFILE_CLAIM_FILTER_TEMPLATE, "includeCreatedEventBlob": false }
                                     }
                                 }
                             }]
@@ -379,7 +382,7 @@ mod tests {
         assert_eq!(
             first["eventFormat"]["filtersByParty"]["op::abcdef0123"]["cumulative"][0]
                 ["identifierFilter"]["TemplateFilter"]["value"]["templateId"],
-            template
+            "#outcomia-markets:Outcomia.Profiles:ProfileClaim"
         );
     }
 }

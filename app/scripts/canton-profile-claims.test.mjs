@@ -1,7 +1,7 @@
 // Canton profile claims: the create command and finding the created claim.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { claimCommand, findClaimId } from "../lib/canton/claims.ts";
+import { claimCommand, findClaimId, profileClaimFilter } from "../lib/canton/claims.ts";
 
 const challenge = {
   nonce: "ab".repeat(32),
@@ -30,6 +30,11 @@ test("claims carry the challenge exactly", () => {
     () => claimCommand({ ...challenge, nonce: "AB" }, party),
     /challenge/,
   );
+});
+
+test("the Canton snapshot filter uses the package name", () => {
+  assert.equal(profileClaimFilter.identifierFilter.TemplateFilter.value.templateId,
+    "#outcomia-markets:Outcomia.Profiles:ProfileClaim");
 });
 
 test("the created claim is found by template, party and nonce", () => {
