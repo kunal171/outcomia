@@ -42,10 +42,14 @@ function load(file, modules, globals = {}) {
   );
   return mod.exports;
 }
-const d = load("club-deposits.ts", {
-  "./solana": { PROGRAM_ID: programId },
-  "./outcomia": { TOKEN_PROGRAM_ID: TOKEN },
-});
+function loadDeposits(globals = {}) {
+  return load("club-deposits.ts", {
+    "./solana": { PROGRAM_ID: programId },
+    "./outcomia": { TOKEN_PROGRAM_ID: TOKEN },
+    "./pyth": load("pyth.ts", {}, globals),
+  }, globals);
+}
+const d = loadDeposits();
 const key = (n) => new PublicKey(Buffer.alloc(32, n));
 const name = (i) => p.coder.instruction.decode(i.data).name;
 function account(i, n) {
@@ -172,14 +176,7 @@ test("Pyth prices decode with the browser's Buffer polyfill too", () => {
   // Next.js ships an older Buffer for the browser, without readBigInt64LE.
   const { Buffer: BrowserBuffer } = require("next/dist/compiled/buffer");
   assert.equal(typeof BrowserBuffer.prototype.readBigInt64LE, "undefined");
-  const browser = load(
-    "club-deposits.ts",
-    {
-      "./solana": { PROGRAM_ID: programId },
-      "./outcomia": { TOKEN_PROGRAM_ID: TOKEN },
-    },
-    { Buffer: BrowserBuffer },
-  );
+  const browser = loadDeposits({ Buffer: BrowserBuffer });
   // Read at an offset inside a larger buffer, as RPC replies often are.
   const raw = priceAccount({ price: 6_537_793_205n, conf: 2_000_000n, publishTime: 1_234 });
   const shifted = new Uint8Array(raw.length + 7);
