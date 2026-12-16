@@ -44,7 +44,7 @@ const base = {
       Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v ?? programId])),
   },
 };
-const deposits = load("club-deposits.ts", base);
+const deposits = load("club-deposits.ts", { ...base, "./pyth": load("pyth.ts", {}) });
 const l = load("club-lifecycle.ts", { ...base, "./club-deposits": deposits });
 const key = (n) => new PublicKey(Buffer.alloc(32, n));
 const name = (i) => p.coder.instruction.decode(i.data).name;
