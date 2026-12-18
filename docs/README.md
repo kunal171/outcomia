@@ -12,7 +12,7 @@
 | [Frontend](frontend.md) | Networks and wallets (CIP-0103), Canton trading, design system, pages, i18n |
 | [Deployment](deployment.md) | Devnet addresses, settings, upgrade procedure, release history |
 | [Analytics](analytics.md) | GA4 events, PII rules, consent mode, DebugView checks |
-| [Roadmap](roadmap.md) | Planned work |
+| [Milestone roadmap](roadmap.md) | Current status, Devnet pilot, release checks and later features |
 
 Elsewhere:
 - **App setup:** [app](../app/README.md).
@@ -21,4 +21,4 @@ Elsewhere:
   [Northflank](../services/indexer/infra/northflank/README.md) runtimes.
 - **Diagrams:** [`diagrams/`](diagrams/), which open in
   [draw.io](https://app.diagrams.net/).
-- **Smoke-run evidence:** [`devnet/`](devnet/).
+- **Smoke-run evidence:** [`devnet/evidence/`](../devnet/evidence/).
