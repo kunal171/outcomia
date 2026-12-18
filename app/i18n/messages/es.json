@@ -2689,5 +2689,21 @@
   "Enter app": "Entrar en la aplicación",
   "Your passkey approves up to 10 minutes of mobile trading.": "Tu llave de acceso autoriza hasta 10 minutos de trading móvil.",
   "Move {value0} {value1} into your trading balance, approve up to 10 minutes of trading, and submit this order.": "Mueve {value0} {value1} a tu saldo de trading, autoriza hasta 10 minutos de trading y envía esta orden.",
-  "Approve and trade": "Aprobar y operar"
+  "Approve and trade": "Aprobar y operar",
+  "Choose a side and set your limit price.": "Elige un lado y fija tu precio límite.",
+  "Redeem winning contracts": "Canjea los contratos ganadores",
+  "Each winning contract pays one unit of collateral.": "Cada contrato ganador paga una unidad de la garantía.",
+  "Run your own predictions": "Organiza tus propias predicciones",
+  "Liquidity programme": "Programa de liquidez",
+  "Live sports predictions and an esports preview.": "Predicciones deportivas en directo y una vista previa de esports.",
+  "Explore GameDay Live": "Explora GameDay Live",
+  "Explore Esports": "Explora esports",
+  "GameDay uses Solana Devnet test tokens. Esports is a preview.": "GameDay usa tokens de prueba de Solana Devnet. Esports está en vista previa.",
+  "Follow football fixtures, explore pre-match and next-goal markets, and see how past markets settled.": "Sigue los partidos de fútbol, explora mercados previos al partido y del próximo gol, y consulta cómo se resolvieron los anteriores.",
+  "Preview": "Vista previa",
+  "Explore example series, map markets and tournament brackets. Live trading is unavailable.": "Explora series de ejemplo, mercados por mapa y cuadros de torneos. No hay operaciones en directo.",
+  "Explore public markets, including crypto, or run markets with your community in a club. Creation requires approval.": "Explora mercados públicos, incluidos los de criptomonedas, u organiza mercados con tu comunidad en un club. La creación requiere aprobación.",
+  "Explore clubs": "Explora los clubes",
+  "The proposed programme would reward eligible liquidity providers and let them apply for market creation. Rewards and applications have yet to open.": "El programa propuesto recompensaría a los proveedores de liquidez que cumplan los requisitos y les permitiría solicitar permiso para crear mercados. Las recompensas y las solicitudes aún no están disponibles.",
+  "Explore prediction markets on Solana Devnet.": "Explora mercados de predicción en Solana Devnet."
 }
