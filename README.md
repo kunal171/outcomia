@@ -13,6 +13,8 @@ The same Next.js app also serves the Canton version
 
 Outcomia runs on devnet only, with test tokens.
 
+See the [milestone roadmap](docs/roadmap.md) for release status and upcoming work.
+
 ## Features
 
 - **Prediction markets:**

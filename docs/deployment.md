@@ -127,7 +127,7 @@ solana program deploy target/deploy/outcomia.so \
 | 2026-11-21 | Release hardening and multi-outcome | 1,727,496 B | Two-wallet multi-outcome smoke test passed |
 | 2026-11-06 | Shared wallet, resolution, redemption | 1,399,440 B | All 17 accounts unchanged |
 
-Evidence from smoke runs is in [`devnet/`](devnet/) (`*-result.json`).
+Evidence from smoke runs is in [`devnet/evidence/`](../devnet/evidence/).
 
 **Older deployments.** These are history only; the current IDL doesn't support them.
 - **Program `BPdNF5Cn…PgWL`:** the previous full-feature deployment.
