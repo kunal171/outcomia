@@ -199,6 +199,18 @@ body:has(.lp) {
   gap: var(--space-3);
   margin-top: var(--space-6);
 }
+.lp-secondary-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  color: var(--ink);
+  font-weight: 600;
+  text-underline-offset: 0.25em;
+}
+.lp-secondary-link:hover {
+  color: var(--accent);
+}
 .lp-note {
   display: flex;
   align-items: center;
@@ -446,52 +458,6 @@ body:has(.lp) {
   }
 }
 
-/* ---------- Topics ticker ---------- */
-.lp-marquee {
-  overflow: hidden;
-  border-block: 1px solid var(--line);
-  -webkit-mask-image: linear-gradient(
-    90deg,
-    transparent,
-    var(--ink) 8%,
-    var(--ink) 92%,
-    transparent
-  );
-  mask-image: linear-gradient(
-    90deg,
-    transparent,
-    var(--ink) 8%,
-    var(--ink) 92%,
-    transparent
-  );
-}
-.lp-marquee-track {
-  display: flex;
-  width: max-content;
-  /* Half the track is three topic sets, so 120s keeps the old 40s-per-set pace. */
-  animation: lp-marquee 120s linear infinite;
-}
-.lp-marquee:hover .lp-marquee-track {
-  animation-play-state: paused;
-}
-.lp-marquee ul {
-  display: flex;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.lp-marquee li {
-  padding: var(--space-4) var(--space-5);
-  border-inline-end: 1px solid var(--line-strong);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-micro);
-  font-weight: 500;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 /* ---------- Sections ---------- */
 .lp-section,
 .lp-band-inner,
@@ -665,30 +631,47 @@ body:has(.lp) {
 .lp-split-art {
   min-width: 0;
 }
-.lp-checks {
-  display: grid;
-  margin: var(--space-6) 0 0;
-  padding: 0;
-  list-style: none;
+.lp-gameday {
   border-top: 1px solid var(--line);
 }
-.lp-checks li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  padding-block: var(--space-3);
-  border-bottom: 1px solid var(--line);
-  font-size: 16px;
-  line-height: 1.45;
+.lp-offerings,
+.lp-programme {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
 }
-.lp-checks li::before {
-  content: "";
-  flex: none;
-  align-self: center;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
+.lp-offering {
+  min-width: 0;
+  padding: clamp(20px, 3vw, 48px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.lp-offering .lp-h2 {
+  font-size: clamp(36px, 4vw, 62px);
+}
+.lp-offering .ui-badge {
+  margin-bottom: var(--space-3);
+}
+.lp-programme {
+  align-items: center;
+  border-inline-start: 3px solid var(--accent);
+}
+.lp-section-summary {
+  max-width: 52ch;
+  margin: var(--space-4) 0 0;
+  color: var(--muted);
+  font-size: clamp(16px, 1.45vw, 19px);
+  line-height: 1.55;
+}
+.lp-programme .lp-section-summary {
+  margin: 0;
+}
+.lp-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
 }
 
 /* ---------- Final CTA band ---------- */
@@ -904,59 +887,6 @@ body:has(.lp) {
   background: var(--line-strong);
 }
 
-/* Creator Clubs fee split: the one bordered panel in the feature art. */
-.lp-fee {
-  padding: var(--space-6);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
-  background: var(--surface-1);
-}
-.lp-fee-bar {
-  display: flex;
-  height: 56px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--surface-0);
-}
-.lp-fee-bar span {
-  display: block;
-  height: 100%;
-  transform-origin: left;
-}
-.lp-fee-platform {
-  flex: 2;
-  background: var(--accent);
-}
-.lp-fee-club {
-  flex: 1;
-  background: var(--yes);
-}
-[data-reveal="in"] .lp-fee-bar span {
-  animation: lp-grow 1100ms var(--ease-out) both;
-}
-[data-reveal="in"] .lp-fee-club {
-  animation-delay: 500ms;
-}
-.lp-fee-legend {
-  display: flex;
-  justify-content: space-between;
-  margin-top: var(--space-3);
-  color: var(--muted);
-  font-size: var(--text-small);
-}
-.lp-fee-legend span::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.lp-fee-legend span:last-child::before {
-  background: var(--yes);
-}
-
 /* ---------- Motion ----------
  * Reveal: opacity plus a 10px rise over --dur-slow, staggered 50ms per index.
  * useReveal adds .reveal-ready to the root; without it nothing is hidden. */
@@ -990,12 +920,6 @@ body:has(.lp) {
     transform: scaleX(0);
   }
 }
-@keyframes lp-marquee {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 /* ---------- Responsive ---------- */
 @media (max-width: 960px) {
   .lp-links {
@@ -1039,6 +963,8 @@ body:has(.lp) {
   }
 }
 @media (max-width: 720px) {
+  .lp-offerings,
+  .lp-programme,
   .lp-steps {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1085,30 +1011,12 @@ body:has(.lp) {
   .lp-feature h3 {
     font-size: 21px;
   }
-  .lp-fee {
-    padding: var(--space-5);
-  }
 }
 
 /* ---------- Reduced motion ----------
  * Global rules already stop animation and transition; these keep the layout
- * correct when the ticker and the entrance effects are off. */
+ * correct when the entrance effects are off. */
 @media (prefers-reduced-motion: reduce) {
-  .lp-marquee-track {
-    display: block;
-    width: auto;
-    animation: none;
-  }
-  .lp-marquee ul {
-    flex-wrap: wrap;
-  }
-  .lp-marquee ul[aria-hidden="true"] {
-    display: none;
-  }
-  .lp-marquee {
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
   .lp-in {
     animation: none;
   }
@@ -1144,9 +1052,6 @@ body:has(.lp) {
   .lp-steps p {
     font-size: 17px;
   }
-  .lp-checks li {
-    font-size: 18px;
-  }
   .lp-final-title {
     font-size: clamp(52px, 8vw, 168px);
   }
@@ -1179,8 +1084,7 @@ body:has(.lp) {
  * they keep their proportion to the headline. */
 @media (min-width: 2200px) {
   .lp .ui-eyebrow,
-  .lp-index,
-  .lp-marquee li {
+  .lp-index {
     font-size: 13px;
   }
   .lp-brand {
@@ -1216,9 +1120,6 @@ body:has(.lp) {
   }
   .lp-steps p {
     font-size: 20px;
-  }
-  .lp-checks li {
-    font-size: 21px;
   }
   .lp-final .lp-launch.lp-launch-lg {
     min-height: 64px;

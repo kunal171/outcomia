@@ -1,5 +1,6 @@
 "use client";
 import { CANTON_ENABLED } from "../../lib/canton-enabled";
+import { CLUBS_ENABLED } from "../../lib/clubs";
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { BrandMark } from "../workspace-brand";
@@ -9,19 +10,6 @@ import { StadiumArt } from "../gameday/stadium";
 import { useReveal } from "../ui/use-reveal";
 import { APP_HOME } from "../network-workspace";
 import { trackCta } from "../../lib/analytics";
-
-const topics = [
-  "Elections",
-  "Football",
-  "Crypto",
-  "Interest rates",
-  "Weather",
-  "Box office",
-  "AI",
-  "Earnings",
-  "Esports",
-  "Science",
-];
 
 type Feature = {
   title: string;
@@ -35,7 +23,6 @@ interface LaunchButtonProps {
   /** Where the button sits, reported with the cta_clicked event. */
   location:
     | "landing_nav"
-    | "landing_hero"
     | "landing_features"
     | "landing_final";
   large?: boolean;
@@ -108,7 +95,7 @@ function HeroDeck() {
             </span>
           </div>
           <p className="lp-deck-question">
-            {t("Will the same rocket booster launch twice in 24 hours?")}
+            {t("Will the home team win?")}
           </p>
           <div className="lp-deck-odds">
             <div className="lp-deck-pct-wrap">
@@ -245,22 +232,6 @@ function SettleArt() {
   );
 }
 
-function FeeArt() {
-  const { t } = useI18n();
-  return (
-    <div className="lp-fee" aria-hidden="true">
-      <div className="lp-fee-bar">
-        <span className="lp-fee-platform" />
-        <span className="lp-fee-club" />
-      </div>
-      <div className="lp-fee-legend">
-        <span>{t("Platform")}</span>
-        <span>{t("Club operator")}</span>
-      </div>
-    </div>
-  );
-}
-
 export function Landing() {
   const { t } = useI18n(),
     root = useReveal<HTMLDivElement>(),
@@ -330,8 +301,8 @@ export function Landing() {
 
   const steps = [
     [t("Pick a question"), t("Anything with a clear, checkable answer.")],
-    [t("Buy YES or NO"), t("The price is the market's probability.")],
-    [t("Collect $1"), t("Each winning contract pays one dollar.")],
+    [t("Buy YES or NO"), t("Choose a side and set your limit price.")],
+    [t("Redeem winning contracts"), t("Each winning contract pays one unit of collateral.")],
   ];
 
   return (
@@ -346,10 +317,10 @@ export function Landing() {
             <span>Outcomia</span>
           </Link>
           <nav className="lp-links" aria-label={t("Sections")}>
-            <a href="#features">{t("Features")}</a>
-            <a href="#how">{t("How it works")}</a>
-            <a href="#creator-clubs">{t("Creator Clubs")}</a>
-            <a href="#gameday">{t("GameDay")}</a>
+            <Link href="/gameday/live">{t("GameDay live")}</Link>
+            <Link href="/esports">{t("Esports")}</Link>
+            <a href="#creator-clubs">{t("Run your own predictions")}</a>
+            <a href="#liquidity-programme">{t("Liquidity programme")}</a>
           </nav>
           <div className="lp-nav-actions">
             <DisplayPreferences />
@@ -362,14 +333,6 @@ export function Landing() {
         <section className="lp-hero" aria-labelledby="lp-title">
           <div className="lp-hero-inner">
             <div className="lp-hero-copy">
-              <p
-                className="ui-eyebrow lp-in"
-                style={{ "--d": 0 } as CSSProperties}
-              >
-                {CANTON_ENABLED
-                  ? t("Prediction markets on Solana and Canton")
-                  : t("Prediction markets on Solana")}
-              </p>
               <h1 id="lp-title" className="lp-display">
                 <span
                   className="lp-line lp-in"
@@ -385,41 +348,126 @@ export function Landing() {
                 </span>
               </h1>
               <p className="lp-sub lp-in" style={{ "--d": 3 } as CSSProperties}>
-                {t("Trade what you believe. Get paid when you're right.")}
+                {t("Live sports predictions and an esports preview.")}
               </p>
               <div
                 className="lp-cta lp-in"
                 style={{ "--d": 4 } as CSSProperties}
               >
-                <LaunchButton location="landing_hero" large />
-                <a
-                  className="ui-btn ui-btn-ghost lp-ghost lp-launch-lg"
-                  href="#features"
+                <Link
+                  className="ui-btn ui-btn-primary lp-launch lp-launch-lg"
+                  href="/gameday/live"
+                  onClick={() => trackCta("landing_hero_gameday")}
                 >
-                  {t("Explore features")}
-                </a>
+                  {t("Explore GameDay Live")}
+                </Link>
+                <Link
+                  className="ui-btn ui-btn-ghost lp-ghost lp-launch-lg"
+                  href="/esports"
+                  onClick={() => trackCta("landing_hero_esports")}
+                >
+                  {t("Explore Esports")}
+                </Link>
               </div>
-              <p className="lp-note lp-in" style={{ "--d": 5 } as CSSProperties}>
-                {t("Solana devnet preview. Markets use test tokens.")}
-              </p>
+              <div className="lp-in" style={{ "--d": 5 } as CSSProperties}>
+                <a
+                  className="lp-secondary-link"
+                  href="#creator-clubs"
+                  onClick={() => trackCta("landing_hero_predictions")}
+                >
+                  {t("Run your own predictions")}
+                  <span aria-hidden="true">↓</span>
+                </a>
+                <p className="lp-note">
+                  {t("GameDay uses Solana Devnet test tokens. Esports is a preview.")}
+                </p>
+              </div>
             </div>
             <HeroDeck />
           </div>
         </section>
 
-        <div className="lp-marquee" role="group" aria-label={t("Market topics")}>
-          <div className="lp-marquee-track">
-            {/* Six identical copies: the track moves by half its width, so
-                three copies always cover the viewport, even at 2560px. */}
-            {[0, 1, 2, 3, 4, 5].map((copy) => (
-              <ul key={copy} aria-hidden={copy > 0 || undefined}>
-                {topics.map((topic) => (
-                  <li key={topic}>{t(topic)}</li>
-                ))}
-              </ul>
-            ))}
+        <section
+          id="gameday"
+          className="lp-section lp-split lp-gameday"
+          aria-labelledby="gameday-title"
+        >
+          <div className="lp-split-copy" data-reveal>
+            <h2 id="gameday-title" className="lp-h2">
+              {t("GameDay live")}
+            </h2>
+            <p className="lp-section-summary">
+              {t(
+                "Follow football fixtures, explore pre-match and next-goal markets, and see how past markets settled.",
+              )}
+            </p>
+            <div className="lp-section-actions">
+              <Link className="ui-btn" href="/gameday/live">
+                {t("Explore GameDay Live")}
+              </Link>
+            </div>
           </div>
+          <div
+            className="lp-split-art"
+            data-reveal
+            style={{ "--reveal-index": 1 } as CSSProperties}
+          >
+            <StadiumArt />
+          </div>
+        </section>
+
+        <div className="lp-section lp-offerings">
+          <section className="lp-offering" aria-labelledby="esports-title" data-reveal>
+            <span className="ui-badge ui-badge-accent">{t("Preview")}</span>
+            <h2 id="esports-title" className="lp-h2">{t("Esports")}</h2>
+            <p className="lp-section-summary">
+              {t(
+                "Explore example series, map markets and tournament brackets. Live trading is unavailable.",
+              )}
+            </p>
+            <div className="lp-section-actions">
+              <Link className="ui-btn" href="/esports">{t("Explore Esports")}</Link>
+            </div>
+          </section>
+          <section
+            id="creator-clubs"
+            className="lp-offering"
+            aria-labelledby="creator-title"
+            data-reveal
+            style={{ "--reveal-index": 1 } as CSSProperties}
+          >
+            <h2 id="creator-title" className="lp-h2">{t("Run your own predictions")}</h2>
+            <p className="lp-section-summary">
+              {t(
+                "Explore public markets, including crypto, or run markets with your community in a club. Creation requires approval.",
+              )}
+            </p>
+            <div className="lp-section-actions">
+              <Link className="ui-btn" href="/predictions">{t("Browse predictions")}</Link>
+              {CLUBS_ENABLED && (
+                <Link className="ui-btn" href="/clubs">{t("Explore clubs")}</Link>
+              )}
+            </div>
+          </section>
         </div>
+
+        <section
+          id="liquidity-programme"
+          className="lp-section"
+          aria-labelledby="liquidity-title"
+        >
+          <div className="lp-offering lp-programme" data-reveal>
+            <div>
+              <span className="ui-badge ui-badge-accent">{t("Proposed")}</span>
+              <h2 id="liquidity-title" className="lp-h2">{t("Liquidity programme")}</h2>
+            </div>
+            <p className="lp-section-summary">
+              {t(
+                "The proposed programme would reward eligible liquidity providers and let them apply for market creation. Rewards and applications have yet to open.",
+              )}
+            </p>
+          </div>
+        </section>
 
         <section
           id="features"
@@ -492,67 +540,6 @@ export function Landing() {
           </div>
         </section>
 
-        <section
-          id="creator-clubs"
-          className="lp-section lp-split"
-          aria-labelledby="creator-title"
-        >
-          <div className="lp-split-copy" data-reveal>
-            <Kicker index="03">
-              {t("Creator Clubs")}
-            </Kicker>
-            <h2 id="creator-title" className="lp-h2">
-              {t("Build a community. Earn from its markets.")}
-            </h2>
-            <ul className="lp-checks">
-              <li>{t("Public, open or private clubs")}</li>
-              <li>{t("Verified, staked operators")}</li>
-              <li>{t("Fee sharing enforced on-chain")}</li>
-              <li>{t("Independent resolution, never the operator")}</li>
-            </ul>
-          </div>
-          <div
-            className="lp-split-art"
-            data-reveal
-            style={{ "--reveal-index": 1 } as CSSProperties}
-          >
-            <FeeArt />
-          </div>
-        </section>
-
-        <section
-          id="gameday"
-          className="lp-section lp-split"
-          aria-labelledby="gameday-title"
-        >
-          <div className="lp-split-art" data-reveal>
-            <StadiumArt />
-          </div>
-          <div
-            className="lp-split-copy"
-            data-reveal
-            style={{ "--reveal-index": 1 } as CSSProperties}
-          >
-            <Kicker index="04">
-              {t("GameDay")}
-            </Kicker>
-            <h2 id="gameday-title" className="lp-h2">
-              {t("Match day, on the order book.")}
-            </h2>
-            <ul className="lp-checks">
-              <li>{t("Markets lock before the action")}</li>
-              <li>{t("Home, draw and away in one book")}</li>
-              <li>{t("Next-goal markets during the match")}</li>
-              <li>{t("Football first. More sports later.")}</li>
-            </ul>
-            <div className="ui-actions gd-actions">
-              <Link className="ui-btn" href="/gameday/live">
-                {t("See GameDay")}
-              </Link>
-            </div>
-          </div>
-        </section>
-
         <section className="lp-final" aria-labelledby="final-title">
           <div className="lp-final-inner" data-reveal>
             <h2 id="final-title" className="lp-h2 lp-final-title">
@@ -560,7 +547,7 @@ export function Landing() {
             </h2>
             <div className="lp-final-side">
               <p className="lp-final-sub">
-                {t("Trade what you believe. Get paid when you're right.")}
+                {t("Explore prediction markets on Solana Devnet.")}
               </p>
               <LaunchButton location="landing_final" large />
             </div>

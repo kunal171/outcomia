@@ -2689,5 +2689,21 @@
   "Enter app": "ऐप खोलें",
   "Your passkey approves up to 10 minutes of mobile trading.": "आपकी पासकी मोबाइल पर 10 मिनट तक ट्रेडिंग की अनुमति देती है।",
   "Move {value0} {value1} into your trading balance, approve up to 10 minutes of trading, and submit this order.": "{value0} {value1} अपने ट्रेडिंग बैलेंस में डालें, 10 मिनट तक ट्रेडिंग की अनुमति दें और यह ऑर्डर भेजें।",
-  "Approve and trade": "मंज़ूरी दें और ट्रेड करें"
+  "Approve and trade": "मंज़ूरी दें और ट्रेड करें",
+  "Choose a side and set your limit price.": "एक पक्ष चुनें और अपना सीमा मूल्य तय करें।",
+  "Redeem winning contracts": "जीतने वाले अनुबंध रिडीम करें",
+  "Each winning contract pays one unit of collateral.": "हर जीतने वाले अनुबंध पर गारंटी टोकन की एक इकाई मिलती है।",
+  "Run your own predictions": "अपने भविष्यवाणी बाज़ार चलाएँ",
+  "Liquidity programme": "लिक्विडिटी कार्यक्रम",
+  "Live sports predictions and an esports preview.": "लाइव खेलों की भविष्यवाणियाँ और ईस्पोर्ट्स की झलक।",
+  "Explore GameDay Live": "GameDay Live देखें",
+  "Explore Esports": "ईस्पोर्ट्स देखें",
+  "GameDay uses Solana Devnet test tokens. Esports is a preview.": "GameDay में Solana Devnet के टेस्ट टोकन इस्तेमाल होते हैं। ईस्पोर्ट्स अभी पूर्वावलोकन है।",
+  "Follow football fixtures, explore pre-match and next-goal markets, and see how past markets settled.": "फ़ुटबॉल के मैच देखें, मैच से पहले और अगले गोल के बाज़ार खोजें, और पिछले बाज़ारों के नतीजे देखें।",
+  "Preview": "पूर्वावलोकन",
+  "Explore example series, map markets and tournament brackets. Live trading is unavailable.": "उदाहरण के तौर पर दी गई सीरीज़, मैप बाज़ार और टूर्नामेंट ब्रैकेट देखें। लाइव ट्रेडिंग उपलब्ध नहीं है।",
+  "Explore public markets, including crypto, or run markets with your community in a club. Creation requires approval.": "क्रिप्टो सहित सार्वजनिक बाज़ार देखें या क्लब में अपने समुदाय के साथ बाज़ार चलाएँ। बाज़ार बनाने के लिए मंज़ूरी चाहिए।",
+  "Explore clubs": "क्लब देखें",
+  "The proposed programme would reward eligible liquidity providers and let them apply for market creation. Rewards and applications have yet to open.": "प्रस्तावित कार्यक्रम में पात्र लिक्विडिटी प्रदाताओं को पुरस्कार मिलेंगे और वे बाज़ार बनाने की अनुमति के लिए आवेदन कर सकेंगे। पुरस्कार और आवेदन अभी शुरू नहीं हुए हैं।",
+  "Explore prediction markets on Solana Devnet.": "Solana Devnet पर भविष्यवाणी बाज़ार देखें।"
 }
