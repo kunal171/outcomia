@@ -1,4 +1,4 @@
-//! Sponsors the wallet program's fixed test USDC operations.
+//! Sponsors the wallet program's approved Devnet USDC operations.
 mod redemption;
 mod withdrawal;
 use super::{
@@ -14,7 +14,7 @@ use super::{
 };
 use crate::auth::{AuthError, AuthState, Result};
 use axum::{
-    extract::{DefaultBodyLimit, State},
+    extract::{DefaultBodyLimit, Query, State},
     http::{header, HeaderMap, StatusCode},
     response::IntoResponse,
     routing::{get, post},
@@ -33,6 +33,48 @@ use sqlx::PgPool;
 
 pub(super) const MINT: Pubkey =
     Pubkey::from_str_const("FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd");
+pub(super) const DEVNET_USDC: Pubkey =
+    Pubkey::from_str_const("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
+
+/// Missing mint means the original Outcomia test asset. Never default an
+/// explicitly supplied, unsupported mint.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(try_from = "String")]
+pub(super) struct CollateralMint(Pubkey);
+
+impl Default for CollateralMint {
+    fn default() -> Self {
+        Self(MINT)
+    }
+}
+
+impl CollateralMint {
+    pub(super) fn checked(key: Pubkey) -> Option<Self> {
+        [MINT, DEVNET_USDC].contains(&key).then_some(Self(key))
+    }
+
+    pub(super) fn key(self) -> Pubkey {
+        self.0
+    }
+}
+
+impl TryFrom<String> for CollateralMint {
+    type Error = &'static str;
+    fn try_from(value: String) -> std::result::Result<Self, Self::Error> {
+        value
+            .parse()
+            .ok()
+            .and_then(Self::checked)
+            .ok_or("Unsupported collateral mint")
+    }
+}
+
+#[derive(Deserialize)]
+struct BalanceQuery {
+    #[serde(default)]
+    mint: CollateralMint,
+}
+
 const TOKEN: Pubkey = Pubkey::from_str_const("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const ASSOCIATED_TOKEN: Pubkey =
     Pubkey::from_str_const("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
@@ -50,6 +92,7 @@ struct AssetBalance {
 }
 
 struct Accounts {
+    mint: Pubkey,
     ledger: Pubkey,
     ledger_bump: u8,
     source: Pubkey,
@@ -58,25 +101,27 @@ struct Accounts {
 }
 
 impl Accounts {
-    fn derive(exchange: &Pubkey, authority: &Pubkey) -> Self {
-        let derive = |seed| Pubkey::find_program_address(&[seed, MINT.as_ref()], exchange).0;
+    fn derive(exchange: &Pubkey, authority: &Pubkey, asset: CollateralMint) -> Self {
+        let mint = asset.key();
+        let derive = |seed| Pubkey::find_program_address(&[seed, mint.as_ref()], exchange).0;
         let (ledger, ledger_bump) = Pubkey::find_program_address(
-            &[b"asset_balance", authority.as_ref(), MINT.as_ref()],
+            &[b"asset_balance", authority.as_ref(), mint.as_ref()],
             exchange,
         );
         Self {
+            mint,
             ledger,
             ledger_bump,
             vault_owner: derive(b"asset_authority"),
             vault: derive(b"asset_vault"),
-            source: associated_token_address(authority),
+            source: associated_token_address(authority, mint),
         }
     }
 
     /// Keep the exact exchange account order used by the wallet CPI.
     fn plan(&self, amount: Option<u64>) -> Plan {
         let mut accounts = vec![
-            AccountMeta::new_readonly(MINT, false),
+            AccountMeta::new_readonly(self.mint, false),
             AccountMeta::new(self.ledger, false),
         ];
         let mut bytes = match amount {
@@ -99,9 +144,9 @@ impl Accounts {
     }
 }
 
-fn associated_token_address(owner: &Pubkey) -> Pubkey {
+fn associated_token_address(owner: &Pubkey, mint: Pubkey) -> Pubkey {
     Pubkey::find_program_address(
-        &[owner.as_ref(), TOKEN.as_ref(), MINT.as_ref()],
+        &[owner.as_ref(), TOKEN.as_ref(), mint.as_ref()],
         &ASSOCIATED_TOKEN,
     )
     .0
@@ -175,6 +220,7 @@ struct Snapshot {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Collateral {
+    mint: String,
     initialized: bool,
     nonce: String,
     free_atoms: String,
@@ -251,7 +297,7 @@ async fn snapshot(
             let balance = AssetBalance::try_from_slice(data)
                 .map_err(|_| conflict("Invalid trading balance"))?;
             if balance.owner != wallet.authority
-                || balance.mint != MINT
+                || balance.mint != addresses.mint
                 || balance.bump != addresses.ledger_bump
             {
                 return Err(conflict(
@@ -270,7 +316,7 @@ async fn snapshot(
             if row.owner != TOKEN
                 || row.executable
                 || row.data.len() != TOKEN_ACCOUNT_BYTES
-                || row.data[..32] != MINT.to_bytes()
+                || row.data[..32] != addresses.mint.to_bytes()
                 || row.data[32..64] != wallet.authority.to_bytes()
             {
                 return Err(conflict("Unexpected mobile wallet token account"));
@@ -318,14 +364,19 @@ pub(super) async fn pending(
     }
 }
 
-async fn status(State(state): State<AuthState>, headers: HeaderMap) -> Result<impl IntoResponse> {
+async fn status(
+    State(state): State<AuthState>,
+    headers: HeaderMap,
+    Query(query): Query<BalanceQuery>,
+) -> Result<impl IntoResponse> {
     let (config, wallet, _) = profile(&state, &headers).await?;
-    let accounts = Accounts::derive(&config.exchange, &wallet.authority);
+    let accounts = Accounts::derive(&config.exchange, &wallet.authority, query.mint);
     let result = snapshot(config, &wallet, &accounts).await?;
     let in_flight = pending(&state.pool, config, &wallet, result.nonce).await?;
     Ok((
         [(header::CACHE_CONTROL, "no-store")],
         Json(Collateral {
+            mint: accounts.mint.to_string(),
             initialized: result.ledger.is_some(),
             nonce: result.nonce.to_string(),
             free_atoms: result
@@ -349,6 +400,8 @@ async fn status(State(state): State<AuthState>, headers: HeaderMap) -> Result<im
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MoveFunds {
+    #[serde(default)]
+    mint: CollateralMint,
     amount_atoms: Option<String>,
 }
 
@@ -400,7 +453,7 @@ async fn options(
 ) -> Result<impl IntoResponse> {
     let (config, wallet, credential_id) = profile(&state, &headers).await?;
     available(config).ok_or_else(unavailable)?;
-    let accounts = Accounts::derive(&config.exchange, &wallet.authority);
+    let accounts = Accounts::derive(&config.exchange, &wallet.authority, request.mint);
     let (result, now) = tokio::try_join!(
         snapshot(config, &wallet, &accounts),
         chain_time(&config.rpc)
@@ -439,7 +492,7 @@ async fn submit(
     let (config, wallet, _) = profile(&state, &headers).await?;
     let limit = available(config).ok_or_else(unavailable)?;
     let sponsor = config.sponsor.as_ref().ok_or_else(unavailable)?;
-    let addresses = Accounts::derive(&config.exchange, &wallet.authority);
+    let addresses = Accounts::derive(&config.exchange, &wallet.authority, input.request.mint);
     let (result, now) = tokio::try_join!(
         snapshot(config, &wallet, &addresses),
         chain_time(&config.rpc)
@@ -507,7 +560,11 @@ pub(super) async fn trade_funding(
     calculate_rent: bool,
 ) -> Result<(Vec<Plan>, u64)> {
     available(config).ok_or_else(unavailable)?;
-    let accounts = Accounts::derive(&config.exchange, &wallet.authority);
+    let accounts = Accounts::derive(
+        &config.exchange,
+        &wallet.authority,
+        CollateralMint::default(),
+    );
     let result = snapshot(config, wallet, &accounts).await?;
     if amount == 0 || amount > result.tokens {
         return Err(invalid_amount());
@@ -649,9 +706,42 @@ mod tests {
     use super::*;
 
     #[test]
+    fn balances_and_plans_are_isolated_by_approved_mint() {
+        let exchange = Pubkey::new_unique();
+        let owner = Pubkey::new_unique();
+        let read = |body: &str| {
+            serde_json::from_str::<MoveFunds>(body)
+                .map(|v| Accounts::derive(&exchange, &owner, v.mint))
+        };
+        let old = read("{}").unwrap();
+        assert_eq!(old.mint, MINT);
+        let dev = read(&format!(r#"{{"mint":"{DEVNET_USDC}"}}"#)).unwrap();
+        assert_eq!(dev.mint, DEVNET_USDC);
+        assert_ne!(old.source, dev.source);
+        assert_ne!(old.ledger, dev.ledger);
+        assert_ne!(old.vault_owner, dev.vault_owner);
+        assert_ne!(old.vault, dev.vault);
+        for amount in [None, Some(100)] {
+            assert_eq!(dev.plan(amount).accounts[0].pubkey, DEVNET_USDC);
+            assert_ne!(
+                old.plan(amount).action(1).payload,
+                dev.plan(amount).action(1).payload
+            );
+        }
+        for bad in [
+            r#"{"mint":null}"#,
+            r#"{"mint":""}"#,
+            r#"{"mint":"11111111111111111111111111111111"}"#,
+        ] {
+            assert!(read(bad).is_err());
+        }
+    }
+
+    #[test]
     fn setup_and_deposit_bind_distinct_canonical_accounts_and_amounts() {
         let authority = Pubkey::new_unique();
-        let addresses = Accounts::derive(&Pubkey::new_unique(), &authority);
+        let addresses =
+            Accounts::derive(&Pubkey::new_unique(), &authority, CollateralMint::default());
         let setup = addresses.plan(None);
         let deposit = addresses.plan(Some(1_250_000));
         assert_eq!(

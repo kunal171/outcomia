@@ -66,7 +66,11 @@ async fn prepare(
         &config.exchange,
     )
     .0;
-    let accounts = Accounts::derive(&config.exchange, &wallet.authority);
+    let accounts = Accounts::derive(
+        &config.exchange,
+        &wallet.authority,
+        CollateralMint::default(),
+    );
     let addresses = [wallet.config, market, position, accounts.ledger];
     let (snapshot, now) = tokio::try_join!(
         within(

@@ -60,8 +60,12 @@ impl Withdrawal {
         {
             return Err(invalid_recipient());
         }
-        let destination = associated_token_address(&recipient);
-        let accounts = Accounts::derive(&config.exchange, &wallet.authority);
+        let destination = associated_token_address(&recipient, MINT);
+        let accounts = Accounts::derive(
+            &config.exchange,
+            &wallet.authority,
+            CollateralMint::default(),
+        );
         let (snapshot, now, destination_account) = tokio::try_join!(
             snapshot(config, wallet, &accounts),
             chain_time(&config.rpc),
@@ -304,8 +308,12 @@ mod tests {
     fn binds_the_source_amount_and_destination() {
         let recipient = Pubkey::new_unique();
         let mut plan = Withdrawal {
-            accounts: Accounts::derive(&Pubkey::new_unique(), &Pubkey::new_unique()),
-            destination: associated_token_address(&recipient),
+            accounts: Accounts::derive(
+                &Pubkey::new_unique(),
+                &Pubkey::new_unique(),
+                CollateralMint::default(),
+            ),
+            destination: associated_token_address(&recipient, MINT),
             recipient,
             amount: 250_000,
             source: Source::Wallet,
