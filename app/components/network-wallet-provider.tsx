@@ -127,6 +127,22 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
     };
   }, [intent]);
 
+  // Extensions can register after hydration. Keep the saved selection alive
+  // briefly, but always release the picker if the extension is gone.
+  const waitingForWallet =
+    ready && intent === "solana" && !!pendingName &&
+    !solana.wallets.some(({ adapter }) => adapter.name === pendingName);
+  useEffect(() => {
+    if (!waitingForWallet) return;
+    const timeout = window.setTimeout(() => {
+      chosenWallet.current = null;
+      remember(null);
+      setPendingName(null);
+      setError("The selected Solana wallet is unavailable.");
+    }, 3000);
+    return () => window.clearTimeout(timeout);
+  }, [waitingForWallet, pendingName]);
+
   // Adapter selection updates React state asynchronously. Connect only once
   // the provider exposes the chosen adapter, including when restoring a hint.
   useEffect(() => {
@@ -137,15 +153,14 @@ export function NetworkWalletProvider({ children }: { children: ReactNode }) {
         ({ adapter }) => adapter.name === pendingName,
       );
       if (target) solana.select(target.adapter.name);
-      else {
-        remember(null);
-        setPendingName(null);
-        setError("The selected Solana wallet is unavailable.");
-      }
       return;
     }
     if (!solana.wallet) return;
-    if (solana.connected || solana.connecting) return;
+    if (solana.connected) {
+      setPendingName(null);
+      return;
+    }
+    if (solana.connecting) return;
     operation.current = true;
     setBusy(true);
     setPendingName(null);
