@@ -6,6 +6,8 @@ use serde_json::Value;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Redeem {
+    #[serde(default)]
+    mint: CollateralMint,
     market: String,
     yes: String,
     no: String,
@@ -66,11 +68,7 @@ async fn prepare(
         &config.exchange,
     )
     .0;
-    let accounts = Accounts::derive(
-        &config.exchange,
-        &wallet.authority,
-        CollateralMint::default(),
-    );
+    let accounts = Accounts::derive(&config.exchange, &wallet.authority, request.mint);
     let addresses = [wallet.config, market, position, accounts.ledger];
     let (snapshot, now) = tokio::try_join!(
         within(
@@ -109,10 +107,10 @@ async fn prepare(
         || market_data["collateralMint"]
             .as_str()
             .and_then(|key| key.parse().ok())
-            != Some(MINT)
+            != Some(accounts.mint)
     {
         return Err(conflict(
-            "Mobile claims require a public test USDC binary market",
+            "Mobile claims require a public binary market with matching collateral",
         ));
     }
     if market_data["status"].get("resolved").is_none() {
@@ -146,7 +144,7 @@ async fn prepare(
     }
     checked_payout(&market_data, &position_data, yes, no)?;
     let market_vault = Pubkey::find_program_address(
-        &[b"vault", market.as_ref(), MINT.as_ref()],
+        &[b"vault", market.as_ref(), accounts.mint.as_ref()],
         &config.exchange,
     )
     .0;
@@ -167,7 +165,7 @@ async fn prepare(
         accounts: vec![
             AccountMeta::new(market, false),
             AccountMeta::new(position, false),
-            AccountMeta::new_readonly(MINT, false),
+            AccountMeta::new_readonly(accounts.mint, false),
             AccountMeta::new(accounts.ledger, false),
             AccountMeta::new_readonly(accounts.vault_owner, false),
             AccountMeta::new(accounts.vault, false),
