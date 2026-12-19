@@ -110,6 +110,12 @@ one passkey approval and starts a session for up to 10 minutes. The browser
 keeps the temporary key in memory. Reloading the page or signing out drops
 the key. Use **End trading session** to revoke the on-chain approval early.
 
+When approval expires, the next order requests a fresh passkey approval.
+If the app cannot verify the wallet, the ticket pauses submission and retries
+temporary failures after 2, 4 and 8 seconds. Use **Refresh** to check again
+or **Wallet access** to review setup. A status check never submits an order.
+If the website login has expired, sign in again with your passkey.
+
 With inline funding enabled, a buy that needs more collateral shows the
 exact top-up before asking for approval. The wallet moves that amount from
 its test USDC token account and starts the session in one transaction. The

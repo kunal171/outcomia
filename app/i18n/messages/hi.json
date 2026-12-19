@@ -2705,5 +2705,8 @@
   "Explore public markets, including crypto, or run markets with your community in a club. Creation requires approval.": "क्रिप्टो सहित सार्वजनिक बाज़ार देखें या क्लब में अपने समुदाय के साथ बाज़ार चलाएँ। बाज़ार बनाने के लिए मंज़ूरी चाहिए।",
   "Explore clubs": "क्लब देखें",
   "The proposed programme would reward eligible liquidity providers and let them apply for market creation. Rewards and applications have yet to open.": "प्रस्तावित कार्यक्रम में पात्र लिक्विडिटी प्रदाताओं को पुरस्कार मिलेंगे और वे बाज़ार बनाने की अनुमति के लिए आवेदन कर सकेंगे। पुरस्कार और आवेदन अभी शुरू नहीं हुए हैं।",
-  "Explore prediction markets on Solana Devnet.": "Solana Devnet पर भविष्यवाणी बाज़ार देखें।"
+  "Explore prediction markets on Solana Devnet.": "Solana Devnet पर भविष्यवाणी बाज़ार देखें।",
+  "This market or wallet doesn’t support passkey trading.": "इस मार्केट या वॉलेट में पासकी से ट्रेडिंग उपलब्ध नहीं है।",
+  "Trading sponsorship is unavailable.": "ट्रेडिंग के लिए प्रायोजन उपलब्ध नहीं है।",
+  "Couldn’t verify your mobile wallet. Retry or check Wallet access.": "आपके मोबाइल वॉलेट की पुष्टि नहीं हो सकी। फिर से कोशिश करें या वॉलेट ऐक्सेस जाँचें।"
 }

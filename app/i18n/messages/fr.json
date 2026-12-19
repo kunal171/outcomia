@@ -2705,5 +2705,8 @@
   "Explore public markets, including crypto, or run markets with your community in a club. Creation requires approval.": "Explorez les marchés publics, dont ceux sur les cryptomonnaies, ou organisez des marchés avec votre communauté dans un club. La création nécessite une approbation.",
   "Explore clubs": "Explorez les clubs",
   "The proposed programme would reward eligible liquidity providers and let them apply for market creation. Rewards and applications have yet to open.": "Le programme proposé récompenserait les fournisseurs de liquidité éligibles et leur permettrait de demander l’autorisation de créer des marchés. Les récompenses et les candidatures ne sont pas encore ouvertes.",
-  "Explore prediction markets on Solana Devnet.": "Explorez les marchés de prédiction sur Solana Devnet."
+  "Explore prediction markets on Solana Devnet.": "Explorez les marchés de prédiction sur Solana Devnet.",
+  "This market or wallet doesn’t support passkey trading.": "Ce marché ou portefeuille ne prend pas en charge les transactions par clé d’accès.",
+  "Trading sponsorship is unavailable.": "Le parrainage des transactions est indisponible.",
+  "Couldn’t verify your mobile wallet. Retry or check Wallet access.": "Impossible de vérifier votre portefeuille mobile. Réessayez ou vérifiez l’accès au portefeuille."
 }

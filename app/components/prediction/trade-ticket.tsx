@@ -21,6 +21,7 @@ export interface PredictionTradeTicketProps {
   pending: boolean;
   disabled: boolean;
   connected: boolean;
+  connectionPrompt?: ReactNode;
   owner?: PublicKey;
   pendingLabel?: string;
   submitLabel?: string;
@@ -339,7 +340,7 @@ export function PredictionTradeTicket(props: PredictionTradeTicketProps) {
                 : `${side === "bid" ? t("Buy") : t("Sell")} ${outcome.toUpperCase()}`}
           </button>
         </form>
-      ) : (
+      ) : props.connectionPrompt ?? (
         <p className="prediction-empty-copy">
           {t("Connect your wallet to trade.")}
         </p>
