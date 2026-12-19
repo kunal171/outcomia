@@ -556,15 +556,12 @@ async fn setup_rent(config: &SmartWalletAuth, result: &Snapshot) -> Result<u64> 
 pub(super) async fn trade_funding(
     config: &SmartWalletAuth,
     wallet: &ProfileWallet,
+    mint: CollateralMint,
     amount: u64,
     calculate_rent: bool,
 ) -> Result<(Vec<Plan>, u64)> {
     available(config).ok_or_else(unavailable)?;
-    let accounts = Accounts::derive(
-        &config.exchange,
-        &wallet.authority,
-        CollateralMint::default(),
-    );
+    let accounts = Accounts::derive(&config.exchange, &wallet.authority, mint);
     let result = snapshot(config, wallet, &accounts).await?;
     if amount == 0 || amount > result.tokens {
         return Err(invalid_amount());
