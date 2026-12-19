@@ -2,7 +2,9 @@
 mod relay;
 
 use super::{
-    collateral::{discriminator, pending, reserve, trade_funding, Plan, SponsorBudget, MINT},
+    collateral::{
+        discriminator, pending, reserve, trade_funding, CollateralMint, Plan, SponsorBudget,
+    },
     enroll::{
         chain_time, checked_transaction, finalized_height, preflight_rejected, profile, within,
         Sponsor, MAX_RENT_LAMPORTS,
@@ -86,9 +88,15 @@ fn require_classical(settings: &WalletConfig) -> Result<()> {
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+struct BinaryBook {
+    address: Pubkey,
+    mint: CollateralMint,
+}
+
 /// Read the canonical public book and verify its kind and collateral before
 /// sponsoring an order or a new position.
-async fn binary_book(config: &SmartWalletAuth, market: &Pubkey) -> Result<Pubkey> {
+async fn binary_book(config: &SmartWalletAuth, market: &Pubkey) -> Result<BinaryBook> {
     let book = Pubkey::find_program_address(&[b"shared_book", market.as_ref()], &config.exchange).0;
     let account = within(
         config
@@ -103,13 +111,19 @@ async fn binary_book(config: &SmartWalletAuth, market: &Pubkey) -> Result<Pubkey
     if account.data.get(..8) != Some(discriminator("account:SharedBook").as_slice())
         || account.data.get(8..40) != Some(market.as_ref())
         || account.data.get(72) != Some(&1)
-        || account.data.get(105..137) != Some(MINT.as_ref())
     {
-        return Err(conflict(
-            "Mobile trading requires a public test USDC binary book",
-        ));
+        return Err(conflict("Mobile trading requires a public binary book"));
     }
-    Ok(book)
+    let mint = account
+        .data
+        .get(105..137)
+        .and_then(|bytes| Pubkey::try_from(bytes).ok())
+        .and_then(CollateralMint::checked)
+        .ok_or(conflict("Unsupported binary market collateral"))?;
+    Ok(BinaryBook {
+        address: book,
+        mint,
+    })
 }
 
 fn position(config: &SmartWalletAuth, market: &Pubkey, authority: &Pubkey) -> Pubkey {
@@ -131,6 +145,8 @@ enum Request {
         session: String,
         session_expires_at: Option<i64>,
         session_seconds: Option<i64>,
+        #[serde(default)]
+        mint: CollateralMint,
         deposit_atoms: Option<String>,
     },
     End,
@@ -163,6 +179,7 @@ impl Operation {
                 session,
                 session_expires_at,
                 session_seconds,
+                mint,
                 deposit_atoms,
             } => {
                 let session: Pubkey = session
@@ -194,7 +211,7 @@ impl Operation {
                     let amount = amount
                         .parse()
                         .map_err(|_| conflict("Invalid funding amount"))?;
-                    trade_funding(config, wallet, amount, !offering).await?
+                    trade_funding(config, wallet, mint, amount, !offering).await?
                 } else {
                     (Vec::new(), 0)
                 };

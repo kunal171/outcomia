@@ -4,7 +4,7 @@ import { BN } from "@anchor-lang/core";
 import { useConnection } from "@solana/wallet-adapter-react";
 import type { PublicKey } from "@solana/web3.js";
 import { useState } from "react";
-import { TEST_USDC_SYMBOL } from "../lib/collateral-display";
+import { mobileSymbol } from "../lib/collateral-display";
 import {
   formatAtomicAmount,
   parseTokenAmount,
@@ -69,6 +69,7 @@ export function MobileWalletWithdrawal({
       if (atoms.lten(0) || atoms.gt(available))
         throw new Error("Enter an amount within the available balance.");
       setReview({
+        mint: balance.mint,
         source,
         recipient: destination.toBase58(),
         amountAtoms: atoms.toString(10),
@@ -109,12 +110,12 @@ export function MobileWalletWithdrawal({
 
   return (
     <details className="mobile-wallet-funding">
-      <summary>Withdraw test USDC</summary>
+      <summary>Withdraw {mobileSymbol(balance.mint)}</summary>
       {review ? (
         <div>
           <p>
             {formatAtomicAmount(new BN(review.amountAtoms), decimals)}{" "}
-            {TEST_USDC_SYMBOL} from {sourceLabels[review.source].toLowerCase()}
+            {mobileSymbol(review.mint)} from {sourceLabels[review.source].toLowerCase()}
           </p>
           <p>
             Solana recipient <code>{review.recipient}</code>
@@ -161,7 +162,7 @@ export function MobileWalletWithdrawal({
           </label>
           <p>
             Available {formatAtomicAmount(available, decimals)}{" "}
-            {TEST_USDC_SYMBOL}
+            {mobileSymbol(balance.mint)}
           </p>
           <label>
             Recipient Solana wallet address

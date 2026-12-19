@@ -4,13 +4,15 @@ import { BN } from "@anchor-lang/core";
 import type { PublicKey } from "@solana/web3.js";
 import { MobileWalletWithdrawal } from "./mobile-wallet-withdrawal";
 import { useEffect, useState } from "react";
-import { TEST_USDC_SYMBOL } from "../lib/collateral-display";
-import { formatAtomicAmount, parseTokenAmount } from "../lib/outcomia";
+import { useConnection } from "@solana/wallet-adapter-react";
+import { mobileSymbol, type MobileMint } from "../lib/collateral-display";
+import { getOutcomiaReadProgram, formatAtomicAmount, parseTokenAmount } from "../lib/outcomia";
 import { moveTradingCollateral, readTradingCollateral, type TradingCollateral } from "../lib/smart-wallet/collateral";
 
 export function MobileWalletCollateral({
-  authority, decimals, walletRevision, refreshWallet,
-}: { authority: PublicKey; decimals: number; walletRevision: number; refreshWallet: () => void }) {
+  mint, authority, decimals, walletRevision, refreshWallet,
+}: { mint: MobileMint; authority: PublicKey; decimals: number; walletRevision: number; refreshWallet: () => void }) {
+  const { connection } = useConnection();
   const [balance, setBalance] = useState<TradingCollateral>();
   const [amount, setAmount] = useState("");
   const [revision, setRevision] = useState(0);
@@ -26,7 +28,7 @@ export function MobileWalletCollateral({
     let observedPending = submittedNonce !== undefined;
     async function load() {
       try {
-        const latest = await readTradingCollateral(controller.signal);
+        const latest = await readTradingCollateral(mint, controller.signal);
         if (controller.signal.aborted) return;
         setReadFailed(false);
         setBalance(latest);
@@ -51,7 +53,7 @@ export function MobileWalletCollateral({
     }
     void load();
     return () => { controller.abort(); if (timer) clearTimeout(timer); };
-  }, [submittedNonce, revision, walletRevision, refreshWallet]);
+  }, [mint, submittedNonce, revision, walletRevision, refreshWallet]);
 
   async function submit() {
     if (!balance || working || withdrawing || balance.pending || submittedNonce !== undefined) return;
@@ -60,7 +62,7 @@ export function MobileWalletCollateral({
     try {
       const atoms = balance.initialized ? parseTokenAmount(amount, decimals, "Amount") : undefined;
       if (atoms && atoms.gt(new BN(balance.walletAtoms))) throw new Error("Amount exceeds your mobile wallet balance");
-      setSubmittedNonce(await moveTradingCollateral(atoms?.toString(10)));
+      setSubmittedNonce(await moveTradingCollateral(getOutcomiaReadProgram(connection), authority, mint, atoms));
     } catch (error) {
       setIssue(error instanceof Error ? error.message : "Couldn’t update the trading balance");
       setRevision((value) => value + 1);
@@ -80,8 +82,8 @@ export function MobileWalletCollateral({
       {!balance && !readFailed && <p role="status">Checking the trading balance…</p>}
       {balance?.initialized && (
         <>
-          <p>Available {formatAtomicAmount(new BN(balance.freeAtoms), decimals)} {TEST_USDC_SYMBOL}</p>
-          {!!locked && !locked.isZero() && <p>Locked {formatAtomicAmount(locked, decimals)} {TEST_USDC_SYMBOL}</p>}
+          <p>Available {formatAtomicAmount(new BN(balance.freeAtoms), decimals)} {mobileSymbol(mint)}</p>
+          {!!locked && !locked.isZero() && <p>Locked {formatAtomicAmount(locked, decimals)} {mobileSymbol(mint)}</p>}
         </>
       )}
       {balance?.sponsorEnabled && balance.hybrid && <p>Moving funds requires your passkey and a Falcon-512 signer.</p>}

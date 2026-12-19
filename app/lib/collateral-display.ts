@@ -9,6 +9,17 @@
 export const TEST_USDC_SYMBOL = "outcomia-tUSDC";
 export const TEST_USDC_MINT = "FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd";
 
+export const DEVNET_USDC_MINT = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
+export type MobileMint = typeof TEST_USDC_MINT | typeof DEVNET_USDC_MINT;
+
+export function isMobileMint(address: string): address is MobileMint {
+  return address === TEST_USDC_MINT || address === DEVNET_USDC_MINT;
+}
+
+export function mobileSymbol(mint: MobileMint) {
+  return mint === TEST_USDC_MINT ? TEST_USDC_SYMBOL : "Devnet USDC";
+}
+
 const TEST_USDC_MARKETS = new Set([
   "4j3fKSLkUeAvvZYMrwn3qTAB53hcdQURBQYxYKKgyhib",
   "8tnxUrXfXry5WxiJoqsZ8q9BXXC9FkZVczaDKX9p4Z7D",

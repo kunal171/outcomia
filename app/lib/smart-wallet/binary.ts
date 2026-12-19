@@ -1,5 +1,5 @@
 import { BN, type Program } from "@anchor-lang/core";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { isMobileMint } from "../collateral-display";
 import {
   PublicKey,
   SystemProgram,
@@ -7,12 +7,10 @@ import {
   type Keypair,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import { TOKEN_PROGRAM_ID } from "../outcomia";
 import { fundingGap, maxBuyCost } from "../order-funding";
 import { derivePredictionPositionPda, type PredictionPositionAccount } from "../prediction";
 import {
   assetBalancePda,
-  assetCustody,
   buildSharedTrade,
   MAX_SHARED_MATCHES,
   readSharedBook,
@@ -29,7 +27,7 @@ import {
   type MobileTrading,
 } from "./trading";
 import { waitForMobileApproval } from "./approval";
-import { readTradingCollateral } from "./collateral";
+import { collateralInstruction, readTradingCollateral } from "./collateral";
 
 export type MobileBinaryOrder = {
   outcome: "yes" | "no";
@@ -47,7 +45,9 @@ export async function planMobileTradeFunding(
 ): Promise<MobileTradeFunding | undefined> {
   validateSharedOrder(book.book, order.outcome, order.price, order.quantity);
   if (!wallet.inlineOrderSetup || order.side !== "bid") return;
-  const collateral = await readTradingCollateral();
+  const mint = book.book.quoteMint.toBase58();
+  if (!isMobileMint(mint)) throw new Error("Unsupported collateral mint");
+  const collateral = await readTradingCollateral(mint);
   const needed = maxBuyCost({
     price: order.price,
     quantity: order.quantity,
@@ -61,18 +61,10 @@ export async function planMobileTradeFunding(
     throw new Error("Add funds to your mobile trading balance in Wallet access.");
   }
   const owner = new PublicKey(wallet.authority);
-  const mint = book.book.quoteMint;
-  const accounts = { ...assetCustody(owner, mint), tokenProgram: TOKEN_PROGRAM_ID };
   const instructions: TransactionInstruction[] = [];
-  if (!collateral.initialized) {
-    instructions.push(await program.methods.initializeAssetBalance()
-      .accountsStrict({ ...accounts, systemProgram: SystemProgram.programId })
-      .instruction());
-  }
-  instructions.push(await program.methods.depositAsset(deposit)
-    .accountsStrict({ ...accounts, walletToken: getAssociatedTokenAddressSync(mint, owner, true) })
-    .instruction());
-  return { amountAtoms: deposit.toString(), instructions };
+  if (!collateral.initialized) instructions.push(await collateralInstruction(program, owner, mint));
+  instructions.push(await collateralInstruction(program, owner, mint, deposit));
+  return { mint, amountAtoms: deposit.toString(), instructions };
 }
 
 /** Initializes the position once, then plans the same public order used by browser wallets. */

@@ -1,4 +1,4 @@
-//! Withdraws only test USDC to the canonical SPL account of the approved recipient.
+//! Withdraws approved collateral to the canonical SPL account of the approved recipient.
 use super::*;
 
 const WITHDRAW_EXCHANGE: u8 = 4;
@@ -14,6 +14,8 @@ enum Source {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Withdraw {
+    #[serde(default)]
+    mint: CollateralMint,
     amount_atoms: String,
     recipient: String,
     source: Source,
@@ -60,8 +62,8 @@ impl Withdrawal {
         {
             return Err(invalid_recipient());
         }
-        let destination = associated_token_address(&recipient);
-        let accounts = Accounts::derive(&config.exchange, &wallet.authority);
+        let destination = associated_token_address(&recipient, request.mint.key());
+        let accounts = Accounts::derive(&config.exchange, &wallet.authority, request.mint);
         let (snapshot, now, destination_account) = tokio::try_join!(
             snapshot(config, wallet, &accounts),
             chain_time(&config.rpc),
@@ -93,13 +95,13 @@ impl Withdrawal {
                 if row.owner == TOKEN
                     && !row.executable
                     && row.data.len() == TOKEN_ACCOUNT_BYTES
-                    && row.data[..32] == MINT.to_bytes()
+                    && row.data[..32] == request.mint.key().to_bytes()
                     && row.data[32..64] == recipient.to_bytes()
                     && row.data[108] == 1 =>
             {
                 false
             }
-            Some(_) => return Err(conflict("The recipient's test USDC account is unavailable")),
+            Some(_) => return Err(conflict("The recipient's token account is unavailable")),
         };
         Ok((
             Self {
@@ -119,7 +121,7 @@ impl Withdrawal {
     /// The on-chain challenge binds the mint, token account, owner, amount and source.
     fn action(&self, nonce: u64) -> WalletAction {
         let mut digest = Sha256::new();
-        digest.update(MINT.as_ref());
+        digest.update(self.accounts.mint.as_ref());
         digest.update(self.destination.as_ref());
         digest.update(self.recipient.as_ref());
         digest.update(self.amount.to_le_bytes());
@@ -164,6 +166,7 @@ impl Withdrawal {
                 sponsor,
                 wallet.authority,
                 self.accounts.source,
+                self.accounts.mint,
             ));
         }
         if self.create_destination {
@@ -171,6 +174,7 @@ impl Withdrawal {
                 sponsor,
                 self.recipient,
                 self.destination,
+                self.accounts.mint,
             ));
         }
         instructions.push(verification);
@@ -205,7 +209,7 @@ impl Withdrawal {
                 AccountMeta::new(wallet.authority, false),
                 AccountMeta::new_readonly(config.exchange, false),
                 AccountMeta::new(self.accounts.ledger, false),
-                AccountMeta::new_readonly(MINT, false),
+                AccountMeta::new_readonly(self.accounts.mint, false),
                 AccountMeta::new(self.accounts.source, false),
                 AccountMeta::new(self.destination, false),
                 AccountMeta::new_readonly(self.accounts.vault_owner, false),
@@ -219,14 +223,19 @@ impl Withdrawal {
 }
 
 /// SPL Associated Token Account CreateIdempotent accepts the canonical ATA only.
-fn create_associated_token_account(payer: Pubkey, owner: Pubkey, address: Pubkey) -> Instruction {
+fn create_associated_token_account(
+    payer: Pubkey,
+    owner: Pubkey,
+    address: Pubkey,
+    mint: Pubkey,
+) -> Instruction {
     Instruction {
         program_id: ASSOCIATED_TOKEN,
         accounts: vec![
             AccountMeta::new(payer, true),
             AccountMeta::new(address, false),
             AccountMeta::new_readonly(owner, false),
-            AccountMeta::new_readonly(MINT, false),
+            AccountMeta::new_readonly(mint, false),
             AccountMeta::new_readonly(SYSTEM_PROGRAM, false),
             AccountMeta::new_readonly(TOKEN, false),
         ],
@@ -304,8 +313,12 @@ mod tests {
     fn binds_the_source_amount_and_destination() {
         let recipient = Pubkey::new_unique();
         let mut plan = Withdrawal {
-            accounts: Accounts::derive(&Pubkey::new_unique(), &Pubkey::new_unique()),
-            destination: associated_token_address(&recipient),
+            accounts: Accounts::derive(
+                &Pubkey::new_unique(),
+                &Pubkey::new_unique(),
+                CollateralMint::default(),
+            ),
+            destination: associated_token_address(&recipient, MINT),
             recipient,
             amount: 250_000,
             source: Source::Wallet,
@@ -317,6 +330,9 @@ mod tests {
         plan.source = Source::Trading;
         assert_eq!(plan.action(4).kind, WITHDRAW_EXCHANGE);
         assert_eq!(plan.action(4).payload, expected.payload);
+        plan.accounts.mint = DEVNET_USDC;
+        assert_ne!(plan.action(4).payload, expected.payload);
+        plan.accounts.mint = MINT;
         plan.amount += 1;
         assert_ne!(plan.action(4).payload, expected.payload);
         plan.amount -= 1;

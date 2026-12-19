@@ -189,7 +189,7 @@ export function MobilePositionSummary({
           {finalized && (
             <>
               {" "}
-              · <Link href="/wallet/access">{t("Wallet access")}</Link>
+              · <Link href={terms ? `/wallet/access?mint=${terms.collateralMint.toBase58()}` : "/wallet/access"}>{t("Wallet access")}</Link>
             </>
           )}
         </p>

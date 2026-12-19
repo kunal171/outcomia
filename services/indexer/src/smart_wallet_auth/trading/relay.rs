@@ -66,17 +66,19 @@ fn wrap(
     config: &SmartWalletAuth,
     wallet: &ProfileWallet,
     market: Pubkey,
-    book: Pubkey,
+    book: BinaryBook,
     session: Pubkey,
     payer: Pubkey,
     inputs: Vec<ExchangeInstruction>,
 ) -> Result<(Vec<Instruction>, Vec<(Pubkey, usize)>)> {
+    let mint = book.mint.key();
+    let book = book.address;
     if inputs.is_empty() || inputs.len() > 4 {
         return Err(invalid());
     }
     let position = position(config, &market, &wallet.authority);
     let quote = Pubkey::find_program_address(
-        &[b"asset_balance", wallet.authority.as_ref(), MINT.as_ref()],
+        &[b"asset_balance", wallet.authority.as_ref(), mint.as_ref()],
         &config.exchange,
     )
     .0;
@@ -130,7 +132,7 @@ fn wrap(
                         && accounts.len() == 18
                         && at(7) == Some(quote)
                         && at(8) == Some(position)
-                        && at(9) == Some(MINT)
+                        && at(9) == Some(mint)
                 }
                 _ => false,
             }
@@ -369,83 +371,92 @@ mod tests {
         let payer = Pubkey::new_unique();
         let session = Pubkey::new_unique();
         let market = Pubkey::new_unique();
-        let book = Pubkey::new_unique();
-        let position = position(&config, &market, &wallet.authority);
-        let quote = Pubkey::find_program_address(
-            &[b"asset_balance", wallet.authority.as_ref(), MINT.as_ref()],
-            &config.exchange,
-        )
-        .0;
-
-        for (name, bytes, len, quote_at, position_at) in [
-            ("place_shared_order", 34, 11, 3, 4),
-            ("cancel_shared_order", 8, 11, 2, 3),
-            ("match_shared_order", 28, 14, 9, 10),
-            ("match_shared_complement", 28, 18, 7, 8),
-        ] {
-            let make = |account: Pubkey| {
-                let mut data = discriminator(&format!("global:{name}")).to_vec();
-                data.resize(bytes, 1); // YES outcome in placement and match instructions.
-                let mut accounts: Vec<_> = (0..len)
-                    .map(|_| Account {
-                        address: Pubkey::new_unique(),
-                        writable: true,
-                    })
-                    .collect();
-                if name == "cancel_shared_order" {
-                    accounts[0].address = book;
-                } else {
-                    accounts[0].address = market;
-                    accounts[1].address = book;
-                }
-                accounts[quote_at].address = quote;
-                accounts[position_at].address = position;
-                if name == "place_shared_order" {
-                    accounts[10].address = SYSTEM_PROGRAM;
-                }
-                if name == "match_shared_complement" {
-                    accounts[9].address = MINT;
-                }
-                accounts[len - 2].address = account;
-                // The complement and direct tail is a queue or rent recipient hint.
-                ExchangeInstruction {
-                    data: URL_SAFE_NO_PAD.encode(data),
-                    accounts,
-                }
+        use crate::smart_wallet_auth::collateral;
+        for mint in [collateral::MINT, collateral::DEVNET_USDC] {
+            let book = BinaryBook {
+                address: Pubkey::new_unique(),
+                mint: CollateralMint::checked(mint).unwrap(),
             };
-            let (result, rent) = wrap(
-                &config,
-                &wallet,
-                market,
-                book,
-                session,
-                payer,
-                vec![make(Pubkey::new_unique())],
+            let position = position(&config, &market, &wallet.authority);
+            let quote = Pubkey::find_program_address(
+                &[b"asset_balance", wallet.authority.as_ref(), mint.as_ref()],
+                &config.exchange,
             )
-            .unwrap();
-            assert_eq!(
-                result[0].accounts[0],
-                AccountMeta::new(wallet.config, false)
-            );
-            assert_eq!(
-                result[0].accounts[1],
-                AccountMeta::new(wallet.authority, false)
-            );
-            assert_eq!(
-                result[0].accounts[3],
-                AccountMeta::new_readonly(session, true)
-            );
-            assert_eq!(rent.len(), if name == "place_shared_order" { 2 } else { 0 });
-            assert!(wrap(
-                &config,
-                &wallet,
-                market,
-                book,
-                session,
-                payer,
-                vec![make(payer)]
-            )
-            .is_err());
+            .0;
+
+            for (name, bytes, len, quote_at, position_at) in [
+                ("place_shared_order", 34, 11, 3, 4),
+                ("cancel_shared_order", 8, 11, 2, 3),
+                ("match_shared_order", 28, 14, 9, 10),
+                ("match_shared_complement", 28, 18, 7, 8),
+            ] {
+                let make = |account: Pubkey| {
+                    let mut data = discriminator(&format!("global:{name}")).to_vec();
+                    data.resize(bytes, 1); // YES outcome in placement and match instructions.
+                    let mut accounts: Vec<_> = (0..len)
+                        .map(|_| Account {
+                            address: Pubkey::new_unique(),
+                            writable: true,
+                        })
+                        .collect();
+                    if name == "cancel_shared_order" {
+                        accounts[0].address = book.address;
+                    } else {
+                        accounts[0].address = market;
+                        accounts[1].address = book.address;
+                    }
+                    accounts[quote_at].address = quote;
+                    accounts[position_at].address = position;
+                    if name == "place_shared_order" {
+                        accounts[10].address = SYSTEM_PROGRAM;
+                    }
+                    if name == "match_shared_complement" {
+                        accounts[9].address = mint;
+                    }
+                    accounts[len - 2].address = account;
+                    // The complement and direct tail is a queue or rent recipient hint.
+                    ExchangeInstruction {
+                        data: URL_SAFE_NO_PAD.encode(data),
+                        accounts,
+                    }
+                };
+                let mut wrong = make(Pubkey::new_unique());
+                wrong.accounts[quote_at].address = Pubkey::new_unique();
+                assert!(wrap(&config, &wallet, market, book, session, payer, vec![wrong]).is_err());
+                let (result, rent) = wrap(
+                    &config,
+                    &wallet,
+                    market,
+                    book,
+                    session,
+                    payer,
+                    vec![make(Pubkey::new_unique())],
+                )
+                .unwrap();
+                assert_eq!(
+                    result[0].accounts[0],
+                    AccountMeta::new(wallet.config, false)
+                );
+                assert_eq!(
+                    result[0].accounts[1],
+                    AccountMeta::new(wallet.authority, false)
+                );
+                assert_eq!(
+                    result[0].accounts[3],
+                    AccountMeta::new_readonly(session, true)
+                );
+                assert_eq!(rent.len(), if name == "place_shared_order" { 2 } else { 0 });
+                assert!(wrap(
+                    &config,
+                    &wallet,
+                    market,
+                    book,
+                    session,
+                    payer,
+                    vec![make(payer)]
+                )
+                .is_err());
+            }
         }
     }
 }

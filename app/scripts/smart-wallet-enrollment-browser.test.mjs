@@ -35,7 +35,7 @@ try {
       body = !submitted ? { status: "enrollment_available" } : ++checked >= 2 ?
         { status: "ready", authority, falconEnabled: false } : { status: "pending" };
     } else if (path === "smart-wallet/collateral") {
-      body = { initialized: false, nonce: "1", freeAtoms: "0", lockedAtoms: "0", walletAtoms: "0",
+      body = { mint: new URL(route.request().url()).searchParams.get("mint"), initialized: false, nonce: "1", freeAtoms: "0", lockedAtoms: "0", walletAtoms: "0",
         hybrid: false, sponsorEnabled: false, pending: false };
     } else if (path === "smart-wallet/enroll/options") {
       requested = true;
@@ -58,7 +58,8 @@ try {
   await page.goto(host + "/app");
   await page.getByRole("main").getByRole("link", { name: "Continue with a passkey" }).waitFor();
   signedIn = true;
-  await page.goto(host + "/wallet/access");
+  const devnetMint = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
+  await page.goto(host + "/wallet/access?mint=" + devnetMint);
   const panel = page.getByRole("region", { name: "Mobile wallet" });
   // A signed-in user can enter before enrolling a PDA or connecting an extension.
   const enter = page.getByRole("link", { name: "Enter app", exact: true });
@@ -68,6 +69,11 @@ try {
   await panel.getByText("Waiting for Solana to finalize your wallet…").waitFor();
   await panel.getByText(authority, { exact: true }).waitFor();
   assert.ok(requested && submitted);
+  const selector = panel.getByRole("combobox", { name: "Collateral token" });
+  assert.equal(await selector.inputValue(), devnetMint);
+  await panel.getByRole("heading", { name: "Receive Devnet USDC" }).waitFor();
+  await selector.selectOption({ label: "outcomia-tUSDC" });
+  await panel.getByRole("heading", { name: "Receive outcomia-tUSDC" }).waitFor();
   await enter.click();
   await page.waitForURL("**/predictions");
   await page.getByRole("link", { name: "Passkey settings", exact: true }).waitFor();

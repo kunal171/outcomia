@@ -1,3 +1,4 @@
+import { isMobileMint } from "../collateral-display";
 import type { Program } from "@anchor-lang/core";
 import { PublicKey } from "@solana/web3.js";
 import { callWalletAuth } from "../auth/client";
@@ -12,7 +13,10 @@ export async function redeemMobileBinaryPosition(
   wallet: Pick<MobileTrading, "wallet" | "program" | "authority">,
   claim: Pick<Claim, "market" | "mint" | "vault" | "yes" | "no">,
 ) {
+  const mint = claim.mint.toBase58();
+  if (!isMobileMint(mint)) throw new Error("Unsupported collateral mint");
   const request = {
+    mint,
     market: claim.market.toBase58(),
     yes: claim.yes.toString(10),
     no: claim.no.toString(10),

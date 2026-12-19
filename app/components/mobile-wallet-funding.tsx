@@ -4,7 +4,7 @@ import { BN } from "@anchor-lang/core";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TEST_USDC_SYMBOL } from "../lib/collateral-display";
+import { DEVNET_USDC_MINT, TEST_USDC_MINT, isMobileMint, mobileSymbol, type MobileMint } from "../lib/collateral-display";
 import { formatAtomicAmount, transactionExplorerUrl } from "../lib/outcomia";
 import { buildMobileFundingTransfer, readMobileFunding, type MobileFunding } from "../lib/smart-wallet/funding";
 import { MobileWalletCollateral } from "./mobile-wallet-collateral";
@@ -12,6 +12,28 @@ import { createGuardedProvider } from "../lib/transactions/provider";
 
 /** Receives test USDC into the verified PDA's wallet balance. */
 export function MobileWalletFunding({ address }: { address: string }) {
+  const [mint, setMint] = useState<MobileMint>(() => {
+    const requested = typeof window === "undefined" ? "" : new URL(window.location.href).searchParams.get("mint");
+    return requested && isMobileMint(requested) ? requested : TEST_USDC_MINT;
+  });
+  return (
+    <>
+      <label>Collateral token
+        <select value={mint} onChange={(event) => {
+          const value = event.target.value;
+          if (isMobileMint(value)) setMint(value);
+        }}>
+          {([TEST_USDC_MINT, DEVNET_USDC_MINT] as const).map((value) => (
+            <option key={value} value={value}>{mobileSymbol(value)}</option>
+          ))}
+        </select>
+      </label>
+      <FundingPanel key={address + mint} address={address} mint={mint} />
+    </>
+  );
+}
+
+function FundingPanel({ address, mint }: { address: string; mint: MobileMint }) {
   const authority = useMemo(() => new PublicKey(address), [address]);
   const { connection } = useConnection();
   const wallet = useAnchorWallet();
@@ -29,7 +51,7 @@ export function MobileWalletFunding({ address }: { address: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void readMobileFunding(connection, authority).then((value) => {
+    void readMobileFunding(connection, authority, mint).then((value) => {
       if (!cancelled) {
         setFunding(value);
         setReadError(false);
@@ -41,7 +63,7 @@ export function MobileWalletFunding({ address }: { address: string }) {
       }
     });
     return () => { cancelled = true; };
-  }, [authority, connection, refresh]);
+  }, [authority, connection, mint, refresh]);
 
   async function send() {
     if (!wallet || sending) return;
@@ -50,7 +72,7 @@ export function MobileWalletFunding({ address }: { address: string }) {
     setActionError(undefined);
     setSignature(undefined);
     try {
-      const tx = await buildMobileFundingTransfer(connection, wallet.publicKey, authority, amount);
+      const tx = await buildMobileFundingTransfer(connection, wallet.publicKey, authority, amount, mint);
       if (sender !== connectedWallet.current) throw new Error("The connected wallet changed");
       const sent = await createGuardedProvider(connection, wallet).sendAndConfirm(tx);
       setSignature(sent);
@@ -75,9 +97,9 @@ export function MobileWalletFunding({ address }: { address: string }) {
   }
 
   return (
-    <section className="mobile-wallet-funding" aria-label="Receive test USDC">
-      <h3>Receive test USDC</h3>
-      <p>Solana devnet · {TEST_USDC_SYMBOL}</p>
+    <section className="mobile-wallet-funding" aria-label={`Receive ${mobileSymbol(mint)}`}>
+      <h3>Receive {mobileSymbol(mint)}</h3>
+      <p>Solana devnet · Mint <code>{mint}</code></p>
       {readError && <p role="alert">Couldn’t verify the receive account.</p>}
       {!funding && !readError && <p role="status">Checking the receive account…</p>}
       {funding?.status === "missing" && (
@@ -87,7 +109,7 @@ export function MobileWalletFunding({ address }: { address: string }) {
       {funding?.status === "ready" && (
         <>
           <p>Token account <code>{funding.address.toBase58()}</code></p>
-          <p>Wallet balance {formatAtomicAmount(new BN(funding.amount.toString()), funding.decimals)} {TEST_USDC_SYMBOL}</p>
+          <p>Wallet balance {formatAtomicAmount(new BN(funding.amount.toString()), funding.decimals)} {mobileSymbol(mint)}</p>
           <button type="button" className="text-button" onClick={() => void copy()}>
             {copied ? "Address copied" : "Copy token account"}
           </button>
@@ -114,7 +136,7 @@ export function MobileWalletFunding({ address }: { address: string }) {
       )}
       {actionError && <p role="alert">{actionError}</p>}
       {funding && funding.status !== "frozen" && (
-        <MobileWalletCollateral authority={authority} decimals={funding.decimals} walletRevision={refresh} refreshWallet={refreshWallet} />
+        <MobileWalletCollateral mint={mint} authority={authority} decimals={funding.decimals} walletRevision={refresh} refreshWallet={refreshWallet} />
       )}
     </section>
   );

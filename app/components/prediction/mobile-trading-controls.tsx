@@ -5,10 +5,12 @@ import { useI18n } from "../preferences-provider";
 import type { useMobileTrading } from "./use-mobile-trading";
 
 export function MobileTradingControls({
+  mint,
   trading,
   pending,
   showSessionNotice,
 }: {
+  mint: string;
   trading: ReturnType<typeof useMobileTrading>;
   pending: boolean;
   showSessionNotice: boolean;
@@ -44,7 +46,7 @@ export function MobileTradingControls({
       )}
       {problem && <p role="alert">{t(problem)}</p>}
       <p>
-        <Link href="/wallet/access">{t("Manage mobile wallet funds →")}</Link>
+        <Link href={`/wallet/access?mint=${mint}`}>{t("Manage mobile wallet funds →")}</Link>
       </p>
     </div>
   );

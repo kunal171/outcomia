@@ -1,3 +1,4 @@
+import { isMobileMint } from "../collateral-display";
 import { publicRequestOrigin } from "../request-origin";
 
 /** Same-origin boundary keeps HttpOnly sessions out of browser JavaScript. */
@@ -103,8 +104,15 @@ export async function proxyIndexerRequest(
     const cookie = request.headers.get("cookie");
     if (cookie) headers.set("cookie", cookie);
     const streaming = path === "graphql/stream";
+    const upstream = new URL(path, `${base.href.replace(/\/$/, "")}/`);
+    if (request.method === "GET" && path === "auth/smart-wallet/collateral") {
+      const mints = new URL(request.url).searchParams.getAll("mint");
+      if (mints.length > 1 || (mints.length && !isMobileMint(mints[0])))
+        return new Response("Invalid collateral mint", { status: 400 });
+      if (mints.length) upstream.searchParams.set("mint", mints[0]);
+    }
     const response = await fetch(
-      new URL(path, `${base.href.replace(/\/$/, "")}/`),
+      upstream,
       {
         method: request.method,
         headers,
