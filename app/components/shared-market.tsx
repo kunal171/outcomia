@@ -76,7 +76,7 @@ import { TEST_USDC_MINT } from "../lib/collateral-display";
 import { prepareMobileOrderSession, readMobileTrading, relayMobileOrder } from "../lib/smart-wallet/trading";
 import { buildMobileBinaryOrder, planMobileTradeFunding } from "../lib/smart-wallet/binary";
 import { useMobileTrading } from "./prediction/use-mobile-trading";
-import { MobileTradingControls } from "./prediction/mobile-trading-controls";
+import { MobileTradingControls, MobileTradingRecovery } from "./prediction/mobile-trading-controls";
 import { MobilePositionSummary } from "./prediction/mobile-position-summary";
 interface Props {
   /** Spot keeps its existing combined view; predictions split trading from order management. */
@@ -148,8 +148,14 @@ function Market(props: Props) {
   const mobileAvailable = !!mobile.wallet && !mobile.wallet.hybrid && (
     mobile.wallet.sponsorEnabled || (props.view === "orders" && !!mobile.wallet.collateralSponsorEnabled)
   );
-  const mobileSelected = mobileAvailable && (!wallet || preferMobile);
-  const owner = mobileSelected && mobile.wallet ? new PublicKey(mobile.wallet.authority) : wallet?.publicKey;
+  // Never silently switch a mobile order draft to an extension during recovery.
+  const wantsMobile = !!mobile.profile && (!wallet || preferMobile);
+  const mobileSelected = mobileAvailable && wantsMobile;
+  const owner = wantsMobile
+    ? mobileSelected && mobile.wallet
+      ? new PublicKey(mobile.wallet.authority)
+      : undefined
+    : wallet?.publicKey;
   const [fundingReview, setFundingReview] = useState<{ key: string; atoms: string }>();
   const sendingMobileOrder = useRef(false);
   const orderKey = JSON.stringify([props.market.toBase58(), owner?.toBase58(), outcome, side, price, quantity]);
@@ -525,10 +531,10 @@ function Market(props: Props) {
     }
   }
 
-  const walletChoice = wallet && mobileAvailable && (
+  const walletChoice = wallet && (mobileAvailable || wantsMobile) && (
     <label className="prediction-funding">
       {t("Trading wallet")}
-      <select value={mobileSelected ? "mobile" : "browser"} disabled={pending || claiming || mobile.busy}
+      <select value={wantsMobile ? "mobile" : "browser"} disabled={pending || claiming || mobile.busy}
         onChange={(event) => setPreferMobile(event.target.value === "mobile")}>
         <option value="browser">{t("Browser wallet")}</option>
         <option value="mobile">{t("Mobile wallet")}</option>
@@ -684,6 +690,9 @@ function Market(props: Props) {
           pending={pending}
           disabled={!!props.entryDisabled || !props.tradingOpen || (mobileSelected && (mobile.busy || !!mobile.wallet?.pending))}
           connected={!!owner}
+          connectionPrompt={(wantsMobile || (!wallet && mobile.passkeyLogin)) ? (
+            <MobileTradingRecovery trading={mobile} />
+          ) : undefined}
           owner={owner}
           pendingLabel={mobileSelected ? "Submitting from mobile wallet…" : undefined}
           symbol={props.quoteSymbol}

@@ -1,6 +1,8 @@
 "use client";
 
-import { type Connection } from "@solana/web3.js";
+import { WalletSignInRequired } from "../../lib/auth/client";
+import { IndexerUnavailableError } from "../../lib/graphql/client";
+import type { Connection } from "@solana/web3.js";
 import { useEffect, useRef, useState } from "react";
 import {
   approveMobileTrading,
@@ -25,47 +27,75 @@ export function useMobileTrading(connection: Connection, eligible: boolean) {
       : undefined;
   const [verification, setVerification] = useState<{
     profile: string;
-    wallet: MobileTrading;
+    wallet?: MobileTrading;
+    failure?: "signed-out" | "unavailable";
   }>();
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    setVerification(undefined);
+    setAttempt((n) => n + 1);
+  };
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const currentProfile = useRef(profile);
   currentProfile.current = profile;
 
   useEffect(() => {
-    if (!profile) return;
-    const controller = new AbortController();
+    if (!profile) {
+      setVerification(undefined);
+      return;
+    }
+    const account = profile;
+    let request: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let retries = 0;
     const schedule = (delay: number) => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void refresh(), delay);
+      clearTimeout(timer);
+      timer = setTimeout(refresh, delay);
     };
     async function refresh() {
+      clearTimeout(timer);
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
       try {
         const wallet = await readMobileTrading(controller.signal);
-        if (!controller.signal.aborted && profile) {
-          setVerification({ profile, wallet });
-          // Poll only a pending passkey transaction and when a local key may expire.
-          if (wallet.pending) schedule(4_000);
-          else if (mobileTradingKey(profile, wallet)) {
-            schedule((wallet.sessionExpiresAt - wallet.chainTime) * 1000 + 500);
-          }
+        if (controller.signal.aborted) return;
+        retries = 0;
+        setVerification({ profile: account, wallet });
+        // Even after a reload the on-chain session may still be active.
+        if (wallet.pending) schedule(4_000);
+        else if (wallet.session && wallet.sessionExpiresAt > wallet.chainTime)
+          schedule((wallet.sessionExpiresAt - wallet.chainTime) * 1000 + 500);
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        setVerification({
+          profile: account,
+          failure: cause instanceof WalletSignInRequired ? "signed-out" : "unavailable",
+        });
+        // Only retry the status read. Orders and approvals need a user action.
+        if (cause instanceof IndexerUnavailableError && retries < 3) {
+          schedule(2_000 * 2 ** retries);
+          retries++;
         }
-      } catch {
-        if (!controller.signal.aborted) setVerification(undefined);
       }
     }
+    const resume = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", resume);
     const unsubscribe = subscribeMobileTradingKey(() => schedule(0));
     void refresh();
     return () => {
-      controller.abort();
+      request?.abort();
       unsubscribe();
-      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+      clearTimeout(timer);
     };
-  }, [profile, busy]);
+  }, [profile, busy, attempt]);
 
-  const wallet =
-    verification?.profile === profile ? verification?.wallet : undefined;
+  const status = verification?.profile === profile ? verification : undefined;
+  const wallet = status?.wallet;
 
   async function endSession() {
     if (busy || !profile) return;
@@ -95,5 +125,9 @@ export function useMobileTrading(connection: Connection, eligible: boolean) {
 
   const signer =
     profile && wallet ? mobileTradingKey(profile, wallet) : undefined;
-  return { wallet, signer, busy, problem, endSession, profile };
+  return {
+    wallet, signer, busy, problem, endSession, profile, retry,
+    failure: status?.failure,
+    passkeyLogin: user?.signedInWith === "passkey",
+  };
 }

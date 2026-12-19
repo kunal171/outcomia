@@ -49,3 +49,37 @@ export function MobileTradingControls({
     </div>
   );
 }
+
+export function MobileTradingRecovery({
+  trading,
+}: {
+  trading: ReturnType<typeof useMobileTrading>;
+}) {
+  const { t } = useI18n();
+  const { profile, wallet, failure, retry } = trading;
+  if (failure === "signed-out")
+    return (
+      <Link className="ui-btn" href="/sign-in/passkey">
+        {t("Continue with a passkey")}
+      </Link>
+    );
+  if (profile && !wallet && !failure)
+    return <p role="status">{t("Checking wallet…")}</p>;
+  return (
+    <div className="prediction-funding">
+      <p role="status">
+        {!profile || wallet?.hybrid
+          ? t("This market or wallet doesn’t support passkey trading.")
+          : wallet && !wallet.sponsorEnabled
+            ? t("Trading sponsorship is unavailable.")
+            : t("Couldn’t verify your mobile wallet. Retry or check Wallet access.")}
+      </p>
+      {profile && (
+        <button type="button" className="text-button" onClick={retry}>
+          {t("Refresh")}
+        </button>
+      )}
+      <p><Link href="/wallet/access">{t("Wallet access")}</Link></p>
+    </div>
+  );
+}

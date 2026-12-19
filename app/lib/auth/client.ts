@@ -12,6 +12,8 @@ export type WalletUser = {
   signedInWith?: "solana" | "canton" | "passkey";
 };
 
+export class WalletSignInRequired extends Error {}
+
 export async function callWalletAuth<T>(
   path: string,
   body?: unknown,
@@ -43,6 +45,8 @@ export async function callWalletAuth<T>(
     );
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
+    if (response.status === 401)
+      throw new WalletSignInRequired(error.error ?? "Sign in first");
     throw new Error(error.error ?? "Wallet sign-in failed");
   }
   return response.status === 204 ? (undefined as T) : response.json();
