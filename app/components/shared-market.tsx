@@ -72,7 +72,7 @@ import { SpotTradeWorkspace } from "./spot-trade-workspace";
 import { PredictionTradeWorkspace } from "./prediction/trade-workspace";
 import { SharedOpenOrders } from "./shared-open-orders";
 import { useProtocolRole } from "./protocol-role-provider";
-import { TEST_USDC_MINT } from "../lib/collateral-display";
+import { isMobileMint } from "../lib/collateral-display";
 import { prepareMobileOrderSession, readMobileTrading, relayMobileOrder } from "../lib/smart-wallet/trading";
 import { buildMobileBinaryOrder, planMobileTradeFunding } from "../lib/smart-wallet/binary";
 import { useMobileTrading } from "./prediction/use-mobile-trading";
@@ -142,7 +142,7 @@ function Market(props: Props) {
     [quantity, setQuantity] = useState("");
   const [fundingOpen, setFundingOpen] = useState(false);
   const mobile = useMobileTrading(connection,
-    props.kind === "prediction" && !props.club && props.quoteMint.toBase58() === TEST_USDC_MINT);
+    props.kind === "prediction" && !props.club && isMobileMint(props.quoteMint.toBase58()));
   const [preferMobile, setPreferMobile] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const mobileAvailable = !!mobile.wallet && !mobile.wallet.hybrid && (
@@ -158,7 +158,7 @@ function Market(props: Props) {
     : wallet?.publicKey;
   const [fundingReview, setFundingReview] = useState<{ key: string; atoms: string }>();
   const sendingMobileOrder = useRef(false);
-  const orderKey = JSON.stringify([props.market.toBase58(), owner?.toBase58(), outcome, side, price, quantity]);
+  const orderKey = JSON.stringify([props.market.toBase58(), props.quoteMint.toBase58(), owner?.toBase58(), outcome, side, price, quantity]);
   const reviewedFunding = mobileSelected && fundingReview?.key === orderKey ? fundingReview : undefined;
   // Live updates (and the parent's refreshKey) reload in the background:
   // only a first load or a different market shows the loading state.
@@ -477,6 +477,7 @@ function Market(props: Props) {
         readMobileTrading(), readSharedBook(program, props.market),
       ]);
       if (!current) throw new Error("Shared book is not initialized");
+      if (!current.book.quoteMint.equals(props.quoteMint)) throw new Error("Market collateral changed");
       if (verified.authority !== owner.toBase58()) throw new Error("The mobile wallet changed");
       const request = order ? undefined : {
         outcome: outcome === "no" ? "no" as const : "yes" as const,
@@ -496,6 +497,7 @@ function Market(props: Props) {
       // Session approval can take time. Refresh FIFO heads before signing the order.
       const live = await readSharedBook(program, props.market);
       if (!live) throw new Error("Shared book is unavailable");
+      if (!live.book.quoteMint.equals(props.quoteMint)) throw new Error("Market collateral changed");
       let instructions: TransactionInstruction[];
       if (order) {
         instructions = [await cancelShared(program, live, owner, order)];
@@ -543,6 +545,7 @@ function Market(props: Props) {
   );
   const mobileControls = mobileSelected && mobile.wallet?.sponsorEnabled
     && <MobileTradingControls
+      mint={props.quoteMint.toBase58()}
       trading={mobile}
       pending={pending || claiming}
       showSessionNotice={props.view === "trade" && props.tradingOpen}

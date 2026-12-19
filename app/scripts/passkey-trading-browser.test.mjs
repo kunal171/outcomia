@@ -83,6 +83,7 @@ try {
     // A linked address alone is not a connected extension. Clean expiry
     // should leave this ticket ready for the next user-initiated approval.
     response = 200;
+    data.collateralMint = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
     user.wallet = "So11111111111111111111111111111111111111112";
     status.sponsorEnabled = true;
     status.chainTime = 100;
@@ -93,6 +94,8 @@ try {
     await end.waitFor({ state: "detached" });
     await form.waitFor();
     await page.getByText(/Your passkey approves/).first().waitFor();
+    const manage = page.getByRole("link", { name: /Manage mobile wallet funds/ }).first();
+    assert.equal(await manage.getAttribute("href"), "/wallet/access?mint=" + data.collateralMint);
     data.collateralMint = user.wallet;
     await page.reload();
     await ticket.getByText(/doesn’t support passkey trading/).waitFor();
