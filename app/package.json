@@ -41,6 +41,7 @@
     "test:indexer": "node scripts/generate-indexer-fixtures.mjs && node scripts/indexer-client.test.mjs && node scripts/indexer-proxy.test.mjs && node scripts/combined-pnl.test.mjs",
     "test:smart-wallet": "node --test scripts/smart-wallet.test.mjs scripts/smart-wallet-funding.test.mjs",
     "test:wallet-enrollment:browser": "node scripts/smart-wallet-enrollment-browser.test.mjs",
+    "test:solflare:browser": "node scripts/solflare-browser.test.mjs",
     "test:passkey:browser": "node scripts/passkey-browser.test.mjs"
   },
   "dependencies": {
@@ -52,7 +53,9 @@
     "@solana/spl-token": "0.4.15",
     "@solana/wallet-adapter-react": "0.15.40",
     "@solana/wallet-adapter-react-ui": "0.9.40",
+    "@solana/wallet-standard-wallet-adapter-base": "1.1.6",
     "@solana/web3.js": "1.99.0",
+    "@wallet-standard/app": "1.1.1",
     "bigint-buffer": "file:./vendor/bigint-buffer",
     "buffer": "6.0.3",
     "next": "16.4.6",
