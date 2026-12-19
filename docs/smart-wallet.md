@@ -68,7 +68,23 @@ submission, Wallet access checks for finality or blockhash expiry before retryin
 
 ## Receive test USDC
 
-After enrollment, Wallet access reads the Outcomia test USDC mint and the
+Choose **Collateral token** in Wallet access. A public binary market’s
+**Manage mobile wallet funds** link preselects its quote mint.
+
+| Solana Devnet token | Mint |
+| --- | --- |
+| outcomia-tUSDC | `FUU2RPtv519UtUD2apwBRUM8BT2x2Kew71AxRRLMCAbd` |
+| Devnet USDC | `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` |
+
+Each token has its own receive address and trading balance. Deposits,
+orders and claims use the same mint as the market. There is no conversion
+between the two tokens. Trading sessions and wallet nonces remain shared.
+
+Roll out the indexer before the app. Older clients that omit the mint
+continue to use outcomia-tUSDC for balance reads and fund movements.
+The new app requires the indexer to echo the requested balance mint.
+
+After enrollment, Wallet access reads the selected mint and the
 PDA's associated token account together. The receive address is available to
 copy once the token account exists and matches the wallet and mint. A connected
 browser wallet can send test USDC with one transaction that creates the account
@@ -80,7 +96,7 @@ Incoming tokens appear in the mobile wallet balance.
 
 In Wallet access, **Set up trading balance** uses a passkey approval to
 initialize the shared exchange balance. Once it finalizes, **Move to trading
-balance** asks for approval of the exact test USDC amount to deposit. The
+balance** asks for approval of the exact token amount to deposit. The
 indexer builds both requests from the verified mobile wallet and checks the
 Solana wallet nonce before submitting the transaction.
 
@@ -92,19 +108,19 @@ Falcon-enabled wallets require a separate signing flow.
 
 ## Withdraw test USDC
 
-In **Wallet access**, open **Withdraw test USDC**. Choose the mobile wallet
+In **Wallet access**, select a token and open **Withdraw**. Choose the mobile wallet
 balance or available trading collateral, enter a Solana recipient wallet
 address, and review the amount and address before approving with your
 passkey. Each withdrawal requires fresh approval. Locked collateral stays
 with its orders.
 
-The sponsor can create the recipient's test USDC token account in the same
+The sponsor can create the recipient's token account in the same
 transaction. Wallet access links to the transaction and refreshes both
 balances after it finalizes.
 
 ## Binary trading
 
-Open a public test USDC binary market and enter the order. If the mobile
+Open a public binary market using either supported mint and enter the order. If the mobile
 wallet has no active session on this device, submitting the order asks for
 one passkey approval and starts a session for up to 10 minutes. The browser
 keeps the temporary key in memory. Reloading the page or signing out drops
@@ -118,7 +134,7 @@ If the website login has expired, sign in again with your passkey.
 
 With inline funding enabled, a buy that needs more collateral shows the
 exact top-up before asking for approval. The wallet moves that amount from
-its test USDC token account and starts the session in one transaction. The
+its matching token account and starts the session in one transaction. The
 same session sets up the market position if needed and submits the order.
 Setup and order submission may use separate Solana transactions. If the
 order is rejected after the top-up finalizes, the funds stay available in
@@ -138,7 +154,7 @@ signing it, and the indexer binds sponsorship to that exact transaction.
 
 ## Claim a resolved binary payout
 
-In **Your position** on a finalized public test USDC binary market, the
+In **Your position** on a finalized public binary market using either supported mint, the
 mobile wallet shows the payout available from free contracts. Select
 **Claim** and approve the exact YES and NO counts with your passkey.
 The payout goes to the trading balance and can be withdrawn from
