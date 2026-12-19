@@ -8,8 +8,7 @@ import {
   type CSSProperties,
 } from "react";
 import { AppHeader } from "../app-header";
-import { useNetworkWallet } from "../network-wallet-provider";
-import { NetworkHeader } from "../network-workspace";
+import { NetworkHeader, useAppShell } from "../network-workspace";
 import { useI18n } from "../preferences-provider";
 import { formatAtoms, tokenLabel } from "../social/social-ui";
 import { INDEXER_ENABLED } from "../../lib/graphql/client";
@@ -483,8 +482,8 @@ function Skeleton() {
 
 /** Anyone may read Trending; with a Solana wallet it sits inside the app. */
 export function TrendingPage() {
-  const { chain } = useNetworkWallet();
-  if (chain === "solana")
+  const inApp = useAppShell();
+  if (inApp)
     return (
       <div className="app-shell">
         <AppHeader />

@@ -1,10 +1,9 @@
 "use client";
-/** Shell for pages anyone can read: inside the app for a connected Solana
- * wallet, standalone otherwise. */
+/** Shell for pages anyone can read: use app navigation for a Solana wallet
+ * or a verified passkey session. */
 import type { ReactNode } from "react";
 import { AppHeader } from "../app-header";
-import { useNetworkWallet } from "../network-wallet-provider";
-import { NetworkHeader } from "../network-workspace";
+import { NetworkHeader, useAppShell } from "../network-workspace";
 
 export function PageShell({
   children,
@@ -13,8 +12,8 @@ export function PageShell({
   children: ReactNode;
   standalone?: boolean;
 }) {
-  const { chain } = useNetworkWallet();
-  if (!standalone && chain === "solana")
+  const inApp = useAppShell();
+  if (!standalone && inApp)
     return (
       <div className="app-shell">
         <AppHeader />

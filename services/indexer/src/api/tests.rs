@@ -787,6 +787,53 @@ mod profiles_and_leaderboards {
 
     #[sqlx::test(migrations = "./migrations")]
     #[ignore = "requires isolated PostgreSQL"]
+    async fn passkey_only_profile_follows_the_signed_in_user(pool: PgPool) {
+        let schema = schema(&pool);
+        let account = || async {
+            let id: String = sqlx::query_scalar(
+                "INSERT INTO users(wallet_address,verified_at) VALUES(NULL,NOW()) RETURNING id::text",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            User {
+                id,
+                wallet: None,
+                parties: vec![],
+                has_passkey: true,
+            }
+        };
+        let owner = account().await;
+        let other = account().await;
+        let request = |user: Option<User>| {
+            async_graphql::Request::new("{myProfile{username wallet}}").data(user)
+        };
+        assert!(!schema.execute(request(None)).await.errors.is_empty());
+        let saved = schema
+            .execute(
+                async_graphql::Request::new(
+                    r#"mutation{updateProfile(input:{username:"passkey_user",displayName:"Alex",bio:"",avatarHue:42,showOnLeaderboards:true}){username}}"#,
+                )
+                .data(Some(owner.clone()))
+                .data(SameOrigin(true)),
+            )
+            .await;
+        assert!(saved.errors.is_empty(), "{:?}", saved.errors);
+        for (user, expected) in [
+            (
+                owner,
+                serde_json::json!({"username":"passkey_user","wallet":null}),
+            ),
+            (other, Value::Null),
+        ] {
+            let response = schema.execute(request(Some(user))).await;
+            assert!(response.errors.is_empty(), "{:?}", response.errors);
+            assert_eq!(response.data.into_json().unwrap()["myProfile"], expected);
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "requires isolated PostgreSQL"]
     async fn a_canton_only_user_has_a_profile_found_by_party(pool: PgPool) {
         let party = "carol::1220aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899";
         let id: String = sqlx::query_scalar(

@@ -492,6 +492,10 @@ type Query {
 	candles(market: String!, engine: String!, outcome: String!, interval: Int!, from: String!, to: String!): CandleSeries!
 	transaction(signature: String!): JSON!
 	"""
+	An account created with a passkey may have no wallet or party to look up.
+	"""
+	myProfile: Profile
+	"""
 	One profile by Solana wallet, username or linked Canton party.
 	Exactly one is required.
 	"""

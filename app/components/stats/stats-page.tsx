@@ -7,8 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { AppHeader } from "../app-header";
-import { useNetworkWallet } from "../network-wallet-provider";
-import { NetworkHeader } from "../network-workspace";
+import { NetworkHeader, useAppShell } from "../network-workspace";
 import { useI18n } from "../preferences-provider";
 import { tokenLabel, useQuietData } from "../social/social-ui";
 import { INDEXER_ENABLED } from "../../lib/graphql/client";
@@ -596,8 +595,8 @@ function Content() {
 
 /** Anyone may read the stats; with a Solana wallet they sit inside the app. */
 export function StatsPage() {
-  const { chain } = useNetworkWallet();
-  if (chain === "solana")
+  const inApp = useAppShell();
+  if (inApp)
     return (
       <div className="app-shell">
         <AppHeader />

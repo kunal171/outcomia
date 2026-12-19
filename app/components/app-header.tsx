@@ -16,6 +16,7 @@ import { WalletSessionStatus, useWalletSession } from "./wallet-session-provider
 import { DisplayPreferences } from "./display-preferences";
 import { BrandMark, OutcomiaBrand } from "./workspace-brand";
 export { OutcomiaBrand } from "./workspace-brand";
+import { supportsPasskey } from "../lib/routes";
 import { NETWORK } from "../lib/solana";
 import { useProtocolRole } from "./protocol-role-provider";
 import { CLUBS_ENABLED } from "../lib/clubs";
@@ -109,6 +110,8 @@ export function AppHeader() {
   const owner = useWallet().publicKey?.toBase58() ?? null;
   const user = useWalletSession()?.user;
   const mobileSession = !owner && user?.hasPasskey && user.signedInWith === "passkey";
+  const profileWallet = owner ?? (mobileSession ? user.wallet : null);
+  const profilePage = profileWallet ? `/u/${profileWallet}` : mobileSession ? "/profile" : null;
   const walletPage = mobileSession ? "/wallet/access" : "/wallet";
   const waiting = useWaitingChallenges(owner);
   const { role, loading } = useProtocolRole();
@@ -227,13 +230,13 @@ export function AppHeader() {
       icon: "stats",
       active: pathname === "/stats",
     },
-    ...(owner
+    ...(profilePage
       ? [
           {
-            href: `/u/${owner}`,
+            href: profilePage,
             label: "My profile",
             icon: "profile" as const,
-            active: pathname.startsWith(`/u/${owner}`),
+            active: pathname === profilePage || pathname === `${profilePage}/edit`,
           },
         ]
       : []),
@@ -307,10 +310,13 @@ export function AppHeader() {
         ]
       : []),
   ];
+  const visibleItems = mobileSession
+    ? items.filter((item) => supportsPasskey(item.href))
+    : items;
   function navigation(id?: string) {
     return (
       <nav id={id} className="sidebar-nav" aria-label={t("Primary navigation")}>
-        {items.map((item) => (
+        {visibleItems.map((item) => (
           <Link
             key={item.href}
             href={item.href}

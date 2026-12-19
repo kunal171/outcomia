@@ -159,6 +159,13 @@ export type MarketTraderRow = {
   netCash: string | null;
 };
 
+export async function getMyProfile() {
+  const data = await graphql<{ myProfile: Profile | null }>(
+    `query MyProfile { myProfile { ${PROFILE} } }`,
+  );
+  return data.myProfile;
+}
+
 export async function getProfile(by: {
   wallet?: string;
   username?: string;

@@ -4,8 +4,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { AppHeader } from "../app-header";
-import { useNetworkWallet } from "../network-wallet-provider";
-import { NetworkHeader } from "../network-workspace";
+import { NetworkHeader, useAppShell } from "../network-workspace";
 import { useI18n } from "../preferences-provider";
 import { useReveal } from "../ui/use-reveal";
 import { MiniGames } from "./mini-games";
@@ -129,8 +128,8 @@ function Content() {
 }
 
 export function EsportsPage() {
-  const { chain } = useNetworkWallet();
-  if (chain === "solana")
+  const inApp = useAppShell();
+  if (inApp)
     return (
       <div className="app-shell">
         <AppHeader />

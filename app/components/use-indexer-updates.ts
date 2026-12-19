@@ -40,9 +40,9 @@ export function useIndexerUpdates(
   }, []);
 }
 /** One reconnecting GraphQL revision stream per active Solana workspace. */
-export function useIndexerStream(owner: string) {
+export function useIndexerStream(owner: string, enabled = true) {
   useEffect(() => {
-    if (!INDEXER_ENABLED) return;
+    if (!enabled || !INDEXER_ENABLED) return;
     const controller = new AbortController();
     const notify = (scope: string[] | null = null) =>
       window.dispatchEvent(
@@ -126,5 +126,5 @@ export function useIndexerStream(owner: string) {
       clearInterval(polling);
       stopWatching();
     };
-  }, [owner]);
+  }, [owner, enabled]);
 }

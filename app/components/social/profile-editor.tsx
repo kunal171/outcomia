@@ -5,6 +5,7 @@ import { useI18n } from "../preferences-provider";
 import { useWalletSession } from "../wallet-session-provider";
 import { INDEXER_ENABLED } from "../../lib/graphql/client";
 import {
+  getMyProfile,
   getProfile,
   updateProfile,
   type ProfileInput,
@@ -40,7 +41,9 @@ export function ProfileEditor({ user }: { user: WalletUser }) {
     if (!INDEXER_ENABLED) return;
     let dead = false;
     setForm(null);
-    getProfile(user.wallet ? { wallet: user.wallet } : { party })
+    const lookup = user.wallet ? getProfile({ wallet: user.wallet })
+      : party ? getProfile({ party }) : getMyProfile();
+    lookup
       .then((p) => {
         if (dead) return;
         setExists(!!p);

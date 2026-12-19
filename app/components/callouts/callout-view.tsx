@@ -27,7 +27,7 @@ import {
 } from "../../lib/shared";
 import { AppHeader } from "../app-header";
 import { useNetworkWallet } from "../network-wallet-provider";
-import { NetworkHeader } from "../network-workspace";
+import { NetworkHeader, useAppShell } from "../network-workspace";
 import { PredictionResolutionSummary } from "../prediction/resolution-summary";
 import { useI18n } from "../preferences-provider";
 import { TestUsdcFaucet } from "../test-usdc-faucet";
@@ -47,9 +47,9 @@ export function CalloutShell({
   children: React.ReactNode;
   wide?: boolean;
 }) {
-  const { chain } = useNetworkWallet();
+  const inApp = useAppShell();
   const page = wide ? "callout-page callout-page-wide" : "callout-page";
-  if (chain === "solana")
+  if (inApp)
     return (
       <div className="app-shell">
         <AppHeader />
