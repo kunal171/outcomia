@@ -1,3 +1,4 @@
+import type { MobileMint } from "../collateral-display";
 import { Buffer } from "buffer";
 import {
   Connection,
@@ -44,6 +45,7 @@ export function readMobileTrading(signal?: AbortSignal) {
 }
 
 export type MobileTradeFunding = {
+  mint: MobileMint;
   amountAtoms: string;
   instructions: TransactionInstruction[];
 };
@@ -68,6 +70,7 @@ export async function approveMobileTrading(
         kind: action.kind,
         session: action.session.publicKey.toBase58(),
         sessionSeconds: SESSION_SECONDS,
+        mint: action.funding?.mint,
         depositAtoms: action.funding?.amountAtoms,
       }
       : action.kind === "position"

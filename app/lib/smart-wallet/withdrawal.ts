@@ -2,12 +2,13 @@ import { Buffer } from "buffer";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PublicKey } from "@solana/web3.js";
 import { callWalletAuth } from "../auth/client";
-import { TEST_USDC_MINT } from "../collateral-display";
+import type { MobileMint } from "../collateral-display";
 import { sponsoredApproval, type ApprovalOptions } from "./approval";
 import { toBase64url, withdrawalPayload } from "./proofs";
 
 export type WithdrawalSource = "wallet" | "trading";
 export type WithdrawalRequest = {
+  mint: MobileMint;
   amountAtoms: string;
   recipient: string;
   source: WithdrawalSource;
@@ -48,7 +49,7 @@ export async function withdrawMobileCollateral(
     program,
   );
   const recipient = withdrawalRecipient(request.recipient);
-  const mint = new PublicKey(TEST_USDC_MINT);
+  const mint = new PublicKey(request.mint);
   const destination = getAssociatedTokenAddressSync(mint, recipient);
   const payload = await withdrawalPayload(
     mint,
