@@ -32,19 +32,19 @@ MintLayout.encode({
   mintAuthorityOption: 0, mintAuthority: PublicKey.default, supply: 20_000_000n,
   decimals: 6, isInitialized: true, freezeAuthorityOption: 0, freezeAuthority: PublicKey.default,
 }, mintData);
-function rpc(account, info = {
-  owner: sender.toBase58(), mint: mint.toBase58(), state: "initialized",
+function rpc(account, asset = mint, info = {
+  owner: sender.toBase58(), mint: asset.toBase58(), state: "initialized",
   tokenAmount: { amount: "20000000", decimals: 6 },
 }) {
   return {
     async getMultipleAccountsInfo(keys, commitment) {
-      assert.deepEqual(Array.from(keys, String), [mint, receive].map(String));
+      assert.deepEqual(Array.from(keys, String), [asset, getAssociatedTokenAddressSync(asset, owner, true)].map(String));
       assert.equal(commitment, "confirmed");
       return [{ data: mintData, owner: TOKEN_PROGRAM_ID, executable: false, lamports: 0 }, account];
     },
     async getParsedTokenAccountsByOwner(owner, filter) {
       assert.ok(owner.equals(sender));
-      assert.ok(filter.mint.equals(mint));
+      assert.ok(filter.mint.equals(asset));
       return { value: [{ pubkey: source, account: { owner: TOKEN_PROGRAM_ID, data: { parsed: { info } } } }] };
     },
   };
@@ -78,4 +78,15 @@ test("funds the canonical receive account with one sender-signed checked transfe
   await assert.rejects(buildMobileFundingTransfer(rpc(null), sender, owner, "0.0000001"), /decimal places/);
   await assert.rejects(buildMobileFundingTransfer(rpc(null), sender, owner, "21"), /enough funds/);
   await assert.rejects(buildMobileFundingTransfer(rpc(state(0n, owner, mint, 2)), sender, owner, "1"), /frozen/);
+});
+
+test("Devnet USDC uses a distinct receive account and checked transfer", async () => {
+  const asset = new PublicKey("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
+  const tx = await buildMobileFundingTransfer(rpc(null, asset), sender, owner, "1", String(asset));
+  const { keys } = decodeTransferCheckedInstruction(tx.instructions[1]);
+  assert.ok(keys.mint.pubkey.equals(asset));
+  assert.ok(keys.destination.pubkey.equals(getAssociatedTokenAddressSync(asset, owner, true)));
+  assert.ok(!keys.destination.pubkey.equals(receive));
+  await assert.rejects(readMobileFunding(rpc(state(1n), asset), owner, String(asset)), /verified/);
+  await assert.rejects(readMobileFunding(rpc(null), owner, String(sender)), /Unsupported/);
 });

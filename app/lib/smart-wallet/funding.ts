@@ -6,10 +6,8 @@ import {
   unpackMint,
 } from "@solana/spl-token";
 import { PublicKey, SystemProgram, Transaction, type Connection } from "@solana/web3.js";
-import { TEST_USDC_MINT } from "../collateral-display";
+import { isMobileMint, TEST_USDC_MINT, type MobileMint } from "../collateral-display";
 import { parseTokenAmount, TOKEN_PROGRAM_ID } from "../outcomia";
-
-const mint = new PublicKey(TEST_USDC_MINT);
 
 export type MobileFunding = {
   address: PublicKey;
@@ -21,11 +19,15 @@ export type MobileFunding = {
 
 /** Read the mint and canonical token account together. The indexer currently
  * projects the exchange accounts, while this SPL account is read directly. */
-export async function readMobileFunding(connection: Connection, authority: PublicKey): Promise<MobileFunding> {
+export async function readMobileFunding(connection: Connection, authority: PublicKey,
+  asset: MobileMint = TEST_USDC_MINT,
+): Promise<MobileFunding> {
+  if (!isMobileMint(asset)) throw new Error("Unsupported collateral mint");
+  const mint = new PublicKey(asset);
   const address = getAssociatedTokenAddressSync(mint, authority, true, TOKEN_PROGRAM_ID);
   const [mintInfo, tokenInfo] = await connection.getMultipleAccountsInfo([mint, address], "confirmed");
   const { decimals, isInitialized } = unpackMint(mint, mintInfo, TOKEN_PROGRAM_ID);
-  if (!isInitialized) throw new Error("The Outcomia test USDC mint is unavailable");
+  if (!isInitialized) throw new Error("The selected token mint is unavailable");
   if (!tokenInfo || (tokenInfo.owner.equals(SystemProgram.programId)
     && tokenInfo.data.length === 0 && !tokenInfo.executable)) {
     return { address, decimals, status: "missing" };
@@ -44,9 +46,11 @@ export async function buildMobileFundingTransfer(
   sender: PublicKey,
   authority: PublicKey,
   amount: string,
+  asset: MobileMint = TEST_USDC_MINT,
 ) {
-  const funding = await readMobileFunding(connection, authority);
-  if (sender.equals(authority)) throw new Error("Connect the wallet sending the test USDC");
+  const funding = await readMobileFunding(connection, authority, asset);
+  const mint = new PublicKey(asset);
+  if (sender.equals(authority)) throw new Error("Connect the wallet sending the tokens");
   if (funding.status === "frozen") throw new Error("The mobile wallet token account is frozen");
   const atoms = parseTokenAmount(amount, funding.decimals, "Amount");
   const { value } = await connection.getParsedTokenAccountsByOwner(sender, { mint }, "confirmed");
@@ -62,7 +66,7 @@ export async function buildMobileFundingTransfer(
       && /^\d{1,20}$/.test(balance)
       && BigInt(balance) >= BigInt(atoms.toString(10));
   });
-  if (!source) throw new Error("No spendable Outcomia test USDC account has enough funds");
+  if (!source) throw new Error("No spendable selected token account has enough funds");
 
   return new Transaction().add(
     createAssociatedTokenAccountIdempotentInstruction(
