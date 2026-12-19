@@ -90,3 +90,25 @@ test("Devnet USDC uses a distinct receive account and checked transfer", async (
   await assert.rejects(readMobileFunding(rpc(state(1n), asset), owner, String(asset)), /verified/);
   await assert.rejects(readMobileFunding(rpc(null), owner, String(sender)), /Unsupported/);
 });
+
+test("manual and inline deposits bind the selected mint and wallet token account", async () => {
+  const { BN } = await import("@anchor-lang/core");
+  const { getOutcomiaReadProgram } = loadTypeScript(new URL("../lib/outcomia.ts", import.meta.url));
+  const { collateralInstruction } = loadTypeScript(new URL("../lib/smart-wallet/collateral.ts", import.meta.url));
+  const { setupPayload } = loadTypeScript(new URL("../lib/smart-wallet/proofs.ts", import.meta.url));
+  const program = getOutcomiaReadProgram({});
+  const approvals = new Set();
+  for (const asset of [mint, new PublicKey("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU")]) {
+    for (const amount of [undefined, new BN(123)]) {
+      const ix = await collateralInstruction(program, owner, String(asset), amount);
+      assert.ok(ix.keys[0].pubkey.equals(owner));
+      assert.ok(ix.keys[1].pubkey.equals(asset));
+      if (amount) {
+        assert.ok(ix.keys[3].pubkey.equals(getAssociatedTokenAddressSync(asset, owner, true)));
+        assert.equal(ix.data.readBigUInt64LE(8), 123n);
+      }
+      approvals.add(Buffer.from(await setupPayload(ix)).toString("hex"));
+    }
+  }
+  assert.equal(approvals.size, 4);
+});
