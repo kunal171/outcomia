@@ -293,6 +293,22 @@ pub fn validate(input: ProfileInput) -> Result<ValidProfile, &'static str> {
 pub struct ProfilesQuery;
 #[Object]
 impl ProfilesQuery {
+    /// An account created with a passkey may have no wallet or party to look up.
+    #[graphql(complexity = "50 + child_complexity")]
+    async fn my_profile(&self, ctx: &Context<'_>) -> async_graphql::Result<Option<Profile>> {
+        let user = ctx
+            .data::<Option<auth::User>>()?
+            .as_ref()
+            .ok_or_else(|| async_graphql::Error::new("Sign in to view your profile"))?;
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {PROFILE_COLUMNS} FROM profiles WHERE user_id=$1::uuid"
+        )))
+        .bind(&user.id)
+        .fetch_optional(&ctx.data::<ApiState>()?.pool)
+        .await?;
+        Ok(row.as_ref().map(profile_from_row))
+    }
+
     /// One profile by Solana wallet, username or linked Canton party.
     /// Exactly one is required.
     #[graphql(complexity = "50 + child_complexity")]

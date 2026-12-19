@@ -4,8 +4,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AppHeader } from "../app-header";
-import { useNetworkWallet } from "../network-wallet-provider";
-import { NetworkHeader } from "../network-workspace";
+import { NetworkHeader, useAppShell } from "../network-workspace";
 import { useI18n } from "../preferences-provider";
 import { useReveal } from "../ui/use-reveal";
 import {
@@ -148,10 +147,10 @@ export function GameDayPage() {
   );
 }
 
-/** Inside the app for a connected Solana wallet; standalone otherwise. */
+/** Keep app navigation for wallet and passkey users. */
 export function GameDayShell({ children }: { children: ReactNode }) {
-  const { chain } = useNetworkWallet();
-  if (chain === "solana")
+  const inApp = useAppShell();
+  if (inApp)
     return (
       <div className="app-shell">
         <AppHeader />

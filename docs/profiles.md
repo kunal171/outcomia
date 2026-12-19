@@ -107,6 +107,17 @@ on-chain positions continue to use the same Solana address. Linking also
 supports an existing wallet profile if the profiles can merge without a
 conflict.
 
+With the mobile workspace enabled, **My profile** opens the linked Solana
+profile or the editor at `/profile` for a passkey-only account. The editor
+uses the indexer's `myProfile` query to look up the current user without a
+wallet or party. Deploy the updated indexer before the app. No database
+migration is required.
+
+For a local UI check, enable the indexer, passkeys and smart wallets in the
+app and run `node scripts/passkey-navigation-browser.test.mjs` from `app/`
+with Playwright installed. It uses fixture responses on `127.0.0.1:3193`
+by default and accepts `PASSKEY_TEST_ORIGIN` for another loopback origin.
+
 ### Mobile smart wallet
 
 Passkey sign-in and profile linking are separate from transaction signing.

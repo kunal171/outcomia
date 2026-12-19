@@ -2,8 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AppHeader } from "../app-header";
-import { useNetworkWallet } from "../network-wallet-provider";
-import { NetworkHeader } from "../network-workspace";
+import { NetworkHeader, useAppShell } from "../network-workspace";
 import { useI18n } from "../preferences-provider";
 import {
   GUIDE,
@@ -241,8 +240,8 @@ function Content({ page }: { page: GuidePage }) {
 
 /** "How to use Outcomia": readable with or without a wallet. */
 export function GuidePageView({ page }: { page: GuidePage }) {
-  const { chain } = useNetworkWallet();
-  if (chain === "solana")
+  const inApp = useAppShell();
+  if (inApp)
     return (
       <div className="app-shell">
         <AppHeader />

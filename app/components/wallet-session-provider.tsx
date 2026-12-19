@@ -23,6 +23,7 @@ import {
 import { clearMobileTradingKey } from "../lib/smart-wallet/session-key";
 type Session = {
   user: User | null;
+  restoring: boolean;
   busy: boolean;
   error: string | null;
   deferred: boolean;
@@ -34,10 +35,16 @@ type Session = {
 };
 const Context = createContext<Session | null>(null);
 /** A wallet connection permits reads/trades; the login signature owns a profile. */
-export function WalletSessionProvider({ children }: { children: ReactNode }) {
+export function WalletSessionProvider({
+  children,
+  passkeyOnly = false,
+}: {
+  children: ReactNode;
+  passkeyOnly?: boolean;
+}) {
   const { publicKey, signMessage } = useWallet();
-  const address = publicKey?.toBase58() ?? "";
-  useIndexerStream(address);
+  const address = passkeyOnly ? "" : publicKey?.toBase58() ?? "";
+  const [restoring, setRestoring] = useState(passkeyOnly);
   const live = useRef(address);
   live.current = address;
   const previous = useRef(address),
@@ -50,6 +57,27 @@ export function WalletSessionProvider({ children }: { children: ReactNode }) {
     [deferred, setDeferred] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null);
+  useIndexerStream(address, !passkeyOnly || !!user);
+  // Refresh on return to the tab without extending idle sessions on a timer.
+  useEffect(() => {
+    if (!passkeyOnly || !user) return;
+    const request = new AbortController();
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const current = await call<User | null>("me", undefined, request.signal);
+        if (!request.signal.aborted)
+          setUser(current?.signedInWith === "passkey" && current.hasPasskey ? current : null);
+      } catch {
+        // Temporary network errors do not establish that the session ended.
+      }
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      request.abort();
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [passkeyOnly, user]);
   const previousProfile = useRef<string>(undefined);
   useEffect(() => {
     if (previousProfile.current && previousProfile.current !== user?.id) clearMobileTradingKey();
@@ -171,8 +199,7 @@ export function WalletSessionProvider({ children }: { children: ReactNode }) {
     if (previous.current && previous.current !== address)
       logout.current = call("logout", {}).catch(() => {});
     previous.current = address;
-    // Without a Solana wallet, only a Canton sign-in counts: a session proven
-    // by a Solana signature needs that wallet connected again.
+    // A browser wallet signature session requires the connected wallet.
     if (!address) {
       const request = new AbortController();
       void logout.current
@@ -181,12 +208,13 @@ export function WalletSessionProvider({ children }: { children: ReactNode }) {
           if (
             !request.signal.aborted &&
             live.current === "" &&
-            (session?.signedInWith === "passkey" ||
-              (CANTON_ENABLED && session?.signedInWith === "canton"))
+            ((session?.signedInWith === "passkey" && session.hasPasskey) ||
+              (!passkeyOnly && CANTON_ENABLED && session?.signedInWith === "canton"))
           )
             setUser(session);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { if (!request.signal.aborted) setRestoring(false); });
       return () => request.abort();
     }
     // Defer the attempt so Strict Mode's discarded effect never opens a wallet prompt.
@@ -200,7 +228,7 @@ export function WalletSessionProvider({ children }: { children: ReactNode }) {
       generation.current++;
       controller.current?.abort();
     };
-  }, [address, signIn]);
+  }, [address, signIn, passkeyOnly]);
   useEffect(() => {
     if (!INDEXER_ENABLED || !address || !deferred) return;
     const recovery = new AbortController();
@@ -239,6 +267,7 @@ export function WalletSessionProvider({ children }: { children: ReactNode }) {
             (!address && (user.signedInWith === "canton" || user.signedInWith === "passkey")))
             ? user
             : null,
+        restoring,
         busy,
         error,
         deferred,

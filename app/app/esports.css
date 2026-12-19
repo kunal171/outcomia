@@ -2288,7 +2288,7 @@ li[data-state="settled"] .es-result {
 
 /* Tracking */
 .es-tracking .es-aim-screen {
-  cursor: none;
+  cursor: crosshair;
   touch-action: none;
 }
 .es-tracking .es-aim-screen[data-phase="idle"],
