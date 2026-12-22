@@ -94,6 +94,25 @@ function load(name) {
 }
 const { message, interpolate } = load("catalog");
 const { isLocale, isTheme } = load("config");
+const { readPreferences, themeBeforePaint } = loadTypeScript(
+  new URL("../i18n/preference-cookies.ts", import.meta.url),
+);
+
+test("static pages restore saved preferences and accept legacy cookie names", () => {
+  for (const [cookies, locale, theme] of [
+    ["", "en", "dark"],
+    ["tidebook_locale=fr; tidebook_theme=system", "fr", "system"],
+    ["tidebook_locale=fr; outcomia_locale=hi; outcomia_theme=light; tidebook_theme=dark", "hi", "light"],
+    ["outcomia_locale=unknown; outcomia_theme=unknown", "en", "dark"],
+  ]) {
+    const preferences = readPreferences(cookies);
+    assert.equal(preferences.locale, locale);
+    assert.equal(preferences.theme, theme);
+    const dataset = { theme: "dark" };
+    runInNewContext(themeBeforePaint, { document: { cookie: cookies, documentElement: { dataset } } });
+    assert.equal(dataset.theme, theme);
+  }
+});
 test("external diagnostics and unknown source text remain verbatim", () => {
   for (const locale of Object.keys(catalogs)) {
     for (const source of ["__proto__", "constructor", "toString"])

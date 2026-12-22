@@ -11,6 +11,7 @@ import {
 } from "react";
 import { message, interpolate } from "../i18n/catalog";
 import { isLocale, isTheme, type Locale, type Theme } from "../i18n/config";
+import { DEFAULT_LOCALE, DEFAULT_THEME, readPreferences } from "../i18n/preference-cookies";
 
 interface Preferences {
   locale: Locale;
@@ -24,20 +25,17 @@ interface Preferences {
 }
 const Context = createContext<Preferences | null>(null);
 
-/** Server cookies seed the first render, so translated text hydrates identically.
- * CSS resolves System mode before paint; preference changes never remount wallets.
- */
-export function PreferencesProvider({
-  initialLocale,
-  initialTheme,
-  children,
-}: {
-  initialLocale: Locale;
-  initialTheme: Theme;
-  children: ReactNode;
-}) {
-  const [locale, updateLocale] = useState(initialLocale),
-    [theme, updateTheme] = useState(initialTheme);
+/** Hydrate with the static defaults, then restore the saved display preferences. */
+export function PreferencesProvider({ children }: { children: ReactNode }) {
+  const [locale, updateLocale] = useState<Locale>(DEFAULT_LOCALE);
+  const [theme, updateTheme] = useState<Theme>(DEFAULT_THEME);
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const saved = readPreferences(document.cookie);
+    updateLocale(saved.locale);
+    updateTheme(saved.theme);
+    setRestored(true);
+  }, []);
   const setLocale = useCallback((next: Locale) => {
     if (isLocale(next)) updateLocale(next);
   }, []);
@@ -45,13 +43,15 @@ export function PreferencesProvider({
     if (isTheme(next)) updateTheme(next);
   }, []);
   useEffect(() => {
+    if (!restored) return;
     document.documentElement.lang = locale;
     document.cookie = `outcomia_locale=${locale}; Path=/; Max-Age=31536000; SameSite=Lax`;
-  }, [locale]);
+  }, [locale, restored]);
   useEffect(() => {
+    if (!restored) return;
     document.documentElement.dataset.theme = theme;
     document.cookie = `outcomia_theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`;
-  }, [theme]);
+  }, [theme, restored]);
   const t = useCallback(
     (
       source: string,
