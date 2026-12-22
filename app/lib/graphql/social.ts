@@ -23,7 +23,7 @@ export type Profile = {
   github: string | null;
   youtube: string | null;
 };
-const PROFILE =
+const PROFILE_FIELDS =
   "wallet cantonParties username displayName bio avatarHue xHandle showOnLeaderboards createdAt location website telegram instagram linkedin discord github youtube";
 
 export type ProfileInput = Omit<
@@ -159,23 +159,44 @@ export type MarketTraderRow = {
   netCash: string | null;
 };
 
-export async function getMyProfile() {
+export type ProfileLookup = { wallet?: string; username?: string; party?: string };
+
+export const PUBLIC_PROFILE_QUERY = `
+  query Profile($wallet: String, $username: String, $party: String) {
+    profile(wallet: $wallet, username: $username, party: $party) {
+      ${PROFILE_FIELDS}
+    }
+  }
+`;
+
+const PER_MINT_FIELDS =
+  "mint decimals volume makerVolume trades markets profit wins losses unrealized openMarkets biggestWin biggestLoss";
+
+export const PUBLIC_TRADER_SUMMARY_QUERY = `
+  query PublicTraderSummary($wallet: String!) {
+    traderStats(wallet: $wallet) {
+      wallet
+      profile { ${PROFILE_FIELDS} }
+      perMint { ${PER_MINT_FIELDS} }
+    }
+    leaderboardMints { mint symbol }
+  }
+`;
+
+export async function getMyProfile(signal?: AbortSignal) {
   const data = await graphql<{ myProfile: Profile | null }>(
-    `query MyProfile { myProfile { ${PROFILE} } }`,
+    `query MyProfile { myProfile { ${PROFILE_FIELDS} } }`,
+    {},
+    signal,
   );
   return data.myProfile;
 }
 
-export async function getProfile(by: {
-  wallet?: string;
-  username?: string;
-  party?: string;
-}) {
+export async function getProfile(by: ProfileLookup, signal?: AbortSignal) {
   const data = await graphql<{ profile: Profile | null }>(
-    `query Profile($wallet: String, $username: String, $party: String) {
-      profile(wallet: $wallet, username: $username, party: $party) { ${PROFILE} }
-    }`,
+    PUBLIC_PROFILE_QUERY,
     by,
+    signal,
   );
   return data.profile;
 }
@@ -184,7 +205,7 @@ export async function getProfile(by: {
  * name, best match first. */
 export async function searchProfiles(query: string, first = 6) {
   const data = await graphql<{ searchProfiles: Profile[] }>(
-    `query SearchProfiles($query: String!, $first: Int) { searchProfiles(query: $query, first: $first) { ${PROFILE} } }`,
+    `query SearchProfiles($query: String!, $first: Int) { searchProfiles(query: $query, first: $first) { ${PROFILE_FIELDS} } }`,
     { query, first },
   );
   return data.searchProfiles;
@@ -193,7 +214,7 @@ export async function searchProfiles(query: string, first = 6) {
 export async function getProfiles(wallets: string[]) {
   if (wallets.length === 0) return [];
   const data = await graphql<{ profiles: Profile[] }>(
-    `query Profiles($wallets: [String!]!) { profiles(wallets: $wallets) { ${PROFILE} } }`,
+    `query Profiles($wallets: [String!]!) { profiles(wallets: $wallets) { ${PROFILE_FIELDS} } }`,
     { wallets: wallets.slice(0, 100) },
   );
   return data.profiles;
@@ -205,7 +226,7 @@ export async function getPartyProfiles(parties: string[]) {
   const data = await graphql<{
     partyProfiles: { party: string; profile: Profile }[];
   }>(
-    `query PartyProfiles($parties: [String!]!) { partyProfiles(parties: $parties) { party profile { ${PROFILE} } } }`,
+    `query PartyProfiles($parties: [String!]!) { partyProfiles(parties: $parties) { party profile { ${PROFILE_FIELDS} } } }`,
     { parties: parties.slice(0, 100) },
   );
   return data.partyProfiles;
@@ -214,7 +235,7 @@ export async function getPartyProfiles(parties: string[]) {
 export async function updateProfile(input: ProfileInput) {
   const data = await graphql<{ updateProfile: Profile }>(
     `mutation UpdateProfile($input: ProfileInput!) {
-      updateProfile(input: $input) { ${PROFILE} }
+      updateProfile(input: $input) { ${PROFILE_FIELDS} }
     }`,
     { input },
   );
@@ -249,7 +270,7 @@ export async function getTraderLeaderboard(
   const data = await graphql<{ traderLeaderboard: TraderRow[] }>(
     `query Traders($board: TraderBoard!, $period: Period!, $mint: String!, $first: Int, $offset: Int) {
       traderLeaderboard(board: $board, period: $period, mint: $mint, first: $first, offset: $offset) {
-        rank wallet profile { ${PROFILE} } volume makerVolume trades markets profit invested wins losses
+        rank wallet profile { ${PROFILE_FIELDS} } volume makerVolume trades markets profit invested wins losses
       }
     }`,
     { board, period, mint, first, offset },
@@ -285,7 +306,7 @@ export async function getBestCalls(mint: string, first = 25) {
   const data = await graphql<{ bestCalls: CallRow[] }>(
     `query Calls($mint: String!, $first: Int) {
       bestCalls(mint: $mint, first: $first) {
-        rank wallet profile { ${PROFILE} } market kind title outcome outcomeLabel
+        rank wallet profile { ${PROFILE_FIELDS} } market kind title outcome outcomeLabel
         price payout quantity profit multiple signature blockTime
       }
     }`,
@@ -326,7 +347,7 @@ export async function getCreatorLeaderboard(
   const data = await graphql<{ creatorLeaderboard: CreatorRow[] }>(
     `query Creators($period: Period!, $mint: String!, $first: Int) {
       creatorLeaderboard(period: $period, mint: $mint, first: $first) {
-        rank wallet profile { ${PROFILE} } markets volume traders
+        rank wallet profile { ${PROFILE_FIELDS} } markets volume traders
       }
     }`,
     { period, mint, first },
@@ -338,8 +359,8 @@ export async function getTraderStats(wallet: string) {
   const data = await graphql<{ traderStats: TraderStats }>(
     `query Stats($wallet: String!) {
       traderStats(wallet: $wallet) {
-        wallet profile { ${PROFILE} }
-        perMint { mint decimals volume makerVolume trades markets profit wins losses unrealized openMarkets biggestWin biggestLoss }
+        wallet profile { ${PROFILE_FIELDS} }
+        perMint { ${PER_MINT_FIELDS} }
         openPositions { market kind title mint outcome outcomeLabel contracts }
         settled { market kind title mint profit }
         recentTrades { signature blockTime market kind title mint outcome outcomeLabel role contracts price }
@@ -356,7 +377,7 @@ export async function getMarketTraders(market: string, first = 25) {
     graphql<{ marketTraders: MarketTraderRow[] }>(
       `query MarketTraders($market: String!, $first: Int) {
         marketTraders(market: $market, first: $first) {
-          rank wallet profile { ${PROFILE} } volume trades holdings { outcome label contracts } profit ${fields}
+          rank wallet profile { ${PROFILE_FIELDS} } volume trades holdings { outcome label contracts } profit ${fields}
         }
       }`,
       { market, first },

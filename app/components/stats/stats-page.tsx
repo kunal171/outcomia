@@ -9,7 +9,7 @@ import {
 import { AppHeader } from "../app-header";
 import { NetworkHeader, useAppShell } from "../network-workspace";
 import { useI18n } from "../preferences-provider";
-import { tokenLabel, useQuietData } from "../social/social-ui";
+import { tokenLabel, useCachedPublicData } from "../social/social-ui";
 import { INDEXER_ENABLED } from "../../lib/graphql/client";
 import { getPlatformStats } from "../../lib/graphql/stats";
 import {
@@ -404,9 +404,9 @@ function roundedTop(x: number, base: number, w: number, h: number) {
 function Content() {
   const { t, locale } = useI18n();
   const format = useFormat();
-  const stats = useQuietData(() => getPlatformStats(), [], 30_000);
+  const stats = useCachedPublicData(getPlatformStats, "stats");
   const [mint, setMint] = useState<string | null>(null);
-  const data = stats.data;
+  const data = stats.data?.data;
   const volumes = data?.volume ?? [];
   const token = volumes.find((v) => v.mint === mint) ?? volumes[0] ?? null;
   const since = data?.firstTradeAt
@@ -417,10 +417,17 @@ function Content() {
   return (
     <>
       <div className="route-heading st-heading">
-        <p className="eyebrow st-live">
-          <span className="st-live-dot" aria-hidden="true" />
-          {t("Live on devnet")}
-        </p>
+        {data && <p className="eyebrow st-live">
+          {stats.stale && stats.data ? t("Last updated {value0}", {
+            value0: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" })
+              .format(stats.data.updatedAt),
+          }) : (
+            <>
+              <span className="st-live-dot" aria-hidden="true" />
+              {t("Live on devnet")}
+            </>
+          )}
+        </p>}
         <h1>{t("Platform stats")}</h1>
         <p>
           {t(
@@ -435,9 +442,10 @@ function Content() {
           </h2>
         </div>
       ) : !data && stats.error ? (
-        <p role="alert">
-          {t("Stats are unavailable right now. Try again shortly.")}
-        </p>
+        <div>
+          <p role="alert">{t("Stats are unavailable right now. Try again shortly.")}</p>
+          <button className="ui-btn" type="button" onClick={stats.reload}>{t("Refresh")}</button>
+        </div>
       ) : !data ? (
         <>
           <p className="sr-only" role="status">

@@ -7,6 +7,8 @@ import { useIndexerUpdates } from "../use-indexer-updates";
 import { knownTokenSymbol } from "../../lib/market-display";
 import { TEST_USDC_MINT, TEST_USDC_SYMBOL } from "../../lib/collateral-display";
 import type { Profile } from "../../lib/graphql/social";
+import { INDEXER_ENABLED } from "../../lib/graphql/client";
+import type { Snapshot } from "../../lib/graphql/public-reads";
 
 /** Signed atoms → grouped decimal text, trimmed to `maxFraction` digits. */
 export function formatAtoms(
@@ -147,6 +149,7 @@ export function useQuietData<T>(
   fetcher: (signal: AbortSignal) => Promise<T>,
   deps: unknown[],
   minGapMs = 10_000,
+  refreshOnRevision = true,
 ) {
   const key = JSON.stringify(deps);
   const [state, setState] = useState<{
@@ -183,6 +186,7 @@ export function useQuietData<T>(
   }, [key, revision]);
   const reload = useCallback(() => setRevision((v) => v + 1), []);
   useIndexerUpdates(() => {
+    if (!refreshOnRevision) return;
     clearTimeout(pending.current);
     const wait = Math.max(0, last.current + minGapMs - Date.now());
     pending.current = setTimeout(() => setRevision((v) => v + 1), wait);
@@ -195,4 +199,28 @@ export function useQuietData<T>(
     loading: !current || !state.done,
     reload,
   };
+}
+
+/** Recheck stale snapshots and recover from a failed first load in visible tabs. */
+export function useCachedPublicData<T>(
+  fetcher: (signal: AbortSignal) => Promise<Snapshot<T>>,
+  key: string,
+) {
+  const result = useQuietData(
+    (signal) => INDEXER_ENABLED ? fetcher(signal) : Promise.resolve(null),
+    [key],
+    undefined,
+    false,
+  );
+  const { error, data, reload } = result;
+  const stale = !!data && (data.stale || !!error);
+  const retrying = !!error || stale;
+  useEffect(() => {
+    if (!INDEXER_ENABLED) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") reload();
+    }, retrying ? 15_000 : 60_000);
+    return () => window.clearInterval(interval);
+  }, [retrying, reload]);
+  return { ...result, stale };
 }

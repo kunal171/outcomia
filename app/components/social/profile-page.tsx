@@ -8,56 +8,28 @@ import { useI18n } from "../preferences-provider";
 import { useWalletSession } from "../wallet-session-provider";
 import { accountExplorerUrl } from "../../lib/outcomia";
 import { INDEXER_ENABLED } from "../../lib/graphql/client";
-import {
-  getLeaderboardMints,
-  getProfile,
-  getTraderStats,
-  type MintStats,
-  type TraderStats,
-} from "../../lib/graphql/social";
+import { getPublicProfile, type PublicProfileView } from "../../lib/graphql/public-reads";
+import type { MintStats } from "../../lib/graphql/social";
 import { ProfileLinks } from "./profile-links";
 import { CombinedPnl } from "./combined-pnl";
-import { isAddress, isParty, owns } from "./profile-identity";
+import { owns } from "./profile-identity";
 import { shortParty } from "./linked-accounts";
 import {
   formatAtoms,
   shortAddress,
   tokenLabel,
-  useQuietData,
+  useCachedPublicData,
   WalletAvatar,
   walletHue,
 } from "./social-ui";
 
-/** What the profile body shows: Solana stats when the profile has a wallet;
- * a Canton-only profile has none yet (Canton history needs its indexer). */
-type ProfileView = Pick<TraderStats, "profile" | "perMint"> & {
-  wallet: string | null;
-};
-
-/** `/u/<username | wallet | party>`: who the trader is and how they have done.
- * Orders, positions, clubs and balances live on their own pages. */
+/** Public Solana stats and any profile linked to this wallet or Canton party. */
 export function ProfilePage({ id }: { id: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const session = useWalletSession();
-  const lookup = decodeURIComponent(id);
-  const result = useQuietData(async () => {
-    const profile = isAddress(lookup)
-      ? null
-      : await getProfile(
-          isParty(lookup) ? { party: lookup } : { username: lookup },
-        );
-    const wallet = isAddress(lookup) ? lookup : profile?.wallet;
-    if (!wallet) {
-      if (!profile) return null;
-      const view: ProfileView = { wallet: null, profile, perMint: [] };
-      return { stats: view, mints: [] };
-    }
-    const [stats, mints] = await Promise.all([
-      getTraderStats(wallet),
-      getLeaderboardMints(),
-    ]);
-    return { stats: stats as ProfileView, mints: mints.leaderboardMints };
-  }, [lookup]);
+  // Next already decoded the route segment.
+  const result = useCachedPublicData((signal) => getPublicProfile(id, signal), id);
+  const view = result.data?.data;
 
   return (
     <div className="app-shell">
@@ -70,27 +42,37 @@ export function ProfilePage({ id }: { id: string }) {
             </h2>
           </div>
         ) : result.error && !result.data ? (
-          <p role="alert">
-            {t("This profile could not load. Try again shortly.")}
-          </p>
+          <div>
+            <p role="alert">{t("This profile could not load. Try again shortly.")}</p>
+            <button className="ui-btn" type="button" onClick={result.reload}>{t("Refresh")}</button>
+          </div>
         ) : result.loading ? (
           <p role="status">{t("Loading…")}</p>
-        ) : !result.data ? (
+        ) : !view ? (
           <div className="access-card">
-            <h2>{t("No profile called @{value0}", { value0: lookup })}</h2>
+            <h2>{t("No profile called @{value0}", { value0: id })}</h2>
             <Link href="/leaderboard">{t("Browse the leaderboard →")}</Link>
           </div>
         ) : (
-          <ProfileBody
-            stats={result.data.stats}
-            symbols={Object.fromEntries(
-              result.data.mints.map((m) => [m.mint, m.symbol]),
+          <>
+            {result.stale && result.data && (
+              <p className="profile-footnote" role="status">
+                {t("Last updated {value0}", {
+                  value0: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" })
+                    .format(result.data.updatedAt),
+                })}
+              </p>
             )}
-            own={owns(session?.user, {
-              wallet: result.data.stats.wallet ?? undefined,
-              profile: result.data.stats.profile,
-            })}
-          />
+            <ProfileBody
+              key={id}
+              stats={view.stats}
+              symbols={Object.fromEntries(view.mints.map((m) => [m.mint, m.symbol]))}
+              own={owns(session?.user, {
+                wallet: view.stats.wallet ?? undefined,
+                profile: view.stats.profile,
+              })}
+            />
+          </>
         )}
       </main>
     </div>
@@ -107,7 +89,7 @@ function ProfileBody({
   symbols,
   own,
 }: {
-  stats: ProfileView;
+  stats: PublicProfileView["stats"];
   symbols: Record<string, string | null>;
   own: boolean;
 }) {
