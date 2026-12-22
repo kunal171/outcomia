@@ -1,7 +1,7 @@
 "use client";
 import { hasRpcFallback, subscribeReadSource } from "../lib/read-source";
 import { openRevisionStream } from "../lib/graphql/subscriptions";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { INDEXER_ENABLED } from "../lib/graphql/client";
 /**
  * Runs `update` after live index changes (coalesced over 150 ms). With a
@@ -39,10 +39,20 @@ export function useIndexerUpdates(
     };
   }, []);
 }
-/** One reconnecting GraphQL revision stream per active Solana workspace. */
+function subscribeVisibility(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+
+/** One reconnecting revision stream per visible trading workspace. */
 export function useIndexerStream(owner: string, enabled = true) {
+  const visible = useSyncExternalStore(
+    subscribeVisibility,
+    () => document.visibilityState === "visible",
+    () => false,
+  );
   useEffect(() => {
-    if (!enabled || !INDEXER_ENABLED) return;
+    if (!enabled || !visible || !INDEXER_ENABLED) return;
     const controller = new AbortController();
     const notify = (scope: string[] | null = null) =>
       window.dispatchEvent(
@@ -70,19 +80,24 @@ export function useIndexerStream(owner: string, enabled = true) {
       if (fallback && !next) notify();
       fallback = next;
     });
-    // The stream may be unavailable too. Keep current RPC reads live and retry GraphQL.
+    // Refresh after the tab was hidden or the live view was left.
+    notify();
+    let connected = false;
+    // Short reads still work when the stream is unavailable or RPC is in use.
     const polling = setInterval(() => {
-      if (hasRpcFallback(owner)) notify();
+      if (!connected || hasRpcFallback(owner)) notify();
     }, 15000);
     void (async () => {
       let delay = 1000;
+      let recovering = false;
       while (!controller.signal.aborted) {
         try {
           const response = await openRevisionStream(owner, controller.signal);
           if (!response.ok || !response.body)
             throw new Error("Live index unavailable");
+          connected = true;
           delay = 1000;
-          notify();
+          if (recovering) notify();
           const reader = response.body.getReader();
           const decoder = new TextDecoder();
           let pending = "";
@@ -106,7 +121,11 @@ export function useIndexerStream(owner: string, enabled = true) {
           }
         } catch {
           // Detect an outage even before a user manually refreshes the screen.
-          if (!controller.signal.aborted && !hasRpcFallback(owner)) notify();
+          if (!recovering && !controller.signal.aborted && !hasRpcFallback(owner))
+            notify();
+        } finally {
+          connected = false;
+          recovering = true;
         }
         if (!controller.signal.aborted)
           await new Promise<void>((resolve) => {
@@ -126,5 +145,5 @@ export function useIndexerStream(owner: string, enabled = true) {
       clearInterval(polling);
       stopWatching();
     };
-  }, [owner, enabled]);
+  }, [owner, enabled, visible]);
 }
