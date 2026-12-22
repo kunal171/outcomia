@@ -45,6 +45,41 @@ test("sends nothing without a secret or a client IP", () => {
 
 
 const { publicRequestOrigin } = loadTypeScript(new URL("../lib/request-origin.ts", import.meta.url));
+const { usesLiveIndexer } = loadTypeScript(new URL("../lib/routes.ts", import.meta.url));
+const { indexerStreamRewrites } = loadTypeScript(
+  new URL("../lib/graphql/stream-rewrite.ts", import.meta.url),
+);
+
+test("trading views use the live stream and passive routes do not", () => {
+  for (const path of ["/predictions", "/predictions/multi/market", "/markets/address", "/wallet", "/orders", "/c/market/order"])
+    assert.equal(usesLiveIndexer(path), true, path);
+  for (const path of ["/", "/about", "/terms", "/guide/wallet", "/wallet/access", "/sign-in/passkey", "/canton/markets"])
+    assert.equal(usesLiveIndexer(path), false, path);
+});
+
+test("only the canonical production stream is rewritten to an HTTPS indexer", () => {
+  const settings = {
+    VERCEL_ENV: "production",
+    NEXT_PUBLIC_INDEXER_ENABLED: "true",
+    INDEXER_API_URL: "https://indexer.example/api/",
+  };
+  const [rewrite] = indexerStreamRewrites(settings);
+  assert.equal(rewrite.source, "/api/indexer/graphql/stream");
+  assert.equal(rewrite.destination, "https://indexer.example/api/graphql/live");
+  assert.equal(rewrite.has[0].type, "host");
+  const host = new RegExp(`^${rewrite.has[0].value}$`);
+  assert.ok(host.test("outcomia.xyz"));
+  assert.ok(!host.test("outcomia-xyz"));
+  for (const override of [
+    { VERCEL_ENV: "preview" },
+    { NEXT_PUBLIC_INDEXER_ENABLED: "false" },
+    { INDEXER_STREAM_REWRITE_DISABLED: "true" },
+    { INDEXER_API_URL: "http://indexer.example" },
+    { INDEXER_API_URL: "https://user:secret@indexer.example" },
+    { INDEXER_API_URL: "https://indexer.example?token=secret" },
+  ])
+    assert.equal(indexerStreamRewrites({ ...settings, ...override }).length, 0);
+});
 
 test("uses the public HTTPS origin for smart-wallet GETs behind a reverse proxy", () => {
   const url = "http://localhost:3195/api/indexer/auth/smart-wallet";

@@ -38,3 +38,13 @@ export const supportsPasskey = (path: string) =>
   path === "/profile" ||
   path === "/leaderboard" ||
   /^\/u\/[^/]+(?:\/edit)?$/.test(path);
+
+const LIVE_INDEXER_ROOTS = new Set([
+  "admin", "c", "clubs", "d", "markets", "orders", "predictions", "profile",
+  "u", "wallet",
+]);
+
+/** Only screens that consume market or account revisions keep a live stream. */
+export function usesLiveIndexer(path: string): boolean {
+  return LIVE_INDEXER_ROOTS.has(path.split("/")[1]) && path !== "/wallet/access";
+}

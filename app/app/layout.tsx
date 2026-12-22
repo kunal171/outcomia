@@ -1,8 +1,7 @@
 import { CANTON_ENABLED } from "@/lib/canton-enabled";
 import type { Metadata } from "next";
 import { Geist_Mono, Instrument_Sans, Instrument_Serif } from "next/font/google";
-import { cookies } from "next/headers";
-import { isLocale, isTheme } from "../i18n/config";
+import { DEFAULT_LOCALE, DEFAULT_THEME, themeBeforePaint } from "../i18n/preference-cookies";
 import { PreferencesProvider } from "../components/preferences-provider";
 import "@solana/wallet-adapter-react-ui/styles.css";
 import "./globals.css";
@@ -53,29 +52,24 @@ export const metadata: Metadata = {
     : "Prediction markets on Solana. Connect your wallet to start trading.",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const preferences = await cookies();
-  const savedLocale =
-    preferences.get("outcomia_locale")?.value ??
-    preferences.get("tidebook_locale")?.value;
-  const savedTheme =
-    preferences.get("outcomia_theme")?.value ??
-    preferences.get("tidebook_theme")?.value;
-  const locale = isLocale(savedLocale) ? savedLocale : "en";
-  const theme = isTheme(savedTheme) ? savedTheme : "dark";
   return (
     <html
-      lang={locale}
-      data-theme={theme}
+      lang={DEFAULT_LOCALE}
+      data-theme={DEFAULT_THEME}
+      suppressHydrationWarning
       className={`${instrumentSans.variable} ${instrumentSerif.variable} ${geistMono.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBeforePaint }} />
+      </head>
       <body>
         <GoogleAnalytics />
-        <PreferencesProvider initialLocale={locale} initialTheme={theme}>
+        <PreferencesProvider>
           <SolanaProvider>
             <CantonWalletProvider>
               <NetworkWalletProvider>

@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { usePathname } from "next/navigation";
+import { usesLiveIndexer } from "../lib/routes";
 import { ReadSourceStatus } from "./read-source-status";
 import { useIndexerStream } from "./use-indexer-updates";
 import {
@@ -57,7 +59,8 @@ export function WalletSessionProvider({
     [deferred, setDeferred] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null);
-  useIndexerStream(address, !passkeyOnly || !!user);
+  const pathname = usePathname();
+  useIndexerStream(address, usesLiveIndexer(pathname) && (!passkeyOnly || !!user));
   // Refresh on return to the tab without extending idle sessions on a timer.
   useEffect(() => {
     if (!passkeyOnly || !user) return;
