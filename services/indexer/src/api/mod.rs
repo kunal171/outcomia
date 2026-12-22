@@ -169,6 +169,33 @@ async fn stream(
         });
     Ok(Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(15))))
 }
+
+/// The canonical app can reach the indexer through a Vercel rewrite.
+/// Keep the direct-stream admission budget and check origin at the indexer.
+async fn live_stream(
+    State(state): State<HttpState>,
+    headers: HeaderMap,
+    Json(request): Json<async_graphql::Request>,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    if auth::check_origin(&state.auth, &headers).is_err() {
+        return refused(StatusCode::FORBIDDEN, "Live stream origin mismatch").into_response();
+    }
+    let mut response = stream(State(state), headers, Json(request))
+        .await
+        .into_response();
+    if response.status() == StatusCode::OK {
+        response.headers_mut().insert(
+            "x-accel-buffering",
+            axum::http::HeaderValue::from_static("no"),
+        );
+        response.headers_mut().insert(
+            "x-outcomia-stream",
+            axum::http::HeaderValue::from_static("indexer"),
+        );
+    }
+    response
+}
 /// Inputs: `pool` for change notifications, `reads` and `heavy` for queries
 /// (kept apart from ingestion and from each other), and sign-in state.
 pub fn router(pool: PgPool, reads: PgPool, heavy: PgPool, auth: auth::AuthState) -> Router {
@@ -205,6 +232,7 @@ pub fn router(pool: PgPool, reads: PgPool, heavy: PgPool, auth: auth::AuthState)
     Router::new()
         .route("/graphql", post(execute))
         .route("/graphql/stream", post(stream))
+        .route("/graphql/live", post(live_stream))
         .route("/health/live", get(|| async { StatusCode::OK }))
         .with_state(HttpState {
             schema,

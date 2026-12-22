@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { CANTON_ENABLED } from "./lib/canton-enabled";
+import { indexerStreamRewrites } from "./lib/graphql/stream-rewrite";
 import { securityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
@@ -19,6 +20,11 @@ const nextConfig: NextConfig = {
   headers: async () => [
     { source: "/:path*", headers: securityHeaders(process.env) },
   ],
+  rewrites: async () => ({
+    beforeFiles: indexerStreamRewrites(process.env),
+    afterFiles: [],
+    fallback: [],
+  }),
   redirects: async () =>
     CANTON_ENABLED
       ? []

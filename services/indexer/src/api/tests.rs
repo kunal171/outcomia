@@ -1000,6 +1000,40 @@ mod public_limits {
         let (status, _) = post("/graphql/stream", "{leaderboardMints{mint}}".into()).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
     }
+
+    #[tokio::test]
+    async fn rewritten_stream_requires_app_origin_and_serves_uncached_sse() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://localhost/none")
+            .unwrap();
+        let auth = auth::state(pool.clone(), "https://outcomia.example").unwrap();
+        let app = router(pool.clone(), pool.clone(), pool, auth);
+        for (origin, status) in [
+            (None, StatusCode::FORBIDDEN),
+            (Some("https://other.example"), StatusCode::FORBIDDEN),
+            (Some("https://outcomia.example"), StatusCode::OK),
+        ] {
+            let mut req = Request::post("/graphql/live").header("content-type", "application/json");
+            if let Some(origin) = origin {
+                req = req.header("origin", origin);
+            }
+            let response = app
+                .clone()
+                .oneshot(
+                    req.body(Body::from(
+                        r#"{"query":"subscription { revisions { revision } }"}"#,
+                    ))
+                    .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), status);
+            if status == StatusCode::OK {
+                assert_eq!(response.headers()["content-type"], "text/event-stream");
+                assert_eq!(response.headers()["cache-control"], "no-store");
+            }
+        }
+    }
 }
 
 #[cfg(test)]

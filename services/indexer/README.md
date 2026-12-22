@@ -94,6 +94,12 @@ cargo run --manifest-path services/indexer/Cargo.toml
 - **Order book:** `sharedBookSnapshot` returns a book with its orders and levels.
 - **Subscriptions:** `POST /graphql/stream` serves subscriptions over SSE. Clients
   resync after a reconnect.
+- **Production stream:** on `outcomia.xyz`, Vercel rewrites the stream to
+  `POST /graphql/live` at the HTTPS indexer URL. The indexer checks
+  `APP_ORIGIN` and applies its direct-stream limit. Visible trading pages
+  refresh with short reads while the stream is unavailable. Set
+  `INDEXER_STREAM_REWRITE_DISABLED=true` and rebuild the app to restore the
+  Vercel function proxy.
 
 **Fallback.**
 - **When:** network errors, a 5 s timeout, HTTP 408/429/5xx or warming/stale
