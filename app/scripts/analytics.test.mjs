@@ -5,6 +5,7 @@ import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js"
 import { loadTypeScript } from "./support/typescript.mjs";
 
 const a = loadTypeScript(new URL("../lib/analytics.ts", import.meta.url));
+const va = loadTypeScript(new URL("../lib/vercel-analytics.ts", import.meta.url));
 const tracking = loadTypeScript(
   new URL("../lib/transactions/tracking.ts", import.meta.url),
 );
@@ -23,6 +24,35 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 const BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const base58 = (length) =>
   Array.from({ length }, (_, i) => BASE58[(i * 7) % BASE58.length]).join("");
+
+test("Vercel page views preserve public paths and group public market details", () => {
+  const origin = "https://outcomia.com";
+  const event = { type: "pageview", url: `${origin}/predictions/multi/${base58(44)}?wallet=secret#order` };
+  assert.equal(va.vercelAnalyticsPath("/gameday/team"), "/gameday/team");
+  assert.equal(va.vercelAnalyticsPath("/predictions/multi"), "/predictions/multi");
+  assert.equal(va.vercelAnalyticsPath(`/canton/markets/${base58(44)}`), "/canton/markets/[marketId]");
+  assert.deepEqual(plain(va.vercelPageView(event, origin, "https://example.com/")), {
+    type: "pageview",
+    url: `${origin}/predictions/multi/[address]`,
+  });
+});
+
+test("Vercel drops private routes, custom events, and full referrers", () => {
+  const origin = "https://outcomia.com";
+  for (const path of [
+    "/profile", "/sign-in/passkey", "/wallet/access", "/orders", "/gameday/challenges",
+    "/predictions/new", "/predictions/multi/new", "/markets/new",
+    `/markets/${base58(44)}/settings`, `/u/${base58(44)}`,
+    `/clubs/${base58(44)}`, "https://example.com/about", "http://[",
+  ]) {
+    assert.equal(va.vercelPageView({ type: "pageview", url: path }, origin, ""), null, path);
+  }
+  assert.equal(va.vercelPageView({ type: "event", url: "/" }, origin, ""), null);
+  assert.equal(
+    va.vercelPageView({ type: "pageview", url: "/" }, origin, `${origin}/?wallet=secret`),
+    null,
+  );
+});
 
 test("the measurement ID must look like G-XXXX", () => {
   assert.equal(a.parseMeasurementId(undefined), null);

@@ -55,6 +55,7 @@
     "@solana/wallet-adapter-react-ui": "0.9.40",
     "@solana/wallet-standard-wallet-adapter-base": "1.1.6",
     "@solana/web3.js": "1.99.0",
+    "@vercel/analytics": "2.0.1",
     "@wallet-standard/app": "1.1.1",
     "bigint-buffer": "file:./vendor/bigint-buffer",
     "buffer": "6.0.3",

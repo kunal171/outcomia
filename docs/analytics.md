@@ -1,11 +1,23 @@
 # Analytics
 
 Outcomia measures page views, wallet connections, transactions and faucet
-claims with Google Analytics 4 (GA4). Analytics is off unless
+claims with Google Analytics 4 (GA4). GA4 is off unless
 `NEXT_PUBLIC_GA_MEASUREMENT_ID` holds a valid ID (`G-` followed by letters and
 digits). Set it in `app/.env.local`, then restart `npm run dev` or rebuild.
 
-## Tools
+## Vercel Web Analytics
+
+Enable Web Analytics on the Vercel project and deploy. The app sends public
+page views on production deployments. Preview deployments and local development
+send no Vercel Analytics events.
+
+Public detail pages are grouped under route patterns such as
+`/predictions/[address]`. The integration drops query strings and fragments
+and skips private pages such as wallet, sign-in and order history. Production
+referrers contain only the origin. If the browser retained a full referrer,
+the page view is skipped.
+
+## GA4 tools
 
 - **GA4 with gtag.js**, loaded by `next/script` after the page is interactive:
   [`components/google-analytics.tsx`](../app/components/google-analytics.tsx).
@@ -14,7 +26,6 @@ digits). Set it in `app/.env.local`, then restart `npm run dev` or rebuild.
   `trackEvent`, `trackPageView`, `trackCta` and the pure `sanitizeParams`.
 - **Transaction events** from the status system:
   [`lib/transactions/tracking.ts`](../app/lib/transactions/tracking.ts).
-- Nothing else: no other trackers, pixels, session replay or server-side events.
 
 ## Events
 

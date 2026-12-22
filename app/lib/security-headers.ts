@@ -85,7 +85,12 @@ export function securityHeaders(env: Record<string, string | undefined>) {
     },
     { key: "X-Frame-Options", value: "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
-    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    // Web Analytics reads document.referrer. Keep previous page paths out of
+    // production analytics, including when both pages share an origin.
+    {
+      key: "Referrer-Policy",
+      value: env.VERCEL_ENV === "production" ? "strict-origin" : "strict-origin-when-cross-origin",
+    },
     {
       key: "Permissions-Policy",
       value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",

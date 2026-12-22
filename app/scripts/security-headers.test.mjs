@@ -19,6 +19,10 @@ test("framing, sniffing and referrers are locked down and enforced", () => {
   assert.match(headers["Permissions-Policy"], /camera=\(\)/);
 });
 
+test("production keeps previous page paths out of Vercel Analytics", () => {
+  assert.equal(byKey({ VERCEL_ENV: "production" })["Referrer-Policy"], "strict-origin");
+});
+
 test("the report-only policy lists the build's RPC endpoints", () => {
   const policy = byKey({
     NEXT_PUBLIC_SOLANA_RPC_URL: "https://rpc.example.com/?api-key=secret",

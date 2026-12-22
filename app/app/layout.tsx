@@ -29,6 +29,7 @@ import { TransactionStatusPanel } from "@/components/transaction-status";
 import "./site.css";
 import { SiteFooter } from "@/components/site/site-footer";
 import { GoogleAnalytics } from "@/components/google-analytics";
+import { VercelWebAnalytics } from "@/components/vercel-web-analytics";
 
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
@@ -69,6 +70,7 @@ export default function RootLayout({
       </head>
       <body>
         <GoogleAnalytics />
+        {process.env.VERCEL_ENV === "production" && <VercelWebAnalytics />}
         <PreferencesProvider>
           <SolanaProvider>
             <CantonWalletProvider>
