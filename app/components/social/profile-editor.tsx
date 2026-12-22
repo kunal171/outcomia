@@ -1,12 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../preferences-provider";
 import { useWalletSession } from "../wallet-session-provider";
-import { INDEXER_ENABLED } from "../../lib/graphql/client";
+import { INDEXER_ENABLED, IndexerUnavailableError } from "../../lib/graphql/client";
 import {
   getMyProfile,
-  getProfile,
   updateProfile,
   type ProfileInput,
 } from "../../lib/graphql/social";
@@ -20,6 +19,23 @@ function linkValues(p: Profile | null | undefined) {
   return Object.fromEntries(
     PROFILE_LINKS.map((l) => [l.key, p?.[l.key] ?? ""]),
   ) as Pick<ProfileInput, (typeof PROFILE_LINKS)[number]["key"]>;
+}
+
+// A snapshot belongs to the current verified browser session object. A new
+// sign-in cannot reuse it, and the browser never persists it to disk.
+const recentEditorProfiles = new WeakMap<WalletUser, { profile: Profile; at: number }>();
+const EDITOR_SNAPSHOT_MS = 15 * 60_000;
+
+function formValues(profile: Profile | null, wallet: string): ProfileInput {
+  return {
+    username: profile?.username ?? "",
+    displayName: profile?.displayName ?? "",
+    bio: profile?.bio ?? "",
+    avatarHue: profile?.avatarHue ?? walletHue(wallet),
+    showOnLeaderboards: profile?.showOnLeaderboards ?? true,
+    location: profile?.location ?? "",
+    ...linkValues(profile),
+  };
 }
 
 /** `/u/<id>/edit` card: create or edit the signed-in user's public profile,
@@ -37,43 +53,59 @@ export function ProfileEditor({ user }: { user: WalletUser }) {
   const [pending, setPending] = useState(false);
   const [issue, setIssue] = useState<string | null>(null);
 
+  const [revision, setRevision] = useState(0);
+  const [verified, setVerified] = useState(false);
+  const liveUser = useRef(user);
+  liveUser.current = user;
+  const formLocked = pending || !verified;
+  const reload = () => setRevision((n) => n + 1);
   useEffect(() => {
-    if (!INDEXER_ENABLED) return;
-    let dead = false;
-    setForm(null);
-    const lookup = user.wallet ? getProfile({ wallet: user.wallet })
-      : party ? getProfile({ party }) : getMyProfile();
-    lookup
-      .then((p) => {
-        if (dead) return;
+    if (!INDEXER_ENABLED || !signedIn) return;
+    const controller = new AbortController();
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const account = liveUser.current;
+    const cached = recentEditorProfiles.get(account);
+    const previous = cached && Date.now() - cached.at < EDITOR_SNAPSHOT_MS ? cached.profile : null;
+    setVerified(false);
+    setForm(previous ? formValues(previous, wallet) : null);
+    setExists(!!previous);
+    setSaved(previous?.username ?? null);
+    setIssue(null);
+
+    // Show remembered fields while offline. Require a current authenticated
+    // read before editing so an old form cannot overwrite a newer profile.
+    function load(attempt: number) {
+      void getMyProfile(controller.signal).then((p) => {
+        if (controller.signal.aborted) return;
+        if (p) recentEditorProfiles.set(account, { profile: p, at: Date.now() });
+        else recentEditorProfiles.delete(account);
         setExists(!!p);
         setSaved(p?.username ?? null);
-        setForm({
-          username: p?.username ?? "",
-          displayName: p?.displayName ?? "",
-          bio: p?.bio ?? "",
-          avatarHue: p?.avatarHue ?? walletHue(wallet),
-          showOnLeaderboards: p?.showOnLeaderboards ?? true,
-          location: p?.location ?? "",
-          ...linkValues(p),
-        });
-      })
-      .catch(
-        () =>
-          !dead &&
-          setIssue("Profiles are unavailable right now. Try again shortly."),
-      );
+        setForm(formValues(p, wallet));
+        setVerified(true);
+      }).catch((cause) => {
+        if (controller.signal.aborted) return;
+        if (cause instanceof IndexerUnavailableError && attempt < 2) {
+          retry = setTimeout(() => load(attempt + 1), (attempt + 1) * 1_000);
+          return;
+        }
+        setIssue("Profiles are unavailable right now. Try again shortly.");
+      });
+    }
+
+    load(0);
     return () => {
-      dead = true;
+      controller.abort();
+      clearTimeout(retry);
     };
-  }, [wallet, user.wallet, party]);
+  }, [user.id, wallet, signedIn, revision]);
 
   if (!INDEXER_ENABLED) return null;
   const set = <K extends keyof ProfileInput>(key: K, value: ProfileInput[K]) =>
     setForm((f) => (f ? { ...f, [key]: value } : f));
 
   async function save() {
-    if (!form) return;
+    if (!form || formLocked || !signedIn) return;
     setPending(true);
     setIssue(null);
     try {
@@ -84,6 +116,7 @@ export function ProfileEditor({ user }: { user: WalletUser }) {
           PROFILE_LINKS.map((l) => [l.key, form[l.key]?.trim() || null]),
         ),
       });
+      recentEditorProfiles.set(user, { profile, at: Date.now() });
       setExists(true);
       setSaved(profile.username);
       setForm({
@@ -105,7 +138,14 @@ export function ProfileEditor({ user }: { user: WalletUser }) {
         {exists ? t("Your public profile") : t("Create your public profile")}
       </h1>
       {!form ? (
-        <p role="status">{issue ? t(issue) : t("Loading…")}</p>
+        issue ? (
+          <div>
+            <p role="alert">{t(issue)}</p>
+            <button className="ui-btn" type="button" onClick={reload}>
+              {t("Refresh")}
+            </button>
+          </div>
+        ) : <p role="status">{t("Loading…")}</p>
       ) : (
         <form
           onSubmit={(e) => {
@@ -134,7 +174,7 @@ export function ProfileEditor({ user }: { user: WalletUser }) {
               maxLength={20}
               pattern="[a-z0-9_]{3,20}"
               required
-              disabled={pending}
+              disabled={formLocked}
             />
             <small>
               {t(
@@ -148,7 +188,7 @@ export function ProfileEditor({ user }: { user: WalletUser }) {
               value={form.displayName}
               onChange={(e) => set("displayName", e.target.value)}
               maxLength={40}
-              disabled={pending}
+              disabled={formLocked}
             />
           </label>
           <label>
@@ -158,7 +198,7 @@ export function ProfileEditor({ user }: { user: WalletUser }) {
               onChange={(e) => set("bio", e.target.value)}
               maxLength={280}
               rows={3}
-              disabled={pending}
+              disabled={formLocked}
             />
           </label>
           <label>
@@ -169,7 +209,7 @@ export function ProfileEditor({ user }: { user: WalletUser }) {
               max={359}
               value={form.avatarHue}
               onChange={(e) => set("avatarHue", Number(e.target.value))}
-              disabled={pending}
+              disabled={formLocked}
             />
           </label>
           <label>
@@ -179,7 +219,7 @@ export function ProfileEditor({ user }: { user: WalletUser }) {
               onChange={(e) => set("location", e.target.value)}
               placeholder={t("City or country")}
               maxLength={40}
-              disabled={pending}
+              disabled={formLocked}
             />
           </label>
           <fieldset className="profile-editor-links">
@@ -197,7 +237,7 @@ export function ProfileEditor({ user }: { user: WalletUser }) {
                   maxLength={
                     l.key === "website" || l.key === "linkedin" ? 140 : 60
                   }
-                  disabled={pending}
+                  disabled={formLocked}
                 />
               </label>
             ))}
@@ -207,13 +247,16 @@ export function ProfileEditor({ user }: { user: WalletUser }) {
               type="checkbox"
               checked={form.showOnLeaderboards}
               onChange={(e) => set("showOnLeaderboards", e.target.checked)}
-              disabled={pending}
+              disabled={formLocked}
             />
             {t("Show me on leaderboards")}
           </label>
           {issue && <p role="alert">{t(issue)}</p>}
+          {!verified && (issue ? (
+            <button className="ui-btn" type="button" onClick={reload}>{t("Refresh")}</button>
+          ) : <p role="status">{t("Loading…")}</p>)}
           {signedIn ? (
-            <button type="submit" className="ui-btn" disabled={pending}>
+            <button type="submit" className="ui-btn" disabled={formLocked}>
               {pending
                 ? t("Saving…")
                 : exists

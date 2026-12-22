@@ -25,13 +25,13 @@ export function ProfileEditPage({ id }: { id: string }) {
   const { state: canton } = useCantonWallet();
   const [pending, setPending] = useState(false);
   const [issue, setIssue] = useState<string | null>(null);
-  const lookup = decodeURIComponent(id);
-  const result = useQuietData<Target>(async () => {
+  const lookup = id;
+  const result = useQuietData<Target>(async (signal) => {
     if (isAddress(lookup))
-      return { wallet: lookup, profile: await getProfile({ wallet: lookup }) };
+      return { wallet: lookup, profile: await getProfile({ wallet: lookup }, signal) };
     if (isParty(lookup))
-      return { party: lookup, profile: await getProfile({ party: lookup }) };
-    return { profile: await getProfile({ username: lookup }) };
+      return { party: lookup, profile: await getProfile({ party: lookup }, signal) };
+    return { profile: await getProfile({ username: lookup }, signal) };
   }, [lookup]);
   const target = result.data;
   const user = session?.user ?? null;
@@ -65,9 +65,10 @@ export function ProfileEditPage({ id }: { id: string }) {
             </h2>
           </div>
         ) : result.error && !target ? (
-          <p role="alert">
-            {t("This profile could not load. Try again shortly.")}
-          </p>
+          <div>
+            <p role="alert">{t("This profile could not load. Try again shortly.")}</p>
+            <button className="ui-btn" type="button" onClick={result.reload}>{t("Refresh")}</button>
+          </div>
         ) : result.loading || !target ? (
           <p role="status">{t("Loading…")}</p>
         ) : !target.wallet && !target.party && !target.profile ? (
@@ -117,7 +118,7 @@ export function ProfileEditPage({ id }: { id: string }) {
           </div>
         ) : (
           <>
-            <ProfileEditor user={user} />
+            <ProfileEditor key={user.id} user={user} />
             <LinkedAccounts user={user} />
           </>
         )}
