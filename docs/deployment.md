@@ -49,6 +49,11 @@ All tokens use the legacy SPL Token program
   - **Without Redis:** the faucet turns itself off.
   - **Sybil resistance:** none. Each new wallet costs the faucet key the rent
     for its token accounts (about 0.004 SOL), which the wallet can reclaim.
+- Stats and public profiles use fixed, cookie-free GET
+  endpoints. Fresh stats are shared for one minute and profiles for 30 seconds.
+  Upstash keeps the last successful stats for up to 24 hours and profiles for
+  15 minutes so the app can show their update time during an outage. Signed-in
+  profile edits still require a fresh authenticated read.
 - **RPC proxy limit:** 60 requests per client per 10 s, per instance and, with
   Upstash set, across all instances (one Redis call per request;
   `RPC_PROXY_SHARED_LIMIT=false` turns the shared part off). A Redis error or a
